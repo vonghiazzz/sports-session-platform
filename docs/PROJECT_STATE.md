@@ -195,6 +195,7 @@ Luồng discovery/resume, gồm recovery cho Session chưa bắt đầu:
 Player View hiển thị runtime state `REGISTERED`, `WAITING`, `QUEUED`, `PLAYING`, `PAUSED`, `LEFT`; khi phù hợp còn hiển thị Court, teammate và opponents.
 
 - Player View là read-only đối với trạng thái nghiệp vụ Sports. Qua đường dẫn cá nhân, người chơi có thể chủ động đăng ký nhận thông báo trên trình duyệt có hỗ trợ. Khi backend bật Web Push, trận chuyển sang `PLAYING` và commit thành công sẽ gửi thông báo “Tới lượt bạn!” tới thiết bị đã đăng ký của các thành viên trận.
+- Khi người chơi nhấn thông báo, service worker chuyển tiêu điểm tới tab Player View đang mở đúng đường dẫn cá nhân hoặc mở trang đó. Token cũ hoặc không tồn tại dùng màn hình báo không tìm thấy liên kết hiện có.
 - Player View tiếp tục polling và có nút `Làm mới` để chủ động refetch dữ liệu
   authoritative mà không reload trình duyệt.
 - Host thực hiện check-in.
@@ -239,6 +240,7 @@ Player View hiển thị runtime state `REGISTERED`, `WAITING`, `QUEUED`, `PLAYI
 | Player Session View | DONE | DONE | DONE | Hỗ trợ toàn bộ participant runtime states |
 | Player Push Subscription Persistence | DONE | DONE | VERIFIED LOCALLY | Tùy chọn qua đường dẫn cá nhân, lưu theo SessionParticipant UUID. |
 | Player Turn Web Push | DONE | DONE | VERIFIED LOCALLY | Gửi sau commit. Chrome thực nhận thông báo đúng sân, người chơi đang chờ không nhận. Mặc định tắt trên backend. |
+| Player Turn Notification Click | DONE | DONE | VERIFIED LOCALLY | Chrome thực nhận đường dẫn riêng của hai người chơi. Kiểm thử worker xác nhận mở hoặc chuyển tiêu điểm đúng tab. Thao tác nhấn thông báo hệ điều hành cần kiểm thử thủ công. |
 | Host Vietnamese UI | N/A | DONE | DONE | Thuật ngữ hiển thị đã được Việt hóa nhất quán; giữ QR theo cách dùng tự nhiên |
 
 ## 9. Host UI Capability Checklist

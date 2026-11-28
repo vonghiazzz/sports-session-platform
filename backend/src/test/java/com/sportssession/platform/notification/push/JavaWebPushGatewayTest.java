@@ -89,7 +89,8 @@ class JavaWebPushGatewayTest {
 
         var gateway = new JavaWebPushGateway(vapid.publicKey(), vapid.privateKey(),
                 "mailto:sports@example.test", json, http);
-        var message = PlayerTurnMessage.forMatch(UUID.randomUUID(), "Sân 2");
+        UUID token = UUID.randomUUID();
+        var message = PlayerTurnMessage.forMatch(UUID.randomUUID(), "Sân 2", token);
         var target = new WebPushGateway.PushTarget("https://fcm.googleapis.com/wp/local-fixture",
                 browser.publicKey(), Base64.getUrlEncoder().withoutPadding().encodeToString(new byte[16]));
         assertThat(gateway.send(target, message, 90)).isEqualTo(410);
@@ -100,7 +101,9 @@ class JavaWebPushGatewayTest {
         assertThat(decoded.get("body").asText()).isEqualTo("Vui lòng vào Sân 2.");
         assertThat(decoded.get("courtName").asText()).isEqualTo("Sân 2");
         assertThat(decoded.get("matchId").asText()).isEqualTo(message.matchId().toString());
-        assertThat(decoded.size()).isEqualTo(5);
+        assertThat(decoded.get("url").asText()).isEqualTo("/player-session/" + token);
+        assertThat(decoded.size()).isEqualTo(6);
+        assertThat(message.toString()).doesNotContain("/player-session/", token.toString());
         assertThat(target.toString()).isEqualTo("PushTarget[redacted]");
     }
 

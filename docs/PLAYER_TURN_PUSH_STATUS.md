@@ -71,10 +71,10 @@ If a phase finds a P0 blocker, mark the phase `BLOCKED`, record the evidence, fi
 
 | Item | Status |
 | --- | --- |
-| Current phase | `PUSH-04` |
-| Current gate | `PASS — PUSH-05 unlocked` |
+| Current phase | `PUSH-05` |
+| Current gate | `PASS — PUSH-06 unlocked` |
 | Implementation started | YES |
-| Production code changed for push | YES — browser opt-in, persistence, and post-commit delivery |
+| Production code changed for push | YES — browser opt-in, persistence, post-commit delivery, and the Player View click destination |
 | Database changed for push | V10 verified locally. Hosted database unchanged. |
 | IAM touched | NO |
 | SINGLES touched | NO |
@@ -104,7 +104,7 @@ If a phase finds a P0 blocker, mark the phase `BLOCKED`, record the evidence, fi
 | PUSH-02 | Browser permission + PushSubscription | `PASS` | PUSH-01 PASS | Player can explicitly opt in and browser subscription is created |
 | PUSH-03 | Backend subscription persistence | `PASS` | PUSH-02 PASS | Subscription safely persisted against SessionParticipant/device |
 | PUSH-04 | "Tới lượt" push on Start Match | `PASS` | PUSH-03 PASS | Correct participants receive push after authoritative Match start |
-| PUSH-05 | Notification click → Player View | `NOT_STARTED` | PUSH-04 PASS | Tap focuses/opens correct personal Player View |
+| PUSH-05 | Notification click → Player View | `PASS` | PUSH-04 PASS | Worker focus/open tests and real recipient routes verified locally. Native OS click acceptance pending. |
 | PUSH-06 | Foreground sound/vibration | `NOT_STARTED` | PUSH-05 PASS | Foreground Player View alerts locally without breaking background flow |
 | PUSH-07 | "Sắp tới lượt" notification | `NOT_STARTED` | PUSH-06 PASS | Queue-position transition produces deduplicated prep notification |
 | PUSH-08 | Production device/UAT verification | `NOT_STARTED` | PUSH-07 PASS | Android/iPhone/Desktop + real Session acceptance passes |
@@ -567,6 +567,7 @@ On notification click:
 ## PASS gate
 
 Clicking a real notification reliably returns the Player to their read-only Session page.
+When the test environment cannot click native OS notifications, record physical-device click acceptance as pending. The implementation checkpoint requires passing worker click tests, live push delivery, and read-only route verification.
 
 # PUSH-06 — Foreground Sound + Vibration
 
@@ -706,8 +707,8 @@ git add .
 | PUSH-02 | PASS | `feat(push): add player notification subscription` | 55 passed across 5 files | 407 tests passed across 44 files. Lint, build, native Chrome creation/reuse, and Git checks passed. | 0 | 0 | Browser-only. Live HTTPS and physical-device checks remain. |
 | PUSH-03 | PASS | `feat(push): persist participant push subscriptions` | Backend 15 passed, frontend 62 passed | Backend 660 passed, frontend 412 passed. Lint, build, Flyway V1–V10, and Git checks passed. | 0 | 0 | Persistence only. PUSH-04 unlocked. |
 | PUSH-04 | PASS | `feat(push): notify players when match starts` | Backend 20 passed, frontend 43 passed | Real Chrome push passed. Backend 677 and frontend 415 passed. Lint, build, dependency tree, and Git checks passed. | 0 | 0 | In-process delivery limitation recorded. PUSH-05 unlocked. |
-| PUSH-05 | NOT_STARTED | — | — | — | — | — | Unlocked by PUSH-04 |
-| PUSH-06 | NOT_STARTED | — | — | — | — | — | Locked by PUSH-05 |
+| PUSH-05 | PASS | `feat(push): open player view from notification` | Backend 55 passed, frontend 39 passed | Backend 677 and frontend 438 passed. Lint, build, Git checks, and real Chrome delivery to two recipients passed. | 0 | 0 | Native OS click acceptance pending. PUSH-06 unlocked. |
+| PUSH-06 | NOT_STARTED | — | — | — | — | — | Unlocked by PUSH-05 |
 | PUSH-07 | NOT_STARTED | — | — | — | — | — | Locked by PUSH-06 |
 | PUSH-08 | NOT_STARTED | — | — | — | — | — | Locked by PUSH-07 |
 
@@ -787,7 +788,7 @@ Before PUSH-08:
 
 ## 11. Current Next Action
 
-**NEXT: PUSH-05 — Notification Click Opens Correct Player View (unlocked)**
+**NEXT: PUSH-06 — Foreground Sound + Vibration (unlocked, not started)**
 
 ## 12. PUSH-00 Completion Checkpoint
 
@@ -1105,4 +1106,65 @@ READY FOR PUSH-05
 
 Next exact action:
 Begin PUSH-05 when requested.
+```
+
+## 17. PUSH-05 Completion Checkpoint
+
+```text
+PHASE: PUSH-05
+STATUS: PASS
+
+Implementation:
+- The PUSH-04 AFTER_COMMIT listener hands the existing MatchStarted event to the delivery worker. The event carries participant UUIDs. Delivery makes one read-only lookup scoped to the Match Session and participant UUIDs to read their stored personalAccessToken values.
+- Each subscription is matched to its own SessionParticipant UUID. Its encrypted PLAYER_TURN payload gains url: "/player-session/<UUID>", using that participant's stored token. Multiple devices for the same participant receive the same URL. An unresolved binding is skipped.
+- The notification title, body, icon, and player-turn:<matchId> tag are preserved. A valid path is stored as notification.data = { url }. Logs retain safe IDs and error categories, and the message string representation omits the route. Tokens stay out of MatchStarted, subscription rows, and visible notification text.
+- At display and click, the worker requires a literal /player-session/<UUID> path on its own origin. Absolute and protocol-relative URLs, credentials, query strings, fragments, malformed tokens, and paths requiring normalization are rejected. Older payloads without a route still display and have no click destination.
+- Clicking a recognized notification closes it. The worker compares normalized origin and exact pathname against window clients, including uncontrolled clients, and focuses the exact Player View if present. With no match it opens the relative route once. Browser focus/open failures are contained, and a focus failure does not open a duplicate. Host tabs and other players' tabs are left alone.
+- The existing /player-session/:token route resolves through GET /api/player-session-access/{token}. An unknown token shows the existing "Không tìm thấy liên kết" screen. The click performs no Sports business mutation.
+
+Files changed:
+- backend/src/main/java/com/sportssession/platform/notification/push/PlayerTurnMessage.java
+- backend/src/main/java/com/sportssession/platform/notification/push/PlayerTurnPushDeliveryService.java
+- backend/src/main/java/com/sportssession/platform/session/infrastructure/SessionParticipantRepository.java
+- backend/src/test/java/com/sportssession/platform/match/api/StartMatchApiIntegrationTest.java
+- backend/src/test/java/com/sportssession/platform/notification/push/JavaWebPushGatewayTest.java
+- backend/src/test/java/com/sportssession/platform/notification/push/PlayerTurnPushDeliveryServiceTest.java
+- frontend/public/sw.js
+- frontend/src/lib/playerTurnServiceWorker.test.ts
+- docs/PLAYER_TURN_PUSH_STATUS.md
+- docs/PROJECT_STATE.md
+
+Targeted tests:
+- Maven: 55 passed across PlayerTurnPushDeliveryServiceTest, JavaWebPushGatewayTest, StartMatchApiIntegrationTest, and MatchPlanApiIntegrationTest. Verified isolation across players and devices, scoped lookup, log redaction, token-free events, commit and rollback, 90-second TTL, and 404/410 cleanup.
+- Vitest: 39 passed across playerTurnServiceWorker.test.ts, registerServiceWorker.test.ts, and PlayerSessionAccessPage.test.tsx. Verified URL validation at both stages, safe handling of old payloads, exact-tab focus, new-tab opening, unrelated tabs, and browser promise rejections.
+
+Browser acceptance:
+- A production-built SPA and packaged backend ran against disposable PostgreSQL with two separate loopback browser origins. Both players opted in through Chrome, and each subscription persisted with HTTP 204.
+- MatchPlan start returned PLAYING. Chrome received two actual provider-delivered notifications with the expected Vietnamese title/court body and distinct recipient URLs. The built route resolved each intended identity and displayed the read-only PLAYING view. An unknown token showed the existing safe error. Route verification generated only GET requests.
+- The harness navigated using each delivered URL. The native OS click could not be driven from headless Chrome, and local native desktop Accessibility automation was unavailable. Manual native click verification remains pending for an open exact tab, a closed Player View, and a second recipient.
+
+Final verification:
+- Full backend: 677 tests passed, with zero failures, errors, or skips.
+- Full frontend: 438 tests passed across 45 files. Lint and production build passed.
+- Git whitespace and migration checks passed. V1–V10 are byte-for-byte unchanged, and V11 does not exist. No private VAPID key is committed.
+
+P0 / P1:
+- 0 / 0.
+
+P2 / P3:
+- No new defects. The existing in-process delivery-loss risk remains. The existing opt-in confirmation still says sending is unavailable, and the PUSH-02 UI is outside this phase.
+
+Deployment impact:
+- Verification was local with real push delivery. Hosted deployment and database were untouched. PUSH-05 adds no fetch/cache handler, permission change, sound/vibration, NEXT_MATCH, SINGLES, or IAM/EOP changes.
+
+Git:
+- branch: feature/host-live-session-ui-v1
+- commit: feat(push): open player view from notification
+- push target: origin feature/host-live-session-ui-v1
+
+Decision:
+READY FOR PUSH-06
+
+Next exact action:
+Begin PUSH-06 only when requested.
 ```

@@ -56,6 +56,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -229,9 +230,14 @@ class StartMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
         RuntimeFixture fixture = createFixture(1, 5);
         List<UUID> recipients = fixture.participantIds().subList(0, 4);
         UUID matchId = createMatchFor(fixture, 0, recipients);
+        var expectedRoutes = new HashMap<String, String>();
         for (UUID participantId : fixture.participantIds()) {
             UUID token = sessionParticipantRepository.findById(participantId).orElseThrow().getPersonalAccessToken();
-            subscriptions.register(token, "https://fcm.googleapis.com/wp/" + participantId, "key", "auth");
+            String endpoint = "https://fcm.googleapis.com/wp/" + participantId;
+            subscriptions.register(token, endpoint, "key", "auth");
+            if (recipients.contains(participantId)) {
+                expectedRoutes.put(endpoint, "/player-session/" + token);
+            }
         }
 
         transactions.executeWithoutResult(status -> {
@@ -251,6 +257,8 @@ class StartMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
             assertThat(event.courtId()).isEqualTo(court(fixture.courtIds().getFirst()).courtId());
             assertThat(event.participantIds()).containsExactlyInAnyOrderElementsOf(recipients);
             assertThat(event.occurredAt()).isEqualTo(match(matchId).startedAt());
+            assertThat(MatchStarted.class.getRecordComponents()).extracting(java.lang.reflect.RecordComponent::getName)
+                    .containsExactly("matchId", "sessionId", "courtId", "participantIds", "occurredAt");
         });
 
         when(gateway.send(any(), any(), anyInt())).thenAnswer(call -> {
@@ -259,6 +267,8 @@ class StartMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
             PlayerTurnMessage message = call.getArgument(1);
             assertThat(message.matchId()).isEqualTo(matchId);
             WebPushGateway.PushTarget target = call.getArgument(0);
+            assertThat(message.url().equals(expectedRoutes.get(target.endpoint())))
+                    .as("each device receives only its persisted participant route").isTrue();
             if (target.endpoint().endsWith(recipients.getFirst().toString())) {
                 throw new java.io.IOException("Simulated endpoint failure");
             }
