@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -518,5 +518,172 @@ describe('foreground player turn', () => {
     player.update(playing())
     expect(screen.getByText(visualAlert)).toBeVisible()
     expect(screen.getByText(/Đây là màn hình chỉ xem/)).toBeVisible()
+  })
+
+  it('replaces NEXT_MATCH with PLAYER_TURN and only plays the official turn chime', async () => {
+    const plan = queuedPlan()
+    const player = renderPlayer(readyState({ ...input, matchPlans: [{ ...plan, queuePosition: 2 }] }))
+    await enable()
+    player.update(readyState({ ...input, matchPlans: [plan] }))
+    expect(screen.getByText('Sắp tới lượt')).toBeVisible()
+    expect(start).not.toHaveBeenCalled()
+    expect(vibrate).not.toHaveBeenCalled()
+
+    player.update(readyState({ ...playing().data, matchPlans: [plan] }))
+    expect(screen.queryByText('Sắp tới lượt')).not.toBeInTheDocument()
+    expect(screen.getByText(visualAlert)).toBeVisible()
+    expect(start).toHaveBeenCalledOnce()
+    expect(vibrate).toHaveBeenCalledOnce()
+  })
+})
+
+describe('next MatchPlan alert', () => {
+  const input = createLiveSessionInput()
+  const first = queuedPlan()
+  const second = { ...first, queuePosition: 2 }
+  const title = 'Sắp tới lượt'
+  let visibility: DocumentVisibilityState
+
+  function renderQueue(plans: readonly MatchPlanResponse[], updatedAt?: number) {
+    const view = (plans: readonly MatchPlanResponse[], unavailable = false, updatedAt?: number) => (
+      <StrictMode>
+        <PlayerSessionScreen
+          state={{
+            ...readyState({ ...input, matchPlans: plans }),
+            isQueueSnapshotUnavailable: unavailable,
+            queueSnapshotUpdatedAt: updatedAt,
+          }}
+          sessionParticipantId="participant-1"
+        />
+      </StrictMode>
+    )
+    const result = render(view(plans, false, updatedAt))
+    return { ...result, update: (plans: readonly MatchPlanResponse[], unavailable?: boolean, updatedAt?: number) =>
+      result.rerender(view(plans, unavailable, updatedAt)) }
+  }
+
+  beforeEach(() => {
+    window.localStorage.clear()
+    visibility = 'visible'
+    vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility)
+    vi.stubGlobal('Notification', { permission: 'denied', requestPermission: vi.fn() })
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    window.localStorage.clear()
+  })
+
+  it('announces 2 to 1 once with the authoritative court, independent of OS permission', () => {
+    const queue = renderQueue([second])
+    expect(screen.queryByText(title)).not.toBeInTheDocument()
+    queue.update([first])
+    const alert = screen.getByText(title).closest('[aria-live]')
+    expect(alert).toHaveTextContent('Bạn là trận kế tiếp ở Court Two.')
+    queue.update([{ ...first, version: 3 }])
+    expect(screen.getAllByText(title)).toHaveLength(1)
+    expect(screen.getByText(title).closest('[aria-live]')).toBe(alert)
+    queue.update([second])
+    queue.update([first])
+    expect(screen.queryByText(title)).not.toBeInTheDocument()
+    expect(window.Notification.requestPermission).not.toHaveBeenCalled()
+    expect(screen.getByText(/Đây là màn hình chỉ xem/)).toBeVisible()
+  })
+
+  it('treats initial position 1 and the first reliable snapshot after reconnect as baselines', () => {
+    const queue = renderQueue([first])
+    expect(screen.queryByText(title)).not.toBeInTheDocument()
+    queue.update([second])
+    queue.update([second], true)
+    queue.update([first])
+    expect(screen.queryByText(title)).not.toBeInTheDocument()
+  })
+
+  it('waits for a fresh queue read after going offline instead of reusing cached position 2', () => {
+    let online = true
+    vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online)
+    const queue = renderQueue([second], 1)
+    online = false
+    act(() => window.dispatchEvent(new Event('offline')))
+    online = true
+    act(() => window.dispatchEvent(new Event('online')))
+    queue.update([first], false, 2)
+    expect(screen.queryByText(title)).not.toBeInTheDocument()
+    queue.update([second], false, 3)
+    queue.update([first], false, 4)
+    expect(screen.getByText(title)).toBeVisible()
+  })
+
+  it('removes the old message without announcing again if the plan moves courts while first', () => {
+    const queue = renderQueue([second])
+    queue.update([first])
+    expect(screen.getByText(title)).toBeVisible()
+    queue.update([{ ...first, sessionCourtId: 'session-court-1', version: 2 }])
+    expect(screen.getByText('Court One')).toBeVisible()
+    expect(screen.queryByText(title)).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['position', { queuePosition: null }],
+    ['valid position', { queuePosition: 0 }],
+    ['plan ID', { id: '' }],
+    ['court identity', { sessionCourtId: 'unknown' }],
+    ['current session', { sessionId: 'some-other-session' }],
+    ['queued status', { status: 'CANCELLED' as const }],
+    ['player assignment', { participants: first.participants.slice(1) }],
+  ])('does not infer a transition through missing or invalid %s', (_, overrides) => {
+    const queue = renderQueue([second])
+    queue.update([{ ...first, ...overrides }])
+    expect(screen.queryByText(title)).not.toBeInTheDocument()
+    queue.update([first])
+    expect(screen.queryByText(title)).not.toBeInTheDocument()
+  })
+
+  it('rejects ambiguous assignment and keeps different plans separate', () => {
+    const otherPlan = { ...first, id: 'other-plan' }
+    const queue = renderQueue([second, otherPlan])
+    queue.update([first])
+    expect(screen.queryByText(title)).not.toBeInTheDocument()
+    queue.update([second])
+    queue.update([otherPlan])
+    expect(screen.queryByText(title)).not.toBeInTheDocument()
+    queue.update([{ ...otherPlan, queuePosition: 3 }])
+    queue.update([otherPlan])
+    expect(screen.getByText(title)).toBeVisible()
+  })
+
+  it('remembers a previously announced plan after reload without suppressing a replacement', () => {
+    const queue = renderQueue([second])
+    queue.update([first])
+    expect(screen.getByText(title)).toBeVisible()
+    queue.unmount()
+
+    const reloaded = renderQueue([second])
+    reloaded.update([first])
+    expect(screen.queryByText(title)).not.toBeInTheDocument()
+    reloaded.update([{ ...second, id: 'replacement' }])
+    reloaded.update([{ ...first, id: 'replacement' }])
+    expect(screen.getByText(title)).toBeVisible()
+  })
+
+  it('does not announce a transition in a hidden tab or replay it on return', () => {
+    const queue = renderQueue([second])
+    visibility = 'hidden'
+    queue.update([first])
+    expect(screen.queryByText(title)).not.toBeInTheDocument()
+    visibility = 'visible'
+    queue.update([{ ...first, version: 2 }])
+    expect(screen.queryByText(title)).not.toBeInTheDocument()
+  })
+
+  it('deduplicates within the view if storage fails', () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('Storage unavailable') })
+    const queue = renderQueue([second])
+    queue.update([first])
+    expect(screen.getByText(title)).toBeVisible()
+    queue.update([second])
+    queue.update([first])
+    expect(screen.queryByText(title)).not.toBeInTheDocument()
   })
 })

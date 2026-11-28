@@ -9,6 +9,7 @@ import {
   type PlayerSessionDisplayState,
   type PlayerSessionPersonView,
 } from './playerSessionModel'
+import { useNextMatchAlert } from './useNextMatchAlert'
 import { usePlayerTurnAlert } from './usePlayerTurnAlert'
 import './PlayerSessionPage.css'
 
@@ -45,6 +46,15 @@ export function PlayerSessionScreen({
   const { primeAudio, alertedMatchId } = usePlayerTurnAlert(
     observedModel?.displayState ?? null,
     observedModel?.playingMatchId ?? null,
+  )
+  const queuedMatch = state.status === 'ready' && !state.isQueueSnapshotUnavailable
+    ? observedModel?.queuedMatch ?? null
+    : null
+  const showNextMatch = useNextMatchAlert(
+    observedModel?.sessionId,
+    sessionParticipantId,
+    queuedMatch,
+    state.status === 'ready' ? state.queueSnapshotUpdatedAt : undefined,
   )
 
   if (state.status === 'loading') {
@@ -130,6 +140,12 @@ export function PlayerSessionScreen({
           <>
             <strong>Tới lượt bạn!</strong>
             {model.activity && <span>{model.activity.courtName}</span>}
+          </>
+        )}
+        {showNextMatch && queuedMatch && (
+          <>
+            <strong>Sắp tới lượt</strong>
+            <span>Bạn là trận kế tiếp ở {queuedMatch.courtName}.</span>
           </>
         )}
       </div>

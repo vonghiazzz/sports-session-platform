@@ -71,16 +71,16 @@ If a phase finds a P0 blocker, mark the phase `BLOCKED`, record the evidence, fi
 
 | Item | Status |
 | --- | --- |
-| Current phase | `PUSH-06` |
-| Current gate | `PASS — PUSH-07 unlocked` |
+| Current phase | `PUSH-07` |
+| Current gate | `PASS — PUSH-08 unlocked` |
 | Implementation started | YES |
-| Production code changed for push | YES — browser opt-in, persistence, post-commit delivery, Player View click destination, and foreground alert |
+| Production code changed for push | YES — browser opt-in, persistence, post-commit delivery, Player View click destination, and foreground alerts |
 | Database changed for push | V10 verified locally. Hosted database unchanged. |
 | IAM touched | NO |
 | SINGLES touched | NO |
 | Web Push enabled | Verified locally with real delivery. Disabled by default. |
 | Player foreground sound enabled | YES on supported browsers after explicit opt-in in the current page |
-| "Next in queue" notification enabled | NO |
+| "Next in queue" notification enabled | YES in visible Player View on an observed promotion to position 1 |
 
 ### Current platform facts relevant to this work
 
@@ -106,7 +106,7 @@ If a phase finds a P0 blocker, mark the phase `BLOCKED`, record the evidence, fi
 | PUSH-04 | "Tới lượt" push on Start Match | `PASS` | PUSH-03 PASS | Correct participants receive push after authoritative Match start |
 | PUSH-05 | Notification click → Player View | `PASS` | PUSH-04 PASS | Worker focus/open tests and real recipient routes verified locally. Native OS click acceptance pending. |
 | PUSH-06 | Foreground sound/vibration | `PASS` | PUSH-05 PASS | Visible Player View alerts once per observed turn. Physical audio and vibration pending. |
-| PUSH-07 | "Sắp tới lượt" notification | `NOT_STARTED` | PUSH-06 PASS | Queue-position transition produces deduplicated prep notification |
+| PUSH-07 | "Sắp tới lượt" notification | `PASS` | PUSH-06 PASS | Observed queue promotion produces one in-page alert per plan and participant |
 | PUSH-08 | Production device/UAT verification | `NOT_STARTED` | PUSH-07 PASS | Android/iPhone/Desktop + real Session acceptance passes |
 
 # PUSH-00 — Architecture & Source Audit
@@ -709,8 +709,8 @@ git add .
 | PUSH-04 | PASS | `feat(push): notify players when match starts` | Backend 20 passed, frontend 43 passed | Real Chrome push passed. Backend 677 and frontend 415 passed. Lint, build, dependency tree, and Git checks passed. | 0 | 0 | In-process delivery limitation recorded. PUSH-05 unlocked. |
 | PUSH-05 | PASS | `feat(push): open player view from notification` | Backend 55 passed, frontend 39 passed | Backend 677 and frontend 438 passed. Lint, build, Git checks, and real Chrome delivery to two recipients passed. | 0 | 0 | Native OS click acceptance pending. PUSH-06 unlocked. |
 | PUSH-06 | PASS | `feat(push): add foreground turn alert` | 102 passed across 7 files | 447 frontend tests passed. Lint, build, built Chrome flow, and Git checks passed. | 0 | 0 | Physical sound, vibration, and OS overlap pending. PUSH-07 unlocked. |
-| PUSH-07 | NOT_STARTED | — | — | — | — | — | Unlocked by PUSH-06 |
-| PUSH-08 | NOT_STARTED | — | — | — | — | — | Locked by PUSH-07 |
+| PUSH-07 | PASS | `feat(push): add next match alert` | 118 passed across 7 files | 463 frontend tests passed. Lint, build, Chrome polling and reconnect, and Git checks passed. | 0 | 0 | Production and physical-device verification pending. PUSH-08 unlocked. |
+| PUSH-08 | NOT_STARTED | — | — | — | — | — | Unlocked by PUSH-07 |
 
 ## 8. Required Status Update Format
 
@@ -788,7 +788,7 @@ Before PUSH-08:
 
 ## 11. Current Next Action
 
-**NEXT: PUSH-07 — "Sắp tới lượt" Queue Notification (unlocked, not started)**
+**NEXT: PUSH-08 — Production Device & Real Session UAT (unlocked, not started)**
 
 ## 12. PUSH-00 Completion Checkpoint
 
@@ -1230,3 +1230,50 @@ Begin PUSH-07 only when requested.
 ```
 
 Browser behavior references for audio activation, vibration, and native notification sound. [Chrome autoplay policy](https://developer.chrome.com/blog/autoplay), [W3C Vibration API](https://www.w3.org/TR/vibration/), [Notifications Standard](https://notifications.spec.whatwg.org/).
+
+## 19. PUSH-07 Completion Checkpoint — 2026-11-28
+
+```text
+PHASE: PUSH-07
+STATUS: PASS
+
+Authoritative source:
+- GET /api/sessions/{sessionId}/match-plans returns persisted MatchPlan identity, QUEUED/terminal status, queuePosition, Session Court ID, and SessionParticipant assignments. MatchPlanService.reorder updates the per-court rank and start requires position 1. MatchPlan UUID exists before start; startedMatchId refers to the Match created at start.
+- Player View resolves the court name through the Session Court and venue court data. An in-progress Session, WAITING participant, one assigned QUEUED MatchPlan, known plan identity, positive integer rank, and resolved court are required. Ambiguous, missing, cancelled, and started plans cannot create queue notifications.
+
+Implementation:
+- The first valid polling snapshot is a baseline. Only an observed promotion of the same MatchPlan from a known position greater than 1 to position 1 yields NEXT_MATCH. A new plan first seen at position 1 is also a baseline. Unknown data, a failed queue read, and disconnect reset observation. After reconnect the queue read must advance before observation resumes.
+- The browser records one shown alert per NEXT_MATCH, Session UUID, SessionParticipant UUID, and MatchPlan UUID. Reload, repeated polls, and demotion then re-promotion of an already announced plan do not repeat it. If browser storage is unavailable, dedupe is limited to the mounted view. A different MatchPlan can qualify on its own observed promotion.
+- In the visible Player View the alert reads "Sắp tới lượt" and "Bạn là trận kế tiếp ở <court>." It is visual, announced via the existing live region, and independent of OS notification permission. Hidden promotions do not replay, and the old message clears if the plan leaves first, becomes unavailable, moves courts while remaining first, or gives way to PLAYING.
+- PLAYER_TURN retains its existing visual, audio, vibration, Web Push subscription, and click behavior. NEXT_MATCH uses no sound, system notification, or new Web Push event. Polling remains five seconds and the Player View remains read-only for Sports state.
+
+Files changed:
+- frontend/src/features/live-session/useLiveSessionData.ts
+- frontend/src/features/live-session/useLiveSessionData.test.tsx
+- frontend/src/features/player-session/PlayerSessionPage.tsx
+- frontend/src/features/player-session/PlayerSessionPage.test.tsx
+- frontend/src/features/player-session/playerSessionModel.ts
+- frontend/src/features/player-session/useNextMatchAlert.ts
+- docs/PLAYER_TURN_PUSH_STATUS.md
+- docs/PROJECT_STATE.md
+
+Verification:
+- 118 focused tests passed across seven files, including PUSH-05 and PUSH-06 regression tests.
+- 463 full frontend tests passed across 45 files. Lint, production build, and Git whitespace checks passed.
+- The built SPA ran in headless Chrome against a loopback API fixture. It observed promotion through real polls, kept one banner through two further polls, suppressed repeated alerts across reload, and allowed a distinct plan. Browser offline/online emulation, a failed queue read, genuinely hidden tab, denied notification permission, and PLAYER_TURN priority all passed. Browser fixture traffic was GET-only.
+- Phone and assistive technology acceptance with real Host reordering and match start remain manual. Prior phase native notification clicks, physical chime/vibration, and OS sound overlap remain manual.
+
+P0–P3:
+- No new defects identified. Production was not deployed. Backend, service worker, and database are unchanged. Flyway V1–V10 are byte-for-byte unchanged and no V11 exists. No SINGLES or IAM/EOP changes.
+
+Git:
+- branch: feature/host-live-session-ui-v1
+- commit: feat(push): add next match alert
+- push target: origin feature/host-live-session-ui-v1
+
+Decision:
+READY FOR PUSH-08
+
+Next exact action:
+Begin PUSH-08 only when requested.
+```

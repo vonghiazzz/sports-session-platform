@@ -28,8 +28,15 @@ export interface PlayerSessionViewModel {
   readonly participant: PlayerSessionPersonView
   readonly displayState: PlayerSessionDisplayState
   readonly playingMatchId: string | null
+  readonly queuedMatch: PlayerQueuedMatch | null
   readonly activity: PlayerSessionActivityView | null
   readonly detailsIncomplete: boolean
+}
+
+export interface PlayerQueuedMatch {
+  readonly planId: string
+  readonly position: number
+  readonly courtName: string
 }
 
 function resolveCourtName(
@@ -182,6 +189,7 @@ export function composePlayerSessionViewModel(
     sessionStatus: data.session.status,
     participant: personView(participant, data),
     playingMatchId: null,
+    queuedMatch: null,
   }
 
   if (participant.status === 'LEFT' || participant.status === 'PAUSED') {
@@ -233,15 +241,28 @@ export function composePlayerSessionViewModel(
     .toSorted(compareQueuedPlans)
   const queuedPlan = queuedPlans[0]
   if (queuedPlan !== undefined) {
+    const courtName = resolveCourtName(data, queuedPlan.sessionCourtId)
     const activity = resolveActivity(
       queuedPlan.participants,
       participant.id,
-      resolveCourtName(data, queuedPlan.sessionCourtId),
+      courtName,
       personByParticipantId,
     )
+    const { id, queuePosition } = queuedPlan
+    const queuedMatch = data.session.status === 'IN_PROGRESS'
+      && participant.status === 'WAITING'
+      && queuedPlans.length === 1
+      && queuedPlan.sessionId === data.session.id
+      && queuedPlan.participants.filter((assignment) => assignment.sessionParticipantId === participant.id).length === 1
+      && typeof id === 'string' && id.trim().length > 0
+      && typeof queuePosition === 'number' && Number.isSafeInteger(queuePosition) && queuePosition > 0
+      && courtName?.trim()
+      ? { planId: id, position: queuePosition, courtName }
+      : null
     return {
       ...base,
       displayState: 'QUEUED',
+      queuedMatch,
       activity,
       detailsIncomplete: queuedPlans.length !== 1 || activity.detailsIncomplete,
     }

@@ -174,8 +174,10 @@ describe('useLiveSessionData', () => {
     const input = arrangeSuccessfulReads()
     const participantRead = deferred<typeof input.participants>()
     const matchRead = deferred<typeof input.matches>()
+    const queueRead = deferred<typeof input.matchPlans>()
     getSessionParticipantsMock.mockReturnValueOnce(participantRead.promise)
     getSessionMatchesMock.mockReturnValueOnce(matchRead.promise)
+    getSessionMatchPlansMock.mockReturnValueOnce(queueRead.promise)
     const { result, queryClient } = renderLiveSessionData(SESSION_ID, input)
 
     expect(result.current).toMatchObject({ status: 'ready', isRuntimeHydrating: true })
@@ -183,7 +185,22 @@ describe('useLiveSessionData', () => {
     expect(result.current).toMatchObject({ status: 'ready', isRuntimeHydrating: true })
     await act(async () => matchRead.resolve(input.matches))
     await waitFor(() => {
-      expect(result.current).toMatchObject({ status: 'ready', isRuntimeHydrating: false })
+      expect(result.current).toMatchObject({
+        status: 'ready', isRuntimeHydrating: false, isQueueSnapshotUnavailable: true,
+      })
+    })
+    await act(async () => queueRead.resolve(input.matchPlans))
+    await waitFor(() => {
+      expect(result.current).toMatchObject({ status: 'ready', isQueueSnapshotUnavailable: false })
+    })
+    getSessionMatchPlansMock.mockRejectedValue(new HttpError(404, 'Queue unavailable'))
+    await act(async () => {
+      await queryClient.refetchQueries({ queryKey: ['sessionMatchPlans', SESSION_ID], exact: true })
+    })
+    await waitFor(() => {
+      expect(result.current).toMatchObject({
+        status: 'ready', isRuntimeHydrating: false, isQueueSnapshotUnavailable: true,
+      })
     })
     queryClient.clear()
   })

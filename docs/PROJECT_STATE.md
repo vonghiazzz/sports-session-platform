@@ -197,6 +197,7 @@ Player View hiển thị runtime state `REGISTERED`, `WAITING`, `QUEUED`, `PLAYI
 - Player View là read-only đối với trạng thái nghiệp vụ Sports. Qua đường dẫn cá nhân, người chơi có thể chủ động đăng ký nhận thông báo trên trình duyệt có hỗ trợ. Khi backend bật Web Push, trận chuyển sang `PLAYING` và commit thành công sẽ gửi thông báo “Tới lượt bạn!” tới thiết bị đã đăng ký của các thành viên trận.
 - Khi người chơi nhấn thông báo, service worker chuyển tiêu điểm tới tab Player View đang mở đúng đường dẫn cá nhân hoặc mở trang đó. Token cũ hoặc không tồn tại dùng màn hình báo không tìm thấy liên kết hiện có.
 - Khi tab Player View đang hiển thị và dữ liệu cập nhật cho thấy người chơi vừa chuyển sang một trận `PLAYING` mới, trang hiển thị “Tới lượt bạn!” và tên sân. Thao tác “Bật thông báo tới lượt” chuẩn bị âm thanh và rung cho trang hiện tại nếu trình duyệt hỗ trợ.
+- Khi quan sát cùng một MatchPlan của người chơi từ vị trí sau lên vị trí 1, tab đang hiển thị sẽ báo “Sắp tới lượt” cùng tên sân. Cảnh báo này chỉ hiện trong Player View và nhường chỗ cho “Tới lượt bạn!” khi trận bắt đầu.
 - Player View tiếp tục polling và có nút `Làm mới` để chủ động refetch dữ liệu
   authoritative mà không reload trình duyệt.
 - Host thực hiện check-in.
@@ -243,6 +244,7 @@ Player View hiển thị runtime state `REGISTERED`, `WAITING`, `QUEUED`, `PLAYI
 | Player Turn Web Push | DONE | DONE | VERIFIED LOCALLY | Gửi sau commit. Chrome thực nhận thông báo đúng sân, người chơi đang chờ không nhận. Mặc định tắt trên backend. |
 | Player Turn Notification Click | DONE | DONE | VERIFIED LOCALLY | Chrome thực nhận đường dẫn riêng của hai người chơi. Kiểm thử worker xác nhận mở hoặc chuyển tiêu điểm đúng tab. Thao tác nhấn thông báo hệ điều hành cần kiểm thử thủ công. |
 | Foreground Player Turn Alert | N/A | DONE | VERIFIED LOCALLY | Cảnh báo một lần theo Match UUID. Tải lại trong lúc đang chơi không phát cảnh báo. Âm thanh và rung thực tế trên thiết bị cần xác minh thủ công. |
+| Next Match Alert | N/A | DONE | VERIFIED LOCALLY | Dùng vị trí hàng chờ từ API và chống trùng theo MatchPlan trong trình duyệt. Kiểm tra Chrome với dữ liệu fixture. |
 | Host Vietnamese UI | N/A | DONE | DONE | Thuật ngữ hiển thị đã được Việt hóa nhất quán; giữ QR theo cách dùng tự nhiên |
 
 ## 9. Host UI Capability Checklist
