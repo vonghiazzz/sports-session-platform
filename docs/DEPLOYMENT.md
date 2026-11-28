@@ -11,7 +11,7 @@ Browser
 
 The browser never receives database credentials and never connects directly to
 PostgreSQL. Only the Render backend connects to Supabase. The Vercel build gets
-only the public Render origin.
+only public configuration such as the Render origin and the Web Push public key.
 
 Production deploys use `main`. Development remains on feature branches until
 verification, commit/push, and PR merge are complete:
@@ -44,7 +44,7 @@ feature branch -> verification -> commit/push -> merge PR into main
    ```
 
 5. Do not create application tables manually. On the first backend startup,
-   Flyway validates and applies immutable migrations V1 through V9; Hibernate
+   Flyway validates and applies immutable migrations V1 through V10. Hibernate
    then validates the resulting schema.
 
 V8 calls PostgreSQL core function `gen_random_uuid()`. Current PostgreSQL
@@ -90,6 +90,23 @@ APP_CORS_ALLOWED_ORIGINS=https://<VERCEL_PRODUCTION_DOMAIN>
 one exact trusted origin is required. Never use `*`. Render supplies `PORT`
 automatically; it does not need a dashboard value.
 
+Player turn delivery defaults to disabled. To enable it after the reviewed
+release, set these backend values in Render:
+
+```text
+APP_WEB_PUSH_ENABLED=true
+APP_WEB_PUSH_PUBLIC_KEY=<BASE64URL_UNCOMPRESSED_P256_PUBLIC_KEY>
+APP_WEB_PUSH_PRIVATE_KEY=<BASE64URL_32_BYTE_P256_PRIVATE_KEY>
+APP_WEB_PUSH_SUBJECT=<MAILTO_OR_HTTPS_CONTACT_URI>
+```
+
+The backend validates the key pair and subject at startup when delivery is
+enabled. Store the private key only in the backend environment. Keep the same
+public key in the frontend build and backend. Leave delivery disabled when a
+matching pair is unavailable. The gateway uses outbound HTTPS to Google FCM,
+Mozilla Autopush, and Apple Push, with redirects disabled. Keep HTTP wire
+logging disabled because provider requests carry subscription URLs and credentials.
+
 ## 6. Vercel Frontend Setup
 
 Import the same GitHub repository into Vercel:
@@ -106,6 +123,7 @@ Add this public build-time variable:
 
 ```text
 VITE_API_BASE_URL=https://<RENDER_SERVICE_NAME>.onrender.com
+VITE_WEB_PUSH_PUBLIC_KEY=<SAME_PUBLIC_VAPID_KEY_AS_RENDER>
 ```
 
 Do not append `/api`; API clients already supply `/api/...`. Do not put a
@@ -143,18 +161,18 @@ wildcard/reflected origins. Local development defaults to
 An empty Supabase database is expected. Startup is:
 
 ```text
-connect with SSL -> Flyway validate -> migrate V1..V9
+connect with SSL -> Flyway validate -> migrate V1..V10
                  -> Hibernate ddl-auto=validate -> application ready
 ```
 
 Flyway is the only schema owner. Do not enable Hibernate `create` or `update`,
 do not edit an applied migration, and do not create tables in the dashboard.
 If a migration fails, fix the environment/permissions or ship a reviewed new
-migration; never rewrite V1–V9.
+migration. Never rewrite V1–V10.
 
 ## 10. Smoke Test
 
-1. Open Render logs and confirm Flyway applies/validates V1–V9.
+1. Open Render logs and confirm Flyway applies/validates V1–V10.
 2. Confirm Spring Boot reports the application started.
 3. Request `GET https://<render-host>/api/health` and expect `{"status":"UP"}`.
 4. Inspect Supabase Table Editor and confirm the application schema exists.
@@ -175,13 +193,14 @@ migration; never rewrite V1–V9.
 - Redeploy: use the provider dashboard for the same known-good commit.
 - Application rollback: redeploy a previous compatible commit from the
   provider dashboard.
-- Database migrations are forward-only. Do not roll back by editing V1–V9.
+- Database migrations are forward-only. Do not roll back by editing V1–V10.
   Confirm schema compatibility before rolling application code backward.
 
 ## 12. Secret Handling
 
 - Store database values only as Render secrets/environment variables.
-- Store only `VITE_API_BASE_URL` in Vercel; it is public configuration.
+- Store only public values in Vercel, including `VITE_API_BASE_URL` and
+  `VITE_WEB_PUSH_PUBLIC_KEY`.
 - Never commit `.env`, `.env.local`, `.env.production`, or `.env.*.local`.
 - `frontend/.env.example` contains safe placeholders only.
 - Do not paste passwords into tickets, pull requests, logs, screenshots, or

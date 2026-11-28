@@ -48,7 +48,7 @@ This work must not turn the Player page into a mutation surface for Session busi
 - `playerCode` and `participantCode` remain display/search identifiers only.
 - `personalAccessToken` remains an opaque external locator; it is not a Player/Participant business identity.
 - Backend business transitions remain authoritative.
-- Existing Flyway migrations `V1–V9` are **IMMUTABLE**.
+- Existing Flyway migrations `V1–V10` are **IMMUTABLE**.
 - Any schema change must use the next available migration version **after PUSH-00 confirms the current migration head in source**.
 - Do not weaken existing Match, MatchPlan, Buddy Pair, Court, Session, or Participant invariants.
 - Push delivery failure must not roll back a successfully committed Match lifecycle transition.
@@ -71,14 +71,14 @@ If a phase finds a P0 blocker, mark the phase `BLOCKED`, record the evidence, fi
 
 | Item | Status |
 | --- | --- |
-| Current phase | `PUSH-03` |
-| Current gate | `PASS — PUSH-04 unlocked` |
+| Current phase | `PUSH-04` |
+| Current gate | `PASS — PUSH-05 unlocked` |
 | Implementation started | YES |
-| Production code changed for push | YES — browser opt-in and backend subscription persistence |
+| Production code changed for push | YES — browser opt-in, persistence, and post-commit delivery |
 | Database changed for push | V10 verified locally. Hosted database unchanged. |
 | IAM touched | NO |
 | SINGLES touched | NO |
-| Web Push enabled | Browser subscription and backend persistence. Delivery remains disabled. |
+| Web Push enabled | Verified locally with real delivery. Disabled by default. |
 | Player foreground sound enabled | NO |
 | "Next in queue" notification enabled | NO |
 
@@ -103,7 +103,7 @@ If a phase finds a P0 blocker, mark the phase `BLOCKED`, record the evidence, fi
 | PUSH-01 | PWA + Service Worker foundation | `PASS` | PUSH-00 PASS | SW registered, production build works, no notification backend yet |
 | PUSH-02 | Browser permission + PushSubscription | `PASS` | PUSH-01 PASS | Player can explicitly opt in and browser subscription is created |
 | PUSH-03 | Backend subscription persistence | `PASS` | PUSH-02 PASS | Subscription safely persisted against SessionParticipant/device |
-| PUSH-04 | "Tới lượt" push on Start Match | `NOT_STARTED` | PUSH-03 PASS | Correct participants receive push after authoritative Match start |
+| PUSH-04 | "Tới lượt" push on Start Match | `PASS` | PUSH-03 PASS | Correct participants receive push after authoritative Match start |
 | PUSH-05 | Notification click → Player View | `NOT_STARTED` | PUSH-04 PASS | Tap focuses/opens correct personal Player View |
 | PUSH-06 | Foreground sound/vibration | `NOT_STARTED` | PUSH-05 PASS | Foreground Player View alerts locally without breaking background flow |
 | PUSH-07 | "Sắp tới lượt" notification | `NOT_STARTED` | PUSH-06 PASS | Queue-position transition produces deduplicated prep notification |
@@ -705,8 +705,8 @@ git add .
 | PUSH-01 | PASS | `feat(pwa): add player web app foundation` | 42 passed across 5 files | 388 tests passed across 43 files. Lint, build, local Chrome, and Git checks passed. | 0 | 0 | Live Vercel and mobile-device acceptance pending |
 | PUSH-02 | PASS | `feat(push): add player notification subscription` | 55 passed across 5 files | 407 tests passed across 44 files. Lint, build, native Chrome creation/reuse, and Git checks passed. | 0 | 0 | Browser-only. Live HTTPS and physical-device checks remain. |
 | PUSH-03 | PASS | `feat(push): persist participant push subscriptions` | Backend 15 passed, frontend 62 passed | Backend 660 passed, frontend 412 passed. Lint, build, Flyway V1–V10, and Git checks passed. | 0 | 0 | Persistence only. PUSH-04 unlocked. |
-| PUSH-04 | NOT_STARTED | — | — | — | — | — | Unlocked by PUSH-03 |
-| PUSH-05 | NOT_STARTED | — | — | — | — | — | Locked by PUSH-04 |
+| PUSH-04 | PASS | `feat(push): notify players when match starts` | Backend 20 passed, frontend 43 passed | Real Chrome push passed. Backend 677 and frontend 415 passed. Lint, build, dependency tree, and Git checks passed. | 0 | 0 | In-process delivery limitation recorded. PUSH-05 unlocked. |
+| PUSH-05 | NOT_STARTED | — | — | — | — | — | Unlocked by PUSH-04 |
 | PUSH-06 | NOT_STARTED | — | — | — | — | — | Locked by PUSH-05 |
 | PUSH-07 | NOT_STARTED | — | — | — | — | — | Locked by PUSH-06 |
 | PUSH-08 | NOT_STARTED | — | — | — | — | — | Locked by PUSH-07 |
@@ -787,7 +787,7 @@ Before PUSH-08:
 
 ## 11. Current Next Action
 
-**NEXT: PUSH-04 — "Tới lượt" Push on Authoritative Match Start (unlocked)**
+**NEXT: PUSH-05 — Notification Click Opens Correct Player View (unlocked)**
 
 ## 12. PUSH-00 Completion Checkpoint
 
@@ -1025,4 +1025,84 @@ READY FOR PUSH-04
 
 Next exact action:
 Begin PUSH-04 when requested.
+```
+
+## 16. PUSH-04 Completion Checkpoint — 2026-11-28
+
+```text
+PHASE: PUSH-04
+STATUS: PASS
+
+Implementation:
+- MatchService.publishStarted publishes immutable MatchStarted after the final flush in createAndStartNewMatch and startMatch. The former is shared by MatchPlan and recommendation acceptance. The event carries Match, Session, physical Court, and exactly four distinct SessionParticipant UUIDs, plus the Match start time. No subscription data is carried.
+- PlayerTurnPushListener uses AFTER_COMMIT. The outer transaction must commit before it submits work. Rollback and rejected or replayed starts produce no delivery.
+- Delivery uses two application workers and a queue capped at 32. The Host request does not wait for network I/O. Reads and any deletion have their own short repository transactions. Outbound requests use a three-second connection timeout, a five-second request timeout, and no redirects. One failed device does not prevent sends to the others.
+- WebPushGateway uses nl.martijndwars:web-push:5.1.2 for AES128GCM and VAPID. The dependency tree and Java 25 executable JAR verified bcprov-jdk18on:1.87 and jose4j:0.9.7. The gateway uses JDK HTTP and excludes the library's unused HTTP clients.
+- Enabled configuration validates a matching P-256 key pair and the VAPID mailto or HTTPS contact at startup. APP_WEB_PUSH_ENABLED defaults to false. APP_WEB_PUSH_PUBLIC_KEY, APP_WEB_PUSH_PRIVATE_KEY, and APP_WEB_PUSH_SUBJECT are backend runtime settings. VITE_WEB_PUSH_PUBLIC_KEY may hold the same public key.
+- The UTF-8 JSON payload contains type PLAYER_TURN, matchId, title "Tới lượt bạn!", body "Vui lòng vào Sân 2." for a court named Sân 2, and courtName when available. It carries no URL or personal token.
+- The 90-second TTL is capped by time remaining from Match start. Stale queued work is skipped. Delivery loads all subscriptions for the four participant UUIDs and skips participants with no device.
+- HTTP 404 and 410 remove the matching subscription only if its persisted update timestamp is unchanged. Temporary responses and exceptions retain the row. Only identifiers, status, and error categories are logged.
+- The existing worker validates PLAYER_TURN JSON and displays a native notification using the Sports icon and player-turn:<matchId> tag. The worker leaves app requests and Player polling unchanged.
+
+Files changed:
+- backend/.env.example
+- backend/pom.xml
+- backend/src/main/java/com/sportssession/platform/match/application/MatchService.java
+- backend/src/main/java/com/sportssession/platform/match/application/MatchStarted.java
+- backend/src/main/java/com/sportssession/platform/notification/push/JavaWebPushGateway.java
+- backend/src/main/java/com/sportssession/platform/notification/push/PlayerTurnMessage.java
+- backend/src/main/java/com/sportssession/platform/notification/push/PlayerTurnPushDeliveryService.java
+- backend/src/main/java/com/sportssession/platform/notification/push/PlayerTurnPushListener.java
+- backend/src/main/java/com/sportssession/platform/notification/push/WebPushConfiguration.java
+- backend/src/main/java/com/sportssession/platform/notification/push/WebPushGateway.java
+- backend/src/main/java/com/sportssession/platform/session/infrastructure/PlayerPushSubscriptionRepository.java
+- backend/src/main/resources/application.yml
+- backend/src/test/java/com/sportssession/platform/match/api/StartMatchApiIntegrationTest.java
+- backend/src/test/java/com/sportssession/platform/matchmaking/api/MatchmakingRecommendationAcceptanceControllerTest.java
+- backend/src/test/java/com/sportssession/platform/matchmaking/api/MatchmakingRecommendationAcceptanceIntegrationTest.java
+- backend/src/test/java/com/sportssession/platform/matchmaking/application/MatchmakingRecommendationAcceptanceServiceTest.java
+- backend/src/test/java/com/sportssession/platform/matchplan/api/MatchPlanApiIntegrationTest.java
+- backend/src/test/java/com/sportssession/platform/notification/push/JavaWebPushGatewayTest.java
+- backend/src/test/java/com/sportssession/platform/notification/push/PlayerTurnPushDeliveryServiceTest.java
+- docs/DEPLOYMENT.md
+- docs/PLAYER_TURN_PUSH_STATUS.md
+- docs/PROJECT_STATE.md
+- frontend/public/sw.js
+- frontend/src/lib/playerTurnServiceWorker.test.ts
+
+Targeted tests:
+- Backend: 20 passed, zero failures, errors, or skips. Tests covered direct start, outer rollback, MatchPlan, recommendation acceptance, exact recipient selection, duplicate prevention, provider outcomes, VAPID validation, and encrypted Java 25 requests.
+- Frontend: 43 passed across 4 files. Tests covered worker display and rejection, malformed payloads, worker registration, read-only polling, and Player opt-in.
+
+Real browser acceptance:
+- The repackaged Java 25 Spring Boot JAR started with an ephemeral VAPID pair and clean local PostgreSQL 18.4. No hosted settings were changed.
+- Two fresh Chrome origins used the built SPA, real Player Session routes, trusted opt-in clicks, and native PushSubscription. The real backend returned 204 twice and PostgreSQL held two subscriptions. One belonged to a Match participant and one to a waiting participant outside the Match.
+- The Host MatchPlan start returned PLAYING. The live provider accepted exactly one send. Chrome's native service-worker registration returned the notification with the correct Match tag, title "Tới lượt bạn!", and body "Vui lòng vào Sân 2.". The subscribed waitlisted control returned zero notifications.
+
+Final verification:
+- mvn test — 677 tests, zero failures, errors, or skips. BUILD SUCCESS.
+- mvn dependency:tree and executable-JAR packaging — BUILD SUCCESS.
+- npm test -- --run — 415 tests passed across 45 files. npm run lint and npm run build passed.
+- Git whitespace checks passed. V1–V10 were byte-for-byte unchanged from 20f41d1 and no V11 exists. The built worker matched source. No private key material was committed or emitted in the frontend bundle.
+
+P0/P1:
+- 0 confirmed.
+
+P2/P3:
+- P2: An in-process queue may lose a notification if the process exits after commit and before sending, or if its bounded queue fills. The committed Match is preserved. This phase adds no durable delivery queue.
+- P3: 0 identified.
+
+Deployment impact:
+- Verified locally. Delivery defaults to disabled. Render, Vercel, and the hosted database were not modified.
+
+Git:
+- branch: feature/host-live-session-ui-v1
+- commit: feat(push): notify players when match starts
+- push target: origin feature/host-live-session-ui-v1
+
+Decision:
+READY FOR PUSH-05
+
+Next exact action:
+Begin PUSH-05 when requested.
 ```

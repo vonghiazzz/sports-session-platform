@@ -1,5 +1,8 @@
 package com.sportssession.platform.matchplan.api;
 
+import com.sportssession.platform.match.application.MatchStarted;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sportssession.platform.match.domain.Match;
 import com.sportssession.platform.match.domain.MatchSource;
@@ -73,7 +76,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @AutoConfigureMockMvc
+@RecordApplicationEvents
 class MatchPlanApiIntegrationTest extends PostgreSqlIntegrationTest {
+
+    @Autowired
+    private ApplicationEvents events;
 
     @Autowired private MatchPlanService service;
     @Autowired private SessionService sessionService;
@@ -642,6 +649,11 @@ class MatchPlanApiIntegrationTest extends PostgreSqlIntegrationTest {
 
         StartedMatchPlan result = service.start(first.plan().id());
         Match actualMatch = result.match().match();
+        assertThat(events.stream(MatchStarted.class).toList()).singleElement().satisfies(event -> {
+            assertThat(event.matchId()).isEqualTo(actualMatch.id());
+            assertThat(event.participantIds()).containsExactlyInAnyOrderElementsOf(
+                    fixture.participantIds().subList(0, 4));
+        });
 
         assertThat(result.matchPlan().plan().status())
                 .isEqualTo(MatchPlanStatus.STARTED);

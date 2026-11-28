@@ -20,6 +20,7 @@ import com.sportssession.platform.session.domain.SessionCourt;
 import com.sportssession.platform.session.domain.SessionCourtStatus;
 import com.sportssession.platform.session.domain.SessionParticipant;
 import com.sportssession.platform.session.domain.SessionStatus;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,17 +46,20 @@ public class MatchService {
     private final MatchParticipantRepository matchParticipantRepository;
     private final SessionRuntimeLookup sessionRuntimeLookup;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     public MatchService(
             MatchRepository matchRepository,
             MatchParticipantRepository matchParticipantRepository,
             SessionRuntimeLookup sessionRuntimeLookup,
-            Clock clock
+            Clock clock,
+            ApplicationEventPublisher events
     ) {
         this.matchRepository = matchRepository;
         this.matchParticipantRepository = matchParticipantRepository;
         this.sessionRuntimeLookup = sessionRuntimeLookup;
         this.clock = clock;
+        this.events = events;
     }
 
     @Transactional(readOnly = true)
@@ -298,10 +302,7 @@ public class MatchService {
         );
         matchRepository.flush();
 
-        return new StartedMatch(
-                persistedMatch.toDomain(),
-                persistedParticipants
-        );
+        return publishStarted(persistedMatch.toDomain(), sessionCourt.courtId(), persistedParticipants);
     }
 
     @Transactional
@@ -387,7 +388,16 @@ public class MatchService {
         );
         matchRepository.flush();
 
-        return new StartedMatch(matchEntity.toDomain(), composition);
+        return publishStarted(matchEntity.toDomain(), sessionCourt.courtId(), composition);
+    }
+
+    private StartedMatch publishStarted(Match match, UUID courtId, List<MatchParticipant> composition) {
+        events.publishEvent(new MatchStarted(
+                match.id(), match.sessionId(), courtId,
+                composition.stream().map(MatchParticipant::sessionParticipantId).toList(),
+                match.startedAt()
+        ));
+        return new StartedMatch(match, composition);
     }
 
     @Transactional

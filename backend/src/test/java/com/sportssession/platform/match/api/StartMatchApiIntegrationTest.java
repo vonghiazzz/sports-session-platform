@@ -1,5 +1,6 @@
 package com.sportssession.platform.match.api;
 
+import com.sportssession.platform.match.application.MatchStarted;
 import com.sportssession.platform.match.domain.Match;
 import com.sportssession.platform.match.domain.MatchParticipant;
 import com.sportssession.platform.match.domain.MatchResult;
@@ -10,6 +11,9 @@ import com.sportssession.platform.match.infrastructure.MatchEntity;
 import com.sportssession.platform.match.infrastructure.MatchParticipantEntity;
 import com.sportssession.platform.match.infrastructure.MatchParticipantRepository;
 import com.sportssession.platform.match.infrastructure.MatchRepository;
+import com.sportssession.platform.notification.push.PlayerTurnMessage;
+import com.sportssession.platform.notification.push.WebPushGateway;
+import com.sportssession.platform.session.application.PlayerPushSubscriptionService;
 import com.sportssession.platform.player.domain.Player;
 import com.sportssession.platform.player.infrastructure.PlayerEntity;
 import com.sportssession.platform.player.infrastructure.PlayerRepository;
@@ -39,7 +43,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -54,11 +65,19 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @AutoConfigureMockMvc
+@RecordApplicationEvents
+@TestPropertySource(properties = "app.web-push.enabled=true")
 class StartMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
 
     @Autowired
@@ -90,6 +109,21 @@ class StartMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
 
     @Autowired
     private CourtRepository courtRepository;
+
+    @Autowired
+    private ApplicationEvents events;
+
+    @Autowired
+    private TransactionTemplate transactions;
+
+    @Autowired
+    private PlayerPushSubscriptionService subscriptions;
+
+    @MockitoBean(name = "playerTurnPushExecutor")
+    private ThreadPoolTaskExecutor pushExecutor;
+
+    @MockitoBean
+    private WebPushGateway gateway;
 
     @BeforeEach
     void cleanDatabase() {
@@ -188,6 +222,80 @@ class StartMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message")
                         .value("Match must be CREATED to Start: " + matchId));
+    }
+
+    @Test
+    void startedMatchQueuesOneDeliveryOnlyAfterCommitAndIsolationPreservesPlaying() throws Exception {
+        RuntimeFixture fixture = createFixture(1, 5);
+        List<UUID> recipients = fixture.participantIds().subList(0, 4);
+        UUID matchId = createMatchFor(fixture, 0, recipients);
+        for (UUID participantId : fixture.participantIds()) {
+            UUID token = sessionParticipantRepository.findById(participantId).orElseThrow().getPersonalAccessToken();
+            subscriptions.register(token, "https://fcm.googleapis.com/wp/" + participantId, "key", "auth");
+        }
+
+        transactions.executeWithoutResult(status -> {
+            try {
+                start(matchId).andExpect(status().isOk());
+            } catch (Exception exception) {
+                throw new AssertionError(exception);
+            }
+            verify(pushExecutor, never()).execute(any(Runnable.class));
+        });
+
+        var work = org.mockito.ArgumentCaptor.forClass(Runnable.class);
+        verify(pushExecutor).execute(work.capture());
+        assertThat(events.stream(MatchStarted.class).toList()).singleElement().satisfies(event -> {
+            assertThat(event.matchId()).isEqualTo(matchId);
+            assertThat(event.sessionId()).isEqualTo(fixture.sessionId());
+            assertThat(event.courtId()).isEqualTo(court(fixture.courtIds().getFirst()).courtId());
+            assertThat(event.participantIds()).containsExactlyInAnyOrderElementsOf(recipients);
+            assertThat(event.occurredAt()).isEqualTo(match(matchId).startedAt());
+        });
+
+        when(gateway.send(any(), any(), anyInt())).thenAnswer(call -> {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse();
+            assertThat(match(matchId).status()).isEqualTo(MatchStatus.PLAYING);
+            PlayerTurnMessage message = call.getArgument(1);
+            assertThat(message.matchId()).isEqualTo(matchId);
+            WebPushGateway.PushTarget target = call.getArgument(0);
+            if (target.endpoint().endsWith(recipients.getFirst().toString())) {
+                throw new java.io.IOException("Simulated endpoint failure");
+            }
+            return 201;
+        });
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            worker.submit(work.getValue()).get(5, TimeUnit.SECONDS);
+        }
+        for (UUID recipient : recipients) {
+            verify(gateway).send(argThat(target -> target.endpoint().endsWith(recipient.toString())), any(), anyInt());
+        }
+        org.mockito.Mockito.verifyNoMoreInteractions(gateway);
+
+        start(matchId).andExpect(status().isConflict());
+        assertThat(events.stream(MatchStarted.class).count()).isOne();
+        verify(pushExecutor).execute(any(Runnable.class));
+        assertThat(match(matchId).status()).isEqualTo(MatchStatus.PLAYING);
+    }
+
+    @Test
+    void rolledBackMatchStartDoesNotQueuePush() throws Exception {
+        RuntimeFixture fixture = createFixture(1, 4);
+        UUID matchId = createMatchFor(fixture, 0, fixture.participantIds());
+
+        transactions.executeWithoutResult(transaction -> {
+            try {
+                start(matchId).andExpect(status().isOk());
+            } catch (Exception exception) {
+                throw new AssertionError(exception);
+            }
+            assertThat(events.stream(MatchStarted.class).count()).isOne();
+            transaction.setRollbackOnly();
+        });
+
+        verify(pushExecutor, never()).execute(any(Runnable.class));
+        org.mockito.Mockito.verifyNoInteractions(gateway);
+        assertThat(match(matchId).status()).isEqualTo(MatchStatus.CREATED);
     }
 
     @Test
@@ -296,6 +404,7 @@ class StartMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
         moveParticipantTo(invalidParticipantId, ParticipantStatus.PAUSED);
 
         start(matchId).andExpect(status().isConflict());
+        assertThat(events.stream(MatchStarted.class)).isEmpty();
 
         assertThat(match(matchId).status()).isEqualTo(MatchStatus.CREATED);
         assertThat(court(fixture.courtIds().getFirst()).status())

@@ -1,0 +1,15 @@
+package com.sportssession.platform.notification.push;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+import java.util.UUID;
+
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public record PlayerTurnMessage(String type, UUID matchId, String title, String body, String courtName) {
+    static PlayerTurnMessage forMatch(UUID matchId, String courtName) {
+        String body = courtName == null
+                ? "Vui lòng vào sân thi đấu."
+                : "Vui lòng vào " + courtName + ".";
+        return new PlayerTurnMessage("PLAYER_TURN", matchId, "Tới lượt bạn!", body, courtName);
+    }
+}

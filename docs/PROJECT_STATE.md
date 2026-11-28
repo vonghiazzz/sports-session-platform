@@ -194,7 +194,7 @@ Luồng discovery/resume, gồm recovery cho Session chưa bắt đầu:
 
 Player View hiển thị runtime state `REGISTERED`, `WAITING`, `QUEUED`, `PLAYING`, `PAUSED`, `LEFT`; khi phù hợp còn hiển thị Court, teammate và opponents.
 
-- Player View là read-only đối với trạng thái nghiệp vụ Sports. Đường dẫn cá nhân cho phép người chơi chủ động đăng ký thông báo trên trình duyệt có hỗ trợ. Tính năng gửi thông báo chưa hoạt động.
+- Player View là read-only đối với trạng thái nghiệp vụ Sports. Qua đường dẫn cá nhân, người chơi có thể chủ động đăng ký nhận thông báo trên trình duyệt có hỗ trợ. Khi backend bật Web Push, trận chuyển sang `PLAYING` và commit thành công sẽ gửi thông báo “Tới lượt bạn!” tới thiết bị đã đăng ký của các thành viên trận.
 - Player View tiếp tục polling và có nút `Làm mới` để chủ động refetch dữ liệu
   authoritative mà không reload trình duyệt.
 - Host thực hiện check-in.
@@ -237,7 +237,8 @@ Player View hiển thị runtime state `REGISTERED`, `WAITING`, `QUEUED`, `PLAYI
 | Personal Link | DONE | DONE | DONE | Opaque token được cấp theo participant |
 | QR | DONE | DONE | DONE | QR mở personal read-only page |
 | Player Session View | DONE | DONE | DONE | Hỗ trợ toàn bộ participant runtime states |
-| Player Push Subscription Persistence | DONE | DONE | VERIFIED LOCALLY | Tùy chọn qua đường dẫn cá nhân; lưu theo SessionParticipant UUID. Chưa gửi thông báo. |
+| Player Push Subscription Persistence | DONE | DONE | VERIFIED LOCALLY | Tùy chọn qua đường dẫn cá nhân, lưu theo SessionParticipant UUID. |
+| Player Turn Web Push | DONE | DONE | VERIFIED LOCALLY | Gửi sau commit. Chrome thực nhận thông báo đúng sân, người chơi đang chờ không nhận. Mặc định tắt trên backend. |
 | Host Vietnamese UI | N/A | DONE | DONE | Thuật ngữ hiển thị đã được Việt hóa nhất quán; giữ QR theo cách dùng tự nhiên |
 
 ## 9. Host UI Capability Checklist
@@ -342,7 +343,7 @@ Các component/hook chính được tổ chức trong `session-setup`, `live-ses
 | V9 | Global Player Code |
 | V10 | Player Push Subscription Persistence in `sports_private.player_push_subscriptions` |
 
-**V1–V9 IMMUTABLE.** Mọi thay đổi schema tương lai phải dùng migration version mới; không sửa migration đã áp dụng.
+**V1–V10 IMMUTABLE.** Mọi thay đổi schema tương lai phải dùng migration version mới; không sửa migration đã áp dụng.
 
 ## 15. Testing / Verification
 
@@ -386,7 +387,7 @@ scope remains `BADMINTON` + `DOUBLES` only.
 - Player UUID là canonical identity; `playerCode` chỉ dùng display/search.
 - `participantCode` chỉ dùng hiển thị/search, không làm khóa nghiệp vụ.
 - `personalAccessToken` chỉ là locator cho Player View, không phải participant identity.
-- V1–V9 đã áp dụng là immutable.
+- V1–V10 là immutable.
 - Live status thuộc `SessionCourt`, không thuộc physical `Court`.
 - Buddy Pair không được tách khi pair eligible/được chọn.
 - Manual MatchPlan create/update phải xếp hai Buddy được chọn vào cùng team; một Buddy member được chọn riêng vẫn hợp lệ.
@@ -426,6 +427,7 @@ Không chuyển các item này trở lại `Current Work` nếu chưa có regres
 ## 21. Known Gaps / Caveats
 
 - Manual browser acceptance là bước verification, không phải missing feature.
+- Player Turn Web Push chạy qua hàng đợi giới hạn trong tiến trình. Nếu tiến trình dừng sau commit và trước khi gửi, thông báo có thể bị mất. Match vẫn ở trạng thái đã commit.
 - Host Match Placement Simplification đã hoàn tất; tiếp tục manual browser acceptance trước release checkpoint.
 - Player self check-in và QR auto check-in không được triển khai và không phải current requirement.
 - Render backend đã phản hồi health 200 ngày 2026-09-22. Repository không chứng minh URL Vercel production và health response không xác minh Supabase độc lập; hai phần này vẫn cần kiểm tra trước Host UAT.

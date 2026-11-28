@@ -4,6 +4,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
@@ -13,6 +14,17 @@ public interface PlayerPushSubscriptionRepository
         extends JpaRepository<PlayerPushSubscriptionEntity, UUID> {
 
     List<PlayerPushSubscriptionEntity> findAllBySessionParticipantId(UUID sessionParticipantId);
+
+    @Transactional(readOnly = true)
+    List<PlayerPushSubscriptionEntity> findAllBySessionParticipantIdIn(List<UUID> participantIds);
+
+    @Transactional
+    @Modifying
+    @Query("""
+            DELETE FROM PlayerPushSubscriptionEntity subscription
+            WHERE subscription.id = :id AND subscription.updatedAt = :updatedAt
+            """)
+    int deleteIfUnchanged(@Param("id") UUID id, @Param("updatedAt") Instant updatedAt);
 
     // Endpoint ownership is checked by PostgreSQL while it holds the conflicting row lock.
     @Modifying
