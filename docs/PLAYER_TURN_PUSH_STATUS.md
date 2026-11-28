@@ -71,14 +71,14 @@ If a phase finds a P0 blocker, mark the phase `BLOCKED`, record the evidence, fi
 
 | Item | Status |
 | --- | --- |
-| Current phase | `PUSH-01` |
-| Current gate | `PASS — PUSH-02 unlocked` |
+| Current phase | `PUSH-02` |
+| Current gate | `PASS — PUSH-03 unlocked` |
 | Implementation started | YES |
-| Production code changed for push | YES — frontend PWA foundation |
+| Production code changed for push | YES — frontend PWA and browser opt-in |
 | Database changed for push | NO |
 | IAM touched | NO |
 | SINGLES touched | NO |
-| Web Push enabled | NO |
+| Web Push enabled | Browser subscription only. Delivery remains disabled. |
 | Player foreground sound enabled | NO |
 | "Next in queue" notification enabled | NO |
 
@@ -101,7 +101,7 @@ If a phase finds a P0 blocker, mark the phase `BLOCKED`, record the evidence, fi
 | --- | --- | --- | --- | --- |
 | PUSH-00 | Architecture + source audit | `PASS` | none | Exact integration points identified; no code change |
 | PUSH-01 | PWA + Service Worker foundation | `PASS` | PUSH-00 PASS | SW registered, production build works, no notification backend yet |
-| PUSH-02 | Browser permission + PushSubscription | `NOT_STARTED` | PUSH-01 PASS | Player can explicitly opt in and browser subscription is created |
+| PUSH-02 | Browser permission + PushSubscription | `PASS` | PUSH-01 PASS | Player can explicitly opt in and browser subscription is created |
 | PUSH-03 | Backend subscription persistence | `NOT_STARTED` | PUSH-02 PASS | Subscription safely persisted against SessionParticipant/device |
 | PUSH-04 | "Tới lượt" push on Start Match | `NOT_STARTED` | PUSH-03 PASS | Correct participants receive push after authoritative Match start |
 | PUSH-05 | Notification click → Player View | `NOT_STARTED` | PUSH-04 PASS | Tap focuses/opens correct personal Player View |
@@ -711,8 +711,8 @@ git add .
 | --- | --- | --- | --- | --- | ---: | ---: | --- |
 | PUSH-00 | PASS | Documentation checkpoint | Source audit only; no suites by phase rule | `git diff --check`; `git status --short` | 0 | 0 | Integration points proven; PUSH-01 unlocked, not started |
 | PUSH-01 | PASS | `feat(pwa): add player web app foundation` | 42 passed across 5 files | 388 tests passed across 43 files. Lint, build, local Chrome, and Git checks passed. | 0 | 0 | Live Vercel and mobile-device acceptance pending |
-| PUSH-02 | NOT_STARTED | — | — | — | — | — | Unlocked by PUSH-01 |
-| PUSH-03 | NOT_STARTED | — | — | — | — | — | Locked by PUSH-02 |
+| PUSH-02 | PASS | `feat(push): add player notification subscription` | 55 passed across 5 files | 407 tests passed across 44 files. Lint, build, native Chrome creation/reuse, and Git checks passed. | 0 | 0 | Browser-only. Live HTTPS and physical-device checks remain. |
+| PUSH-03 | NOT_STARTED | — | — | — | — | — | Unlocked by PUSH-02 |
 | PUSH-04 | NOT_STARTED | — | — | — | — | — | Locked by PUSH-03 |
 | PUSH-05 | NOT_STARTED | — | — | — | — | — | Locked by PUSH-04 |
 | PUSH-06 | NOT_STARTED | — | — | — | — | — | Locked by PUSH-05 |
@@ -795,7 +795,7 @@ Before PUSH-08:
 
 ## 11. Current Next Action
 
-**NEXT: PUSH-02 — Explicit Permission + Browser PushSubscription (unlocked)**
+**NEXT: PUSH-03 — Backend Push Subscription Persistence (unlocked)**
 
 ## 12. PUSH-00 Completion Checkpoint
 
@@ -900,4 +900,64 @@ READY FOR PUSH-02
 
 Next exact action:
 Stop at this checkpoint. Begin PUSH-02 when requested.
+```
+
+## 14. PUSH-02 Completion Checkpoint — 2026-11-28
+
+```text
+PHASE: PUSH-02
+STATUS: PASS
+
+Implementation:
+- The read-only Player Session View shows a Vietnamese notification action on supported browsers with usable configuration. It explains unsupported, unconfigured, denied, and failed states, and announces pending and enabled states.
+- The component starts notification permission from the user's click. Dismissing the prompt restores the action. A denial removes the action and points to browser settings.
+- The browser helper waits up to five seconds for the existing worker to activate, then checks getSubscription(). It reuses an unexpired, user-visible subscription with the configured key and replaces an expired or incompatible subscription only on explicit opt-in.
+- A single in-flight attempt covers repeated clicks and React StrictMode remounts. The action checks again on a subsequent visit.
+- VITE_WEB_PUSH_PUBLIC_KEY is the base64url-encoded public VAPID key. The example is empty. The frontend disables opt-in when the value is absent or fails format checks. The browser validates the curve point during subscription.
+- PushSubscription remains browser-only. Its data is never posted, logged, or copied to app storage. The Player View continues using its existing read and polling path.
+
+Files changed:
+- frontend/.env.example
+- frontend/src/features/player-session/PlayerNotificationOptIn.test.tsx
+- frontend/src/features/player-session/PlayerNotificationOptIn.tsx
+- frontend/src/features/player-session/PlayerSessionPage.css
+- frontend/src/features/player-session/PlayerSessionPage.tsx
+- frontend/src/features/player-session/playerWebPush.ts
+- docs/PLAYER_TURN_PUSH_STATUS.md
+
+Targeted tests:
+- npm test -- --run src/features/player-session/PlayerNotificationOptIn.test.tsx src/features/player-session/PlayerSessionPage.test.tsx src/features/player-session/PlayerSessionAccessPage.test.tsx src/features/live-session/useLiveSessionData.test.tsx src/lib/registerServiceWorker.test.ts
+- PASS: 55 tests across 5 files, including 19 opt-in tests.
+
+Final verification:
+- npm test -- --run — PASS: 407 tests across 44 files.
+- npm run lint — PASS.
+- npm run build — PASS. The local acceptance build used a temporary public key. The unprefixed test canary and private-key markers were absent from the bundle.
+- Local headless Chrome with built assets and existing Sports read-only fixtures — PASS. Player View loaded and the worker activated. A trusted click called native requestPermission with user activation. Before the click Chrome made no permission or subscription calls. Browser-level denial and simulated missing PushManager each showed an explanation.
+- Chrome with permission granted via DevTools invoked native getSubscription and subscribe. Native subscription creation finished on the longer run. After reloading and clicking, Chrome reused it without a prompt or another subscribe call.
+- The fixture server observed continued Player View polling and only GET requests. No subscription persistence request or real notification was sent. The built worker matched the source and still has no push or notificationclick handler.
+- git diff --check and staged whitespace check — PASS. git status --short preserved unrelated .DS_Store and README.md entries.
+
+P0:
+- 0
+
+P1:
+- 0
+
+P2/P3 backlog:
+- No defects identified. Live HTTPS and physical-device acceptance remain, including opt-in from the installed Home Screen app on iOS.
+
+Deployment impact:
+- The opt-in requires a public VITE_WEB_PUSH_PUBLIC_KEY at frontend build time. No hosted environment values, service worker handlers, database, Flyway migrations, or backend code were changed.
+
+Git:
+- branch: feature/host-live-session-ui-v1
+- commit: feat(push): add player notification subscription
+- push target: origin feature/host-live-session-ui-v1
+
+Decision:
+READY FOR PUSH-03
+
+Next exact action:
+Begin PUSH-03 when requested.
 ```

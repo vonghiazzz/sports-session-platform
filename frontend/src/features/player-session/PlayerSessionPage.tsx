@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom'
 import { statusLabel } from '../../lib/presentation'
 import type { LiveSessionDataState } from '../live-session/useLiveSessionData'
 import { useLiveSessionData } from '../live-session/useLiveSessionData'
+import { PlayerNotificationOptIn } from './PlayerNotificationOptIn'
 import {
   composePlayerSessionViewModel,
   type PlayerSessionDisplayState,
@@ -171,6 +172,7 @@ export function PlayerSessionScreen({
           Đang hiển thị dữ liệu gần nhất vì một lần đồng bộ nền chưa thành công.
         </p>
       )}
+      <PlayerNotificationOptIn />
       <p className="player-session-read-only">
         Đây là màn hình chỉ xem. Mọi thay đổi trạng thái do người tổ chức thực
         hiện.

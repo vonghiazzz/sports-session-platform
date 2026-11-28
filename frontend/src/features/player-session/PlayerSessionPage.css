@@ -87,7 +87,14 @@
   font-size: 0.85rem;
 }
 
-.player-session-refresh {
+.player-session-notification-status {
+  margin: 1rem 0 0;
+  color: var(--muted-text);
+  font-size: 0.85rem;
+}
+
+.player-session-refresh,
+.player-session-notification-action {
   border: 1px solid var(--accent-strong);
   border-radius: 0.65rem;
   margin-top: 0.5rem;
@@ -97,7 +104,8 @@
   font-weight: 750;
 }
 
-.player-session-refresh:disabled {
+.player-session-refresh:disabled,
+.player-session-notification-action:disabled {
   cursor: wait;
   opacity: 0.65;
 }
