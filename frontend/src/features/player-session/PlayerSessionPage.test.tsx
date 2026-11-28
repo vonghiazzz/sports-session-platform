@@ -1,6 +1,8 @@
-import { render, screen, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { StrictMode } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MatchPlanResponse } from '../../api/contracts'
 import { createLiveSessionInput } from '../../test/liveSessionFixtures'
 import type {
@@ -11,7 +13,7 @@ import { PlayerSessionScreen } from './PlayerSessionPage'
 
 const refresh = vi.fn(async () => undefined)
 
-function readyState(data: LiveSessionData): LiveSessionDataState {
+function readyState(data: LiveSessionData): Extract<LiveSessionDataState, { status: 'ready' }> {
   return {
     status: 'ready',
     data,
@@ -301,4 +303,220 @@ describe('PlayerSessionScreen', () => {
       expect(screen.getByRole('button', { name: 'Làm mới' })).toBeEnabled()
     },
   )
+})
+
+describe('foreground player turn', () => {
+  const input = createLiveSessionInput()
+  const readyMatch = input.matches.find((match) => match.status === 'CREATED')!
+  const waiting = readyState(input)
+  const matchA = { ...readyMatch, status: 'PLAYING' as const }
+  const playing = (match = matchA) => readyState({
+    ...input,
+    matches: [...input.matches.filter(({ id }) => id !== readyMatch.id), match],
+  })
+  const visualAlert = 'Tới lượt bạn!'
+  const vibrate = vi.fn()
+  const start = vi.fn()
+  const stop = vi.fn()
+  const resume = vi.fn()
+  const close = vi.fn()
+  const createOscillator = vi.fn()
+  const context = {
+    state: 'running',
+    currentTime: 2,
+    createOscillator,
+    createGain: () => ({
+      connect: vi.fn(),
+      gain: { setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() },
+    }),
+    resume,
+    close,
+  }
+  const AudioContext = vi.fn(function () { return context })
+  const fetch = vi.fn()
+  let visibility: DocumentVisibilityState
+
+  beforeEach(() => {
+    vi.resetAllMocks()
+    context.state = 'running'
+    resume.mockResolvedValue(undefined)
+    close.mockResolvedValue(undefined)
+    createOscillator.mockImplementation(() => ({
+      frequency: { setValueAtTime: vi.fn() },
+      connect: vi.fn(), start, stop,
+    }))
+    AudioContext.mockImplementation(function () { return context })
+    vi.stubGlobal('AudioContext', AudioContext)
+    visibility = 'visible'
+    vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility)
+    vi.stubGlobal('navigator', {
+      vibrate,
+      serviceWorker: {
+        ready: Promise.resolve({
+          pushManager: {
+            getSubscription: async () => null,
+            subscribe: async () => ({
+              endpoint: 'https://push.example.test/device',
+              toJSON: () => ({ keys: { p256dh: 'key', auth: 'auth' } }),
+            }),
+          },
+        }),
+      },
+    })
+    vi.stubGlobal('isSecureContext', true)
+    vi.stubGlobal('PushManager', class {})
+    vi.stubGlobal('Notification', { permission: 'granted', requestPermission: vi.fn() })
+    vi.stubEnv('VITE_WEB_PUSH_PUBLIC_KEY', btoa('\u0004' + '\u0000'.repeat(64)).replace(/=+$/, ''))
+    fetch.mockResolvedValue(new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetch)
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  function renderPlayer(initial: LiveSessionDataState, personalAccessToken: string | undefined = 'token') {
+    const client = new QueryClient()
+    const view = (state: LiveSessionDataState) => (
+      <StrictMode>
+        <QueryClientProvider client={client}>
+          <PlayerSessionScreen state={state} sessionParticipantId="participant-1"
+            personalAccessToken={personalAccessToken} />
+        </QueryClientProvider>
+      </StrictMode>
+    )
+    const result = render(view(initial))
+    return { ...result, update: (state: LiveSessionDataState) => result.rerender(view(state)) }
+  }
+
+  async function enable() {
+    fireEvent.click(screen.getByRole('button', { name: 'Bật thông báo tới lượt' }))
+    await screen.findByText('Đã bật thông báo tới lượt trên thiết bị này.')
+  }
+
+  it('primes silently and alerts once per observed transition under StrictMode', async () => {
+    const player = renderPlayer(waiting)
+    player.update(waiting)
+    expect(AudioContext).not.toHaveBeenCalled()
+    expect(vibrate).not.toHaveBeenCalled()
+    await enable()
+    expect(AudioContext).toHaveBeenCalledOnce()
+    expect(start).not.toHaveBeenCalled()
+    expect(screen.queryByText(visualAlert)).not.toBeInTheDocument()
+
+    player.update(playing())
+    expect(start).toHaveBeenCalledExactlyOnceWith(2)
+    expect(stop).toHaveBeenCalledExactlyOnceWith(2.65)
+    expect(vibrate).toHaveBeenCalledExactlyOnceWith([150, 75, 150])
+    expect(screen.getByText(visualAlert).parentElement).toHaveTextContent('Court Two')
+
+    player.update(playing())
+    player.update(playing({ ...matchA, version: 2 }))
+    expect(start).toHaveBeenCalledOnce()
+    expect(screen.getAllByText(visualAlert)).toHaveLength(1)
+
+    player.update(waiting)
+    expect(screen.queryByText(visualAlert)).not.toBeInTheDocument()
+    player.update(playing())
+    expect(start).toHaveBeenCalledOnce()
+    expect(screen.queryByText(visualAlert)).not.toBeInTheDocument()
+    player.update(waiting)
+    player.update(playing({ ...matchA, id: 'next-match-id' }))
+    expect(start).toHaveBeenCalledTimes(2)
+    expect(vibrate).toHaveBeenCalledTimes(2)
+    expect(screen.getByText(visualAlert)).toBeVisible()
+    expect(fetch).toHaveBeenCalledOnce()
+    expect(fetch.mock.calls[0][0]).toBe('/api/player-session-access/token/push-subscriptions')
+    expect(screen.getByText(/Đây là màn hình chỉ xem/)).toBeVisible()
+    player.unmount()
+    expect(close).toHaveBeenCalledOnce()
+  })
+
+  it('treats the first fresh PLAYING snapshot and a remount while PLAYING as silent', async () => {
+    const player = renderPlayer({ ...waiting, isRuntimeHydrating: true })
+    await enable()
+    player.update(playing())
+    expect(start).not.toHaveBeenCalled()
+    expect(vibrate).not.toHaveBeenCalled()
+    expect(screen.queryByText(visualAlert)).not.toBeInTheDocument()
+
+    player.unmount()
+    renderPlayer(playing())
+    await enable()
+    expect(screen.getByText('Đang chơi')).toBeVisible()
+    expect(start).not.toHaveBeenCalled()
+    expect(vibrate).not.toHaveBeenCalled()
+    expect(screen.queryByText(visualAlert)).not.toBeInTheDocument()
+  })
+
+  it('waits for a Match identity when participant polling arrives first', async () => {
+    const player = renderPlayer(waiting)
+    await enable()
+    player.update(readyState({
+      ...input,
+      participants: input.participants.map((participant) => participant.id === 'participant-1'
+        ? { ...participant, status: 'PLAYING' }
+        : participant),
+    }))
+    expect(start).not.toHaveBeenCalled()
+    player.update(playing())
+    expect(start).toHaveBeenCalledOnce()
+    expect(screen.getByText(visualAlert)).toBeVisible()
+  })
+
+  it('consumes a hidden transition without sound, vibration, or delayed replay', async () => {
+    const player = renderPlayer(waiting)
+    await enable()
+    visibility = 'hidden'
+    player.update(playing())
+    visibility = 'visible'
+    player.update(playing({ ...matchA, version: 3 }))
+    expect(start).not.toHaveBeenCalled()
+    expect(vibrate).not.toHaveBeenCalled()
+    expect(screen.queryByText(visualAlert)).not.toBeInTheDocument()
+  })
+
+  it('keeps the alert visual with unsupported APIs on the internal UUID view', () => {
+    vi.stubGlobal('navigator', {})
+    vi.stubGlobal('AudioContext', undefined)
+    const player = renderPlayer(waiting, '')
+    player.update(playing())
+    expect(screen.getByText(visualAlert)).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Bật thông báo/ })).not.toBeInTheDocument()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('keeps the visible alert visual before the user requests sound and vibration', () => {
+    const player = renderPlayer(waiting)
+    player.update(playing())
+    expect(screen.getByText(visualAlert)).toBeVisible()
+    expect(AudioContext).not.toHaveBeenCalled()
+    expect(vibrate).not.toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('keeps subscription and the alert working after audio resume rejects', async () => {
+    context.state = 'suspended'
+    resume.mockRejectedValueOnce(new Error('Autoplay blocked'))
+    const player = renderPlayer(waiting)
+    await enable()
+    expect(resume).toHaveBeenCalledOnce()
+    expect(fetch).toHaveBeenCalledOnce()
+    player.update(playing())
+    expect(start).not.toHaveBeenCalled()
+    expect(screen.getByText(visualAlert)).toBeVisible()
+    expect(vibrate).toHaveBeenCalledOnce()
+  })
+
+  it('contains audio playback and vibration failures', async () => {
+    const player = renderPlayer(waiting)
+    await enable()
+    createOscillator.mockImplementationOnce(() => { throw new Error('Audio unavailable') })
+    vibrate.mockImplementationOnce(() => { throw new Error('Vibration unavailable') })
+    player.update(playing())
+    expect(screen.getByText(visualAlert)).toBeVisible()
+    expect(screen.getByText(/Đây là màn hình chỉ xem/)).toBeVisible()
+  })
 })

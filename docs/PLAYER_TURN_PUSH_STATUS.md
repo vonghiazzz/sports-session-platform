@@ -71,15 +71,15 @@ If a phase finds a P0 blocker, mark the phase `BLOCKED`, record the evidence, fi
 
 | Item | Status |
 | --- | --- |
-| Current phase | `PUSH-05` |
-| Current gate | `PASS — PUSH-06 unlocked` |
+| Current phase | `PUSH-06` |
+| Current gate | `PASS — PUSH-07 unlocked` |
 | Implementation started | YES |
-| Production code changed for push | YES — browser opt-in, persistence, post-commit delivery, and the Player View click destination |
+| Production code changed for push | YES — browser opt-in, persistence, post-commit delivery, Player View click destination, and foreground alert |
 | Database changed for push | V10 verified locally. Hosted database unchanged. |
 | IAM touched | NO |
 | SINGLES touched | NO |
 | Web Push enabled | Verified locally with real delivery. Disabled by default. |
-| Player foreground sound enabled | NO |
+| Player foreground sound enabled | YES on supported browsers after explicit opt-in in the current page |
 | "Next in queue" notification enabled | NO |
 
 ### Current platform facts relevant to this work
@@ -105,7 +105,7 @@ If a phase finds a P0 blocker, mark the phase `BLOCKED`, record the evidence, fi
 | PUSH-03 | Backend subscription persistence | `PASS` | PUSH-02 PASS | Subscription safely persisted against SessionParticipant/device |
 | PUSH-04 | "Tới lượt" push on Start Match | `PASS` | PUSH-03 PASS | Correct participants receive push after authoritative Match start |
 | PUSH-05 | Notification click → Player View | `PASS` | PUSH-04 PASS | Worker focus/open tests and real recipient routes verified locally. Native OS click acceptance pending. |
-| PUSH-06 | Foreground sound/vibration | `NOT_STARTED` | PUSH-05 PASS | Foreground Player View alerts locally without breaking background flow |
+| PUSH-06 | Foreground sound/vibration | `PASS` | PUSH-05 PASS | Visible Player View alerts once per observed turn. Physical audio and vibration pending. |
 | PUSH-07 | "Sắp tới lượt" notification | `NOT_STARTED` | PUSH-06 PASS | Queue-position transition produces deduplicated prep notification |
 | PUSH-08 | Production device/UAT verification | `NOT_STARTED` | PUSH-07 PASS | Android/iPhone/Desktop + real Session acceptance passes |
 
@@ -708,8 +708,8 @@ git add .
 | PUSH-03 | PASS | `feat(push): persist participant push subscriptions` | Backend 15 passed, frontend 62 passed | Backend 660 passed, frontend 412 passed. Lint, build, Flyway V1–V10, and Git checks passed. | 0 | 0 | Persistence only. PUSH-04 unlocked. |
 | PUSH-04 | PASS | `feat(push): notify players when match starts` | Backend 20 passed, frontend 43 passed | Real Chrome push passed. Backend 677 and frontend 415 passed. Lint, build, dependency tree, and Git checks passed. | 0 | 0 | In-process delivery limitation recorded. PUSH-05 unlocked. |
 | PUSH-05 | PASS | `feat(push): open player view from notification` | Backend 55 passed, frontend 39 passed | Backend 677 and frontend 438 passed. Lint, build, Git checks, and real Chrome delivery to two recipients passed. | 0 | 0 | Native OS click acceptance pending. PUSH-06 unlocked. |
-| PUSH-06 | NOT_STARTED | — | — | — | — | — | Unlocked by PUSH-05 |
-| PUSH-07 | NOT_STARTED | — | — | — | — | — | Locked by PUSH-06 |
+| PUSH-06 | PASS | `feat(push): add foreground turn alert` | 102 passed across 7 files | 447 frontend tests passed. Lint, build, built Chrome flow, and Git checks passed. | 0 | 0 | Physical sound, vibration, and OS overlap pending. PUSH-07 unlocked. |
+| PUSH-07 | NOT_STARTED | — | — | — | — | — | Unlocked by PUSH-06 |
 | PUSH-08 | NOT_STARTED | — | — | — | — | — | Locked by PUSH-07 |
 
 ## 8. Required Status Update Format
@@ -788,7 +788,7 @@ Before PUSH-08:
 
 ## 11. Current Next Action
 
-**NEXT: PUSH-06 — Foreground Sound + Vibration (unlocked, not started)**
+**NEXT: PUSH-07 — "Sắp tới lượt" Queue Notification (unlocked, not started)**
 
 ## 12. PUSH-00 Completion Checkpoint
 
@@ -1168,3 +1168,65 @@ READY FOR PUSH-06
 Next exact action:
 Begin PUSH-06 only when requested.
 ```
+
+## 18. PUSH-06 Completion Checkpoint — 2026-11-28
+
+```text
+PHASE: PUSH-06
+STATUS: PASS
+
+Implementation:
+- PlayerSessionScreen uses authoritative data from useLiveSessionData. The existing model gives LEFT and PAUSED precedence and otherwise derives PLAYING from an assigned PLAYING Match. The model now exposes its UUID when exactly one such Match is known. The Match assignments supply teammate and opponents; the Session Court joins to the venue court for its name. A queued MatchPlan carries no playing Match identity.
+- Polling remains five seconds. Cached participant and Match rows can render, but they cannot establish a transition until both queries complete fresh successful reads after mount. The first authoritative snapshot establishes a silent baseline, including initial PLAYING. An unresolved PLAYING snapshot does not consume an observed transition.
+- A visible transition from observed non-PLAYING to PLAYING with a known Match UUID alerts once per Match in the Player View. The detector also records Matches first observed on load or while hidden, so a return to the tab does not replay them. Polls, metadata updates, and rerenders of an already observed Match do not alert. If polling misses the intervening non-PLAYING state, the detector has no new transition to announce.
+- The alert uses the document's visibility state, with no extra focus requirement. The accessible banner shows "Tới lượt bạn!" and the court while the alerted Match is displayed.
+- The existing "Bật thông báo tới lượt" gesture silently creates or resumes one local AudioContext per view and enables haptics for that view. Priming is independent of permission and subscription persistence. The chime synthesizes two notes over 650 ms. Supported vibration uses [150, 75, 150] ms. Audio and haptic failures leave the visual alert available. Reload requires new user activation for local sound and vibration. The internal UUID View has the visual alert and no opt-in action.
+- The enabled message now reads "Đã bật thông báo tới lượt trên thiết bị này." It appears after subscription persistence succeeds. No Sports business state is written by the foreground alert.
+- Service-worker notification display, payload route, click handling, and background delivery are unchanged. The operating system may also play its own notification sound according to browser/device settings. Native and local sound overlap requires physical-device verification.
+
+Files changed:
+- frontend/src/features/live-session/useLiveSessionData.ts
+- frontend/src/features/live-session/useLiveSessionData.test.tsx
+- frontend/src/features/player-session/PlayerNotificationOptIn.tsx
+- frontend/src/features/player-session/PlayerNotificationOptIn.test.tsx
+- frontend/src/features/player-session/PlayerSessionPage.css
+- frontend/src/features/player-session/PlayerSessionPage.tsx
+- frontend/src/features/player-session/PlayerSessionPage.test.tsx
+- frontend/src/features/player-session/playerSessionModel.ts
+- frontend/src/features/player-session/usePlayerTurnAlert.ts
+- docs/PLAYER_TURN_PUSH_STATUS.md
+- docs/PROJECT_STATE.md
+
+Targeted tests:
+- 102 passed across PlayerSessionPage, PlayerSessionAccessPage, PlayerNotificationOptIn, playerSessionModel, useLiveSessionData, playerTurnServiceWorker, and registerServiceWorker.
+- Covered cached and staggered data, first load and reload, Match UUID dedupe, visibility, visual alert, StrictMode, priming and unsupported APIs, rejected playback or vibration, permission denial, subscription persistence, read-only traffic, unchanged polling, and unchanged worker behavior.
+
+Final verification:
+- npm test -- --run: 447 passed across 45 files. Lint and production build passed.
+- Built Chrome run used a loopback API fixture, a trusted opt-in click, and real Web Audio calls. One visible WAITING-to-PLAYING transition started one tone. Two further five-second polls stayed quiet, a reload during PLAYING stayed quiet, and a new Match after WAITING produced a second alert.
+- A genuinely hidden tab read the transition through the existing refresh action. No chime, vibration, banner, or replay occurred. Chrome displayed the native notification with its Player route through the unchanged worker after a DevTools-injected push. A visible transition before opt-in displayed only the banner. Only the explicit opt-in posted to the subscription fixture.
+- Physical audible output, haptic output, OS sound overlap, and the earlier native notification click check remain manual. The Chrome fixture used a mocked push subscription and did not perform a new provider delivery.
+- Git whitespace checks passed. Backend and worker source are unchanged. The database was untouched. Flyway V1–V10 are byte-for-byte unchanged, and V11 does not exist.
+
+P0 / P1:
+- 0 / 0.
+
+P2 / P3:
+- No new defects. Fixed the prior opt-in wording. The existing in-process Web Push delivery caveat remains.
+
+Deployment impact:
+- Frontend-only feature, verified locally. No remote audio dependency, autoplay loop, new backend push event, NEXT_MATCH, SINGLES, or IAM/EOP changes.
+
+Git:
+- branch: feature/host-live-session-ui-v1
+- commit: feat(push): add foreground turn alert
+- push target: origin feature/host-live-session-ui-v1
+
+Decision:
+READY FOR PUSH-07
+
+Next exact action:
+Begin PUSH-07 only when requested.
+```
+
+Browser behavior references for audio activation, vibration, and native notification sound. [Chrome autoplay policy](https://developer.chrome.com/blog/autoplay), [W3C Vibration API](https://www.w3.org/TR/vibration/), [Notifications Standard](https://notifications.spec.whatwg.org/).

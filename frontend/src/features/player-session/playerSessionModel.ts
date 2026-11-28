@@ -27,6 +27,7 @@ export interface PlayerSessionViewModel {
   readonly sessionStatus: LiveSessionData['session']['status']
   readonly participant: PlayerSessionPersonView
   readonly displayState: PlayerSessionDisplayState
+  readonly playingMatchId: string | null
   readonly activity: PlayerSessionActivityView | null
   readonly detailsIncomplete: boolean
 }
@@ -180,6 +181,7 @@ export function composePlayerSessionViewModel(
     sessionTitle: data.session.title,
     sessionStatus: data.session.status,
     participant: personView(participant, data),
+    playingMatchId: null,
   }
 
   if (participant.status === 'LEFT' || participant.status === 'PAUSED') {
@@ -212,6 +214,7 @@ export function composePlayerSessionViewModel(
     return {
       ...base,
       displayState: 'PLAYING',
+      playingMatchId: playingMatches.length === 1 ? playingMatch.id : null,
       activity,
       detailsIncomplete:
         playingMatches.length !== 1 || activity.detailsIncomplete,

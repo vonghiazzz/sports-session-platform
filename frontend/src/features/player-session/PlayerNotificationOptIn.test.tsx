@@ -17,7 +17,7 @@ const keyBytes = Uint8Array.from(
 const base64url = btoa(String.fromCharCode(...keyBytes))
   .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 const enableLabel = 'Bật thông báo tới lượt'
-const enabledMessage = /Đã đăng ký thông báo cho người tham gia này/
+const enabledMessage = 'Đã bật thông báo tới lượt trên thiết bị này.'
 const failureMessage = /Không thể bật thông báo lúc này/
 const token = 'player-token'
 const savePath = '/api/player-session-access/player-token/push-subscriptions'
@@ -42,11 +42,11 @@ describe('Player notification opt-in', () => {
     requestPermission: typeof requestPermission
   }
 
-  function renderOptIn() {
+  function renderOptIn(primeAudio?: () => void) {
     const client = new QueryClient({
       defaultOptions: { mutations: { retry: 3, retryDelay: 0 } },
     })
-    return render(<StrictMode><PlayerNotificationOptIn token={token} /></StrictMode>, {
+    return render(<StrictMode><PlayerNotificationOptIn token={token} primeAudio={primeAudio} /></StrictMode>, {
       wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
     })
   }
@@ -95,14 +95,18 @@ describe('Player notification opt-in', () => {
   })
 
   it('waits for a click, requests permission directly, and subscribes with the decoded key', async () => {
-    renderOptIn()
+    const primeAudio = vi.fn()
+    renderOptIn(primeAudio)
     expect(screen.getByText(/Chưa bật thông báo tới lượt/)).toBeVisible()
     expect(requestPermission).not.toHaveBeenCalled()
     expect(getSubscription).not.toHaveBeenCalled()
     expect(subscribe).not.toHaveBeenCalled()
+    expect(primeAudio).not.toHaveBeenCalled()
 
     enable()
     expect(requestPermission).toHaveBeenCalledOnce()
+    expect(primeAudio).toHaveBeenCalledOnce()
+    expect(primeAudio).toHaveBeenCalledBefore(requestPermission)
     expect(await screen.findByText(enabledMessage)).toBeVisible()
     expect(getSubscription).toHaveBeenCalledBefore(subscribe)
     expect(subscribe).toHaveBeenCalledExactlyOnceWith({

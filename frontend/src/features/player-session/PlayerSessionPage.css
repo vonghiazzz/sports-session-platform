@@ -62,6 +62,18 @@
   margin-top: 1rem;
 }
 
+.player-session-turn-alert:not(:empty) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin-top: 1rem;
+  border-left: 3px solid var(--accent-strong);
+  border-radius: 0.5rem;
+  padding: 0.75rem 0.9rem;
+  color: var(--accent-strong);
+  background: var(--accent);
+}
+
 .player-session-details {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-top: 1rem;

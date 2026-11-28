@@ -52,6 +52,7 @@ export type LiveSessionDataState =
   | (LiveSessionQueryState & {
       readonly status: 'ready'
       readonly data: LiveSessionData
+      readonly isRuntimeHydrating?: boolean
     })
 
 export function retryLiveSessionRead(
@@ -218,6 +219,8 @@ export function useLiveSessionData(sessionId: string): LiveSessionDataState {
   return {
     ...state,
     status: 'ready',
+    isRuntimeHydrating: !participantsQuery.isFetchedAfterMount || !matchesQuery.isFetchedAfterMount
+      || !participantsQuery.isSuccess || !matchesQuery.isSuccess,
     data: {
       session: sessionQuery.data,
       venue: venueQuery.data,

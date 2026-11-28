@@ -9,6 +9,7 @@ import {
   type PlayerSessionDisplayState,
   type PlayerSessionPersonView,
 } from './playerSessionModel'
+import { usePlayerTurnAlert } from './usePlayerTurnAlert'
 import './PlayerSessionPage.css'
 
 const DISPLAY_STATE_LABELS: Readonly<Record<PlayerSessionDisplayState, string>> = {
@@ -39,6 +40,11 @@ export function PlayerSessionScreen({
         ? composePlayerSessionViewModel(state.data, sessionParticipantId)
         : null,
     [sessionParticipantId, state],
+  )
+  const observedModel = state.status === 'ready' && !state.isRuntimeHydrating ? model : null
+  const { primeAudio, alertedMatchId } = usePlayerTurnAlert(
+    observedModel?.displayState ?? null,
+    observedModel?.playingMatchId ?? null,
   )
 
   if (state.status === 'loading') {
@@ -119,6 +125,15 @@ export function PlayerSessionScreen({
         </dl>
       </header>
 
+      <div className="player-session-turn-alert" aria-live="polite" aria-atomic="true">
+        {alertedMatchId !== null && model.playingMatchId === alertedMatchId && (
+          <>
+            <strong>Tới lượt bạn!</strong>
+            {model.activity && <span>{model.activity.courtName}</span>}
+          </>
+        )}
+      </div>
+
       {model.activity !== null && (
         <section className="player-session-activity" aria-labelledby="activity-heading">
           <div>
@@ -175,7 +190,7 @@ export function PlayerSessionScreen({
         </p>
       )}
       {personalAccessToken && (
-        <PlayerNotificationOptIn key={personalAccessToken} token={personalAccessToken} />
+        <PlayerNotificationOptIn token={personalAccessToken} primeAudio={primeAudio} />
       )}
       <p className="player-session-read-only">
         Đây là màn hình chỉ xem. Mọi thay đổi trạng thái do người tổ chức thực
@@ -209,6 +224,7 @@ export function PlayerSessionView({
 
   return (
     <PlayerSessionScreen
+      key={JSON.stringify([sessionId, sessionParticipantId, personalAccessToken])}
       state={state}
       sessionParticipantId={sessionParticipantId}
       personalAccessToken={personalAccessToken}

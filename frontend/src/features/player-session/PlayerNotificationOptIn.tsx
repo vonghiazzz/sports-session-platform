@@ -17,14 +17,20 @@ const PUSH_STATUS_MESSAGE: Record<OptInStatus, string> = {
   unconfigured: 'Thông báo tới lượt chưa được cấu hình.',
   idle: 'Chưa bật thông báo tới lượt trên trình duyệt này.',
   enabling: 'Đang bật thông báo tới lượt…',
-  enabled: 'Đã đăng ký thông báo cho người tham gia này. Chức năng gửi thông báo chưa hoạt động.',
+  enabled: 'Đã bật thông báo tới lượt trên thiết bị này.',
   denied: 'Trình duyệt đã chặn thông báo. Bạn có thể đổi quyền trong cài đặt trình duyệt rồi tải lại trang.',
   error: 'Không thể bật thông báo lúc này. Vui lòng thử lại.',
   'save-error': 'Chưa lưu được đăng ký thông báo. Vui lòng thử lại.',
   conflict: 'Trình duyệt này đã đăng ký thông báo cho người tham gia khác. Hãy dùng hồ sơ trình duyệt hoặc thiết bị khác.',
 }
 
-export function PlayerNotificationOptIn({ token }: { readonly token: string }) {
+export function PlayerNotificationOptIn({
+  token,
+  primeAudio,
+}: {
+  readonly token: string
+  readonly primeAudio?: () => void
+}) {
   const [status, setStatus] = useState<OptInStatus>(getPlayerPushStatus)
   const busy = useRef(false)
   const mounted = useRef(true)
@@ -47,6 +53,7 @@ export function PlayerNotificationOptIn({ token }: { readonly token: string }) {
     busy.current = true
     setStatus('enabling')
     try {
+      primeAudio?.()
       const result = await enablePlayerPush()
       if (!mounted.current) return
       if (typeof result === 'string') {

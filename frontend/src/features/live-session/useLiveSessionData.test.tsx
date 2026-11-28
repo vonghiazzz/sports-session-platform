@@ -68,7 +68,7 @@ function arrangeSuccessfulReads() {
   return input
 }
 
-function renderLiveSessionData(sessionId = SESSION_ID) {
+function renderLiveSessionData(sessionId = SESSION_ID, cached?: ReturnType<typeof createLiveSessionInput>) {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
@@ -76,6 +76,16 @@ function renderLiveSessionData(sessionId = SESSION_ID) {
       },
     },
   })
+  if (cached) {
+    queryClient.setQueryData(['session', sessionId], cached.session)
+    queryClient.setQueryData(['sessionParticipants', sessionId], cached.participants)
+    queryClient.setQueryData(['sessionCourts', sessionId], cached.sessionCourts)
+    queryClient.setQueryData(['players'], cached.players)
+    queryClient.setQueryData(['sessionMatches', sessionId], cached.matches)
+    queryClient.setQueryData(['sessionMatchPlans', sessionId], cached.matchPlans)
+    queryClient.setQueryData(['venue', cached.venue.id], cached.venue)
+    queryClient.setQueryData(['venueCourts', cached.venue.id], cached.venueCourts)
+  }
 
   function Wrapper({ children }: PropsWithChildren) {
     return (
@@ -157,6 +167,24 @@ describe('useLiveSessionData', () => {
     expect(getVenueMock.mock.calls[0]?.[0]).toBe(input.session.venueId)
     expect(getVenueCourtsMock).toHaveBeenCalledTimes(1)
     expect(getVenueCourtsMock.mock.calls[0]?.[0]).toBe(input.session.venueId)
+    queryClient.clear()
+  })
+
+  it('distinguishes a cached ready view from its first fresh participant and Match reads', async () => {
+    const input = arrangeSuccessfulReads()
+    const participantRead = deferred<typeof input.participants>()
+    const matchRead = deferred<typeof input.matches>()
+    getSessionParticipantsMock.mockReturnValueOnce(participantRead.promise)
+    getSessionMatchesMock.mockReturnValueOnce(matchRead.promise)
+    const { result, queryClient } = renderLiveSessionData(SESSION_ID, input)
+
+    expect(result.current).toMatchObject({ status: 'ready', isRuntimeHydrating: true })
+    await act(async () => participantRead.resolve(input.participants))
+    expect(result.current).toMatchObject({ status: 'ready', isRuntimeHydrating: true })
+    await act(async () => matchRead.resolve(input.matches))
+    await waitFor(() => {
+      expect(result.current).toMatchObject({ status: 'ready', isRuntimeHydrating: false })
+    })
     queryClient.clear()
   })
 
