@@ -71,14 +71,14 @@ If a phase finds a P0 blocker, mark the phase `BLOCKED`, record the evidence, fi
 
 | Item | Status |
 | --- | --- |
-| Current phase | `PUSH-02` |
-| Current gate | `PASS — PUSH-03 unlocked` |
+| Current phase | `PUSH-03` |
+| Current gate | `PASS — PUSH-04 unlocked` |
 | Implementation started | YES |
-| Production code changed for push | YES — frontend PWA and browser opt-in |
-| Database changed for push | NO |
+| Production code changed for push | YES — browser opt-in and backend subscription persistence |
+| Database changed for push | V10 verified locally. Hosted database unchanged. |
 | IAM touched | NO |
 | SINGLES touched | NO |
-| Web Push enabled | Browser subscription only. Delivery remains disabled. |
+| Web Push enabled | Browser subscription and backend persistence. Delivery remains disabled. |
 | Player foreground sound enabled | NO |
 | "Next in queue" notification enabled | NO |
 
@@ -86,7 +86,7 @@ If a phase finds a P0 blocker, mark the phase `BLOCKED`, record the evidence, fi
 
 - Backend: Java 25 / Spring Boot 3.5.16 / Flyway.
 - Frontend: React 19 / TypeScript / Vite / TanStack Query.
-- Current canonical migration head in `docs/PROJECT_STATE.md`: `V9 — Global Player Code`.
+- Current migration head in source and `docs/PROJECT_STATE.md`: `V10 — Player Push Subscription Persistence`.
 - Player Session View route: `/player-session/:token` resolves an opaque personal token and remains read-only.
 - Internal Player Session View route: `/sessions/:sessionId/player/:sessionParticipantId`.
 - Current runtime state is polling-based; WebSocket/SSE is not required for background notification MVP.
@@ -102,7 +102,7 @@ If a phase finds a P0 blocker, mark the phase `BLOCKED`, record the evidence, fi
 | PUSH-00 | Architecture + source audit | `PASS` | none | Exact integration points identified; no code change |
 | PUSH-01 | PWA + Service Worker foundation | `PASS` | PUSH-00 PASS | SW registered, production build works, no notification backend yet |
 | PUSH-02 | Browser permission + PushSubscription | `PASS` | PUSH-01 PASS | Player can explicitly opt in and browser subscription is created |
-| PUSH-03 | Backend subscription persistence | `NOT_STARTED` | PUSH-02 PASS | Subscription safely persisted against SessionParticipant/device |
+| PUSH-03 | Backend subscription persistence | `PASS` | PUSH-02 PASS | Subscription safely persisted against SessionParticipant/device |
 | PUSH-04 | "Tới lượt" push on Start Match | `NOT_STARTED` | PUSH-03 PASS | Correct participants receive push after authoritative Match start |
 | PUSH-05 | Notification click → Player View | `NOT_STARTED` | PUSH-04 PASS | Tap focuses/opens correct personal Player View |
 | PUSH-06 | Foreground sound/vibration | `NOT_STARTED` | PUSH-05 PASS | Foreground Player View alerts locally without breaking background flow |
@@ -465,30 +465,22 @@ Persist browser subscriptions safely and associate them with the correct Session
 
 ## Schema
 
-PUSH-00 must determine the actual next migration number.
-
-Conceptual table name: `player_push_subscriptions`.
-
-Minimum conceptual data:
-
-- id
-- session_participant_id
-- endpoint
-- p256dh
-- auth
-- created_at
-- updated_at / last_seen_at
-
-Do not persist `personalAccessToken` as the relational identity.
+`V10__create_player_push_subscriptions.sql` creates
+`sports_private.player_push_subscriptions`. The UUID primary key identifies the
+subscription and `session_participant_id` references `session_participants.id`.
+The row holds the endpoint, `p256dh`, `auth`, and creation and update timestamps.
 
 ## API shape
 
-The exact contract is determined during implementation, but should be anchored to the existing personal-access capability, for example:
-
 ```text
-POST /api/player-session/{personalAccessToken}/push-subscriptions
-DELETE /api/player-session/{personalAccessToken}/push-subscriptions/{...}
+POST /api/player-session-access/{token}/push-subscriptions
+{ "endpoint": "https://...", "keys": { "p256dh": "...", "auth": "..." } }
 ```
+
+The server resolves the token to the participant UUID. Successful creates and
+updates return `204 No Content`. A different participant claiming an existing
+endpoint receives `409 Conflict`. Invalid requests return `400` and an unknown
+token returns `404` using the standard API error body.
 
 The server resolves:
 
@@ -712,8 +704,8 @@ git add .
 | PUSH-00 | PASS | Documentation checkpoint | Source audit only; no suites by phase rule | `git diff --check`; `git status --short` | 0 | 0 | Integration points proven; PUSH-01 unlocked, not started |
 | PUSH-01 | PASS | `feat(pwa): add player web app foundation` | 42 passed across 5 files | 388 tests passed across 43 files. Lint, build, local Chrome, and Git checks passed. | 0 | 0 | Live Vercel and mobile-device acceptance pending |
 | PUSH-02 | PASS | `feat(push): add player notification subscription` | 55 passed across 5 files | 407 tests passed across 44 files. Lint, build, native Chrome creation/reuse, and Git checks passed. | 0 | 0 | Browser-only. Live HTTPS and physical-device checks remain. |
-| PUSH-03 | NOT_STARTED | — | — | — | — | — | Unlocked by PUSH-02 |
-| PUSH-04 | NOT_STARTED | — | — | — | — | — | Locked by PUSH-03 |
+| PUSH-03 | PASS | `feat(push): persist participant push subscriptions` | Backend 15 passed, frontend 62 passed | Backend 660 passed, frontend 412 passed. Lint, build, Flyway V1–V10, and Git checks passed. | 0 | 0 | Persistence only. PUSH-04 unlocked. |
+| PUSH-04 | NOT_STARTED | — | — | — | — | — | Unlocked by PUSH-03 |
 | PUSH-05 | NOT_STARTED | — | — | — | — | — | Locked by PUSH-04 |
 | PUSH-06 | NOT_STARTED | — | — | — | — | — | Locked by PUSH-05 |
 | PUSH-07 | NOT_STARTED | — | — | — | — | — | Locked by PUSH-06 |
@@ -795,7 +787,7 @@ Before PUSH-08:
 
 ## 11. Current Next Action
 
-**NEXT: PUSH-03 — Backend Push Subscription Persistence (unlocked)**
+**NEXT: PUSH-04 — "Tới lượt" Push on Authoritative Match Start (unlocked)**
 
 ## 12. PUSH-00 Completion Checkpoint
 
@@ -960,4 +952,77 @@ READY FOR PUSH-03
 
 Next exact action:
 Begin PUSH-03 when requested.
+```
+
+## 15. PUSH-03 Completion Checkpoint — 2026-11-28
+
+```text
+PHASE: PUSH-03
+STATUS: PASS
+
+Implementation:
+- V10__create_player_push_subscriptions.sql creates sports_private.player_push_subscriptions. The dedicated schema has no PUBLIC access and keeps subscription credentials out of public. No Supabase client or RLS was added.
+- The table has id UUID PRIMARY KEY, session_participant_id UUID NOT NULL, endpoint/p256dh/auth TEXT NOT NULL, and created_at/updated_at TIMESTAMPTZ NOT NULL. The endpoint is globally unique and bounded to 2048 bytes. Check constraints require nonblank endpoints and keys.
+- fk_player_push_subscriptions_participant references session_participants.id with ON DELETE CASCADE. PostgreSQL creates the primary-key and unique-endpoint indexes. idx_player_push_subscriptions_participant supports participant lookup and cleanup.
+- POST /api/player-session-access/{token}/push-subscriptions accepts only endpoint and keys: { "endpoint": "https://...", "keys": { "p256dh": "...", "auth": "..." } }. The existing SessionService resolver loads the participant from the token, then the service stores the participant UUID. The request cannot choose an identity.
+- Valid create and refresh return 204 with an empty body. Invalid input returns 400, unknown token returns 404, and a different participant claiming an owned endpoint receives 409. Request representations and validation messages omit credentials.
+- An atomic, ownership-checked upsert keeps the original id and created_at for repeated submissions by the same participant and refreshes the keys and updated_at. Different endpoints let a participant register multiple devices. Endpoint uniqueness and the ownership predicate leave exactly one owner under concurrent claims, with no reassignment.
+- The personal-link route passes its current token to the opt-in. The browser creates or reuses a subscription, then the API client sends only its endpoint and two required keys. Enabled means persistence succeeded. Save errors allow an explicit retry with retry:false and reuse of the browser subscription. Player polling stays read-only for Sports business state.
+- Public VAPID configuration is unchanged. No notification was sent and no delivery gateway, listener, service-worker notification handler, or foreground alert was implemented.
+
+Files changed:
+- backend/src/main/java/com/sportssession/platform/session/api/InvalidPlayerPushSubscriptionRequestException.java
+- backend/src/main/java/com/sportssession/platform/session/api/PlayerSessionAccessController.java
+- backend/src/main/java/com/sportssession/platform/session/api/RegisterPlayerPushSubscriptionRequest.java
+- backend/src/main/java/com/sportssession/platform/session/application/PlayerPushSubscriptionService.java
+- backend/src/main/java/com/sportssession/platform/session/infrastructure/PlayerPushSubscriptionEntity.java
+- backend/src/main/java/com/sportssession/platform/session/infrastructure/PlayerPushSubscriptionRepository.java
+- backend/src/main/java/com/sportssession/platform/shared/api/GlobalExceptionHandler.java
+- backend/src/main/resources/db/migration/V10__create_player_push_subscriptions.sql
+- backend/src/test/java/com/sportssession/platform/session/api/SessionRuntimeApiIntegrationTest.java
+- backend/src/test/java/com/sportssession/platform/support/FlywaySchemaIntegrationTest.java
+- frontend/src/api/contracts.ts
+- frontend/src/api/http.ts
+- frontend/src/api/playerSessionAccessApi.test.ts
+- frontend/src/api/playerSessionAccessApi.ts
+- frontend/src/features/player-session/PlayerNotificationOptIn.test.tsx
+- frontend/src/features/player-session/PlayerNotificationOptIn.tsx
+- frontend/src/features/player-session/PlayerSessionAccessPage.tsx
+- frontend/src/features/player-session/PlayerSessionPage.tsx
+- frontend/src/features/player-session/playerWebPush.ts
+- docs/PLAYER_TURN_PUSH_STATUS.md
+- docs/PROJECT_STATE.md
+
+Targeted tests:
+- Backend: mvn -Dtest='SessionRuntimeApiIntegrationTest#*PushSubscription*,FlywaySchemaIntegrationTest#flywayInstallsPrivatePushSubscriptionsThroughV10' test — 15 passed with zero failures, errors, or skips.
+- Frontend: npm test -- --run src/api/playerSessionAccessApi.test.ts src/api/http.test.ts src/features/player-session/PlayerNotificationOptIn.test.tsx src/features/player-session/PlayerSessionPage.test.tsx src/features/player-session/PlayerSessionAccessPage.test.tsx src/features/live-session/useLiveSessionData.test.tsx — 62 passed across 6 files.
+
+Final verification:
+- mvn test — 660 tests, zero failures, errors, or skips. BUILD SUCCESS. The checkout has no Maven wrapper.
+- npm test -- --run — 412 passed across 44 files. npm run lint and npm run build passed.
+- PostgreSQL 18.4 Testcontainers applied V1–V10 to clean databases with Hibernate schema validation. Tests verified the private table, lookup index, foreign key rejection and cascade, and unique endpoint ownership. V1–V9 were byte-for-byte unchanged from 9b9efe3.
+- git diff --check and staged whitespace check passed. The staged set contained only the intended Sports files. Unrelated .DS_Store and README.md entries were preserved.
+
+P0:
+- 0
+
+P1:
+- 0
+
+P2/P3 backlog:
+- No defects identified. A browser endpoint already associated with another participant requires a separate browser profile or device under this phase's conflict rule.
+
+Deployment impact:
+- Verified locally only. The hosted database was not changed. Flyway will apply V10 during normal backend startup after a reviewed merge and deployment.
+
+Git:
+- branch: feature/host-live-session-ui-v1
+- commit: feat(push): persist participant push subscriptions
+- push target: origin feature/host-live-session-ui-v1
+
+Decision:
+READY FOR PUSH-04
+
+Next exact action:
+Begin PUSH-04 when requested.
 ```

@@ -10,7 +10,7 @@
 | Backend | Java 25, Spring Boot 3.5.16, Maven, JPA, Bean Validation, Flyway 12.8.1 |
 | Frontend | React 19, TypeScript 6, Vite 8, React Router 7, TanStack Query 5 |
 | Database | PostgreSQL 18.4; Hibernate `ddl-auto=validate` |
-| Migration head | V9 — Global Player Code |
+| Migration head in source | V10 — Player Push Subscription Persistence |
 | Deployment target | Backend: Render; Frontend: Vercel; Database: Supabase PostgreSQL |
 | Deployment state | `PARTIALLY VERIFIED` — Render backend health 200; frontend production URL và Supabase chưa được xác minh độc lập |
 
@@ -41,7 +41,7 @@ Cung cấp một luồng vận hành phiên cầu lông đôi hoàn chỉnh: Hos
 ### Database
 
 - PostgreSQL là nguồn dữ liệu bền vững; JPA mapping được kiểm tra với `ddl-auto=validate`.
-- Flyway quản lý schema. V1–V9 đã áp dụng và bất biến.
+- Flyway quản lý schema. V1–V9 đã áp dụng và bất biến. V10 bổ sung lưu đăng ký thông báo của Player, được xác minh trên PostgreSQL Testcontainers.
 - UUID là khóa định danh chính của các aggregate/runtime record; enum domain được lưu dưới dạng giá trị chuỗi theo schema hiện tại.
 
 ### Deployment
@@ -49,7 +49,7 @@ Cung cấp một luồng vận hành phiên cầu lông đôi hoàn chỉnh: Hos
 - Backend đã được xác minh phản hồi `200 {"status":"UP"}` tại `https://sports-session-platform-api.onrender.com/api/health` ngày 2026-09-22; free-tier cold start có thể làm phản hồi đầu tiên chậm.
 - Frontend Vite SPA được cấu hình để chạy trên Vercel từ branch `main`, nhưng repository không chứa URL production chính xác nên deployment frontend chưa được xác minh trong checkpoint này. API base URL tiếp tục được cấu hình công khai qua `VITE_API_BASE_URL`.
 - Production database target là Supabase PostgreSQL qua Session Pooler, SSL bắt buộc; chỉ backend nhận JDBC credentials. Health response hiện tại không tự chứng minh nhà cung cấp/kết nối database nên Supabase chưa được xác minh độc lập.
-- Flyway tiếp tục là schema owner và áp dụng V1–V9 trên database trống; Hibernate chỉ validate schema.
+- Flyway tiếp tục là schema owner và áp dụng V1–V10 trên database trống; Hibernate chỉ validate schema.
 - Hướng dẫn dashboard, biến môi trường, thứ tự triển khai và smoke test nằm tại [`docs/DEPLOYMENT.md`](DEPLOYMENT.md).
 - Checklist cho Host chạy một phiên cầu lông đôi production nằm tại [`docs/UAT_CHECKLIST.md`](UAT_CHECKLIST.md).
 
@@ -153,7 +153,7 @@ Opaque external locator cho Player Session View:
 - UUID ngẫu nhiên, được persist;
 - immutable và globally unique;
 - không phải identity chung của participant;
-- chỉ dùng để resolve đường dẫn `/player-session/:token`.
+- dùng để resolve đường dẫn `/player-session/:token` và xác thực lưu đăng ký thông báo cho đúng SessionParticipant.
 
 ## 6. Current End-to-End Host Flow
 
@@ -194,7 +194,7 @@ Luồng discovery/resume, gồm recovery cho Session chưa bắt đầu:
 
 Player View hiển thị runtime state `REGISTERED`, `WAITING`, `QUEUED`, `PLAYING`, `PAUSED`, `LEFT`; khi phù hợp còn hiển thị Court, teammate và opponents.
 
-- Player View là read-only.
+- Player View là read-only đối với trạng thái nghiệp vụ Sports. Đường dẫn cá nhân cho phép người chơi chủ động đăng ký thông báo trên trình duyệt có hỗ trợ. Tính năng gửi thông báo chưa hoạt động.
 - Player View tiếp tục polling và có nút `Làm mới` để chủ động refetch dữ liệu
   authoritative mà không reload trình duyệt.
 - Host thực hiện check-in.
@@ -237,6 +237,7 @@ Player View hiển thị runtime state `REGISTERED`, `WAITING`, `QUEUED`, `PLAYI
 | Personal Link | DONE | DONE | DONE | Opaque token được cấp theo participant |
 | QR | DONE | DONE | DONE | QR mở personal read-only page |
 | Player Session View | DONE | DONE | DONE | Hỗ trợ toàn bộ participant runtime states |
+| Player Push Subscription Persistence | DONE | DONE | VERIFIED LOCALLY | Tùy chọn qua đường dẫn cá nhân; lưu theo SessionParticipant UUID. Chưa gửi thông báo. |
 | Host Vietnamese UI | N/A | DONE | DONE | Thuật ngữ hiển thị đã được Việt hóa nhất quán; giữ QR theo cách dùng tự nhiên |
 
 ## 9. Host UI Capability Checklist
@@ -304,7 +305,7 @@ nhật đề xuất” và giải thích kết quả có thể không đổi.
 | Player | Create, list/search theo name/code, get detail, update SkillLevel, read Rating history |
 | Venue/Court | Create/list/get Venue; create/list Court theo Venue; get Court |
 | Session | Create/list/get; start/complete/cancel; add/list Participants; check-in/pause/resume/leave; add/list/enable/disable Session Courts |
-| Buddy/Personal access | Create/remove Buddy Pair; get participant personal access; resolve personal token |
+| Buddy/Personal access | Create/remove Buddy Pair; get participant personal access; resolve personal token; register browser push subscription using personal token |
 | Match | List theo Session; create manual; start/complete/cancel |
 | MatchPlan | Create/list/update/move/reorder/cancel/start |
 | Matchmaking | Generate theo Court; accept/start; queue; session-wide preview và queue batch |
@@ -339,6 +340,7 @@ Các component/hook chính được tổ chức trong `session-setup`, `live-ses
 | V7 | Session Participant Code |
 | V8 | Participant Personal Access Token |
 | V9 | Global Player Code |
+| V10 | Player Push Subscription Persistence in `sports_private.player_push_subscriptions` |
 
 **V1–V9 IMMUTABLE.** Mọi thay đổi schema tương lai phải dùng migration version mới; không sửa migration đã áp dụng.
 

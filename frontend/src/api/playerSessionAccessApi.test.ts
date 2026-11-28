@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { resolvePlayerSessionAccess } from './playerSessionAccessApi'
+import { resolvePlayerSessionAccess, savePlayerPushSubscription } from './playerSessionAccessApi'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -28,6 +28,26 @@ describe('Player Session access API', () => {
         method: 'GET',
         headers: { Accept: 'application/json' },
         signal: undefined,
+      },
+    )
+  })
+
+  it('POSTs endpoint and keys to the encoded token path and accepts 204', async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }))
+    vi.stubGlobal('fetch', fetchMock)
+    const subscription = {
+      endpoint: 'https://push.example.test/device',
+      keys: { p256dh: 'device-key', auth: 'auth-key' },
+    }
+
+    await expect(savePlayerPushSubscription('route/token', subscription)).resolves.toBeUndefined()
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+      '/api/player-session-access/route%2Ftoken/push-subscriptions',
+      {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        signal: undefined,
+        body: JSON.stringify(subscription),
       },
     )
   })

@@ -1,6 +1,8 @@
+import type { PlayerPushSubscriptionRequest } from '../../api/contracts'
+
 type Unavailable = 'unsupported' | 'denied' | 'unconfigured'
-type PushResult = Unavailable | 'idle' | 'enabled' | 'error'
-export type PlayerPushStatus = PushResult | 'enabling'
+type BrowserStatus = Unavailable | 'idle' | 'error'
+type PushResult = BrowserStatus | PushSubscription
 
 const WORKER_READY_TIMEOUT_MS = 5_000
 let enableInFlight: Promise<PushResult> | undefined
@@ -33,7 +35,7 @@ function getAvailability():
   return key === null ? { status: 'unconfigured' } : { status: 'idle', key }
 }
 
-export function getPlayerPushStatus(): PlayerPushStatus {
+export function getPlayerPushStatus(): BrowserStatus {
   return getAvailability().status
 }
 
@@ -81,15 +83,14 @@ async function enable(): Promise<PushResult> {
     const { pushManager } = await waitForActiveWorker()
     const existing = await pushManager.getSubscription()
     if (existing !== null) {
-      if (canReuse(existing, availability.key)) return 'enabled'
+      if (canReuse(existing, availability.key)) return existing
       await existing.unsubscribe()
     }
 
-    await pushManager.subscribe({
+    return await pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: availability.key,
     })
-    return 'enabled'
   } catch {
     return 'error'
   }
@@ -100,4 +101,17 @@ export function enablePlayerPush(): Promise<PushResult> {
     enableInFlight = undefined
   })
   return enableInFlight
+}
+
+export function serializePlayerPushSubscription(
+  subscription: PushSubscription,
+): PlayerPushSubscriptionRequest {
+  const { keys } = subscription.toJSON()
+  if (!subscription.endpoint || !keys?.p256dh || !keys.auth) {
+    throw new Error('Browser subscription data is incomplete')
+  }
+  return {
+    endpoint: subscription.endpoint,
+    keys: { p256dh: keys.p256dh, auth: keys.auth },
+  }
 }

@@ -27,9 +27,11 @@ function PersonIdentity({ person }: { readonly person: PlayerSessionPersonView }
 export function PlayerSessionScreen({
   state,
   sessionParticipantId,
+  personalAccessToken,
 }: {
   readonly state: LiveSessionDataState
   readonly sessionParticipantId: string
+  readonly personalAccessToken?: string
 }) {
   const model = useMemo(
     () =>
@@ -172,7 +174,9 @@ export function PlayerSessionScreen({
           Đang hiển thị dữ liệu gần nhất vì một lần đồng bộ nền chưa thành công.
         </p>
       )}
-      <PlayerNotificationOptIn />
+      {personalAccessToken && (
+        <PlayerNotificationOptIn key={personalAccessToken} token={personalAccessToken} />
+      )}
       <p className="player-session-read-only">
         Đây là màn hình chỉ xem. Mọi thay đổi trạng thái do người tổ chức thực
         hiện.
@@ -195,9 +199,11 @@ export function PlayerSessionPage() {
 export function PlayerSessionView({
   sessionId,
   sessionParticipantId,
+  personalAccessToken,
 }: {
   readonly sessionId: string
   readonly sessionParticipantId: string
+  readonly personalAccessToken?: string
 }) {
   const state = useLiveSessionData(sessionId)
 
@@ -205,6 +211,7 @@ export function PlayerSessionView({
     <PlayerSessionScreen
       state={state}
       sessionParticipantId={sessionParticipantId}
+      personalAccessToken={personalAccessToken}
     />
   )
 }

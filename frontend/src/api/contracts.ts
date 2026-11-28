@@ -73,6 +73,14 @@ export interface PlayerSessionAccessResponse {
   readonly sessionParticipantId: UUID
 }
 
+export interface PlayerPushSubscriptionRequest {
+  readonly endpoint: string
+  readonly keys: {
+    readonly p256dh: string
+    readonly auth: string
+  }
+}
+
 export interface SessionParticipantPersonalAccessResponse {
   readonly sessionId: UUID
   readonly sessionParticipantId: UUID

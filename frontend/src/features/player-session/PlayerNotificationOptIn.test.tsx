@@ -1,8 +1,11 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { StrictMode } from 'react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createLiveSessionInput } from '../../test/liveSessionFixtures'
 import { PlayerNotificationOptIn } from './PlayerNotificationOptIn'
+import { PlayerSessionAccessPage } from './PlayerSessionAccessPage'
 import { PlayerSessionScreen } from './PlayerSessionPage'
 
 // The uncompressed NIST P-256 generator point, used only as a test fixture.
@@ -14,8 +17,20 @@ const keyBytes = Uint8Array.from(
 const base64url = btoa(String.fromCharCode(...keyBytes))
   .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 const enableLabel = 'Bật thông báo tới lượt'
-const enabledMessage = /Đã bật thông báo trên trình duyệt này/
+const enabledMessage = /Đã đăng ký thông báo cho người tham gia này/
 const failureMessage = /Không thể bật thông báo lúc này/
+const token = 'player-token'
+const savePath = '/api/player-session-access/player-token/push-subscriptions'
+const payload = {
+  endpoint: 'https://push.example.test/device',
+  keys: { p256dh: 'browser-p256dh', auth: 'browser-auth' },
+}
+const browserSubscription = {
+  endpoint: payload.endpoint,
+  toJSON: () => ({ ...payload, expirationTime: null }),
+  expirationTime: null,
+  options: { userVisibleOnly: true, applicationServerKey: keyBytes.buffer },
+}
 
 describe('Player notification opt-in', () => {
   const requestPermission = vi.fn()
@@ -28,7 +43,12 @@ describe('Player notification opt-in', () => {
   }
 
   function renderOptIn() {
-    return render(<StrictMode><PlayerNotificationOptIn /></StrictMode>)
+    const client = new QueryClient({
+      defaultOptions: { mutations: { retry: 3, retryDelay: 0 } },
+    })
+    return render(<StrictMode><PlayerNotificationOptIn token={token} /></StrictMode>, {
+      wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+    })
   }
 
   function enable() {
@@ -39,7 +59,8 @@ describe('Player notification opt-in', () => {
     vi.resetAllMocks()
     requestPermission.mockResolvedValue('granted')
     getSubscription.mockResolvedValue(null)
-    subscribe.mockResolvedValue({})
+    subscribe.mockResolvedValue(browserSubscription)
+    fetch.mockImplementation(async () => new Response(null, { status: 204 }))
     notifications = { permission: 'default', requestPermission }
     vi.stubEnv('VITE_WEB_PUSH_PUBLIC_KEY', base64url)
     vi.stubGlobal('isSecureContext', true)
@@ -70,6 +91,7 @@ describe('Player notification opt-in', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
     expect(requestPermission).not.toHaveBeenCalled()
     expect(subscribe).not.toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled()
   })
 
   it('waits for a click, requests permission directly, and subscribes with the decoded key', async () => {
@@ -88,7 +110,11 @@ describe('Player notification opt-in', () => {
       applicationServerKey: keyBytes,
     })
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
-    expect(fetch).not.toHaveBeenCalled()
+    expect(fetch).toHaveBeenCalledOnce()
+    expect(fetch.mock.calls[0][0]).toBe(savePath)
+    const request = fetch.mock.calls[0][1] as RequestInit
+    expect(request.method).toBe('POST')
+    expect(JSON.parse(String(request.body))).toEqual(payload)
   })
 
   it('returns to the opt-in state if the permission prompt is dismissed', async () => {
@@ -105,8 +131,7 @@ describe('Player notification opt-in', () => {
     notifications.permission = 'granted'
     const unsubscribe = vi.fn()
     getSubscription.mockResolvedValue({
-      expirationTime: null,
-      options: { userVisibleOnly: true, applicationServerKey: keyBytes.buffer },
+      ...browserSubscription,
       unsubscribe,
     })
     renderOptIn()
@@ -126,6 +151,7 @@ describe('Player notification opt-in', () => {
     notifications.permission = 'granted'
     const unsubscribe = vi.fn().mockResolvedValue(true)
     getSubscription.mockResolvedValue({
+      ...browserSubscription,
       expirationTime,
       options: { userVisibleOnly: true, applicationServerKey },
       unsubscribe,
@@ -145,10 +171,11 @@ describe('Player notification opt-in', () => {
     enable()
 
     expect(await screen.findByText(/Trình duyệt đã chặn thông báo/)).toBeVisible()
-    view.rerender(<StrictMode><PlayerNotificationOptIn /></StrictMode>)
+    view.rerender(<StrictMode><PlayerNotificationOptIn token={token} /></StrictMode>)
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
     expect(requestPermission).toHaveBeenCalledOnce()
     expect(getSubscription).not.toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled()
   })
 
   it('starts in the denied state when the browser has already blocked permission', () => {
@@ -158,6 +185,7 @@ describe('Player notification opt-in', () => {
     expect(screen.getByText(/Trình duyệt đã chặn thông báo/)).toBeVisible()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
     expect(requestPermission).not.toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled()
   })
 
   it('leaves the page usable and offers a retry if subscribe rejects', async () => {
@@ -199,8 +227,8 @@ describe('Player notification opt-in', () => {
 
   it('shares one in-flight attempt across repeated clicks and a StrictMode remount', async () => {
     let finish = () => {}
-    subscribe.mockReturnValue(new Promise<void>((resolve) => {
-      finish = resolve
+    subscribe.mockReturnValue(new Promise<typeof browserSubscription>((resolve) => {
+      finish = () => resolve(browserSubscription)
     }))
     const first = renderOptIn()
     enable()
@@ -215,22 +243,99 @@ describe('Player notification opt-in', () => {
     expect(await screen.findByText(enabledMessage)).toBeVisible()
     expect(requestPermission).toHaveBeenCalledOnce()
     expect(subscribe).toHaveBeenCalledOnce()
+    expect(fetch).toHaveBeenCalledOnce()
   })
 
-  it('keeps the valid Player Session View read-only during browser opt-in', async () => {
-    const refresh = vi.fn().mockResolvedValue(undefined)
-    render(
-      <PlayerSessionScreen
-        state={{ status: 'ready', data: createLiveSessionInput(), refresh, isRefreshing: false }}
-        sessionParticipantId="participant-3"
-      />,
-    )
+  it('shows enabled only after the backend confirms the subscription', async () => {
+    let complete = () => {}
+    fetch.mockReturnValue(new Promise<Response>((resolve) => {
+      complete = () => resolve(new Response(null, { status: 204 }))
+    }))
+    renderOptIn()
+    enable()
+
+    await waitFor(() => expect(fetch).toHaveBeenCalledOnce())
+    expect(screen.queryByText(enabledMessage)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: enableLabel })).toBeDisabled()
+    await act(() => complete())
+    expect(await screen.findByText(enabledMessage)).toBeVisible()
+  })
+
+  it('requires an explicit save retry and reuses the browser subscription', async () => {
+    notifications.permission = 'granted'
+    getSubscription.mockResolvedValueOnce(null).mockResolvedValueOnce(browserSubscription)
+    fetch.mockResolvedValueOnce(new Response(null, { status: 503 }))
+    renderOptIn()
+    enable()
+
+    expect(await screen.findByText(/Chưa lưu được đăng ký thông báo/)).toBeVisible()
+    expect(fetch).toHaveBeenCalledOnce()
+    expect(screen.queryByText(enabledMessage)).not.toBeInTheDocument()
     enable()
 
     expect(await screen.findByText(enabledMessage)).toBeVisible()
+    expect(getSubscription).toHaveBeenCalledTimes(2)
+    expect(subscribe).toHaveBeenCalledOnce()
+    expect(fetch).toHaveBeenCalledTimes(2)
+    expect(fetch.mock.calls[1]).toEqual(fetch.mock.calls[0])
+  })
+
+  it('explains endpoint ownership conflict without marking opt-in as enabled', async () => {
+    fetch.mockResolvedValueOnce(new Response(null, { status: 409 }))
+    renderOptIn()
+    enable()
+
+    expect(await screen.findByText(/đã đăng ký thông báo cho người tham gia khác/)).toBeVisible()
+    expect(screen.queryByText(enabledMessage)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: enableLabel })).toBeEnabled()
+    expect(fetch).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the internal UUID view read-only without exposing opt-in', () => {
+    render(
+      <PlayerSessionScreen
+        state={{ status: 'ready', data: createLiveSessionInput(), refresh: vi.fn(), isRefreshing: false }}
+        sessionParticipantId="participant-3"
+      />,
+    )
+
+    expect(screen.queryByRole('button', { name: enableLabel })).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: '#3 Chi Le' })).toBeVisible()
-    expect(screen.getByText(/Đây là màn hình chỉ xem/)).toBeVisible()
-    expect(refresh).not.toHaveBeenCalled()
     expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('saves with the personal route token while keeping Sports data requests read-only', async () => {
+    const data = createLiveSessionInput()
+    const responses: Record<string, unknown> = {
+      ['/api/player-session-access/' + token]: { sessionId: 'session-1', sessionParticipantId: 'participant-3' },
+      '/api/sessions/session-1': data.session,
+      '/api/sessions/session-1/courts': data.sessionCourts,
+      '/api/sessions/session-1/participants': data.participants,
+      '/api/sessions/session-1/matches': data.matches,
+      '/api/sessions/session-1/match-plans': data.matchPlans,
+      '/api/venues/venue-1': data.venue,
+      '/api/venues/venue-1/courts': data.venueCourts,
+      '/api/players': data.players,
+    }
+    fetch.mockImplementation(async (url: string) => (
+      url === savePath ? new Response(null, { status: 204 }) : Response.json(responses[url])
+    ))
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/player-session/' + token]}>
+          <Routes><Route path="/player-session/:token" element={<PlayerSessionAccessPage />} /></Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+    expect(await screen.findByRole('heading', { name: '#3 Chi Le' })).toBeVisible()
+    enable()
+
+    expect(await screen.findByText(enabledMessage)).toBeVisible()
+    expect(screen.getByText(/Đây là màn hình chỉ xem/)).toBeVisible()
+    const writes = fetch.mock.calls.filter(([, init]) => init.method !== 'GET')
+    expect(writes).toHaveLength(1)
+    expect(writes[0][0]).toBe(savePath)
+    expect(JSON.parse(writes[0][1].body)).toEqual(payload)
   })
 })
