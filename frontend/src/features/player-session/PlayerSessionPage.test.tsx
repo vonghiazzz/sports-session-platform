@@ -577,8 +577,10 @@ describe('next MatchPlan alert', () => {
 
   it('announces 2 to 1 once with the authoritative court, independent of OS permission', () => {
     const queue = renderQueue([second])
+    expect(screen.getByText('Vị trí hàng chờ: 2')).toBeVisible()
     expect(screen.queryByText(title)).not.toBeInTheDocument()
     queue.update([first])
+    expect(screen.getByText('Vị trí hàng chờ: 1')).toBeVisible()
     const alert = screen.getByText(title).closest('[aria-live]')
     expect(alert).toHaveTextContent('Bạn là trận kế tiếp ở Court Two.')
     queue.update([{ ...first, version: 3 }])
@@ -636,6 +638,7 @@ describe('next MatchPlan alert', () => {
     const queue = renderQueue([second])
     queue.update([{ ...first, ...overrides }])
     expect(screen.queryByText(title)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Vị trí hàng chờ/)).not.toBeInTheDocument()
     queue.update([first])
     expect(screen.queryByText(title)).not.toBeInTheDocument()
   })

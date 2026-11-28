@@ -71,8 +71,8 @@ If a phase finds a P0 blocker, mark the phase `BLOCKED`, record the evidence, fi
 
 | Item | Status |
 | --- | --- |
-| Current phase | `PUSH-07` |
-| Current gate | `PASS — PUSH-08 unlocked` |
+| Current phase | `PUSH-08` |
+| Current gate | `BLOCKED — MANUAL_UAT_PENDING — production NO-GO` |
 | Implementation started | YES |
 | Production code changed for push | YES — browser opt-in, persistence, post-commit delivery, Player View click destination, and foreground alerts |
 | Database changed for push | V10 verified locally. Hosted database unchanged. |
@@ -107,7 +107,7 @@ If a phase finds a P0 blocker, mark the phase `BLOCKED`, record the evidence, fi
 | PUSH-05 | Notification click → Player View | `PASS` | PUSH-04 PASS | Worker focus/open tests and real recipient routes verified locally. Native OS click acceptance pending. |
 | PUSH-06 | Foreground sound/vibration | `PASS` | PUSH-05 PASS | Visible Player View alerts once per observed turn. Physical audio and vibration pending. |
 | PUSH-07 | "Sắp tới lượt" notification | `PASS` | PUSH-06 PASS | Observed queue promotion produces one in-page alert per plan and participant |
-| PUSH-08 | Production device/UAT verification | `NOT_STARTED` | PUSH-07 PASS | Android/iPhone/Desktop + real Session acceptance passes |
+| PUSH-08 | Production device/UAT verification | `BLOCKED` | PUSH-07 PASS | Local automated QA passed. Real-device UAT and production acceptance remain pending. |
 
 # PUSH-00 — Architecture & Source Audit
 
@@ -710,7 +710,7 @@ git add .
 | PUSH-05 | PASS | `feat(push): open player view from notification` | Backend 55 passed, frontend 39 passed | Backend 677 and frontend 438 passed. Lint, build, Git checks, and real Chrome delivery to two recipients passed. | 0 | 0 | Native OS click acceptance pending. PUSH-06 unlocked. |
 | PUSH-06 | PASS | `feat(push): add foreground turn alert` | 102 passed across 7 files | 447 frontend tests passed. Lint, build, built Chrome flow, and Git checks passed. | 0 | 0 | Physical sound, vibration, and OS overlap pending. PUSH-07 unlocked. |
 | PUSH-07 | PASS | `feat(push): add next match alert` | 118 passed across 7 files | 463 frontend tests passed. Lint, build, Chrome polling and reconnect, and Git checks passed. | 0 | 0 | Production and physical-device verification pending. PUSH-08 unlocked. |
-| PUSH-08 | NOT_STARTED | — | — | — | — | — | Unlocked by PUSH-07 |
+| PUSH-08 | BLOCKED | `test(push): record release readiness and device UAT gate` | Frontend 120 and backend 60 passed | Frontend 463, lint, build, isolated Browser E2E, and local rollback passed. | 0 known | 0 known | `MANUAL_UAT_PENDING`. Production NO-GO. |
 
 ## 8. Required Status Update Format
 
@@ -788,7 +788,7 @@ Before PUSH-08:
 
 ## 11. Current Next Action
 
-**NEXT: PUSH-08 — Production Device & Real Session UAT (unlocked, not started)**
+**NEXT: Complete PUSH-08 real-device UAT and obtain release approval. Production remains NO-GO.**
 
 ## 12. PUSH-00 Completion Checkpoint
 
@@ -1277,3 +1277,43 @@ READY FOR PUSH-08
 Next exact action:
 Begin PUSH-08 only when requested.
 ```
+
+## 20. PUSH-08 Release Readiness — 2026-11-28
+
+**Phase BLOCKED · Automated QA PASS · MANUAL_UAT_PENDING · Production NO-GO**
+
+### Scope and evidence
+
+- Audited the Sports feature baseline `cefb4db7f9f91f80100b1b71fbda258b21c1f512` against remote `main` at `233b0f450b7881ccee1f71c6afa583a98a171b58`. The earlier push series adds the service worker and immutable V10 to the release diff. PUSH-08 changes neither.
+- The P1 audit found the Player activity card omitted the authoritative numeric queue rank. The card now shows it when the existing queue snapshot is usable. Tests cover position 2, position 1, and omission for missing or ambiguous data. No queue, alert, subscription, or worker behavior was added or changed.
+- Focused frontend: 120 tests across 8 files. Full frontend: 463 across 45. Lint, production build, and Git whitespace checks passed. Focused backend regression: 60 tests with local PostgreSQL, including after-commit delivery, recipient isolation, 404/410 cleanup, Match start, and Flyway.
+- Built frontend, packaged backend, a fresh PostgreSQL 18.4 container, eight checked-in test players, and two courts. Host opened the seeded test session and used the real UI to start and finish two matches and reorder a subsequent plan. Player P5 saw the same plan move from rank 2 to 1, the correct "Sắp tới lượt" message, then the official "Tới lượt bạn!" with one Web Audio invocation. Repeated polls, reload, reconnect, and a new plan behaved as expected. P6 retained the read-only screen with notifications denied. The hidden tab showed the updated rank without replaying its banner.
+- Two browser subscriptions, one in each group, persisted through the real backend. FCM delivered one real notification to each subscribed recipient when its own group started. The other subscribed group received none for that match. Notification data carried only the intended Player route. The backend tests also exercised the four-recipient targeting and expired-endpoint logic. Player traffic was GET-only apart from explicit opt-in subscription POSTs.
+- Local rollback rehearsal passed. The current main backend was built from its pinned SHA, booted on a separate Docker database already migrated through V10, and returned health UP. No hosted database action was taken.
+- GitHub had no workflow definitions, Actions runs, or open PR for the initial feature head. The Vercel deployment and preview-comments checks were green. Those vendor checks establish build status. Automated app tests are the separately recorded local checks. The release PR is to remain draft while the gate is blocked.
+- Vercel reported the feature baseline preview as READY. The authenticated preview returned the real notification service worker. Public production served the current main frontend over HTTPS. The Render health endpoint returned 200 UP after an initial timeout and echoed the exact production frontend CORS origin. Current main is the baseline, and its /sw.js request still falls through to SPA HTML. Hosted Supabase identity/schema status and production Web Push configuration were not independently verified.
+- Backend source, Web Push subscription, token click handling, foreground and next-match detectors, polling cadence, and worker are unchanged from PUSH-07. Flyway V1–V10 are byte-for-byte unchanged, and V11 does not exist. No SINGLES or IAM/EOP work was performed.
+
+### Real-device acceptance
+
+| Surface | Evidence | Gate |
+| --- | --- | --- |
+| Android Chrome | No physical Android device was connected. | MANUAL_UAT_PENDING |
+| iPhone Safari / Home Screen PWA | No physical iPhone or iPad was connected. | MANUAL_UAT_PENDING |
+| Desktop Chrome | Supported in local headless UAT, including live FCM receipt and Web Audio scheduling. Physical audio and native notification click need a tester. | MANUAL_UAT_PENDING |
+| Screen reader | HTML live-region regression checks passed. Actual spoken output, ordering, and duplicate announcement checks need a tester. | MANUAL_UAT_PENDING |
+
+For manual UAT use a separate Sports sandbox session with eight test players and two courts. On each supported device, opt in with a test Player link, verify the two-note chime and supported vibration, then check foreground, hidden or locked receipt, exact-tab focus and closed-tab opening from native notifications, and isolation between groups. Listen for duplicate system and local sound. On a separate denied-permission profile verify that the view stays usable. With a screen reader, confirm "Sắp tới lượt" and then "Tới lượt bạn!" are each announced once with the correct court and remain quiet on poll and reload.
+
+### Production gate and smoke checklist
+
+- [ ] Complete physical UAT and obtain explicit release approval for the reviewed PR head.
+- [ ] Confirm the exact preview build, deployed asset types, rendered deep links, and candidate backend health and CORS in an approved isolated environment. Keep preview test traffic away from real user data.
+- [ ] Confirm the hosted Sports project is healthy and capture the current Flyway head, Render live deploy ID, and recoverable deployment. Record the Vercel known-good baseline `dpl_SwwNZ6rbYcdHQuBaJBqWHQvd5A1P` at `233b0f4`.
+- [ ] Before enabling delivery, confirm backend and frontend public VAPID keys match, private material stays server-side, and the production and approved preview origins are configured explicitly.
+- [ ] After an approved rollout, verify the exact production SHA on both providers, Render health, Flyway V10 startup, CORS, JavaScript content type at /sw.js, manifest content type and root worker scope, and the SPA deep link. Exercise Host/Player with an approved test session, including recipient isolation and Player GET-only business traffic.
+- [ ] If smoke fails, stop rollout and have the release owner select the previous compatible Render deploy and the known-good Vercel production deployment. Recheck health, CORS, and core Player/Host routes. Preserve database data and migration history. Keep V10 applied. Re-enable provider auto-deployment only after the incident is resolved and the owner approves.
+
+No production merge, deployment, rollback, environment change, or data write occurred during this checkpoint.
+
+[Vercel Instant Rollback](https://vercel.com/docs/instant-rollback) · [Render Rollbacks](https://render.com/docs/rollbacks)

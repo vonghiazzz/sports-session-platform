@@ -363,16 +363,18 @@ Các component/hook chính được tổ chức trong `session-setup`, `live-ses
 
 ## 16. Current Work
 
-**Current Work: Production UAT Readiness — checklist prepared; awaiting verified frontend URL and Host execution**
+**Current Work: PUSH-08 — Automated QA PASS, MANUAL_UAT_PENDING, production NO-GO**
+
+Đã xác minh Vercel production và Render health/CORS qua HTTPS. Luồng Host/Player đã chạy với phiên test riêng trên PostgreSQL cục bộ. Kết quả thiết bị thật và gate phát hành nằm trong [checkpoint PUSH-08](PLAYER_TURN_PUSH_STATUS.md#20-push-08-release-readiness--2026-11-28).
 
 IAM integration remains paused during this UAT readiness slice. Current product
 scope remains `BADMINTON` + `DOUBLES` only.
 
 ## 17. Next Recommended Work
 
-1. **Xác nhận frontend production URL và CORS với Render backend**
-2. **Host chạy một phiên theo `docs/UAT_CHECKLIST.md` và ghi nhận P0–P3**
-3. **Giữ IAM integration ở trạng thái paused cho đến khi UAT readiness hoàn tất**
+1. **Chạy UAT trên Android, iPhone, Chrome Desktop và screen reader trong môi trường test đã duyệt.**
+2. **Xác nhận hosted Sports database, Flyway và cấu hình Web Push trước khi duyệt phát hành.**
+3. **Chỉ merge hoặc deploy khi người phụ trách đã phê duyệt gate PUSH-08.**
 
 ## 18. Deferred / Not Now
 
