@@ -71,10 +71,10 @@ If a phase finds a P0 blocker, mark the phase `BLOCKED`, record the evidence, fi
 
 | Item | Status |
 | --- | --- |
-| Current phase | `PUSH-00` |
-| Current gate | `PASS — PUSH-01 unlocked but not started` |
-| Implementation started | NO |
-| Production code changed for push | NO |
+| Current phase | `PUSH-01` |
+| Current gate | `PASS — PUSH-02 unlocked` |
+| Implementation started | YES |
+| Production code changed for push | YES — frontend PWA foundation |
 | Database changed for push | NO |
 | IAM touched | NO |
 | SINGLES touched | NO |
@@ -100,7 +100,7 @@ If a phase finds a P0 blocker, mark the phase `BLOCKED`, record the evidence, fi
 | Phase | Purpose | Status | Gate to enter | Required outcome |
 | --- | --- | --- | --- | --- |
 | PUSH-00 | Architecture + source audit | `PASS` | none | Exact integration points identified; no code change |
-| PUSH-01 | PWA + Service Worker foundation | `NOT_STARTED` | PUSH-00 PASS | SW registered, production build works, no notification backend yet |
+| PUSH-01 | PWA + Service Worker foundation | `PASS` | PUSH-00 PASS | SW registered, production build works, no notification backend yet |
 | PUSH-02 | Browser permission + PushSubscription | `NOT_STARTED` | PUSH-01 PASS | Player can explicitly opt in and browser subscription is created |
 | PUSH-03 | Backend subscription persistence | `NOT_STARTED` | PUSH-02 PASS | Subscription safely persisted against SessionParticipant/device |
 | PUSH-04 | "Tới lượt" push on Start Match | `NOT_STARTED` | PUSH-03 PASS | Correct participants receive push after authoritative Match start |
@@ -710,8 +710,8 @@ git add .
 | Phase | Status | Commit | Targeted tests | Full/final verify | P0 | P1 | Notes |
 | --- | --- | --- | --- | --- | ---: | ---: | --- |
 | PUSH-00 | PASS | Documentation checkpoint | Source audit only; no suites by phase rule | `git diff --check`; `git status --short` | 0 | 0 | Integration points proven; PUSH-01 unlocked, not started |
-| PUSH-01 | NOT_STARTED | — | — | — | — | — | Locked by PUSH-00 |
-| PUSH-02 | NOT_STARTED | — | — | — | — | — | Locked by PUSH-01 |
+| PUSH-01 | PASS | `feat(pwa): add player web app foundation` | 42 passed across 5 files | 388 tests passed across 43 files. Lint, build, local Chrome, and Git checks passed. | 0 | 0 | Live Vercel and mobile-device acceptance pending |
+| PUSH-02 | NOT_STARTED | — | — | — | — | — | Unlocked by PUSH-01 |
 | PUSH-03 | NOT_STARTED | — | — | — | — | — | Locked by PUSH-02 |
 | PUSH-04 | NOT_STARTED | — | — | — | — | — | Locked by PUSH-03 |
 | PUSH-05 | NOT_STARTED | — | — | — | — | — | Locked by PUSH-04 |
@@ -795,14 +795,7 @@ Before PUSH-08:
 
 ## 11. Current Next Action
 
-**NEXT: PUSH-01 — PWA + Service Worker Foundation (unlocked, not started)**
-
-PUSH-00 is complete. Before starting PUSH-01, Codex must:
-
-1. Read this document.
-2. Confirm PUSH-00 remains `PASS` and no earlier source assumption changed.
-3. Enter PUSH-01 only under a new explicit execution instruction.
-4. Keep backend push persistence and notification triggers out of PUSH-01.
+**NEXT: PUSH-02 — Explicit Permission + Browser PushSubscription (unlocked)**
 
 ## 12. PUSH-00 Completion Checkpoint
 
@@ -847,4 +840,64 @@ READY FOR PUSH-01, BUT PUSH-01 NOT STARTED
 
 Next exact action:
 Start PUSH-01 only when explicitly instructed, using the proven bootstrap and Vercel constraints above.
+```
+
+## 13. PUSH-01 Completion Checkpoint — 2026-11-28
+
+```text
+PHASE: PUSH-01
+STATUS: PASS
+
+Implementation:
+- Vite copies the Vietnamese standalone manifest, application icons, and /sw.js from public/ to dist/.
+- The manifest uses / for its start URL and scope. The existing Vietnamese HTML title is retained.
+- Registration runs once per document outside React StrictMode on secure production pages with service-worker support. Registration failures are contained.
+- The worker uses the browser's default lifecycle. It has no fetch or cache logic and no push or notification handlers. The Player Session View continues to read authoritative API data.
+
+Files changed:
+- frontend/index.html
+- frontend/public/icons/sports-192.png
+- frontend/public/icons/sports-512.png
+- frontend/public/manifest.webmanifest
+- frontend/public/sw.js
+- frontend/src/lib/registerServiceWorker.test.ts
+- frontend/src/lib/registerServiceWorker.ts
+- frontend/src/main.tsx
+- docs/PLAYER_TURN_PUSH_STATUS.md
+
+Targeted tests:
+- npm test -- --run src/lib/registerServiceWorker.test.ts src/App.test.tsx src/features/player-session/PlayerSessionAccessPage.test.tsx src/features/player-session/PlayerSessionPage.test.tsx src/features/live-session/useLiveSessionData.test.tsx
+- PASS: 42 tests across 5 files, including registration success, repeated calls, failures, unsupported and insecure browsers, development mode, and PWA asset paths.
+
+Final verification:
+- npm test -- --run — PASS: 388 tests across 43 files.
+- npm run lint — PASS. The updated test file also passed a focused lint check.
+- npm run build — PASS after adding Node type declarations to the asset test. The full test and lint commands ran once.
+- Built asset audit — PASS. The HTML links the manifest, and dist/ contains byte-identical copies of the manifest, worker, and declared PNG icons. No VAPID, push subscription, or private key material was added.
+- Local headless Chrome against a fixture API and the repository's Vercel rewrite rule — PASS. Chrome parsed the manifest and activated /sw.js with root scope. Home and Host loaded directly. The token route rendered read-only and survived a reload while controlled by the worker. Five-second polling reached the test server, which observed only GET requests. Chrome reported zero API responses served by the worker.
+- git diff --check and staged whitespace check — PASS.
+- git status --short — the phase files are isolated from the pre-existing .DS_Store modification and untracked root README.md.
+
+P0:
+- 0
+
+P1:
+- 0
+
+P2/P3 backlog:
+- No defects found. Live Vercel HTTPS delivery and physical-device Home Screen installation remain manual acceptance checks.
+
+Deployment impact:
+- The branch build adds static PWA assets. Vercel's existing SPA rewrite remains in place. No production deployment, backend, or database change was made.
+
+Git:
+- branch: feature/host-live-session-ui-v1
+- commit: feat(pwa): add player web app foundation
+- push target: origin feature/host-live-session-ui-v1
+
+Decision:
+READY FOR PUSH-02
+
+Next exact action:
+Stop at this checkpoint. Begin PUSH-02 when requested.
 ```
