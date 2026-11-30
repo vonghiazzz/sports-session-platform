@@ -1,0 +1,40 @@
+services:
+  - type: web
+    name: sports-session-platform-api-staging
+    runtime: docker
+    plan: free
+    region: oregon
+    repo: https://github.com/vonghiazzz/sports-session-platform
+    branch: feature/host-live-session-ui-v1
+    rootDir: backend
+    dockerContext: .
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: STAGING_DATABASE_HOST
+        fromDatabase:
+          name: sports-session-platform-staging-db
+          property: host
+      - key: STAGING_DATABASE_PORT
+        fromDatabase:
+          name: sports-session-platform-staging-db
+          property: port
+      - key: STAGING_DATABASE_NAME
+        fromDatabase:
+          name: sports-session-platform-staging-db
+          property: database
+      - key: SPRING_DATASOURCE_URL
+        value: jdbc:postgresql://${STAGING_DATABASE_HOST}:${STAGING_DATABASE_PORT}/${STAGING_DATABASE_NAME}
+      - key: SPRING_DATASOURCE_USERNAME
+        fromDatabase:
+          name: sports-session-platform-staging-db
+          property: user
+      - key: SPRING_DATASOURCE_PASSWORD
+        fromDatabase:
+          name: sports-session-platform-staging-db
+          property: password
+      - key: APP_CORS_ALLOWED_ORIGINS
+        value: https://sports-session-platform-web-git-9f2d91-nghias-projects-6f5417e1.vercel.app
+      - key: APP_WEB_PUSH_ENABLED
+        value: "false"
