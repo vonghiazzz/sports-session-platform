@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import type { SkillLevel } from '../../api/contracts'
 import { HttpError } from '../../api/http'
+import { BADMINTON_INITIAL_RATING } from '../../lib/badmintonSkillLevels'
 import {
   formatVietnamDateTime,
   skillLevelLabel,
@@ -40,6 +41,7 @@ export function PlayerDetailPage() {
     readonly baseSkill: SkillLevel
     readonly selectedSkill: SkillLevel
   } | null>(null)
+  const [recalibrateRating, setRecalibrateRating] = useState(true)
   const selectedSkill = profile === undefined
     ? ''
     : skillEdit?.baseSkill === profile.skillLevel
@@ -57,7 +59,11 @@ export function PlayerDetailPage() {
     ) {
       return
     }
-    void skillUpdate.update(profile.sport, selectedSkill)
+    void skillUpdate.update(
+      profile.sport,
+      selectedSkill,
+      profile.rating.ratingBasis === 'PERSISTED' && recalibrateRating,
+    )
   }
 
   if (playerId.length === 0) {
@@ -95,8 +101,9 @@ export function PlayerDetailPage() {
           <p className="player-code">{player.playerCode}</p>
           <h1>{player.displayName}</h1>
           <p>
-            Trình độ do người tổ chức quản lý; điểm xếp hạng thay đổi độc lập
-            theo kết quả thi đấu.
+            Trình độ do người tổ chức quản lý. Khi đánh giá ban đầu sai, người
+            tổ chức có thể hiệu chỉnh điểm xếp hạng theo trình mới; sau đó hệ
+            thống tiếp tục học từ kết quả thi đấu.
           </p>
         </div>
         <Link to="/players">Về danh sách</Link>
@@ -133,6 +140,28 @@ export function PlayerDetailPage() {
                   <option key={level} value={level}>{skillLevelLabel(level)}</option>
                 ))}
               </select>
+              {profile.rating.ratingBasis === 'PERSISTED' ? (
+                <label className="rating-note">
+                  <input
+                    type="checkbox"
+                    checked={recalibrateRating}
+                    disabled={skillUpdate.isPending || skillUpdate.outcomeUnknown}
+                    onChange={(event) =>
+                      setRecalibrateRating(event.target.checked)}
+                  />
+                  {' '}Hiệu chỉnh điểm xếp hạng theo trình mới
+                  {selectedSkill !== '' && (
+                    <> ({formatPlayerRating(profile.rating.ratingValue)}
+                    {' → '}
+                    {formatPlayerRating(BADMINTON_INITIAL_RATING[selectedSkill])})</>
+                  )}
+                </label>
+              ) : (
+                <p className="rating-note">
+                  Người chơi chưa có điểm đã học từ trận đấu. Khi đổi trình,
+                  điểm khởi tạo sẽ tự đổi theo trình mới.
+                </p>
+              )}
               <button
                 disabled={
                   selectedSkill === '' ||
@@ -141,7 +170,11 @@ export function PlayerDetailPage() {
                   skillUpdate.outcomeUnknown
                 }
               >
-                {skillUpdate.isPending ? 'Đang cập nhật…' : 'Lưu trình độ'}
+                {skillUpdate.isPending
+                  ? 'Đang cập nhật…'
+                  : profile.rating.ratingBasis === 'PERSISTED' && recalibrateRating
+                    ? 'Lưu trình và hiệu chỉnh điểm'
+                    : 'Lưu trình độ'}
               </button>
             </form>
 
@@ -193,8 +226,9 @@ export function PlayerDetailPage() {
             </dl>
             <p className="rating-note">
               Điểm xếp hạng có thể cập nhật sau khi hệ thống xử lý kết quả trận.
-              Thay đổi trình độ do người tổ chức đánh giá không đặt lại điểm xếp
-              hạng đã học.
+              Nếu chọn hiệu chỉnh, điểm hiện tại được đưa về prior của trình mới,
+              độ bất định được mở lại để hệ thống học nhanh hơn; số trận và lịch
+              sử kết quả không bị xóa.
             </p>
           </section>
         </div>
