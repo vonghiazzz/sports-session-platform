@@ -208,6 +208,23 @@ describe('SessionSetupPage', () => {
     })
   })
 
+  it('requires an explicit Skill when creating a new Player', async () => {
+    const { user } = renderPage()
+
+    await user.click(screen.getByRole('button', { name: '+ Tạo người chơi mới' }))
+
+    const skill = screen.getByLabelText('Trình độ')
+    expect(skill).toHaveValue('')
+    expect(within(skill).getAllByRole('option')).toHaveLength(15)
+    expect(screen.getByRole('button', { name: 'Tạo người chơi' })).toBeDisabled()
+
+    await user.type(screen.getByLabelText('Tên hiển thị'), 'Người mới')
+    expect(screen.getByRole('button', { name: 'Tạo người chơi' })).toBeDisabled()
+
+    await user.selectOptions(skill, 'NEWBIE')
+    expect(screen.getByRole('button', { name: 'Tạo người chơi' })).toBeEnabled()
+  })
+
   it('creates a missing Player with the backend Skill enum and selects its ID', async () => {
     createPlayerMock.mockResolvedValue({
       ...players[0],
