@@ -37,12 +37,20 @@ const STATUS_LABELS: Readonly<Record<string, string>> = {
 }
 
 const SKILL_LEVEL_LABELS: Readonly<Record<SkillLevel, string>> = {
+  NEWBIE: 'Newbie',
+  WEAK_MINUS: 'Yếu-',
   WEAK: 'Yếu',
   WEAK_PLUS: 'Yếu+',
+  LOWER_INTERMEDIATE_MINUS: 'TBY-',
+  LOWER_INTERMEDIATE: 'TBY',
+  LOWER_INTERMEDIATE_PLUS: 'TBY+',
   INTERMEDIATE_MINUS: 'TB-',
   INTERMEDIATE: 'TB',
   INTERMEDIATE_PLUS: 'TB+',
+  UPPER_INTERMEDIATE: 'TB-Khá',
+  GOOD_MINUS: 'Khá-',
   GOOD: 'Khá',
+  GOOD_PLUS: 'Khá+',
 }
 
 const MATCH_SOURCE_LABELS: Readonly<Record<MatchSource, string>> = {
