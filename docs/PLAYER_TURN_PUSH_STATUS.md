@@ -1367,34 +1367,41 @@ No merge, ready-for-review transition, production deployment, preview promotion,
 
 ### PUSH-08A.1 — Hosted Staging Readiness — 2026-11-30
 
-**Decision: `BLOCKED_CONFIG` · Render Blueprint approval required · PUSH-08B locked**
+**Decision: `BLOCKED_CONFIG` · provider delivery/browser notification failed · PUSH-08B locked**
 
 #### Staging Render
 
-- A free Render PostgreSQL 17 instance named `sports-session-platform-staging-db` was created in Oregon. Its ID is `dpg-dc6g62m1egvs73f1ardg-a`, status is `available`, and the disposable free instance expires on 2026-12-30.
-- `render.staging.yaml` defines only a new free Docker web service named `sports-session-platform-api-staging`, branch `feature/host-live-session-ui-v1`, root `backend`, and HTTP health check `/api/health`.
-- Database host, port, name, user, and password are wired through Render `fromDatabase` references. No database credential or VAPID secret is committed.
-- Render Blueprint `exs-dc6g8cvf3r2c73a0g73g` planned sync `exe-dc6g8d7f3r2c73a0g7fg` from commit `1e61df819f441fb50aa33ea7999aae3461d1f000`. The plan has one action: create the staging web service. It does not include the production service or production database.
-- Blueprint auto-sync is disabled. The first sync has not been approved, so no staging web service, deploy ID, host, or health result exists yet.
+- Service `sports-session-platform-api-staging` (`srv-dc6h5ddg1s2s73ci0dk0`) is on the feature branch at `ca077162a5c28ae3b23dd1788b680fcdd42325ea`, uses Docker from `backend`, and exposes `https://sports-session-platform-api-staging.onrender.com` with health path `/api/health`.
+- Web Push activation deploy `dep-dc6himnf3r2c73a4j570` reached `live`. Spring accepted the enabled P-256 key pair and `mailto:` subject, Flyway reported schema version 10, Hibernate/JPA initialized, and no VAPID startup exception or secret value appeared in logs.
+- `GET /api/health` returned HTTP 200 with `{"status":"UP"}`. DB-backed `GET /api/venues` returned HTTP 200 before test-data creation.
+- The four Web Push values were merged into this staging service only. `render.staging.yaml` now declares `APP_WEB_PUSH_ENABLED`, public key, private key, and subject as manual `sync: false` variables, so a future Blueprint sync cannot restore `false` or commit/overwrite secret material.
+- The temporary diagnostic logger was returned to INFO after provider testing. Cleanup deploy `dep-dc6l2jajnfac73akoms0` reached `live`; no production service environment was mutated.
 
 #### Staging database
 
-- Provider: Render PostgreSQL, staging-only, empty/disposable. No production, Wordsky, or IAM/EOP data was copied or queried.
-- Flyway has not run because the staging backend is not deployed. Hosted staging Flyway head and `sports_private.player_push_subscriptions` therefore remain pending. V10 must be applied only by the application startup migration.
+- Render PostgreSQL `sports-session-platform-staging-db` (`dpg-dc6g62m1egvs73f1ardg-a`) remained private-only. Runtime logs identify PostgreSQL 17.12.
+- Application startup from the empty database validated and applied V1 through V10, then later startups reported `Current version of schema "public": 10` and no migration necessary. Hibernate continued to validate the schema.
+- Eight disposable staging Players, two Courts, one Session, Participants, and MatchPlans were created through normal Sports APIs only. No direct SQL, production copy, public DB allow-list, schema drop, or production row access was used.
 
-#### Vercel Preview, VAPID, and CORS
+#### VAPID and Vercel Preview
 
-- Stable branch-preview alias: `https://sports-session-platform-web-git-9f2d91-nghias-projects-6f5417e1.vercel.app`.
-- The Blueprint pins staging CORS to that exact origin with no wildcard. CORS cannot be verified until the staging backend is live.
-- Vercel preview environment variables were not changed. The preview still targets the old production backend and is not valid for hosted push UAT.
-- A candidate staging VAPID pair was generated only in ephemeral process memory and was not persisted or exposed because no staging service exists yet. Backend/private presence, frontend public presence, and fingerprint alignment remain pending.
+- Staging Web Push is enabled. Backend public key, backend private key, and subject are present; only the public key was sent to Vercel Preview. The public-key SHA-256 fingerprint on both sides is `52ab290ed1fce50a752b275ddc4127d5381e4ffcf84a4855294de0d6e8f0eb5f` (`MATCH = YES`). No raw key is recorded here.
+- Branch-specific Preview variables point `VITE_API_BASE_URL` to the staging API and set the matching public VAPID key. The existing production-target environment entry was not edited, and no production public-key entry was added.
+- Preview deployment `dpl_HesHiUBS3du6ubT3yx6eRJcosUuv` rebuilt commit `ca077162a5c28ae3b23dd1788b680fcdd42325ea` and reached `READY`. Its stable alias is `https://sports-session-platform-web-git-9f2d91-nghias-projects-6f5417e1.vercel.app`; it was not promoted.
+- Bundle inspection found the staging API origin and matching public-key fingerprint, not the production API origin. It found no private VAPID key, JDBC URL, datasource password, or private-key environment marker. Chrome network observation independently showed only the staging API origin.
+- Staging CORS returned HTTP 200 for both `OPTIONS /api/venues` and safe `GET /api/venues`, with the exact stable alias in `Access-Control-Allow-Origin` and no wildcard.
 
-#### Required continuation after explicit Blueprint approval
+#### Hosted subscription and notification smoke
 
-1. Approve the reviewed one-service Blueprint plan and wait for its initial deploy to become `live`.
-2. Set staging-only Render Web Push variables, enable Web Push, and redeploy the staging service without exposing the private key.
-3. Add branch-specific Vercel Preview overrides for `VITE_API_BASE_URL` and `VITE_WEB_PUSH_PUBLIC_KEY`; leave Production targets unchanged and rebuild Preview only.
-4. Verify exact-origin CORS, `/api/health`, DB-backed `/api/venues`, Flyway head 10, the V10 private table, Hibernate validation, and Spring startup.
-5. Use staging-only Sports data to verify subscription persistence and AFTER_COMMIT provider acceptance before unlocking real-device UAT.
+- Two fresh Chrome 158 profiles opened the actual protected branch Preview. Both had notification permission granted, an activated root-scope worker, a native FCM `PushSubscription`, and a successful staging `POST /api/player-session-access/{token}/push-subscriptions` response with HTTP 204. Player business traffic remained GET-only apart from this explicit opt-in POST.
+- Authoritative queue movement from position 2 to position 1 displayed one `Sắp tới lượt` alert. Remaining at position 1 across polls did not create another transition. Starting that MatchPlan replaced it with the valid foreground `Tới lượt bạn!` state. The control profile did not show the target Player's foreground alert.
+- The required provider/browser leg did not pass. One delivery attempt failed before provider response with `HttpConnectTimeoutException`. One bounded retry reached the real provider, which returned HTTP 410 for the selected Chrome subscription; the backend then removed that expired endpoint as designed. Chrome therefore received no native `Tới lượt bạn!` notification, and end-to-end recipient isolation cannot be claimed for system notifications.
+- Result matrix: subscription persistence **PASS**; NEXT_MATCH hosted smoke **PASS**; foreground PLAYER_TURN **PASS**; AFTER_COMMIT worker selection **PASS**; provider accepted **FAIL**; browser received **FAIL**; native notification recipient isolation **FAIL / not proven**; Player read-only safety **PASS**.
 
-Production Render, production Vercel, production Sports DB, PR readiness, merge state, Flyway production V9, and the missing production Render health-check path were not changed. No V11 or IAM/EOP work occurred.
+#### Security and gate
+
+- No private VAPID value or database credential was printed, committed, placed in docs, sent to Vercel, or embedded in the browser bundle. Flyway V1–V10 are unchanged on this feature branch and V11 does not exist. No SINGLES or IAM/EOP work occurred.
+- PR #3 remained open and draft. The final read-only audit found that `main` and the production providers had advanced independently to commit `68b52c02195db8910c41c6b226d694a1925586de` while this staging audit was in progress; PUSH-08A.1 did not initiate or alter that external production rollout. PR #3 consequently reported a dirty merge state. Production was not rolled back or otherwise changed by this task.
+- Required continuation: obtain a fresh supported browser/device subscription, prove stable Render outbound provider connectivity and a 2xx provider status, receive the native notification with the correct safe Player route, and repeat recipient-isolation evidence. Reconcile the draft PR with the independently advanced `main` only under a separately approved scope.
+
+`READY_FOR_REAL_DEVICE_UAT = NO`. Full PUSH-08 remains blocked and PUSH-08B is not unlocked.
