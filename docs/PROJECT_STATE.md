@@ -355,6 +355,7 @@ Các component/hook chính được tổ chức trong `session-setup`, `live-ses
 - Full frontend deployment-readiness checkpoint: **381 tests PASS**; lint và production build PASS.
 - RANK-01 frontend release gate: **383 tests PASS / 42 files**, lint 0 lỗi và TypeScript/Vite production build PASS.
 - RANK-01 backend pure/unit release gate trên Java 25: **270 tests PASS**, 0 failures/errors/skips; integration tests tiếp tục dùng PostgreSQL/Testcontainers hoặc hosted staging gate.
+- RANK-01 hosted staging gate: PostgreSQL 17.12 trong schema cô lập `rank_v2_test`, Flyway chạy sạch V1 → V9.1 và service health LIVE. Hosted smoke xác nhận `NEWBIE → prior 7` và persisted `TB → TB+` recalibrate `28.765432109 → 31`, uncertainty `→ 8.333333333`, `ratedMatches=1` giữ nguyên và ghi đúng 1 audit adjustment. Smoke runner/config chỉ dùng staging và đã được gỡ trước release.
 - Backend multi-stage Docker image build: **PASS** với Java 25 builder/runtime images.
 
 ## 16. Current Work
