@@ -57,7 +57,8 @@ public class PlayerRatingRecalibrationAdapter
         RatingState after = RatingInitializer.initialize(newSkillLevel);
 
         rating.recalibrate(after, adjustedAt);
-        adjustmentRepository.save(
+        ratingRepository.flush();
+        adjustmentRepository.saveAndFlush(
                 PlayerRatingAdjustmentEntity.create(
                         rating,
                         previousSkillLevel,
