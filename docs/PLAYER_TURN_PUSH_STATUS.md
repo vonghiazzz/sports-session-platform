@@ -1317,3 +1317,50 @@ For manual UAT use a separate Sports sandbox session with eight test players and
 No production merge, deployment, rollback, environment change, or data write occurred during this checkpoint.
 
 [Vercel Instant Rollback](https://vercel.com/docs/instant-rollback) · [Render Rollbacks](https://render.com/docs/rollbacks)
+
+### PUSH-08A — Hosted Readiness Audit — 2026-11-30
+
+**Decision: `BLOCKED_CONFIG` · `HOSTED_READY_FOR_DEVICE_UAT = NO`**
+
+#### GitHub baseline
+
+- Feature head was `f3a1bf0462730cd68731051ecacde75b57b3404b` when the hosted audit began. PR #3 remained open and draft against `main`, and GitHub reported a clean merge state.
+- The only pre-existing worktree entries were the preserved modified `.DS_Store` and untracked `README.md`.
+
+#### Supabase and hosted Flyway
+
+- The connected Supabase account did not expose an identifiable Sports project. Its only `ACTIVE_HEALTHY` project contained Wordsky `ws_*` tables and no Sports or Flyway tables, so it was rejected as evidence after one read-only schema discovery query. The correct Sports project ref and Management API health status remain unverified.
+- The live Sports backend connected through a Supabase pooler to PostgreSQL 17.6. Render startup logs at `2026-11-30T04:13Z` reported `Current version of schema "public": 9` followed by `No migration necessary`.
+- `HOSTED_FLYWAY_HEAD=9`. V10 was not applied manually. The intended release sequence remains hosted V9 → approved Render deployment from merged `main` → Flyway applies V10 once → Hibernate validates.
+- `HEAD /api/venues` returned HTTP 200 through the live backend. This DB-backed controller read, together with successful Flyway startup, proves Render-to-PostgreSQL connectivity without reading or changing Sports rows.
+
+#### Render
+
+- Service: `sports-session-platform-api` (`srv-dal4upm7bikc73eda3dg`), `https://sports-session-platform-api.onrender.com`.
+- Configuration: branch `main`, root `backend/`, Docker runtime, active and not suspended, auto-deploy on commit.
+- Live deploy: `dep-dal5o1e7bikc73efr150`, commit `4387879f2cd4030bb5f223f351fd2121723d7801`, status `live`.
+- `GET /api/health` returned HTTP 200 with `{"status":"UP"}`. Render's configured HTTP health-check path is empty, not the expected `/api/health`; the platform is using its default TCP probe.
+- The available Render MCP connection does not expose environment-variable reads, and no authenticated Render CLI/API credential was available. Datasource connectivity is proven, but the exact configured variable names and presence of `APP_WEB_PUSH_ENABLED`, public key, private key, and subject cannot be attested from hosted configuration.
+
+#### Vercel
+
+- Project: `sports-session-platform-web` (`prj_en9a85rHS4kNjqlLo2FTU7w1UPJm`). The production deployment `dpl_SwwNZ6rbYcdHQuBaJBqWHQvd5A1P` is READY at `233b0f450b7881ccee1f71c6afa583a98a171b58` from `main`.
+- PR #3 preview `dpl_B7MQgLWLytTwxHM3bi2A3Tg76hWX` is READY at `f3a1bf0462730cd68731051ecacde75b57b3404b` and carries the PUSH feature branch. No promotion occurred.
+- Both deployed bundles target `https://sports-session-platform-api.onrender.com`. Vercel lists `VITE_API_BASE_URL` for production and preview. The preview therefore calls the production Sports backend.
+- Vercel does not list `VITE_WEB_PUSH_PUBLIC_KEY`, and no P-256 VAPID public-key candidate is embedded in the preview bundle. Frontend public-key presence is FAIL.
+
+#### VAPID, CORS, and security
+
+- Backend `APP_WEB_PUSH_ENABLED`, public key, private key, and subject: **UNVERIFIED** because hosted Render environment variables cannot be read through the available access path. The current live backend commit predates the Web Push implementation.
+- Frontend `VITE_WEB_PUSH_PUBLIC_KEY`: **ABSENT**. Public-key alignment: **FAIL / cannot compare**, because the frontend side is missing. No raw key or private material was printed or recorded.
+- CORS: production origin `https://sports-session-platform-web.vercel.app` returned a successful preflight with that exact `Access-Control-Allow-Origin` and no wildcard. The exact PR preview origin returned HTTP 403 `Invalid CORS request`. Preview-to-backend CORS is `BLOCKED_CONFIG`.
+- Git contains no private VAPID value. The preview browser bundle contains no private-key marker, private VAPID environment name, JDBC URL, datasource-password name, or database credential. Source reads only the Vite public-key variable.
+- `sports_private.player_push_subscriptions` remains defined only by V10. Flyway V1–V10 are unchanged from PUSH-07 and no V11 exists. The hosted V9 database does not have that V10 table yet by design.
+
+#### Required release-time environment
+
+- Render must have `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, an explicit non-wildcard `APP_CORS_ALLOWED_ORIGINS`, `APP_WEB_PUSH_ENABLED=true`, `APP_WEB_PUSH_PUBLIC_KEY`, `APP_WEB_PUSH_PRIVATE_KEY`, and a valid `APP_WEB_PUSH_SUBJECT`.
+- Vercel production and the approved test target must have `VITE_API_BASE_URL=https://sports-session-platform-api.onrender.com` and `VITE_WEB_PUSH_PUBLIC_KEY` equal to the Render public key. Private VAPID material must remain backend-only.
+- Before device UAT begins, grant read-only access to the actual Sports Supabase project, add and fingerprint-match the public VAPID key, prove the Render private key and subject are present without exposing them, allow the exact approved preview origin without a wildcard, and configure Render's health-check path as `/api/health`.
+
+No merge, ready-for-review transition, production deployment, preview promotion, production database write, migration execution, V11, SINGLES, IAM/EOP access, or IAM/EOP change occurred during PUSH-08A.
