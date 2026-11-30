@@ -44,3 +44,5 @@ services:
         value: rank_v2_test
       - key: APP_CORS_ALLOWED_ORIGINS
         value: https://sports-session-platform-41qwxdzq6-nghias-projects-6f5417e1.vercel.app
+      - key: APP_RANK_SMOKE_ENABLED
+        value: "true"
