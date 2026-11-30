@@ -170,11 +170,7 @@ export function PlayerDetailPage() {
                   skillUpdate.outcomeUnknown
                 }
               >
-                {skillUpdate.isPending
-                  ? 'Đang cập nhật…'
-                  : profile.rating.ratingBasis === 'PERSISTED' && recalibrateRating
-                    ? 'Lưu trình và hiệu chỉnh điểm'
-                    : 'Lưu trình độ'}
+                {skillUpdate.isPending ? 'Đang cập nhật…' : 'Lưu trình độ'}
               </button>
             </form>
 
