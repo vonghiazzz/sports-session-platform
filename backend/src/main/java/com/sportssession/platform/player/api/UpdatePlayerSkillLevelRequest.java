@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotNull;
 
 public record UpdatePlayerSkillLevelRequest(
         @NotNull(message = "skillLevel is required")
-        SkillLevel skillLevel
+        SkillLevel skillLevel,
+        boolean recalibrateRating
 ) {
 }
