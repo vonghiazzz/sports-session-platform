@@ -13,6 +13,7 @@ import com.sportssession.platform.player.domain.SkillLevel;
 import com.sportssession.platform.player.infrastructure.PlayerEntity;
 import com.sportssession.platform.rating.domain.RatingState;
 import com.sportssession.platform.rating.domain.WengLinPlackettLuceRatingEngine;
+import com.sportssession.platform.rating.infrastructure.PlayerRatingAdjustmentRepository;
 import com.sportssession.platform.rating.infrastructure.PlayerRatingEntity;
 import com.sportssession.platform.rating.infrastructure.PlayerRatingRepository;
 import com.sportssession.platform.rating.infrastructure.RatingEventRepository;
@@ -74,6 +75,9 @@ class PlayerApiIntegrationTest extends PostgreSqlIntegrationTest {
     private PlayerRatingRepository playerRatingRepository;
 
     @Autowired
+    private PlayerRatingAdjustmentRepository ratingAdjustmentRepository;
+
+    @Autowired
     private RatingEventRepository ratingEventRepository;
 
     @Autowired
@@ -87,6 +91,7 @@ class PlayerApiIntegrationTest extends PostgreSqlIntegrationTest {
 
     @BeforeEach
     void cleanDatabase() {
+        ratingAdjustmentRepository.deleteAll();
         ratingEventRepository.deleteAll();
         playerRatingRepository.deleteAll();
         profileRepository.deleteAll();
@@ -331,6 +336,64 @@ class PlayerApiIntegrationTest extends PostgreSqlIntegrationTest {
     }
 
     @Test
+    void skillUpdateCanRecalibratePersistedRatingWithoutDeletingHistory()
+            throws Exception {
+        UUID playerId = createPlayer("Recalibrated Player");
+        Instant initializedAt = Instant.parse("2026-09-11T01:00:00Z");
+        PlayerRatingEntity rating = PlayerRatingEntity.initialize(
+                playerId,
+                SportCode.BADMINTON,
+                MatchFormat.DOUBLES,
+                SkillLevel.INTERMEDIATE,
+                new RatingState(27.0, 8.333333333),
+                WengLinPlackettLuceRatingEngine.ALGORITHM_VERSION,
+                initializedAt
+        );
+        rating.applyRating(
+                new RatingState(28.765432109, 7.123456789),
+                initializedAt.plusSeconds(1)
+        );
+        playerRatingRepository.saveAndFlush(rating);
+
+        updateSkillLevel(playerId, "INTERMEDIATE_PLUS", true)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sportProfiles[0].skillLevel")
+                        .value("INTERMEDIATE_PLUS"))
+                .andExpect(jsonPath("$.sportProfiles[0].rating.ratingValue")
+                        .value(31.0))
+                .andExpect(jsonPath("$.sportProfiles[0].rating.uncertainty")
+                        .value(8.333333333))
+                .andExpect(jsonPath("$.sportProfiles[0].rating.ratedMatches")
+                        .value(1))
+                .andExpect(jsonPath("$.sportProfiles[0].rating.ratingBasis")
+                        .value("PERSISTED"));
+
+        PlayerRatingEntity after = playerRatingRepository.findById(rating.getId())
+                .orElseThrow();
+        assertThat(after.getRatingValue()).isEqualByComparingTo("31");
+        assertThat(after.getUncertainty())
+                .isEqualByComparingTo("8.333333333");
+        assertThat(after.getRatedMatches()).isEqualTo(1);
+        assertThat(after.getInitialSkillLevel())
+                .isEqualTo(SkillLevel.INTERMEDIATE);
+        assertThat(ratingEventRepository.count()).isZero();
+        assertThat(ratingAdjustmentRepository.count()).isOne();
+
+        Integer auditCount = jdbcTemplate.queryForObject("""
+                SELECT count(*)
+                FROM rating_adjustments
+                WHERE player_rating_id = ?
+                  AND previous_skill_level = 'INTERMEDIATE'
+                  AND new_skill_level = 'INTERMEDIATE_PLUS'
+                  AND before_rating = 28.765432109
+                  AND after_rating = 31
+                  AND rated_matches = 1
+                  AND reason = 'MANUAL_SKILL_RECALIBRATION'
+                """, Integer.class, rating.getId());
+        assertThat(auditCount).isEqualTo(1);
+    }
+
+    @Test
     void invalidSkillLevelIsRejected() throws Exception {
         UUID playerId = createPlayer("Invalid Skill Player");
 
@@ -506,13 +569,26 @@ class PlayerApiIntegrationTest extends PostgreSqlIntegrationTest {
             UUID playerId,
             String skillLevel
     ) throws Exception {
+        return updateSkillLevel(playerId, skillLevel, false);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions updateSkillLevel(
+            UUID playerId,
+            String skillLevel,
+            boolean recalibrateRating
+    ) throws Exception {
         return mockMvc.perform(put(
                         "/api/players/{playerId}/sports/{sportCode}/skill-level",
                         playerId,
                         SportCode.BADMINTON
                 )
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"skillLevel\":\"" + skillLevel + "\"}"));
+                .content(objectMapper.writeValueAsString(
+                        new UpdatePlayerSkillLevelRequest(
+                                SkillLevel.valueOf(skillLevel),
+                                recalibrateRating
+                        )
+                )));
     }
 
     private UUID responsePlayerId(MvcResult result) throws Exception {
