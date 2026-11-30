@@ -37,4 +37,10 @@ services:
       - key: APP_CORS_ALLOWED_ORIGINS
         value: https://sports-session-platform-web-git-9f2d91-nghias-projects-6f5417e1.vercel.app
       - key: APP_WEB_PUSH_ENABLED
-        value: "false"
+        sync: false
+      - key: APP_WEB_PUSH_PUBLIC_KEY
+        sync: false
+      - key: APP_WEB_PUSH_PRIVATE_KEY
+        sync: false
+      - key: APP_WEB_PUSH_SUBJECT
+        sync: false
