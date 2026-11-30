@@ -81,6 +81,32 @@ describe('Player API', () => {
     )
   })
 
+  it('serializes explicit Rating recalibration with the Skill update', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ id: 'player/1' }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await updatePlayerSkillLevel(
+      'player/1',
+      'BADMINTON',
+      {
+        skillLevel: 'GOOD_PLUS',
+        recalibrateRating: true,
+      },
+    )
+
+    expect(fetchMock).toHaveBeenCalledOnce()
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/players/player%2F1/sports/BADMINTON/skill-level',
+      expect.objectContaining({
+        method: 'PUT',
+        body: JSON.stringify({
+          skillLevel: 'GOOD_PLUS',
+          recalibrateRating: true,
+        }),
+      }),
+    )
+  })
+
   it('puts the exact SkillLevel path and body once', async () => {
     const fetchMock = vi.fn(async () => jsonResponse({ id: 'player/1' }))
     vi.stubGlobal('fetch', fetchMock)
