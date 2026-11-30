@@ -112,9 +112,10 @@ MatchPlan là kế hoạch/hàng đợi theo Session Court, hỗ trợ tạo, s�
 
 - Player là identity lâu dài; UUID vẫn là canonical identity, còn `playerCode`
   là mã global immutable do hệ thống sinh để Host hiển thị và tìm kiếm.
-- Sports profile hiện có `BADMINTON` và `SkillLevel`.
-- `SkillLevel` prior ban đầu: `WEAK=15`, `WEAK_PLUS=19`, `INTERMEDIATE_MINUS=23`, `INTERMEDIATE=27`, `INTERMEDIATE_PLUS=31`, `GOOD=35`; uncertainty ban đầu là `25/3`.
+- Sports profile hiện có `BADMINTON` và ladder `SkillLevel` 14 mức theo cách gọi thực tế của sân: `NEWBIE`, `WEAK_MINUS`, `WEAK`, `WEAK_PLUS`, `LOWER_INTERMEDIATE_MINUS`, `LOWER_INTERMEDIATE`, `LOWER_INTERMEDIATE_PLUS`, `INTERMEDIATE_MINUS`, `INTERMEDIATE`, `INTERMEDIATE_PLUS`, `UPPER_INTERMEDIATE`, `GOOD_MINUS`, `GOOD`, `GOOD_PLUS`.
+- Prior Rating tương ứng: `7, 11, 15, 19, 20, 21, 22, 23, 27, 31, 33, 34, 35, 39`; sáu prior legacy (`WEAK=15`, `WEAK_PLUS=19`, `INTERMEDIATE_MINUS=23`, `INTERMEDIATE=27`, `INTERMEDIATE_PLUS=31`, `GOOD=35`) được giữ nguyên; uncertainty ban đầu là `25/3`.
 - Rating hiện tại được persist theo Player/Sport/MatchFormat; rating history được ghi thành event theo kết quả Match.
+- Host có thể đổi `SkillLevel` mà giữ nguyên Rating đã học, hoặc chọn recalibrate Rating theo prior của trình mới. Recalibration giữ `ratedMatches`, `rating_events`, `initialSkillLevel` và `weng-lin-pl-v1`, reset uncertainty về prior và ghi audit vào `rating_adjustments`.
 
 ## 5. Identity Model
 
@@ -206,7 +207,7 @@ Player View hiển thị runtime state `REGISTERED`, `WAITING`, `QUEUED`, `PLAYI
 
 | Capability | Backend | Frontend | Overall | Notes |
 | --- | --- | --- | --- | --- |
-| Create Player | DONE | DONE | DONE | Có quản lý danh sách/detail và SkillLevel |
+| Create Player | DONE | DONE | DONE | SkillLevel 14 mức; tạo mới phải chọn trình rõ ràng, không mặc định TB |
 | Global Player Code V1 | DONE | DONE | DONE | Global display/search code; UUID vẫn canonical |
 | Session-local completed Match count visibility | N/A | DONE | DONE | People rows hiển thị count từ authoritative Match collection |
 | Player Session View manual refresh | N/A | DONE | DONE | Bổ sung refetch chủ động, giữ polling/read-only |
@@ -266,7 +267,7 @@ Player View hiển thị runtime state `REGISTERED`, `WAITING`, `QUEUED`, `PLAYI
 
 ## 10. Matchmaking Current State
 
-Algorithm hiện tại: `fairness-anchor-buddy-level-session-count-diversity-rating-sum-v5`.
+Algorithm hiện tại: `fairness-anchor-buddy-level-session-count-diversity-rating-sum-v6`.
 
 Thứ tự chọn đã xác thực:
 
@@ -290,8 +291,9 @@ nhật đề xuất” và giải thích kết quả có thể không đổi.
 
 ## 11. Rating Current State
 
-- Model: Weng-Lin Plackett-Luce, algorithm `weng-lin-pl-v1`, khóa ở `BADMINTON` + `DOUBLES`.
+- Model: Weng-Lin Plackett-Luce, algorithm `weng-lin-pl-v1`, khóa ở `BADMINTON` + `DOUBLES`; taxonomy 14 mức không đổi rating algorithm version.
 - Prior Rating được khởi tạo từ `SkillLevel`; Rating và uncertainty được persist trong `player_ratings`.
+- Với persisted Rating, Host có thể chọn `recalibrateRating=true` khi sửa đánh giá trình ban đầu: `rating_value` về prior của level mới, uncertainty về `25/3`, còn `rated_matches` và lịch sử `rating_events` được giữ nguyên; audit được ghi vào `rating_adjustments`.
 - Match `COMPLETED` result version 1 là evidence; mỗi lần áp dụng tạo `rating_events`, có idempotency/integrity check.
 - Reconciliation tìm completed Match chưa xử lý theo chronology, dùng PostgreSQL advisory lock theo rating context và xử lý atomic.
 - Scheduler reconciliation bật mặc định, fixed delay 5 giây; test profile tắt scheduler. Vì vậy cập nhật Rating là asynchronous đối với lifecycle hoàn tất Match.
@@ -301,7 +303,7 @@ nhật đề xuất” và giải thích kết quả có thể không đổi.
 
 | Nhóm | API hiện có |
 | --- | --- |
-| Player | Create, list/search theo name/code, get detail, update SkillLevel, read Rating history |
+| Player | Create, list/search theo name/code, get detail, update SkillLevel với tùy chọn Rating recalibration, read Rating history |
 | Venue/Court | Create/list/get Venue; create/list Court theo Venue; get Court |
 | Session | Create/list/get; start/complete/cancel; add/list Participants; check-in/pause/resume/leave; add/list/enable/disable Session Courts |
 | Buddy/Personal access | Create/remove Buddy Pair; get participant personal access; resolve personal token |
@@ -322,7 +324,7 @@ nhật đề xuất” và giải thích kết quả có thể không đổi.
 | `/player-session/:token` | Resolve opaque token và mở Player View |
 | `/sessions/:sessionId/player/:sessionParticipantId` | Player Session View nội bộ, read-only |
 | `/players` | Player list/search/create |
-| `/players/:playerId` | Player detail, SkillLevel, current Rating/history |
+| `/players/:playerId` | Player detail, SkillLevel 14 mức, current Rating/history và tùy chọn recalibration |
 
 Các component/hook chính được tổ chức trong `session-setup`, `live-session`, `check-in`, `player-session` và `player-management`; API calls không đặt trực tiếp vào page component.
 
@@ -339,8 +341,9 @@ Các component/hook chính được tổ chức trong `session-setup`, `live-ses
 | V7 | Session Participant Code |
 | V8 | Participant Personal Access Token |
 | V9 | Global Player Code |
+| V9.1 | Expand Badminton SkillLevel + Rating recalibration audit |
 
-**V1–V9 IMMUTABLE.** Mọi thay đổi schema tương lai phải dùng migration version mới; không sửa migration đã áp dụng.
+**V1–V9 IMMUTABLE.** V9.1 là migration additive mới cho RANK-01; V10 vẫn được dành cho Player Turn Web Push trên nhánh PUSH. Không sửa migration đã áp dụng.
 
 ## 15. Testing / Verification
 
@@ -350,6 +353,8 @@ Các component/hook chính được tổ chức trong `session-setup`, `live-ses
 - Full backend deployment-readiness checkpoint: **644 tests PASS**, 0 failures/errors/skips, PostgreSQL 18.4; Maven BUILD SUCCESS.
 - Focused frontend API-base configuration: **12 tests PASS**.
 - Full frontend deployment-readiness checkpoint: **381 tests PASS**; lint và production build PASS.
+- RANK-01 frontend release gate: **383 tests PASS / 42 files**, lint 0 lỗi và TypeScript/Vite production build PASS.
+- RANK-01 backend pure/unit release gate trên Java 25: **270 tests PASS**, 0 failures/errors/skips; integration tests tiếp tục dùng PostgreSQL/Testcontainers hoặc hosted staging gate.
 - Backend multi-stage Docker image build: **PASS** với Java 25 builder/runtime images.
 
 ## 16. Current Work
