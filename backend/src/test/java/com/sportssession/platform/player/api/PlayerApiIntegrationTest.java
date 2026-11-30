@@ -569,7 +569,13 @@ class PlayerApiIntegrationTest extends PostgreSqlIntegrationTest {
             UUID playerId,
             String skillLevel
     ) throws Exception {
-        return updateSkillLevel(playerId, skillLevel, false);
+        return mockMvc.perform(put(
+                        "/api/players/{playerId}/sports/{sportCode}/skill-level",
+                        playerId,
+                        SportCode.BADMINTON
+                )
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"skillLevel\":\"" + skillLevel + "\"}"));
     }
 
     private org.springframework.test.web.servlet.ResultActions updateSkillLevel(
@@ -583,12 +589,11 @@ class PlayerApiIntegrationTest extends PostgreSqlIntegrationTest {
                         SportCode.BADMINTON
                 )
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(objectMapper.writeValueAsString(
-                        new UpdatePlayerSkillLevelRequest(
-                                SkillLevel.valueOf(skillLevel),
-                                recalibrateRating
-                        )
-                )));
+                .content(
+                        "{\"skillLevel\":\"" + skillLevel
+                                + "\",\"recalibrateRating\":"
+                                + recalibrateRating + "}"
+                ));
     }
 
     private UUID responsePlayerId(MvcResult result) throws Exception {
