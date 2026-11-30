@@ -72,10 +72,10 @@ If a phase finds a P0 blocker, mark the phase `BLOCKED`, record the evidence, fi
 | Item | Status |
 | --- | --- |
 | Current phase | `PUSH-09` |
-| Current gate | `IN_PROGRESS — local automated gate PASS; staging and real-phone reminder smoke pending` |
+| Current gate | `IN_PROGRESS — local/staging/browser gates PASS; real-phone reminder smoke pending` |
 | Implementation started | YES |
 | Production code changed for push | YES — browser opt-in, persistence, post-commit delivery, Player View click destination, and foreground alerts |
-| Database changed for push | V10 is live on staging. Additive V10.1 is implemented locally and pending staging migration. |
+| Database changed for push | Additive V10.1 is live on staging after a verified V10 → V10.1 migration. |
 | IAM touched | NO |
 | SINGLES touched | NO |
 | Web Push enabled | Verified locally with real delivery. Disabled by default. |
@@ -108,7 +108,7 @@ If a phase finds a P0 blocker, mark the phase `BLOCKED`, record the evidence, fi
 | PUSH-06 | Foreground sound/vibration | `PASS` | PUSH-05 PASS | Visible Player View alerts once per observed turn. Physical audio and vibration pending. |
 | PUSH-07 | "Sắp tới lượt" notification | `PASS` | PUSH-06 PASS | Observed queue promotion produces one in-page alert per plan and participant |
 | PUSH-08 | Production device/UAT verification | `BLOCKED` | PUSH-07 PASS | Local automated QA passed. Real-device UAT and production acceptance remain pending. |
-| PUSH-09 | Turn Call + ACK + Arrival | `IN_PROGRESS` | Explicit PUSH-09 authorization | Local implementation and automated QA passed. Staging V10 → V10.1 and hosted real-phone reminder acceptance remain. |
+| PUSH-09 | Turn Call + ACK + Arrival | `IN_PROGRESS` | Explicit PUSH-09 authorization | Local QA, staging V10 → V10.1, Preview and hosted browser E2E passed. Real-phone reminder acceptance remains. |
 
 # PUSH-00 — Architecture & Source Audit
 
@@ -712,7 +712,7 @@ git add .
 | PUSH-06 | PASS | `feat(push): add foreground turn alert` | 102 passed across 7 files | 447 frontend tests passed. Lint, build, built Chrome flow, and Git checks passed. | 0 | 0 | Physical sound, vibration, and OS overlap pending. PUSH-07 unlocked. |
 | PUSH-07 | PASS | `feat(push): add next match alert` | 118 passed across 7 files | 463 frontend tests passed. Lint, build, Chrome polling and reconnect, and Git checks passed. | 0 | 0 | Production and physical-device verification pending. PUSH-08 unlocked. |
 | PUSH-08 | BLOCKED | `test(push): record release readiness and device UAT gate` | Frontend 120 and backend 60 passed | Frontend 463, lint, build, isolated Browser E2E, and local rollback passed. | 0 known | 0 known | `MANUAL_UAT_PENDING`. Production NO-GO. |
-| PUSH-09 | IN_PROGRESS | Pending | Backend TurnCall/Match start/push; frontend TurnCall/worker/UI | Backend 684 and frontend 467 passed; lint/build PASS. | 0 known | 0 known | Staging migration, Preview, browser E2E, and real-phone T0/T5/ACK/expiry acceptance pending. |
+| PUSH-09 | IN_PROGRESS | `e57955ce95af2f00b4825a59ce71710a97fbc93f` | Backend TurnCall/Match start/push; frontend TurnCall/worker/UI | Backend 684 and frontend 467 passed; lint/build, staging and browser E2E PASS. | 0 known | 0 known | Real-phone T0/T5/ACK acceptance pending. |
 
 ## 8. Required Status Update Format
 
@@ -1418,13 +1418,13 @@ No merge, ready-for-review transition, production deployment, preview promotion,
 
 ## 21. PUSH-09 — Turn Call + ACK + Arrival — 2026-11-30
 
-**Phase `IN_PROGRESS` · local automated gate PASS · staging and real-phone acceptance pending**
+**Phase `IN_PROGRESS` · local, staging and browser gates PASS · real-phone reminder acceptance pending**
 
 ### Architecture and state
 
 - Authoritative `MatchStarted` remains emitted inside the Match start transaction after the Match and participant runtime are flushed. `TurnCallLifecycleListener` handles it at `AFTER_COMMIT` and starts a new transaction that inserts one row per `SessionParticipant`. The unique `(match_id, session_participant_id)` constraint makes event replay idempotent; rollback creates no calls.
 - `sports_private.turn_calls` stores Match, Session, SessionParticipant, Player and Court identity plus `created_at`, `acknowledged_at`, `arrived_at`, `expires_at`, `next_reminder_at`, `reminder_count`, `last_reminder_at`, `cancelled_at`, and `updated_at`. Timestamps retain audit evidence. Display status is derived as `CANCELLED`, then `ARRIVED`, then `OVERDUE` at expiry, then `ACKNOWLEDGED`, otherwise `NOT_ACKNOWLEDGED`. An acknowledged but unarrived player therefore becomes overdue after 30 seconds.
-- Flyway migration is exactly `V10.1__create_turn_call_runtime.sql`. V1–V10 remain unmodified and V11 does not exist. The branch migration test applies V1 → V10 → V10.1 on fresh PostgreSQL 18.4. The required staging upgrade from existing V10 is still pending deployment.
+- Flyway migration is exactly `V10.1__create_turn_call_runtime.sql`. V1–V10 remain unmodified and V11 does not exist. The branch migration test applies V1 → V10 → V10.1 on fresh PostgreSQL 18.4. Render staging startup explicitly reported current schema 10, applied one `10.1 - create turn call runtime` migration, and finished at v10.1 on PostgreSQL 17.12.
 
 ### Reminder policy and worker
 
@@ -1446,7 +1446,15 @@ No merge, ready-for-review transition, production deployment, preview promotion,
 - Focused backend tests cover after-commit creation, rollback, duplicate start/replay protection, persistent due pickup, concurrent worker claims, deterministic T0/5/10/15/20/25 and T30 cutoff, scoped/idempotent ACK and ARRIVED, overdue priority, cancellation, recipient isolation, endpoint cleanup and bounded provider failure.
 - Full backend: **684 tests passed**, 0 failures/errors/skips, including fresh Flyway V1–V10.1 on PostgreSQL 18.4.
 - Focused frontend: **30 tests passed** across Player Turn Call, Host Turn Call and service-worker suites. Full frontend: **467 tests passed across 47 files**. Lint and production build passed.
-- `git diff --check` passed before staging. Browser E2E, Render staging V10 → V10.1, Vercel Preview and hosted real-phone T0/T5/ACK/30-second acceptance remain required before this phase can become PASS.
+- `git diff --check` passed before staging.
+
+### Hosted staging and browser evidence
+
+- Commit `e57955ce95af2f00b4825a59ce71710a97fbc93f` auto-deployed only to Render staging service `srv-dc6h5ddg1s2s73ci0dk0`. Deploy `dep-dc6pqgoae00c73bh4gfg` reached `live`; `/api/health` and the DB-backed `/api/venues` both returned HTTP 200. Hibernate initialized successfully after the V10 → V10.1 migration.
+- Vercel Preview deployment `dpl_HwJxFy7GZU4e6T5uv54fZSmLpCmb` reached `READY` with the stable feature alias. Bundle inspection found the staging API origin, Turn Call route and ACK UI, and did not contain the production API origin. No promotion occurred.
+- Headless Chrome opened the protected Preview against disposable staging data. P1 saw the authoritative active call and ACKed through the UI; the card reconciled to `Đã xác nhận`. Its persisted reminder count stopped at 4 because ACK occurred after the T15 claim. P2–P4 did not ACK, reached exactly 6 claims, and displayed OVERDUE after T30. The acknowledged but unarrived P1 also displayed OVERDUE as designed.
+- Host Preview showed `Quá 30 giây — chưa tới sân`, sent the Session-scoped ARRIVED action for P2, and reconciled to `Đã tới sân`. A P1 token attempting to ACK P3 received HTTP 404. Repeating P1's own ACK returned HTTP 200 with the original `acknowledgedAt`, proving hosted idempotency.
+- The automated browser Match was cancelled after verification. A separate CREATED staging Match is prepared for the physical-phone run and has not been started. Real-phone T0 receipt, a second receipt around T5, ACK suppression on the device, and the final hosted phone acceptance are still required before PUSH-09 can become PASS.
 
 ### Rollback
 

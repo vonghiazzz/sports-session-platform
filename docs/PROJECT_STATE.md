@@ -10,7 +10,7 @@
 | Backend | Java 25, Spring Boot 3.5.16, Maven, JPA, Bean Validation, Flyway 12.8.1 |
 | Frontend | React 19, TypeScript 6, Vite 8, React Router 7, TanStack Query 5 |
 | Database | PostgreSQL 18.4; Hibernate `ddl-auto=validate` |
-| Migration head in source | V10.1 — Turn Call Runtime (PUSH-09 staging migration pending) |
+| Migration head in source | V10.1 — Turn Call Runtime (live on staging; production untouched) |
 | Deployment target | Backend: Render; Frontend: Vercel; Database: Supabase PostgreSQL |
 | Deployment state | `PARTIALLY VERIFIED` — Render backend health 200; frontend production URL và Supabase chưa được xác minh độc lập |
 
@@ -41,7 +41,7 @@ Cung cấp một luồng vận hành phiên cầu lông đôi hoàn chỉnh: Hos
 ### Database
 
 - PostgreSQL là nguồn dữ liệu bền vững; JPA mapping được kiểm tra với `ddl-auto=validate`.
-- Flyway quản lý schema. V1–V10 đã áp dụng và bất biến. V10.1 bổ sung Turn Call runtime, được xác minh trên PostgreSQL Testcontainers và đang chờ áp dụng V10 → V10.1 ở staging.
+- Flyway quản lý schema. V1–V10 đã áp dụng và bất biến. V10.1 bổ sung Turn Call runtime, được xác minh trên PostgreSQL Testcontainers và đã áp dụng V10 → V10.1 thành công ở staging.
 - UUID là khóa định danh chính của các aggregate/runtime record; enum domain được lưu dưới dạng giá trị chuỗi theo schema hiện tại.
 
 ### Deployment
@@ -246,7 +246,7 @@ Player View hiển thị runtime state `REGISTERED`, `WAITING`, `QUEUED`, `PLAYI
 | Player Turn Notification Click | DONE | DONE | VERIFIED LOCALLY | Chrome thực nhận đường dẫn riêng của hai người chơi. Kiểm thử worker xác nhận mở hoặc chuyển tiêu điểm đúng tab. Thao tác nhấn thông báo hệ điều hành cần kiểm thử thủ công. |
 | Foreground Player Turn Alert | N/A | DONE | VERIFIED LOCALLY | Cảnh báo một lần theo Match UUID. Tải lại trong lúc đang chơi không phát cảnh báo. Âm thanh và rung thực tế trên thiết bị cần xác minh thủ công. |
 | Next Match Alert | N/A | DONE | VERIFIED LOCALLY | Dùng vị trí hàng chờ từ API và chống trùng theo MatchPlan trong trình duyệt. Kiểm tra Chrome với dữ liệu fixture. |
-| Turn Call + ACK + Arrival | DONE | DONE | LOCAL QA PASS / HOSTED PENDING | DB-backed reminder, token-scoped ACK, Session-scoped ARRIVED và 30-second overdue; staging V10.1 và real-phone reminder smoke chưa hoàn tất. |
+| Turn Call + ACK + Arrival | DONE | DONE | STAGING/BROWSER PASS / PHONE PENDING | DB-backed reminder, token-scoped ACK, Session-scoped ARRIVED và 30-second overdue; staging V10.1 và hosted browser E2E PASS, real-phone reminder smoke chưa hoàn tất. |
 | Host Vietnamese UI | N/A | DONE | DONE | Thuật ngữ hiển thị đã được Việt hóa nhất quán; giữ QR theo cách dùng tự nhiên |
 
 ## 9. Host UI Capability Checklist
@@ -365,17 +365,17 @@ Các component/hook chính được tổ chức trong `session-setup`, `live-ses
 
 ## 16. Current Work
 
-**Current Work: PUSH-09 — local automated QA PASS; staging and real-phone reminder acceptance pending; production NO-GO**
+**Current Work: PUSH-09 — local/staging/browser QA PASS; real-phone reminder acceptance pending; production NO-GO**
 
-PUSH-09 đã triển khai local Turn Call, ACK, ARRIVED, DB scheduler và migration V10.1. Full backend 684 và frontend 467 tests, lint và build đều PASS. Còn phải deploy đúng Render staging/Vercel Preview, chứng minh V10 → V10.1 và hoàn tất real-phone T0/T5/ACK/T30 UAT. PUSH-08 vẫn chưa được đánh dấu hoàn tất vì click routing và recipient isolation cần bằng chứng riêng.
+PUSH-09 đã triển khai Turn Call, ACK, ARRIVED, DB scheduler và migration V10.1. Full backend 684 và frontend 467 tests, lint/build, Render staging V10 → V10.1, Vercel Preview và hosted browser ACK/OVERDUE/ARRIVED E2E đều PASS. Còn phải hoàn tất real-phone T0/T5/ACK reminder UAT. PUSH-08 vẫn chưa được đánh dấu hoàn tất vì click routing và recipient isolation cần bằng chứng riêng.
 
 IAM integration remains paused during this UAT readiness slice. Current product
 scope remains `BADMINTON` + `DOUBLES` only.
 
 ## 17. Next Recommended Work
 
-1. **Deploy PUSH-09 vào staging feature branch và xác minh Flyway V10 → V10.1, health, DB endpoint và Preview chỉ trỏ staging.**
-2. **Chạy real-phone reminder UAT: T0, T5, ACK dừng; T30 overdue và Host ARRIVED.**
+1. **Chạy real-phone reminder UAT trên Match staging đã chuẩn bị: T0, T5, ACK dừng.**
+2. **Ghi kết quả thiết bị thật vào PUSH-09; chỉ PASS khi receipt và ACK suppression được xác nhận.**
 3. **Không merge/rebase main, không xử lý conflict PR #3 và không deploy production trong PUSH-09.**
 
 ## 18. Deferred / Not Now
