@@ -33,17 +33,20 @@ public class PlayerService {
     private final PlayerSportProfileRepository profileRepository;
     private final PlayerManagementRatingReader ratingReader;
     private final PlayerManagementRatingHistoryReader ratingHistoryReader;
+    private final PlayerRatingRecalibrator ratingRecalibrator;
 
     public PlayerService(
             PlayerRepository playerRepository,
             PlayerSportProfileRepository profileRepository,
             PlayerManagementRatingReader ratingReader,
-            PlayerManagementRatingHistoryReader ratingHistoryReader
+            PlayerManagementRatingHistoryReader ratingHistoryReader,
+            PlayerRatingRecalibrator ratingRecalibrator
     ) {
         this.playerRepository = playerRepository;
         this.profileRepository = profileRepository;
         this.ratingReader = ratingReader;
         this.ratingHistoryReader = ratingHistoryReader;
+        this.ratingRecalibrator = ratingRecalibrator;
     }
 
     @Transactional
@@ -149,12 +152,25 @@ public class PlayerService {
                         command.sportCode()
                 ));
 
-        PlayerSportProfile updated = profileEntity.toDomain().changeSkillLevel(
+        PlayerSportProfile current = profileEntity.toDomain();
+        Instant updatedAt = Instant.now();
+        PlayerSportProfile updated = current.changeSkillLevel(
                 command.skillLevel(),
-                Instant.now()
+                updatedAt
         );
         profileEntity.applyProfile(updated);
         profileRepository.flush();
+
+        if (command.recalibrateRating()) {
+            ratingRecalibrator.recalibrate(
+                    command.playerId(),
+                    command.sportCode(),
+                    MatchFormat.DOUBLES,
+                    current.skillLevel(),
+                    command.skillLevel(),
+                    updatedAt
+            );
+        }
 
         List<PlayerSportProfile> profiles = profileRepository
                 .findAllByPlayerIdOrderByCreatedAtAsc(command.playerId())

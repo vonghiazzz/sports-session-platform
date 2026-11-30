@@ -8,6 +8,7 @@ import java.util.UUID;
 public record UpdatePlayerSkillLevelCommand(
         UUID playerId,
         SportCode sportCode,
-        SkillLevel skillLevel
+        SkillLevel skillLevel,
+        boolean recalibrateRating
 ) {
 }

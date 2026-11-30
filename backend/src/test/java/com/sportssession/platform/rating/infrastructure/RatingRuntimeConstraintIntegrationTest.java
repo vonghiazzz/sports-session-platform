@@ -204,6 +204,29 @@ class RatingRuntimeConstraintIntegrationTest extends PostgreSqlIntegrationTest {
     }
 
     @Test
+    void expandedInitialSkillLevelIsAccepted() {
+        UUID playerId = createPlayer();
+        UUID ratingId = insertPlayerRating(
+                playerId,
+                "BADMINTON",
+                "DOUBLES",
+                "39",
+                "8.333333333",
+                0,
+                "GOOD_PLUS",
+                ALGORITHM_VERSION,
+                0,
+                now(),
+                now()
+        );
+
+        assertThat(playerRatingRepository.findById(ratingId))
+                .get()
+                .extracting(PlayerRatingEntity::getInitialSkillLevel)
+                .isEqualTo(SkillLevel.GOOD_PLUS);
+    }
+
+    @Test
     void invalidPlayerRatingInitialSkillLevelIsRejected() {
         assertPlayerRatingRejected(
                 createPlayer(), "BADMINTON", "DOUBLES", "EXPERT",

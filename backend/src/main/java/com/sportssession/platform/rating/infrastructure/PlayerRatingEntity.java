@@ -131,6 +131,12 @@ public class PlayerRatingEntity {
         this.updatedAt = now;
     }
 
+    public void recalibrate(RatingState state, Instant now) {
+        this.ratingValue = RatingNumericNormalizer.normalizeToDecimal(state.mu());
+        this.uncertainty = RatingNumericNormalizer.normalizeToDecimal(state.sigma());
+        this.updatedAt = now;
+    }
+
     public UUID getId() {
         return id;
     }

@@ -34,12 +34,20 @@ class RatingInitializerTest {
 
     private static Stream<Arguments> skillPriors() {
         return Stream.of(
+                Arguments.of(SkillLevel.NEWBIE, 7.0),
+                Arguments.of(SkillLevel.WEAK_MINUS, 11.0),
                 Arguments.of(SkillLevel.WEAK, 15.0),
                 Arguments.of(SkillLevel.WEAK_PLUS, 19.0),
+                Arguments.of(SkillLevel.LOWER_INTERMEDIATE_MINUS, 20.0),
+                Arguments.of(SkillLevel.LOWER_INTERMEDIATE, 21.0),
+                Arguments.of(SkillLevel.LOWER_INTERMEDIATE_PLUS, 22.0),
                 Arguments.of(SkillLevel.INTERMEDIATE_MINUS, 23.0),
                 Arguments.of(SkillLevel.INTERMEDIATE, 27.0),
                 Arguments.of(SkillLevel.INTERMEDIATE_PLUS, 31.0),
-                Arguments.of(SkillLevel.GOOD, 35.0)
+                Arguments.of(SkillLevel.UPPER_INTERMEDIATE, 33.0),
+                Arguments.of(SkillLevel.GOOD_MINUS, 34.0),
+                Arguments.of(SkillLevel.GOOD, 35.0),
+                Arguments.of(SkillLevel.GOOD_PLUS, 39.0)
         );
     }
 }

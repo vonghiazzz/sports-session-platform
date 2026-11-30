@@ -1,11 +1,18 @@
 package com.sportssession.platform.player.domain;
 
 public enum SkillLevel {
+    NEWBIE,
+    WEAK_MINUS,
     WEAK,
     WEAK_PLUS,
+    LOWER_INTERMEDIATE_MINUS,
+    LOWER_INTERMEDIATE,
+    LOWER_INTERMEDIATE_PLUS,
     INTERMEDIATE_MINUS,
     INTERMEDIATE,
     INTERMEDIATE_PLUS,
-    GOOD
+    UPPER_INTERMEDIATE,
+    GOOD_MINUS,
+    GOOD,
+    GOOD_PLUS
 }
-

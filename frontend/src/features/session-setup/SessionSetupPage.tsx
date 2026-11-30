@@ -5,6 +5,7 @@ import {
   playerIdentityLabel,
 } from '../../lib/playerIdentity'
 import type { SkillLevel } from '../../api/contracts'
+import { BADMINTON_SKILL_LEVELS } from '../../lib/badmintonSkillLevels'
 import {
   matchFormatLabel,
   skillLevelLabel,
@@ -17,15 +18,6 @@ import {
 import './SessionSetupPage.css'
 import { useSessionSetupData } from './useSessionSetupData'
 import { useSessionSetupExecution } from './useSessionSetupExecution'
-
-const SKILL_LEVELS: readonly SkillLevel[] = [
-  'WEAK',
-  'WEAK_PLUS',
-  'INTERMEDIATE_MINUS',
-  'INTERMEDIATE',
-  'INTERMEDIATE_PLUS',
-  'GOOD',
-]
 
 function toggleSelection(current: readonly string[], id: string): string[] {
   return current.includes(id)
@@ -51,7 +43,7 @@ export function SessionSetupPage() {
   const [courtName, setCourtName] = useState('')
   const [showPlayerForm, setShowPlayerForm] = useState(false)
   const [playerName, setPlayerName] = useState('')
-  const [skillLevel, setSkillLevel] = useState<SkillLevel>('INTERMEDIATE')
+  const [skillLevel, setSkillLevel] = useState<SkillLevel | ''>('')
 
   const data = useSessionSetupData(venueId)
   const execution = useSessionSetupExecution()
@@ -125,7 +117,11 @@ export function SessionSetupPage() {
   async function handleCreatePlayer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const displayName = playerName.trim()
-    if (displayName.length === 0 || data.playerCreationPending) {
+    if (
+      displayName.length === 0 ||
+      skillLevel === '' ||
+      data.playerCreationPending
+    ) {
       return
     }
     const created = await data.createSetupPlayer({
@@ -138,6 +134,7 @@ export function SessionSetupPage() {
         current.includes(created.id) ? current : [...current, created.id],
       )
       setPlayerName('')
+      setSkillLevel('')
       setShowPlayerForm(false)
     }
   }
@@ -477,7 +474,8 @@ export function SessionSetupPage() {
                   data.clearIssue()
                 }}
               >
-                {SKILL_LEVELS.map((level) => (
+                <option value="">Chọn trình độ</option>
+                {BADMINTON_SKILL_LEVELS.map((level) => (
                   <option key={level} value={level}>
                     {skillLevelLabel(level)}
                   </option>
@@ -487,6 +485,7 @@ export function SessionSetupPage() {
             <button
               className="secondary-setup-button"
               disabled={
+                skillLevel === '' ||
                 data.playerCreationPending ||
                 (data.issue?.kind === 'player' && data.issue.unknownOutcome)
               }

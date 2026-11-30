@@ -341,8 +341,22 @@ class MatchmakingRatingReaderIntegrationTest
 
     private static Stream<Arguments> initialPriorCases() {
         return Stream.of(
+                Arguments.of(SkillLevel.NEWBIE, "7.000000000"),
+                Arguments.of(SkillLevel.WEAK_MINUS, "11.000000000"),
                 Arguments.of(SkillLevel.WEAK, "15.000000000"),
                 Arguments.of(SkillLevel.WEAK_PLUS, "19.000000000"),
+                Arguments.of(
+                        SkillLevel.LOWER_INTERMEDIATE_MINUS,
+                        "20.000000000"
+                ),
+                Arguments.of(
+                        SkillLevel.LOWER_INTERMEDIATE,
+                        "21.000000000"
+                ),
+                Arguments.of(
+                        SkillLevel.LOWER_INTERMEDIATE_PLUS,
+                        "22.000000000"
+                ),
                 Arguments.of(
                         SkillLevel.INTERMEDIATE_MINUS,
                         "23.000000000"
@@ -352,7 +366,13 @@ class MatchmakingRatingReaderIntegrationTest
                         SkillLevel.INTERMEDIATE_PLUS,
                         "31.000000000"
                 ),
-                Arguments.of(SkillLevel.GOOD, "35.000000000")
+                Arguments.of(
+                        SkillLevel.UPPER_INTERMEDIATE,
+                        "33.000000000"
+                ),
+                Arguments.of(SkillLevel.GOOD_MINUS, "34.000000000"),
+                Arguments.of(SkillLevel.GOOD, "35.000000000"),
+                Arguments.of(SkillLevel.GOOD_PLUS, "39.000000000")
         );
     }
 

@@ -12,12 +12,20 @@ export type ParticipantStatus =
   | 'LEFT'
 export type SessionCourtStatus = 'AVAILABLE' | 'PLAYING' | 'UNAVAILABLE'
 export type SkillLevel =
+  | 'NEWBIE'
+  | 'WEAK_MINUS'
   | 'WEAK'
   | 'WEAK_PLUS'
+  | 'LOWER_INTERMEDIATE_MINUS'
+  | 'LOWER_INTERMEDIATE'
+  | 'LOWER_INTERMEDIATE_PLUS'
   | 'INTERMEDIATE_MINUS'
   | 'INTERMEDIATE'
   | 'INTERMEDIATE_PLUS'
+  | 'UPPER_INTERMEDIATE'
+  | 'GOOD_MINUS'
   | 'GOOD'
+  | 'GOOD_PLUS'
 export type MatchStatus = 'CREATED' | 'PLAYING' | 'COMPLETED' | 'CANCELLED'
 export type MatchSource = 'MANUAL' | 'RECOMMENDATION' | 'MODIFIED_RECOMMENDATION'
 export type TeamSide = 'A' | 'B'
@@ -376,6 +384,7 @@ export interface CreatePlayerRequest {
 
 export interface UpdatePlayerSkillLevelRequest {
   readonly skillLevel: SkillLevel
+  readonly recalibrateRating?: boolean
 }
 
 export interface CreateSessionRequest {
