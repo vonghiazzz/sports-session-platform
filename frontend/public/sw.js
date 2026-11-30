@@ -55,6 +55,7 @@ self.addEventListener('push', (event) => {
     body: message.body,
     icon: '/icons/sports-192.png',
     tag: `player-turn:${message.matchId.toLowerCase()}`,
+    renotify: true,
   }
   if (url) options.data = { url }
   event.waitUntil(self.registration.showNotification(message.title, options).catch(() => {}))

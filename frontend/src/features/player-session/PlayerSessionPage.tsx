@@ -11,6 +11,7 @@ import {
 } from './playerSessionModel'
 import { useNextMatchAlert } from './useNextMatchAlert'
 import { usePlayerTurnAlert } from './usePlayerTurnAlert'
+import { PlayerTurnCallCard } from './PlayerTurnCallCard'
 import './PlayerSessionPage.css'
 
 const DISPLAY_STATE_LABELS: Readonly<Record<PlayerSessionDisplayState, string>> = {
@@ -149,6 +150,8 @@ export function PlayerSessionScreen({
           </>
         )}
       </div>
+
+      {personalAccessToken && <PlayerTurnCallCard token={personalAccessToken} />}
 
       {model.activity !== null && (
         <section className="player-session-activity" aria-labelledby="activity-heading">

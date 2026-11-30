@@ -5,12 +5,12 @@
 | Thuộc tính | Giá trị |
 | --- | --- |
 | Branch | `feature/host-live-session-ui-v1` |
-| HEAD tại checkpoint audit | `230394006c663eb3e879ebeaf065206fffbb0e23` |
-| Ngày audit | 2026-09-22 |
+| HEAD tại checkpoint audit | `67f1f698d0506e9e7c3567efe70813cbe1028c8b` (PUSH-09 base) |
+| Ngày audit | 2026-11-30 |
 | Backend | Java 25, Spring Boot 3.5.16, Maven, JPA, Bean Validation, Flyway 12.8.1 |
 | Frontend | React 19, TypeScript 6, Vite 8, React Router 7, TanStack Query 5 |
 | Database | PostgreSQL 18.4; Hibernate `ddl-auto=validate` |
-| Migration head in source | V10 — Player Push Subscription Persistence |
+| Migration head in source | V10.1 — Turn Call Runtime (PUSH-09 staging migration pending) |
 | Deployment target | Backend: Render; Frontend: Vercel; Database: Supabase PostgreSQL |
 | Deployment state | `PARTIALLY VERIFIED` — Render backend health 200; frontend production URL và Supabase chưa được xác minh độc lập |
 
@@ -41,7 +41,7 @@ Cung cấp một luồng vận hành phiên cầu lông đôi hoàn chỉnh: Hos
 ### Database
 
 - PostgreSQL là nguồn dữ liệu bền vững; JPA mapping được kiểm tra với `ddl-auto=validate`.
-- Flyway quản lý schema. V1–V9 đã áp dụng và bất biến. V10 bổ sung lưu đăng ký thông báo của Player, được xác minh trên PostgreSQL Testcontainers.
+- Flyway quản lý schema. V1–V10 đã áp dụng và bất biến. V10.1 bổ sung Turn Call runtime, được xác minh trên PostgreSQL Testcontainers và đang chờ áp dụng V10 → V10.1 ở staging.
 - UUID là khóa định danh chính của các aggregate/runtime record; enum domain được lưu dưới dạng giá trị chuỗi theo schema hiện tại.
 
 ### Deployment
@@ -49,7 +49,7 @@ Cung cấp một luồng vận hành phiên cầu lông đôi hoàn chỉnh: Hos
 - Backend đã được xác minh phản hồi `200 {"status":"UP"}` tại `https://sports-session-platform-api.onrender.com/api/health` ngày 2026-09-22; free-tier cold start có thể làm phản hồi đầu tiên chậm.
 - Frontend Vite SPA được cấu hình để chạy trên Vercel từ branch `main`, nhưng repository không chứa URL production chính xác nên deployment frontend chưa được xác minh trong checkpoint này. API base URL tiếp tục được cấu hình công khai qua `VITE_API_BASE_URL`.
 - Production database target là Supabase PostgreSQL qua Session Pooler, SSL bắt buộc; chỉ backend nhận JDBC credentials. Health response hiện tại không tự chứng minh nhà cung cấp/kết nối database nên Supabase chưa được xác minh độc lập.
-- Flyway tiếp tục là schema owner và áp dụng V1–V10 trên database trống; Hibernate chỉ validate schema.
+- Flyway tiếp tục là schema owner và áp dụng V1–V10.1 trên database trống; Hibernate chỉ validate schema.
 - Hướng dẫn dashboard, biến môi trường, thứ tự triển khai và smoke test nằm tại [`docs/DEPLOYMENT.md`](DEPLOYMENT.md).
 - Checklist cho Host chạy một phiên cầu lông đôi production nằm tại [`docs/UAT_CHECKLIST.md`](UAT_CHECKLIST.md).
 
@@ -198,6 +198,7 @@ Player View hiển thị runtime state `REGISTERED`, `WAITING`, `QUEUED`, `PLAYI
 - Khi người chơi nhấn thông báo, service worker chuyển tiêu điểm tới tab Player View đang mở đúng đường dẫn cá nhân hoặc mở trang đó. Token cũ hoặc không tồn tại dùng màn hình báo không tìm thấy liên kết hiện có.
 - Khi tab Player View đang hiển thị và dữ liệu cập nhật cho thấy người chơi vừa chuyển sang một trận `PLAYING` mới, trang hiển thị “Tới lượt bạn!” và tên sân. Thao tác “Bật thông báo tới lượt” chuẩn bị âm thanh và rung cho trang hiện tại nếu trình duyệt hỗ trợ.
 - Khi quan sát cùng một MatchPlan của người chơi từ vị trí sau lên vị trí 1, tab đang hiển thị sẽ báo “Sắp tới lượt” cùng tên sân. Cảnh báo này chỉ hiện trong Player View và nhường chỗ cho “Tới lượt bạn!” khi trận bắt đầu.
+- PUSH-09 thêm Turn Call bền vững theo Match × SessionParticipant. Player có thể ACK `TÔI ĐÃ THẤY` bằng personal token; ACK chỉ là metadata thông báo và không phải trạng thái nghiệp vụ Sports. Host riêng biệt đánh dấu `Đã tới sân`. Reminder dùng lịch DB T0/5/10/15/20/25, dừng khi ACK/ARRIVED hoặc ở T30; người chưa tới sân hiển thị OVERDUE.
 - Player View tiếp tục polling và có nút `Làm mới` để chủ động refetch dữ liệu
   authoritative mà không reload trình duyệt.
 - Host thực hiện check-in.
@@ -245,6 +246,7 @@ Player View hiển thị runtime state `REGISTERED`, `WAITING`, `QUEUED`, `PLAYI
 | Player Turn Notification Click | DONE | DONE | VERIFIED LOCALLY | Chrome thực nhận đường dẫn riêng của hai người chơi. Kiểm thử worker xác nhận mở hoặc chuyển tiêu điểm đúng tab. Thao tác nhấn thông báo hệ điều hành cần kiểm thử thủ công. |
 | Foreground Player Turn Alert | N/A | DONE | VERIFIED LOCALLY | Cảnh báo một lần theo Match UUID. Tải lại trong lúc đang chơi không phát cảnh báo. Âm thanh và rung thực tế trên thiết bị cần xác minh thủ công. |
 | Next Match Alert | N/A | DONE | VERIFIED LOCALLY | Dùng vị trí hàng chờ từ API và chống trùng theo MatchPlan trong trình duyệt. Kiểm tra Chrome với dữ liệu fixture. |
+| Turn Call + ACK + Arrival | DONE | DONE | LOCAL QA PASS / HOSTED PENDING | DB-backed reminder, token-scoped ACK, Session-scoped ARRIVED và 30-second overdue; staging V10.1 và real-phone reminder smoke chưa hoàn tất. |
 | Host Vietnamese UI | N/A | DONE | DONE | Thuật ngữ hiển thị đã được Việt hóa nhất quán; giữ QR theo cách dùng tự nhiên |
 
 ## 9. Host UI Capability Checklist
@@ -363,18 +365,18 @@ Các component/hook chính được tổ chức trong `session-setup`, `live-ses
 
 ## 16. Current Work
 
-**Current Work: PUSH-08 — Automated QA PASS, MANUAL_UAT_PENDING, production NO-GO**
+**Current Work: PUSH-09 — local automated QA PASS; staging and real-phone reminder acceptance pending; production NO-GO**
 
-Đã xác minh Vercel production và Render health/CORS qua HTTPS. Luồng Host/Player đã chạy với phiên test riêng trên PostgreSQL cục bộ. Kết quả thiết bị thật và gate phát hành nằm trong [checkpoint PUSH-08](PLAYER_TURN_PUSH_STATUS.md#20-push-08-release-readiness--2026-11-28).
+PUSH-09 đã triển khai local Turn Call, ACK, ARRIVED, DB scheduler và migration V10.1. Full backend 684 và frontend 467 tests, lint và build đều PASS. Còn phải deploy đúng Render staging/Vercel Preview, chứng minh V10 → V10.1 và hoàn tất real-phone T0/T5/ACK/T30 UAT. PUSH-08 vẫn chưa được đánh dấu hoàn tất vì click routing và recipient isolation cần bằng chứng riêng.
 
 IAM integration remains paused during this UAT readiness slice. Current product
 scope remains `BADMINTON` + `DOUBLES` only.
 
 ## 17. Next Recommended Work
 
-1. **Chạy UAT trên Android, iPhone, Chrome Desktop và screen reader trong môi trường test đã duyệt.**
-2. **Xác nhận hosted Sports database, Flyway và cấu hình Web Push trước khi duyệt phát hành.**
-3. **Chỉ merge hoặc deploy khi người phụ trách đã phê duyệt gate PUSH-08.**
+1. **Deploy PUSH-09 vào staging feature branch và xác minh Flyway V10 → V10.1, health, DB endpoint và Preview chỉ trỏ staging.**
+2. **Chạy real-phone reminder UAT: T0, T5, ACK dừng; T30 overdue và Host ARRIVED.**
+3. **Không merge/rebase main, không xử lý conflict PR #3 và không deploy production trong PUSH-09.**
 
 ## 18. Deferred / Not Now
 
@@ -395,7 +397,7 @@ scope remains `BADMINTON` + `DOUBLES` only.
 - Player UUID là canonical identity; `playerCode` chỉ dùng display/search.
 - `participantCode` chỉ dùng hiển thị/search, không làm khóa nghiệp vụ.
 - `personalAccessToken` chỉ là locator cho Player View, không phải participant identity.
-- V1–V10 là immutable.
+- V1–V10 là immutable; migration PUSH-09 là V10.1 và không được thay bằng V11.
 - Live status thuộc `SessionCourt`, không thuộc physical `Court`.
 - Buddy Pair không được tách khi pair eligible/được chọn.
 - Manual MatchPlan create/update phải xếp hai Buddy được chọn vào cùng team; một Buddy member được chọn riêng vẫn hợp lệ.
@@ -435,7 +437,7 @@ Không chuyển các item này trở lại `Current Work` nếu chưa có regres
 ## 21. Known Gaps / Caveats
 
 - Manual browser acceptance là bước verification, không phải missing feature.
-- Player Turn Web Push chạy qua hàng đợi giới hạn trong tiến trình. Nếu tiến trình dừng sau commit và trước khi gửi, thông báo có thể bị mất. Match vẫn ở trạng thái đã commit.
+- PUSH-09 thay hàng đợi Turn Call chỉ-in-memory bằng lịch DB bền vững. Một process crash sau khi claim nhưng trước provider send có thể bỏ lỡ riêng một send opportunity; lần due kế tiếp vẫn được DB khôi phục cho tới T30. Match vẫn ở trạng thái đã commit.
 - Host Match Placement Simplification đã hoàn tất; tiếp tục manual browser acceptance trước release checkpoint.
 - Player self check-in và QR auto check-in không được triển khai và không phải current requirement.
 - Render backend đã phản hồi health 200 ngày 2026-09-22. Repository không chứng minh URL Vercel production và health response không xác minh Supabase độc lập; hai phần này vẫn cần kiểm tra trước Host UAT.

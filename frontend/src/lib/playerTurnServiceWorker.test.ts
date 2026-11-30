@@ -54,6 +54,7 @@ describe('player turn service worker', () => {
       body: turn.body,
       icon: '/icons/sports-192.png',
       tag,
+      renotify: true,
       data: { url: turn.url },
     })
     expect(existsSync(new URL('icons/sports-192.png', publicDir))).toBe(true)
@@ -91,7 +92,7 @@ describe('player turn service worker', () => {
     const { push, click, showNotification, close, matchAll, openWindow, waitUntil } = worker()
     push({ json: () => ({ ...turn, url }) })
     expect(showNotification).toHaveBeenCalledExactlyOnceWith(turn.title, {
-      body: turn.body, icon: '/icons/sports-192.png', tag,
+      body: turn.body, icon: '/icons/sports-192.png', tag, renotify: true,
     })
     waitUntil.mockClear()
     click({ url })

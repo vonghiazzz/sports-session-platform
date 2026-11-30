@@ -459,6 +459,8 @@ public class MatchService {
             matchEntity.applyRuntimeState(cancelledMatch);
             matchRepository.flush();
 
+            events.publishEvent(new MatchCancelled(match.id(), cancellationTime));
+
             return new ResolvedMatch(
                     matchEntity.toDomain(),
                     composition
@@ -491,6 +493,8 @@ public class MatchService {
                 waitingParticipants
         );
         matchRepository.flush();
+
+        events.publishEvent(new MatchCancelled(match.id(), cancellationTime));
 
         return new ResolvedMatch(
                 matchEntity.toDomain(),

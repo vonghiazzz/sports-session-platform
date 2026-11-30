@@ -74,6 +74,35 @@
   background: var(--accent);
 }
 
+.player-turn-call {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 1rem;
+  border: 2px solid var(--accent-strong);
+  border-radius: 0.8rem;
+  padding: 1rem;
+  background: var(--accent);
+}
+
+.player-turn-call h2,
+.player-turn-call p {
+  margin: 0;
+}
+
+.player-turn-call-court {
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.player-turn-call-overdue {
+  border-color: #b42318;
+  background: #fff1f0;
+}
+
+.player-turn-call .primary-action-button {
+  justify-self: start;
+}
+
 .player-session-details {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-top: 1rem;

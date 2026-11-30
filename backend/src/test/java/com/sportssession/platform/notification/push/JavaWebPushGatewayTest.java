@@ -98,7 +98,7 @@ class JavaWebPushGatewayTest {
         var decoded = json.readTree(json.writeValueAsBytes(message));
         assertThat(decoded.get("type").asText()).isEqualTo("PLAYER_TURN");
         assertThat(decoded.get("title").asText()).isEqualTo("Tới lượt bạn!");
-        assertThat(decoded.get("body").asText()).isEqualTo("Vui lòng vào Sân 2.");
+        assertThat(decoded.get("body").asText()).isEqualTo("Vui lòng vào Sân 2 — hãy xác nhận đã thấy.");
         assertThat(decoded.get("courtName").asText()).isEqualTo("Sân 2");
         assertThat(decoded.get("matchId").asText()).isEqualTo(message.matchId().toString());
         assertThat(decoded.get("url").asText()).isEqualTo("/player-session/" + token);

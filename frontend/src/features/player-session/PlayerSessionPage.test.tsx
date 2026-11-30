@@ -396,6 +396,10 @@ describe('foreground player turn', () => {
     await screen.findByText('Đã bật thông báo tới lượt trên thiết bị này.')
   }
 
+  function subscriptionCalls() {
+    return fetch.mock.calls.filter(([, init]) => init?.method === 'POST')
+  }
+
   it('primes silently and alerts once per observed transition under StrictMode', async () => {
     const player = renderPlayer(waiting)
     player.update(waiting)
@@ -427,8 +431,8 @@ describe('foreground player turn', () => {
     expect(start).toHaveBeenCalledTimes(2)
     expect(vibrate).toHaveBeenCalledTimes(2)
     expect(screen.getByText(visualAlert)).toBeVisible()
-    expect(fetch).toHaveBeenCalledOnce()
-    expect(fetch.mock.calls[0][0]).toBe('/api/player-session-access/token/push-subscriptions')
+    expect(subscriptionCalls()).toHaveLength(1)
+    expect(subscriptionCalls()[0][0]).toBe('/api/player-session-access/token/push-subscriptions')
     expect(screen.getByText(/Đây là màn hình chỉ xem/)).toBeVisible()
     player.unmount()
     expect(close).toHaveBeenCalledOnce()
@@ -485,7 +489,7 @@ describe('foreground player turn', () => {
     player.update(playing())
     expect(screen.getByText(visualAlert)).toBeVisible()
     expect(screen.queryByRole('button', { name: /Bật thông báo/ })).not.toBeInTheDocument()
-    expect(fetch).not.toHaveBeenCalled()
+    expect(subscriptionCalls()).toHaveLength(0)
   })
 
   it('keeps the visible alert visual before the user requests sound and vibration', () => {
@@ -494,7 +498,7 @@ describe('foreground player turn', () => {
     expect(screen.getByText(visualAlert)).toBeVisible()
     expect(AudioContext).not.toHaveBeenCalled()
     expect(vibrate).not.toHaveBeenCalled()
-    expect(fetch).not.toHaveBeenCalled()
+    expect(subscriptionCalls()).toHaveLength(0)
   })
 
   it('keeps subscription and the alert working after audio resume rejects', async () => {
@@ -503,7 +507,7 @@ describe('foreground player turn', () => {
     const player = renderPlayer(waiting)
     await enable()
     expect(resume).toHaveBeenCalledOnce()
-    expect(fetch).toHaveBeenCalledOnce()
+    expect(subscriptionCalls()).toHaveLength(1)
     player.update(playing())
     expect(start).not.toHaveBeenCalled()
     expect(screen.getByText(visualAlert)).toBeVisible()

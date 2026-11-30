@@ -11,6 +11,7 @@ import type {
   SessionParticipantResponse,
   SessionResponse,
   VenueResponse,
+  TurnCallResponse,
 } from './contracts'
 import {
   deleteWithoutResponse,
@@ -21,6 +22,22 @@ import {
 
 function segment(value: string): string {
   return encodeURIComponent(value)
+}
+
+export function getSessionTurnCalls(
+  sessionId: string,
+  signal?: AbortSignal,
+): Promise<readonly TurnCallResponse[]> {
+  return getJson(`/api/sessions/${segment(sessionId)}/turn-calls`, signal)
+}
+
+export function markTurnCallArrived(
+  sessionId: string,
+  turnCallId: string,
+): Promise<TurnCallResponse> {
+  return postJson(
+    `/api/sessions/${segment(sessionId)}/turn-calls/${segment(turnCallId)}/arrive`,
+  )
 }
 
 export function getSession(

@@ -22,11 +22,11 @@ class FlywaySchemaIntegrationTest extends PostgreSqlIntegrationTest {
     private JdbcTemplate jdbcTemplate;
 
     @Test
-    void flywayInstallsPrivatePushSubscriptionsThroughV10() {
+    void flywayInstallsPrivateNotificationRuntimeThroughV101() {
         assertThat(jdbcTemplate.queryForList("""
                 SELECT version FROM flyway_schema_history
                 WHERE success AND version IS NOT NULL ORDER BY installed_rank
-                """, String.class)).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10");
+                """, String.class)).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "10.1");
 
         assertThat(jdbcTemplate.queryForList("""
                 SELECT column_name FROM information_schema.columns
@@ -52,6 +52,21 @@ class FlywaySchemaIntegrationTest extends PostgreSqlIntegrationTest {
                 """, UUID.randomUUID(), UUID.randomUUID()))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("fk_player_push_subscriptions_participant");
+
+        assertThat(jdbcTemplate.queryForList("""
+                SELECT column_name FROM information_schema.columns
+                WHERE table_schema = 'sports_private' AND table_name = 'turn_calls'
+                ORDER BY ordinal_position
+                """, String.class)).containsExactly(
+                "id", "match_id", "session_id", "session_participant_id", "player_id", "court_id",
+                "created_at", "acknowledged_at", "arrived_at", "expires_at", "next_reminder_at",
+                "reminder_count", "last_reminder_at", "cancelled_at", "updated_at");
+        assertThat(jdbcTemplate.queryForList("""
+                SELECT indexname FROM pg_indexes
+                WHERE schemaname = 'sports_private' AND tablename = 'turn_calls'
+                """, String.class)).containsExactlyInAnyOrder(
+                "turn_calls_pkey", "uk_turn_calls_match_participant", "idx_turn_calls_due",
+                "idx_turn_calls_participant_created", "idx_turn_calls_session_match");
     }
 
     @Test

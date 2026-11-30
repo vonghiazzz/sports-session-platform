@@ -8,6 +8,7 @@ import com.sportssession.platform.match.domain.InvalidMatchResultException;
 import com.sportssession.platform.match.domain.InvalidMatchStateException;
 import com.sportssession.platform.match.domain.MatchNotFoundException;
 import com.sportssession.platform.match.domain.MatchResourceConflictException;
+import com.sportssession.platform.notification.turncall.TurnCallNotFoundException;
 import com.sportssession.platform.matchplan.domain.InvalidMatchPlanRequestException;
 import com.sportssession.platform.matchplan.domain.MatchPlanConflictException;
 import com.sportssession.platform.matchplan.domain.MatchPlanNotFoundException;
@@ -83,7 +84,8 @@ public class GlobalExceptionHandler {
             PlayerSessionAccessNotFoundException.class,
             SessionBuddyPairNotFoundException.class,
             SessionParticipantNotFoundException.class,
-            SessionCourtNotFoundException.class
+            SessionCourtNotFoundException.class,
+            TurnCallNotFoundException.class
     })
     ResponseEntity<ApiError> handleSessionResourceNotFound(
             RuntimeException exception,

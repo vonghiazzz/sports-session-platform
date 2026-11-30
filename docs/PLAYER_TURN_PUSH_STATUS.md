@@ -71,11 +71,11 @@ If a phase finds a P0 blocker, mark the phase `BLOCKED`, record the evidence, fi
 
 | Item | Status |
 | --- | --- |
-| Current phase | `PUSH-08` |
-| Current gate | `BLOCKED — MANUAL_UAT_PENDING — production NO-GO` |
+| Current phase | `PUSH-09` |
+| Current gate | `IN_PROGRESS — local automated gate PASS; staging and real-phone reminder smoke pending` |
 | Implementation started | YES |
 | Production code changed for push | YES — browser opt-in, persistence, post-commit delivery, Player View click destination, and foreground alerts |
-| Database changed for push | V10 verified locally. Hosted database unchanged. |
+| Database changed for push | V10 is live on staging. Additive V10.1 is implemented locally and pending staging migration. |
 | IAM touched | NO |
 | SINGLES touched | NO |
 | Web Push enabled | Verified locally with real delivery. Disabled by default. |
@@ -108,6 +108,7 @@ If a phase finds a P0 blocker, mark the phase `BLOCKED`, record the evidence, fi
 | PUSH-06 | Foreground sound/vibration | `PASS` | PUSH-05 PASS | Visible Player View alerts once per observed turn. Physical audio and vibration pending. |
 | PUSH-07 | "Sắp tới lượt" notification | `PASS` | PUSH-06 PASS | Observed queue promotion produces one in-page alert per plan and participant |
 | PUSH-08 | Production device/UAT verification | `BLOCKED` | PUSH-07 PASS | Local automated QA passed. Real-device UAT and production acceptance remain pending. |
+| PUSH-09 | Turn Call + ACK + Arrival | `IN_PROGRESS` | Explicit PUSH-09 authorization | Local implementation and automated QA passed. Staging V10 → V10.1 and hosted real-phone reminder acceptance remain. |
 
 # PUSH-00 — Architecture & Source Audit
 
@@ -711,6 +712,7 @@ git add .
 | PUSH-06 | PASS | `feat(push): add foreground turn alert` | 102 passed across 7 files | 447 frontend tests passed. Lint, build, built Chrome flow, and Git checks passed. | 0 | 0 | Physical sound, vibration, and OS overlap pending. PUSH-07 unlocked. |
 | PUSH-07 | PASS | `feat(push): add next match alert` | 118 passed across 7 files | 463 frontend tests passed. Lint, build, Chrome polling and reconnect, and Git checks passed. | 0 | 0 | Production and physical-device verification pending. PUSH-08 unlocked. |
 | PUSH-08 | BLOCKED | `test(push): record release readiness and device UAT gate` | Frontend 120 and backend 60 passed | Frontend 463, lint, build, isolated Browser E2E, and local rollback passed. | 0 known | 0 known | `MANUAL_UAT_PENDING`. Production NO-GO. |
+| PUSH-09 | IN_PROGRESS | Pending | Backend TurnCall/Match start/push; frontend TurnCall/worker/UI | Backend 684 and frontend 467 passed; lint/build PASS. | 0 known | 0 known | Staging migration, Preview, browser E2E, and real-phone T0/T5/ACK/expiry acceptance pending. |
 
 ## 8. Required Status Update Format
 
@@ -1408,3 +1410,44 @@ No merge, ready-for-review transition, production deployment, preview promotion,
 - Required continuation: repeat on a supported browser/device whose Google Push Messaging channel authenticates successfully, receive and click the native notification to the exact safe Player route, and directly prove recipient isolation. Provider 201 is already proven. Reconcile the draft PR with the independently advanced `main` only under a separately approved scope; do not merge/rebase or copy production V9.1 into this V10 staging line as part of PUSH-08A.1.
 
 `READY_FOR_REAL_DEVICE_UAT = NO`. Full PUSH-08 remains blocked and PUSH-08B is not unlocked.
+
+### PUSH-08B evidence received before PUSH-09 — 2026-11-30
+
+- The user independently confirmed that a real phone received the hosted `PLAYER_TURN` notification through Vercel Preview → Render staging → FCM after the provider returned HTTP 201.
+- This closes native receipt for that path only. Notification-click routing and native recipient isolation still lack separate hosted evidence, so PUSH-08 is not represented as fully accepted or production-ready.
+
+## 21. PUSH-09 — Turn Call + ACK + Arrival — 2026-11-30
+
+**Phase `IN_PROGRESS` · local automated gate PASS · staging and real-phone acceptance pending**
+
+### Architecture and state
+
+- Authoritative `MatchStarted` remains emitted inside the Match start transaction after the Match and participant runtime are flushed. `TurnCallLifecycleListener` handles it at `AFTER_COMMIT` and starts a new transaction that inserts one row per `SessionParticipant`. The unique `(match_id, session_participant_id)` constraint makes event replay idempotent; rollback creates no calls.
+- `sports_private.turn_calls` stores Match, Session, SessionParticipant, Player and Court identity plus `created_at`, `acknowledged_at`, `arrived_at`, `expires_at`, `next_reminder_at`, `reminder_count`, `last_reminder_at`, `cancelled_at`, and `updated_at`. Timestamps retain audit evidence. Display status is derived as `CANCELLED`, then `ARRIVED`, then `OVERDUE` at expiry, then `ACKNOWLEDGED`, otherwise `NOT_ACKNOWLEDGED`. An acknowledged but unarrived player therefore becomes overdue after 30 seconds.
+- Flyway migration is exactly `V10.1__create_turn_call_runtime.sql`. V1–V10 remain unmodified and V11 does not exist. The branch migration test applies V1 → V10 → V10.1 on fresh PostgreSQL 18.4. The required staging upgrade from existing V10 is still pending deployment.
+
+### Reminder policy and worker
+
+- A DB-backed scheduled worker polls every 500 ms by default. It claims due rows transactionally with `FOR UPDATE OF tc SKIP LOCKED`, advances the persisted counter/schedule before bounded asynchronous delivery, and is safe for concurrent application instances. A concurrent integration test proved two workers claim the four recipient rows once without duplicate IDs.
+- Send opportunities are T=0, approximately T=5/10/15/20/25 seconds, at most six claims per player. There is no claim or send at/after T=30. Scheduler, database, provider and device latency may shift receipt slightly later; no in-memory sleep loop or browser timer controls delivery.
+- Immediately before queued delivery and before each device send, the worker rechecks authoritative persisted state. ACK, ARRIVED, cancellation or expiry suppresses a queued reminder. Dead 404/410 endpoints retain existing cleanup; temporary/provider failures do not create an unbounded retry loop.
+- The service worker keeps the stable `player-turn:<matchId>` tag and exact click routing. `renotify: true` makes each legitimate reminder alert again while replacing the prior notification instead of accumulating multiple cards.
+
+### APIs and UI
+
+- Player read: `GET /api/player-session-access/{token}/turn-calls`; Player ACK: `POST /api/player-session-access/{token}/turn-calls/{turnCallId}/ack`. The persisted personal token must resolve the owning SessionParticipant. A different token receives 404. ACK is idempotent, writes `acknowledged_at` once, clears `next_reminder_at`, and never marks physical arrival.
+- Host read: `GET /api/sessions/{sessionId}/turn-calls`; Host arrival: `POST /api/sessions/{sessionId}/turn-calls/{turnCallId}/arrive`. The call must belong to that Session. Arrival is idempotent, writes `arrived_at` once, and clears reminders. No Player endpoint can set ARRIVED.
+- Player View shows the active court call, authoritative status and `TÔI ĐÃ THẤY`. Success is reconciled from the server response; an unknown HTTP outcome is not shown as success. A late unacknowledged player can still record ACK while Host status remains OVERDUE until ARRIVED.
+- Host Live Session shows compact per-player badges for unacknowledged, acknowledged, arrived and overdue states, with `Đã tới sân` for non-arrived players. Both views use the existing five-second TanStack Query polling convention. The only Player mutation is notification acknowledgement metadata; Sports business state remains Host-authoritative and read-only from Player View.
+- Match cancellation publishes `MatchCancelled` and, after commit, marks its calls cancelled and clears reminders. No auto-substitution, auto-removal, score tracking, SINGLES or WebSocket was added.
+
+### Local verification
+
+- Focused backend tests cover after-commit creation, rollback, duplicate start/replay protection, persistent due pickup, concurrent worker claims, deterministic T0/5/10/15/20/25 and T30 cutoff, scoped/idempotent ACK and ARRIVED, overdue priority, cancellation, recipient isolation, endpoint cleanup and bounded provider failure.
+- Full backend: **684 tests passed**, 0 failures/errors/skips, including fresh Flyway V1–V10.1 on PostgreSQL 18.4.
+- Focused frontend: **30 tests passed** across Player Turn Call, Host Turn Call and service-worker suites. Full frontend: **467 tests passed across 47 files**. Lint and production build passed.
+- `git diff --check` passed before staging. Browser E2E, Render staging V10 → V10.1, Vercel Preview and hosted real-phone T0/T5/ACK/30-second acceptance remain required before this phase can become PASS.
+
+### Rollback
+
+- V10.1 is additive. If the application deploy must be rolled back, the previous V10 application ignores `sports_private.turn_calls`; migration history and table data remain intact. A rollback does not reverse Flyway. Before any later re-deploy, verify compatibility and staging health. Production is outside PUSH-09 and must not be mutated.

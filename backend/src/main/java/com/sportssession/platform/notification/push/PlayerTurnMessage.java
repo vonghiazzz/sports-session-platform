@@ -10,8 +10,8 @@ public record PlayerTurnMessage(
 ) {
     static PlayerTurnMessage forMatch(UUID matchId, String courtName, UUID personalAccessToken) {
         String body = courtName == null
-                ? "Vui lòng vào sân thi đấu."
-                : "Vui lòng vào " + courtName + ".";
+                ? "Vui lòng vào sân thi đấu — hãy xác nhận đã thấy."
+                : "Vui lòng vào " + courtName + " — hãy xác nhận đã thấy.";
         return new PlayerTurnMessage("PLAYER_TURN", matchId, "Tới lượt bạn!", body, courtName,
                 "/player-session/" + personalAccessToken);
     }

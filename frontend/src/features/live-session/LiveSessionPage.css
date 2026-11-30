@@ -4,6 +4,52 @@
   padding: 1.5rem 0 3rem;
 }
 
+.host-turn-calls {
+  margin: 1rem 0;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 0.85rem;
+}
+
+.host-turn-calls h4,
+.host-turn-calls p {
+  margin-top: 0;
+}
+
+.host-turn-calls ul {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.host-turn-calls li {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) auto auto;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.turn-call-badge {
+  border-radius: 999px;
+  padding: 0.25rem 0.55rem;
+  background: #eef2f6;
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+
+.turn-call-arrived,
+.turn-call-acknowledged {
+  color: #166534;
+  background: #dcfce7;
+}
+
+.turn-call-overdue {
+  color: #991b1b;
+  background: #fee2e2;
+}
+
 .session-header,
 .panel,
 .court-board {
