@@ -1364,3 +1364,37 @@ No production merge, deployment, rollback, environment change, or data write occ
 - Before device UAT begins, grant read-only access to the actual Sports Supabase project, add and fingerprint-match the public VAPID key, prove the Render private key and subject are present without exposing them, allow the exact approved preview origin without a wildcard, and configure Render's health-check path as `/api/health`.
 
 No merge, ready-for-review transition, production deployment, preview promotion, production database write, migration execution, V11, SINGLES, IAM/EOP access, or IAM/EOP change occurred during PUSH-08A.
+
+### PUSH-08A.1 — Hosted Staging Readiness — 2026-11-30
+
+**Decision: `BLOCKED_CONFIG` · Render Blueprint approval required · PUSH-08B locked**
+
+#### Staging Render
+
+- A free Render PostgreSQL 17 instance named `sports-session-platform-staging-db` was created in Oregon. Its ID is `dpg-dc6g62m1egvs73f1ardg-a`, status is `available`, and the disposable free instance expires on 2026-12-30.
+- `render.staging.yaml` defines only a new free Docker web service named `sports-session-platform-api-staging`, branch `feature/host-live-session-ui-v1`, root `backend`, and HTTP health check `/api/health`.
+- Database host, port, name, user, and password are wired through Render `fromDatabase` references. No database credential or VAPID secret is committed.
+- Render Blueprint `exs-dc6g8cvf3r2c73a0g73g` planned sync `exe-dc6g8d7f3r2c73a0g7fg` from commit `1e61df819f441fb50aa33ea7999aae3461d1f000`. The plan has one action: create the staging web service. It does not include the production service or production database.
+- Blueprint auto-sync is disabled. The first sync has not been approved, so no staging web service, deploy ID, host, or health result exists yet.
+
+#### Staging database
+
+- Provider: Render PostgreSQL, staging-only, empty/disposable. No production, Wordsky, or IAM/EOP data was copied or queried.
+- Flyway has not run because the staging backend is not deployed. Hosted staging Flyway head and `sports_private.player_push_subscriptions` therefore remain pending. V10 must be applied only by the application startup migration.
+
+#### Vercel Preview, VAPID, and CORS
+
+- Stable branch-preview alias: `https://sports-session-platform-web-git-9f2d91-nghias-projects-6f5417e1.vercel.app`.
+- The Blueprint pins staging CORS to that exact origin with no wildcard. CORS cannot be verified until the staging backend is live.
+- Vercel preview environment variables were not changed. The preview still targets the old production backend and is not valid for hosted push UAT.
+- A candidate staging VAPID pair was generated only in ephemeral process memory and was not persisted or exposed because no staging service exists yet. Backend/private presence, frontend public presence, and fingerprint alignment remain pending.
+
+#### Required continuation after explicit Blueprint approval
+
+1. Approve the reviewed one-service Blueprint plan and wait for its initial deploy to become `live`.
+2. Set staging-only Render Web Push variables, enable Web Push, and redeploy the staging service without exposing the private key.
+3. Add branch-specific Vercel Preview overrides for `VITE_API_BASE_URL` and `VITE_WEB_PUSH_PUBLIC_KEY`; leave Production targets unchanged and rebuild Preview only.
+4. Verify exact-origin CORS, `/api/health`, DB-backed `/api/venues`, Flyway head 10, the V10 private table, Hibernate validation, and Spring startup.
+5. Use staging-only Sports data to verify subscription persistence and AFTER_COMMIT provider acceptance before unlocking real-device UAT.
+
+Production Render, production Vercel, production Sports DB, PR readiness, merge state, Flyway production V9, and the missing production Render health-check path were not changed. No V11 or IAM/EOP work occurred.
