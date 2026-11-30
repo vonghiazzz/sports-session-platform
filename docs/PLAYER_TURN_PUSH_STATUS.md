@@ -1367,7 +1367,7 @@ No merge, ready-for-review transition, production deployment, preview promotion,
 
 ### PUSH-08A.1 — Hosted Staging Readiness — 2026-11-30
 
-**Decision: `BLOCKED_CONFIG` · provider delivery/browser notification failed · PUSH-08B locked**
+**Decision: `BLOCKED_CONFIG` · Chrome GCM channel failed after provider 201 · PUSH-08B locked**
 
 #### Staging Render
 
@@ -1375,7 +1375,7 @@ No merge, ready-for-review transition, production deployment, preview promotion,
 - Web Push activation deploy `dep-dc6himnf3r2c73a4j570` reached `live`. Spring accepted the enabled P-256 key pair and `mailto:` subject, Flyway reported schema version 10, Hibernate/JPA initialized, and no VAPID startup exception or secret value appeared in logs.
 - `GET /api/health` returned HTTP 200 with `{"status":"UP"}`. DB-backed `GET /api/venues` returned HTTP 200 before test-data creation.
 - The four Web Push values were merged into this staging service only. `render.staging.yaml` now declares `APP_WEB_PUSH_ENABLED`, public key, private key, and subject as manual `sync: false` variables, so a future Blueprint sync cannot restore `false` or commit/overwrite secret material.
-- The temporary diagnostic logger was returned to INFO after provider testing. Cleanup deploy `dep-dc6l2jajnfac73akoms0` reached `live`; no production service environment was mutated.
+- The temporary diagnostic logger was returned to INFO after provider testing. Latest cleanup deploy `dep-dc6leh97lnhs73fhb1ug` reached `live`; no production service environment was mutated.
 
 #### Staging database
 
@@ -1395,13 +1395,16 @@ No merge, ready-for-review transition, production deployment, preview promotion,
 
 - Two fresh Chrome 158 profiles opened the actual protected branch Preview. Both had notification permission granted, an activated root-scope worker, a native FCM `PushSubscription`, and a successful staging `POST /api/player-session-access/{token}/push-subscriptions` response with HTTP 204. Player business traffic remained GET-only apart from this explicit opt-in POST.
 - Authoritative queue movement from position 2 to position 1 displayed one `Sắp tới lượt` alert. Remaining at position 1 across polls did not create another transition. Starting that MatchPlan replaced it with the valid foreground `Tới lượt bạn!` state. The control profile did not show the target Player's foreground alert.
-- The required provider/browser leg did not pass. One delivery attempt failed before provider response with `HttpConnectTimeoutException`. One bounded retry reached the real provider, which returned HTTP 410 for the selected Chrome subscription; the backend then removed that expired endpoint as designed. Chrome therefore received no native `Tới lượt bạn!` notification, and end-to-end recipient isolation cannot be claimed for system notifications.
-- Result matrix: subscription persistence **PASS**; NEXT_MATCH hosted smoke **PASS**; foreground PLAYER_TURN **PASS**; AFTER_COMMIT worker selection **PASS**; provider accepted **FAIL**; browser received **FAIL**; native notification recipient isolation **FAIL / not proven**; Player read-only safety **PASS**.
+- The first hosted attempt did not pass: one delivery failed before provider response with `HttpConnectTimeoutException`; a bounded retry reached the provider but returned HTTP 410, after which the backend correctly deleted that obsolete endpoint.
+- A later clean retry used two new visible Chrome 158 profiles. The obsolete profile had no remaining PushManager subscription. Player A and control Player B created different fresh FCM subscriptions with endpoint SHA-256 fingerprints `557678f379d49dc44fd6f1f18acf9fe59adf094cc14ec6eb13ffa398b936caa3` and `8056ce031686acbb93420b2f8965927f80d0ac081e1325fb4a3f8c0b857faf47`; raw endpoints and subscription keys were not recorded. Both normal UI opt-ins posted to staging and returned HTTP 204, and reopening each tab proved the current activated root-scope worker controlled the page.
+- Player A was backgrounded before MatchPlan start. The Match committed as `PLAYING`, AFTER_COMMIT selected the new Player A subscription, and the real FCM provider returned HTTP 201 for match `76841c73-d34d-419d-905f-d7b52ad0b2a1`. The provider leg therefore passed.
+- Native delivery still failed at the browser boundary. Chrome logged `PHONE_REGISTRATION_ERROR`, then GCM/MCS HTTP 401 `Authentication Failed: wrong_secret` and reset its connection. Player A's PushManager subscription disappeared, no service-worker notification was present, and no macOS notification appeared. Notification click could not be tested. Player B showed no notification, but native recipient isolation cannot be claimed because Player A did not receive the expected notification.
+- Result matrix: subscription persistence **PASS**; NEXT_MATCH hosted smoke **PASS**; foreground PLAYER_TURN **PASS**; AFTER_COMMIT worker selection **PASS**; provider accepted **PASS (201)**; browser/OS received **FAIL**; notification click **BLOCKED**; native notification recipient isolation **FAIL / not proven**; Player read-only safety **PASS**.
 
 #### Security and gate
 
 - No private VAPID value or database credential was printed, committed, placed in docs, sent to Vercel, or embedded in the browser bundle. Flyway V1–V10 are unchanged on this feature branch and V11 does not exist. No SINGLES or IAM/EOP work occurred.
 - PR #3 remained open and draft. The final read-only audit found that `main` and the production providers had advanced independently to commit `68b52c02195db8910c41c6b226d694a1925586de` while this staging audit was in progress; PUSH-08A.1 did not initiate or alter that external production rollout. PR #3 consequently reported a dirty merge state. Production was not rolled back or otherwise changed by this task.
-- Required continuation: obtain a fresh supported browser/device subscription, prove stable Render outbound provider connectivity and a 2xx provider status, receive the native notification with the correct safe Player route, and repeat recipient-isolation evidence. Reconcile the draft PR with the independently advanced `main` only under a separately approved scope.
+- Required continuation: repeat on a supported browser/device whose Google Push Messaging channel authenticates successfully, receive and click the native notification to the exact safe Player route, and directly prove recipient isolation. Provider 201 is already proven. Reconcile the draft PR with the independently advanced `main` only under a separately approved scope; do not merge/rebase or copy production V9.1 into this V10 staging line as part of PUSH-08A.1.
 
 `READY_FOR_REAL_DEVICE_UAT = NO`. Full PUSH-08 remains blocked and PUSH-08B is not unlocked.
