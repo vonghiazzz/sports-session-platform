@@ -82,6 +82,7 @@ export function usePlayerSkillLevelUpdate(playerId: string) {
   const unresolvedRequest = useRef<{
     readonly sportCode: SportCode
     readonly skillLevel: SkillLevel
+    readonly recalibrateRating: boolean
   } | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
@@ -93,10 +94,15 @@ export function usePlayerSkillLevelUpdate(playerId: string) {
     mutationFn: ({
       sportCode,
       skillLevel,
+      recalibrateRating,
     }: {
       readonly sportCode: SportCode
       readonly skillLevel: SkillLevel
-    }) => updatePlayerSkillLevel(playerId, sportCode, { skillLevel }),
+      readonly recalibrateRating: boolean
+    }) => updatePlayerSkillLevel(playerId, sportCode, {
+      skillLevel,
+      recalibrateRating,
+    }),
     retry: false,
   })
 
@@ -113,6 +119,7 @@ export function usePlayerSkillLevelUpdate(playerId: string) {
       request: {
         readonly sportCode: SportCode
         readonly skillLevel: SkillLevel
+        readonly recalibrateRating: boolean
       },
     ): Promise<boolean> => {
       setIsReconciling(true)
@@ -123,7 +130,11 @@ export function usePlayerSkillLevelUpdate(playerId: string) {
         unresolvedRequest.current = null
         if (badmintonProfile(player.sportProfiles)?.skillLevel === request.skillLevel) {
           setErrorMessage(null)
-          setSuccessMessage('Đã xác nhận trình độ mới từ dữ liệu hệ thống.')
+          setSuccessMessage(
+            request.recalibrateRating
+              ? 'Đã xác nhận trình độ mới. Điểm xếp hạng hiển thị là dữ liệu authoritative hiện tại.'
+              : 'Đã xác nhận trình độ mới từ dữ liệu hệ thống.',
+          )
         } else {
           setSuccessMessage(null)
           setErrorMessage(
@@ -147,18 +158,26 @@ export function usePlayerSkillLevelUpdate(playerId: string) {
   )
 
   const update = useCallback(
-    async (sportCode: SportCode, skillLevel: SkillLevel) => {
+    async (
+      sportCode: SportCode,
+      skillLevel: SkillLevel,
+      recalibrateRating = false,
+    ) => {
       if (inFlight.current || outcomeUnknown) {
         return
       }
       inFlight.current = true
       setErrorMessage(null)
       setSuccessMessage(null)
-      const request = { sportCode, skillLevel }
+      const request = { sportCode, skillLevel, recalibrateRating }
       try {
         const player = await mutation.mutateAsync(request)
         acceptAuthoritativePlayer(player)
-        setSuccessMessage('Đã cập nhật trình độ người chơi.')
+        setSuccessMessage(
+          recalibrateRating
+            ? 'Đã cập nhật trình độ và hiệu chỉnh điểm xếp hạng.'
+            : 'Đã cập nhật trình độ người chơi.',
+        )
       } catch (error) {
         if (error instanceof HttpError) {
           setErrorMessage(knownFailureMessage(error))
