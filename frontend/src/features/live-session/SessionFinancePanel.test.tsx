@@ -76,9 +76,10 @@ it('calculates the session summary and saves host-entered finance data', async (
   expect(
     await screen.findByRole('heading', { name: 'Tài chính buổi chơi' }),
   ).toBeVisible()
+  const maleCountInput = await screen.findByLabelText('Số người nam')
 
-  await user.clear(screen.getByLabelText('Số người nam'))
-  await user.type(screen.getByLabelText('Số người nam'), '20')
+  await user.clear(maleCountInput)
+  await user.type(maleCountInput, '20')
   await user.clear(screen.getByLabelText('Giá / nam'))
   await user.type(screen.getByLabelText('Giá / nam'), '100000')
   await user.clear(screen.getByLabelText('Số người nữ'))
