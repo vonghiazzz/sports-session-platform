@@ -62,50 +62,56 @@ export function PlayerSessionAccessPage() {
     ? access.phoneLast4
     : null
 
-  if (access.phoneLast4 === null) {
-    const submitPhone = (event: FormEvent<HTMLFormElement>) => {
-      event.preventDefault()
-      if (phoneNumber.trim().length === 0 || phoneMutation.isPending) return
-      phoneMutation.mutate()
-    }
-
-    return (
-      <main className="player-session-state">
-        <p className="eyebrow">Xác nhận người chơi</p>
-        <h1>{access.playerDisplayName ?? 'Người chơi'}</h1>
-        <p>
-          Hồ sơ này chưa có số điện thoại. Nhập số điện thoại để xác nhận
-          danh tính trước khi mở trạng thái trong phiên.
-        </p>
-        <form className="player-phone-form" onSubmit={submitPhone}>
-          <label htmlFor="player-phone-number">Số điện thoại</label>
-          <input
-            id="player-phone-number"
-            type="tel"
-            autoComplete="tel"
-            inputMode="tel"
-            placeholder="Ví dụ: 0912345678"
-            value={phoneNumber}
-            disabled={phoneMutation.isPending}
-            onChange={(event) => setPhoneNumber(event.target.value)}
-          />
-          <button
-            className="player-session-refresh"
-            disabled={phoneMutation.isPending || phoneNumber.trim().length === 0}
-          >
-            {phoneMutation.isPending ? 'Đang lưu…' : 'Lưu và tiếp tục'}
-          </button>
-        </form>
-        {phoneMutation.isError && (
-          <p className="player-session-warning" role="alert">
-            {phoneMutation.error instanceof HttpError
-              ? phoneMutation.error.message
-              : 'Không thể lưu số điện thoại. Hãy thử lại.'}
-          </p>
-        )}
-      </main>
-    )
+  const submitPhone = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (phoneNumber.trim().length === 0 || phoneMutation.isPending) return
+    phoneMutation.mutate()
   }
+
+  const profileNotice = access.phoneLast4 === null ? (
+    <section
+      className="player-phone-optional"
+      aria-labelledby="optional-phone-heading"
+    >
+      <div>
+        <p className="eyebrow">Thông tin liên hệ</p>
+        <h2 id="optional-phone-heading">
+          Thêm số điện thoại (không bắt buộc)
+        </h2>
+        <p>
+          Bạn có thể bỏ qua bước này và vẫn xem trạng thái, nhận thông báo
+          và xác nhận đã thấy bình thường. Số điện thoại chỉ giúp host nhận
+          diện người chơi rõ hơn.
+        </p>
+      </div>
+      <form className="player-phone-form" onSubmit={submitPhone}>
+        <label htmlFor="player-phone-number">Số điện thoại</label>
+        <input
+          id="player-phone-number"
+          type="tel"
+          autoComplete="tel"
+          inputMode="tel"
+          placeholder="Ví dụ: 0912345678"
+          value={phoneNumber}
+          disabled={phoneMutation.isPending}
+          onChange={(event) => setPhoneNumber(event.target.value)}
+        />
+        <button
+          className="player-session-refresh"
+          disabled={phoneMutation.isPending || phoneNumber.trim().length === 0}
+        >
+          {phoneMutation.isPending ? 'Đang lưu…' : 'Lưu số điện thoại'}
+        </button>
+      </form>
+      {phoneMutation.isError && (
+        <p className="player-session-warning" role="alert">
+          {phoneMutation.error instanceof HttpError
+            ? phoneMutation.error.message
+            : 'Không thể lưu số điện thoại. Hãy thử lại.'}
+        </p>
+      )}
+    </section>
+  ) : undefined
 
   return (
     <PlayerSessionView
@@ -113,6 +119,7 @@ export function PlayerSessionAccessPage() {
       sessionParticipantId={access.sessionParticipantId}
       personalAccessToken={token}
       phoneLast4={phoneLast4}
+      profileNotice={profileNotice}
     />
   )
 }
