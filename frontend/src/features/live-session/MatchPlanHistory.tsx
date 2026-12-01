@@ -3,6 +3,7 @@ import type { MatchPlanResponse } from '../../api/contracts'
 import type {
   CourtView,
   LiveSessionModel,
+  MatchView,
   ParticipantView,
 } from './liveSessionModel'
 import { MatchPlanEditor } from './MatchPlanQueue'
@@ -11,6 +12,8 @@ import {
   useCreatePlannedMatchPlan,
   useMatchPlanActions,
 } from './useMatchPlanActions'
+import { useMatchLifecycleActions } from './useManualMatchActions'
+import { MATCH_ACTION_LABELS } from '../../lib/presentation'
 
 const STATUS_LABELS: Readonly<Record<MatchPlanResponse['status'], string>> = {
   PLANNED: 'Đã sắp',
@@ -196,12 +199,75 @@ function HistoryPlanCard({
   )
 }
 
+function CreatedMatchHistoryCard({
+  match,
+  sessionId,
+  sessionStatus,
+}: {
+  readonly match: MatchView
+  readonly sessionId: string
+  readonly sessionStatus: LiveSessionModel['header']['status']
+}) {
+  const actions = useMatchLifecycleActions(sessionId, match.id)
+  const members = [...match.teamA, ...match.teamB]
+
+  return (
+    <article className="match-plan-history-card">
+      <header>
+        <div>
+          <span className="match-plan-history-status status-planned">
+            Đã tạo trực tiếp
+          </span>
+          <strong>{match.courtName}</strong>
+        </div>
+        <small>Tạo lúc {match.createdAtLabel}</small>
+      </header>
+      <div className="match-plan-history-lineup">
+        {members.map((member) => (
+          <div key={member.slotLabel}>
+            <span>{member.slotLabel}</span>
+            <strong>{member.displayName}</strong>
+          </div>
+        ))}
+      </div>
+      <div className="action-area">
+        <button
+          className="primary-action-button"
+          type="button"
+          disabled={actions.isPending || sessionStatus !== 'IN_PROGRESS'}
+          onClick={() => void actions.execute({ type: 'START' })}
+        >
+          {actions.pendingAction === 'START'
+            ? MATCH_ACTION_LABELS.START.pending
+            : MATCH_ACTION_LABELS.START.idle}
+        </button>
+        <button
+          className="danger-action-button"
+          type="button"
+          disabled={actions.isPending}
+          onClick={() => void actions.execute({ type: 'CANCEL' })}
+        >
+          {actions.pendingAction === 'CANCEL'
+            ? MATCH_ACTION_LABELS.CANCEL.pending
+            : MATCH_ACTION_LABELS.CANCEL.idle}
+        </button>
+      </div>
+      {actions.errorMessage && (
+        <p className="action-feedback" role="alert">
+          {actions.errorMessage}
+        </p>
+      )}
+    </article>
+  )
+}
+
 export function MatchPlanHistory({
   sessionId,
   sessionStatus,
   courts,
   participants,
   plans,
+  createdMatches,
   onClose,
 }: {
   readonly sessionId: string
@@ -209,6 +275,7 @@ export function MatchPlanHistory({
   readonly courts: readonly CourtView[]
   readonly participants: readonly ParticipantView[]
   readonly plans: readonly MatchPlanResponse[]
+  readonly createdMatches: readonly MatchView[]
   readonly onClose: () => void
 }) {
   const [creating, setCreating] = useState(false)
@@ -310,7 +377,7 @@ export function MatchPlanHistory({
           </p>
         )}
 
-        {orderedPlans.length === 0 ? (
+        {orderedPlans.length === 0 && createdMatches.length === 0 ? (
           <p className="empty-panel">Chưa có kế hoạch trận nào.</p>
         ) : (
           <div className="match-plan-history-list">
@@ -323,6 +390,14 @@ export function MatchPlanHistory({
                 courts={courts}
                 participantById={participantById}
                 participants={participants}
+              />
+            ))}
+            {createdMatches.map((match) => (
+              <CreatedMatchHistoryCard
+                key={match.id}
+                match={match}
+                sessionId={sessionId}
+                sessionStatus={sessionStatus}
               />
             ))}
           </div>
