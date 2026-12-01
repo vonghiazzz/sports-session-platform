@@ -209,6 +209,7 @@ function CreatedMatchHistoryCard({
   readonly sessionStatus: LiveSessionModel['header']['status']
 }) {
   const actions = useMatchLifecycleActions(sessionId, match.id)
+  const [confirmingCancel, setConfirmingCancel] = useState(false)
   const members = [...match.teamA, ...match.teamB]
 
   return (
@@ -237,27 +238,54 @@ function CreatedMatchHistoryCard({
         </p>
       )}
       <div className="action-area">
-        <button
-          className="primary-action-button"
-          type="button"
-          disabled={actions.isPending || sessionStatus !== 'IN_PROGRESS'}
-          onClick={() => void actions.execute({ type: 'START' })}
-        >
-          {actions.pendingAction === 'START'
-            ? MATCH_ACTION_LABELS.START.pending
-            : MATCH_ACTION_LABELS.START.idle}
-        </button>
-        <button
-          className="danger-action-button"
-          type="button"
-          disabled={actions.isPending}
-          onClick={() => void actions.execute({ type: 'CANCEL' })}
-        >
-          {actions.pendingAction === 'CANCEL'
-            ? MATCH_ACTION_LABELS.CANCEL.pending
-            : MATCH_ACTION_LABELS.CANCEL.idle}
-        </button>
+        {sessionStatus === 'IN_PROGRESS' && (
+          <button
+            className="primary-action-button"
+            type="button"
+            disabled={actions.isPending || confirmingCancel}
+            onClick={() => void actions.execute({ type: 'START' })}
+          >
+            {actions.pendingAction === 'START'
+              ? MATCH_ACTION_LABELS.START.pending
+              : MATCH_ACTION_LABELS.START.idle}
+          </button>
+        )}
+        {!confirmingCancel && (
+          <button
+            className="danger-action-button"
+            type="button"
+            disabled={actions.isPending}
+            onClick={() => setConfirmingCancel(true)}
+          >
+            {MATCH_ACTION_LABELS.CANCEL.idle}
+          </button>
+        )}
       </div>
+      {confirmingCancel && (
+        <div className="cancel-confirmation">
+          <p>Hủy trận đã tạo này?</p>
+          <div className="action-area">
+            <button
+              className="danger-action-button"
+              type="button"
+              disabled={actions.isPending}
+              onClick={() => void actions.execute({ type: 'CANCEL' })}
+            >
+              {actions.pendingAction === 'CANCEL'
+                ? MATCH_ACTION_LABELS.CANCEL.pending
+                : 'Xác nhận hủy'}
+            </button>
+            <button
+              className="secondary-action-button"
+              type="button"
+              disabled={actions.isPending}
+              onClick={() => setConfirmingCancel(false)}
+            >
+              Giữ trận đấu
+            </button>
+          </div>
+        </div>
+      )}
       {actions.errorMessage && (
         <p className="action-feedback" role="alert">
           {actions.errorMessage}
