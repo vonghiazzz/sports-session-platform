@@ -220,6 +220,10 @@ export interface CompleteMatchRequest {
   readonly teamBScore: number | null
 }
 
+export interface ReplaceMatchParticipantRequest {
+  readonly replacementSessionParticipantId: UUID
+}
+
 export interface MatchResponse {
   readonly id: UUID
   readonly sessionId: UUID
