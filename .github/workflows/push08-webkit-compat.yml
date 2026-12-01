@@ -25,11 +25,15 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Install frontend and WebKit runner
+      - name: Install frontend and isolated WebKit runner
         working-directory: frontend
         run: |
           npm ci
-          npm install --no-save --package-lock=false playwright
+          rm -rf /tmp/pw
+          mkdir -p /tmp/pw
+          cd /tmp/pw
+          npm init -y >/dev/null
+          npm install playwright
           npx playwright install --with-deps webkit
 
       - name: Build frontend
@@ -114,7 +118,7 @@ jobs:
             sleep 1
           done
 
-          cat > /tmp/webkit-gate.mjs <<'EOF'
+          cat > /tmp/pw/webkit-gate.mjs <<'EOF'
           import { webkit } from 'playwright';
 
           const api = process.env.API;
@@ -179,7 +183,7 @@ jobs:
           await browser.close();
           EOF
 
-          node /tmp/webkit-gate.mjs
+          node /tmp/pw/webkit-gate.mjs
 
       - name: Cleanup disposable staging Match and Session
         if: always()
