@@ -36,6 +36,7 @@ export interface ParticipantView {
 }
 
 export interface TeamMemberView {
+  readonly sessionParticipantId: string | null
   readonly teamSide: TeamSide
   readonly teamSlot: number
   readonly slotLabel: string
@@ -147,6 +148,7 @@ function resolveTeamMember(
   if (!assignment) {
     warnings.add('Phân công đội của một trận đấu chưa đầy đủ.')
     return {
+      sessionParticipantId: null,
       teamSide: side,
       teamSlot: slot,
       slotLabel: `${side}${slot}`,
@@ -159,6 +161,7 @@ function resolveTeamMember(
   if (!participant) {
     warnings.add('Không thể xác định một người chơi trong trận đấu.')
     return {
+      sessionParticipantId: null,
       teamSide: side,
       teamSlot: slot,
       slotLabel: `${side}${slot}`,
@@ -168,6 +171,7 @@ function resolveTeamMember(
   }
 
   return {
+    sessionParticipantId: participant.sessionParticipantId,
     teamSide: side,
     teamSlot: slot,
     slotLabel: `${side}${slot}`,
