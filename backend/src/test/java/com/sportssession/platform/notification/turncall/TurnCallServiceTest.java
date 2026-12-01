@@ -103,13 +103,14 @@ class TurnCallServiceTest {
     }
 
     @Test
-    void acknowledgedButUnarrivedBecomesOverdueAndArrivedHasPriority() {
+    void acknowledgedRemainsSeenAfterExpiryAndArrivedHasPriority() {
         TurnCall acknowledged = new TurnCall(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
                 UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "Sân 2", "Player", START,
                 START.plusSeconds(6), null, START.plusSeconds(30), null, 2, START.plusSeconds(5), null,
                 START.plusSeconds(6));
         assertThat(acknowledged.status(START.plusSeconds(29))).isEqualTo(TurnCallStatus.ACKNOWLEDGED);
-        assertThat(acknowledged.status(START.plusSeconds(30))).isEqualTo(TurnCallStatus.OVERDUE);
+        assertThat(acknowledged.status(START.plusSeconds(30))).isEqualTo(TurnCallStatus.ACKNOWLEDGED);
+        assertThat(acknowledged.status(START.plusSeconds(45))).isEqualTo(TurnCallStatus.ACKNOWLEDGED);
         TurnCall arrived = new TurnCall(acknowledged.id(), acknowledged.matchId(), acknowledged.sessionId(),
                 acknowledged.sessionParticipantId(), acknowledged.playerId(), acknowledged.courtId(),
                 acknowledged.courtName(), acknowledged.playerDisplayName(), acknowledged.createdAt(),
