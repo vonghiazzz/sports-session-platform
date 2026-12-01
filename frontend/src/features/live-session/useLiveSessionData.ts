@@ -44,6 +44,22 @@ interface LiveSessionQueryState {
 }
 
 export const LIVE_SESSION_POLL_INTERVAL_MS = 5_000
+export const LIVE_SESSION_METADATA_POLL_INTERVAL_MS = 10_000
+export const PLAYERS_STALE_TIME_MS = 60_000
+export const VENUE_STALE_TIME_MS = 5 * 60_000
+
+export function isTerminalSessionStatus(
+  status: SessionResponse['status'] | undefined,
+): boolean {
+  return status === 'COMPLETED' || status === 'CANCELLED'
+}
+
+export function activeSessionPollInterval(
+  status: SessionResponse['status'] | undefined,
+  intervalMs: number,
+): number | false {
+  return isTerminalSessionStatus(status) ? false : intervalMs
+}
 
 export type LiveSessionDataState =
   | (LiveSessionQueryState & { readonly status: 'loading' })
@@ -74,41 +90,62 @@ export function useLiveSessionData(sessionId: string): LiveSessionDataState {
     queryFn: ({ signal }) => getSession(sessionId, signal),
     enabled,
     retry: retryLiveSessionRead,
-    refetchInterval: LIVE_SESSION_POLL_INTERVAL_MS,
+    refetchInterval: (query) =>
+      activeSessionPollInterval(
+        (query.state.data as SessionResponse | undefined)?.status,
+        LIVE_SESSION_METADATA_POLL_INTERVAL_MS,
+      ),
   })
   const participantsQuery = useQuery({
     queryKey: ['sessionParticipants', sessionId],
     queryFn: ({ signal }) => getSessionParticipants(sessionId, signal),
     enabled,
     retry: retryLiveSessionRead,
-    refetchInterval: LIVE_SESSION_POLL_INTERVAL_MS,
+    refetchInterval: () =>
+      activeSessionPollInterval(
+        sessionQuery.data?.status,
+        LIVE_SESSION_POLL_INTERVAL_MS,
+      ),
   })
   const sessionCourtsQuery = useQuery({
     queryKey: ['sessionCourts', sessionId],
     queryFn: ({ signal }) => getSessionCourts(sessionId, signal),
     enabled,
     retry: retryLiveSessionRead,
-    refetchInterval: LIVE_SESSION_POLL_INTERVAL_MS,
+    refetchInterval: () =>
+      activeSessionPollInterval(
+        sessionQuery.data?.status,
+        LIVE_SESSION_METADATA_POLL_INTERVAL_MS,
+      ),
   })
   const playersQuery = useQuery({
     queryKey: ['players'],
     queryFn: ({ signal }) => getPlayers(signal),
     enabled,
     retry: retryLiveSessionRead,
+    staleTime: PLAYERS_STALE_TIME_MS,
   })
   const matchesQuery = useQuery({
     queryKey: ['sessionMatches', sessionId],
     queryFn: ({ signal }) => getSessionMatches(sessionId, signal),
     enabled,
     retry: retryLiveSessionRead,
-    refetchInterval: LIVE_SESSION_POLL_INTERVAL_MS,
+    refetchInterval: () =>
+      activeSessionPollInterval(
+        sessionQuery.data?.status,
+        LIVE_SESSION_POLL_INTERVAL_MS,
+      ),
   })
   const matchPlansQuery = useQuery({
     queryKey: ['sessionMatchPlans', sessionId],
     queryFn: ({ signal }) => getSessionMatchPlans(sessionId, signal),
     enabled,
     retry: retryLiveSessionRead,
-    refetchInterval: LIVE_SESSION_POLL_INTERVAL_MS,
+    refetchInterval: () =>
+      activeSessionPollInterval(
+        sessionQuery.data?.status,
+        LIVE_SESSION_POLL_INTERVAL_MS,
+      ),
   })
 
   const venueId = sessionQuery.data?.venueId
@@ -122,6 +159,7 @@ export function useLiveSessionData(sessionId: string): LiveSessionDataState {
     },
     enabled: enabled && venueId !== undefined,
     retry: retryLiveSessionRead,
+    staleTime: VENUE_STALE_TIME_MS,
   })
   const venueCourtsQuery = useQuery({
     queryKey: ['venueCourts', venueId],
@@ -133,6 +171,7 @@ export function useLiveSessionData(sessionId: string): LiveSessionDataState {
     },
     enabled: enabled && venueId !== undefined,
     retry: retryLiveSessionRead,
+    staleTime: VENUE_STALE_TIME_MS,
   })
 
   const refresh = useCallback(async () => {
