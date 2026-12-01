@@ -1,0 +1,189 @@
+name: RECONCILE-01 Staging Smoke
+
+on:
+  push:
+    branches:
+      - feature/host-live-session-ui-v1
+    paths:
+      - .github/workflows/reconcile-staging-smoke.yml
+
+permissions:
+  contents: read
+
+jobs:
+  hosted-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      API: https://sports-session-platform-api-staging.onrender.com
+    steps:
+      - name: Hosted staging smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          RUN_KEY="gha-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          echo "RUN_KEY=${RUN_KEY}"
+
+          request() {
+            local method="$1"
+            local path="$2"
+            local body="${3:-}"
+            if [ -n "$body" ]; then
+              curl --silent --show-error --fail-with-body \
+                --retry 4 --retry-all-errors --retry-delay 3 \
+                -X "$method" \
+                -H 'Content-Type: application/json' \
+                --data "$body" \
+                "${API}${path}"
+            else
+              curl --silent --show-error --fail-with-body \
+                --retry 4 --retry-all-errors --retry-delay 3 \
+                -X "$method" "${API}${path}"
+            fi
+          }
+
+          assert_jq() {
+            local json="$1"
+            local filter="$2"
+            local label="$3"
+            if ! jq -e "$filter" >/dev/null <<<"$json"; then
+              echo "::error::Assertion failed: $label"
+              echo "$json" | jq .
+              exit 1
+            fi
+            echo "PASS: $label"
+          }
+
+          echo "=== HEALTH + DB-BACKED ENDPOINT ==="
+          HEALTH="$(request GET /api/health)"
+          assert_jq "$HEALTH" '.status == "UP"' "health is UP"
+          VENUES_BEFORE="$(request GET /api/venues)"
+          assert_jq "$VENUES_BEFORE" 'type == "array"' "GET /api/venues returns array"
+
+          echo "=== RANK-01 ==="
+          P1="$(request POST /api/players "$(jq -nc --arg n "RECON-P1-${RUN_KEY}" '{displayName:$n,sport:"BADMINTON",skillLevel:"NEWBIE"}')")"
+          assert_jq "$P1" '.sportProfiles[0].skillLevel == "NEWBIE"' "explicit NEWBIE persisted"
+          assert_jq "$P1" '(.sportProfiles[0].rating.ratingValue|tonumber) == 7' "NEWBIE prior is 7"
+          assert_jq "$P1" '(.sportProfiles[0].rating.ratedMatches|tonumber) == 0' "NEWBIE starts unrated"
+          P1_ID="$(jq -r '.id' <<<"$P1")"
+
+          RECAL="$(request PUT "/api/players/${P1_ID}/sports/BADMINTON/skill-level" '{"skillLevel":"GOOD_MINUS","recalibrateRating":true}')"
+          assert_jq "$RECAL" '.sportProfiles[0].skillLevel == "GOOD_MINUS"' "recalibration changes skill to GOOD_MINUS"
+          assert_jq "$RECAL" '(.sportProfiles[0].rating.ratingValue|tonumber) == 34' "GOOD_MINUS prior is 34 after recalibration"
+          assert_jq "$RECAL" '((.sportProfiles[0].rating.uncertainty|tonumber) - 8.333333333333334 | fabs) < 0.00001' "recalibration resets uncertainty"
+          assert_jq "$RECAL" '(.sportProfiles[0].rating.ratedMatches|tonumber) == 0' "recalibration preserves ratedMatches"
+
+          P2="$(request POST /api/players "$(jq -nc --arg n "RECON-P2-${RUN_KEY}" '{displayName:$n,sport:"BADMINTON",skillLevel:"GOOD_MINUS"}')")"
+          P3="$(request POST /api/players "$(jq -nc --arg n "RECON-P3-${RUN_KEY}" '{displayName:$n,sport:"BADMINTON",skillLevel:"GOOD_MINUS"}')")"
+          P4="$(request POST /api/players "$(jq -nc --arg n "RECON-P4-${RUN_KEY}" '{displayName:$n,sport:"BADMINTON",skillLevel:"GOOD_MINUS"}')")"
+          P2_ID="$(jq -r '.id' <<<"$P2")"
+          P3_ID="$(jq -r '.id' <<<"$P3")"
+          P4_ID="$(jq -r '.id' <<<"$P4")"
+
+          echo "=== VENUE / COURT / SESSION ==="
+          VENUE="$(request POST /api/venues "$(jq -nc --arg n "RECON Venue ${RUN_KEY}" '{name:$n,locationText:"Disposable staging smoke",active:true}')")"
+          VENUE_ID="$(jq -r '.id' <<<"$VENUE")"
+          COURT="$(request POST "/api/venues/${VENUE_ID}/courts" "$(jq -nc --arg n "RECON Court ${RUN_KEY}" '{name:$n,sport:"BADMINTON",active:true}')")"
+          COURT_ID="$(jq -r '.id' <<<"$COURT")"
+
+          START_AT="$(date -u -d '+5 minutes' '+%Y-%m-%dT%H:%M:%SZ')"
+          END_AT="$(date -u -d '+2 hours' '+%Y-%m-%dT%H:%M:%SZ')"
+          SESSION_BODY="$(jq -nc \
+            --arg venue "$VENUE_ID" --arg title "RECON Session ${RUN_KEY}" \
+            --arg start "$START_AT" --arg end "$END_AT" \
+            '{venueId:$venue,title:$title,sport:"BADMINTON",matchFormat:"DOUBLES",plannedStartAt:$start,plannedEndAt:$end}')"
+          SESSION="$(request POST /api/sessions "$SESSION_BODY")"
+          SESSION_ID="$(jq -r '.id' <<<"$SESSION")"
+          SESSION_COURT="$(request POST "/api/sessions/${SESSION_ID}/courts" "$(jq -nc --arg id "$COURT_ID" '{courtId:$id}')")"
+          SESSION_COURT_ID="$(jq -r '.id' <<<"$SESSION_COURT")"
+
+          add_player() {
+            local player_id="$1"
+            local added
+            added="$(request POST "/api/sessions/${SESSION_ID}/participants" "$(jq -nc --arg id "$player_id" '{playerId:$id}')")"
+            jq -r '.id' <<<"$added"
+          }
+
+          SP1="$(add_player "$P1_ID")"
+          SP2="$(add_player "$P2_ID")"
+          SP3="$(add_player "$P3_ID")"
+          SP4="$(add_player "$P4_ID")"
+
+          request POST "/api/sessions/${SESSION_ID}/start" >/dev/null
+          for sp in "$SP1" "$SP2" "$SP3" "$SP4"; do
+            CHECKED="$(request POST "/api/sessions/${SESSION_ID}/participants/${sp}/check-in")"
+            assert_jq "$CHECKED" '.status == "WAITING"' "participant $sp is WAITING"
+          done
+
+          TOKEN1="$(request GET "/api/sessions/${SESSION_ID}/participants/${SP1}/personal-access" | jq -r '.personalAccessToken')"
+          TOKEN2="$(request GET "/api/sessions/${SESSION_ID}/participants/${SP2}/personal-access" | jq -r '.personalAccessToken')"
+
+          echo "=== MATCHMAKING V6 ==="
+          REC="$(request POST "/api/sessions/${SESSION_ID}/courts/${SESSION_COURT_ID}/match-recommendations")"
+          assert_jq "$REC" '.outcome == "RECOMMENDED"' "matchmaking returns recommendation"
+          assert_jq "$REC" '.algorithmVersion == "fairness-anchor-buddy-level-session-count-diversity-rating-sum-v6"' "matchmaking algorithm is v6"
+          assert_jq "$REC" '.eligiblePlayerCount == 4' "four players eligible"
+
+          ACCEPT_BODY="$(jq -c '{
+            algorithmVersion:.algorithmVersion,
+            assignments:[
+              .teamA.slot1,.teamA.slot2,.teamB.slot1,.teamB.slot2
+            ] | map({
+              sessionParticipantId:.sessionParticipantId,
+              teamSide:.teamSide,
+              teamSlot:.teamSlot
+            })
+          }' <<<"$REC")"
+
+          MATCH="$(request POST "/api/sessions/${SESSION_ID}/courts/${SESSION_COURT_ID}/match-recommendations/accept" "$ACCEPT_BODY")"
+          assert_jq "$MATCH" '.status == "PLAYING"' "accepted recommendation starts PLAYING match"
+          MATCH_ID="$(jq -r '.id' <<<"$MATCH")"
+
+          echo "=== TURN CALL / ACK / ARRIVED ==="
+          CALLS=""
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            CALLS="$(request GET "/api/sessions/${SESSION_ID}/turn-calls")"
+            COUNT="$(jq '[.[] | select(.matchId == "'"$MATCH_ID"'")] | length' <<<"$CALLS")"
+            if [ "$COUNT" -eq 4 ]; then break; fi
+            sleep 1
+          done
+          assert_jq "$CALLS" '[.[] | select(.matchId == "'"$MATCH_ID"'")] | length == 4' "START creates exactly four TurnCalls"
+
+          CALL1_ID="$(jq -r '.[] | select(.sessionParticipantId == "'"$SP1"'") | .id' <<<"$CALLS")"
+          CALL2_ID="$(jq -r '.[] | select(.sessionParticipantId == "'"$SP2"'") | .id' <<<"$CALLS")"
+          test -n "$CALL1_ID" && test "$CALL1_ID" != "null"
+          test -n "$CALL2_ID" && test "$CALL2_ID" != "null"
+
+          PLAYER1_CALLS="$(request GET "/api/player-session-access/${TOKEN1}/turn-calls")"
+          assert_jq "$PLAYER1_CALLS" '[.[] | select(.id == "'"$CALL1_ID"'")] | length == 1' "Player A sees own TurnCall"
+
+          ACK="$(request POST "/api/player-session-access/${TOKEN1}/turn-calls/${CALL1_ID}/ack")"
+          assert_jq "$ACK" '.status == "ACKNOWLEDGED"' "Player A ACKNOWLEDGED"
+
+          ARRIVED="$(request POST "/api/sessions/${SESSION_ID}/turn-calls/${CALL2_ID}/arrive")"
+          assert_jq "$ARRIVED" '.status == "ARRIVED"' "Host marks Player B ARRIVED"
+          ARRIVED2="$(request POST "/api/sessions/${SESSION_ID}/turn-calls/${CALL2_ID}/arrive")"
+          assert_jq "$ARRIVED2" '.status == "ARRIVED" and .arrivedAt == "'"$(jq -r '.arrivedAt' <<<"$ARRIVED")"'"' "ARRIVED is idempotent"
+
+          echo "=== CROSS-PLAYER ISOLATION ==="
+          HTTP_CODE="$(curl --silent --output /tmp/cross.json --write-out '%{http_code}' \
+            -X POST "${API}/api/player-session-access/${TOKEN1}/turn-calls/${CALL2_ID}/ack")"
+          if [ "$HTTP_CODE" != "404" ]; then
+            echo "::error::Expected cross-player ACK 404, got $HTTP_CODE"
+            cat /tmp/cross.json
+            exit 1
+          fi
+          echo "PASS: cross-player ACK returns 404"
+
+          FINAL_CALLS="$(request GET "/api/sessions/${SESSION_ID}/turn-calls")"
+          assert_jq "$FINAL_CALLS" '[.[] | select(.id == "'"$CALL1_ID"'")][0].status == "ACKNOWLEDGED"' "host sees ACKNOWLEDGED"
+          assert_jq "$FINAL_CALLS" '[.[] | select(.id == "'"$CALL2_ID"'")][0].status == "ARRIVED"' "host sees ARRIVED"
+
+          echo "=== CLEANUP SESSION ==="
+          request POST "/api/matches/${MATCH_ID}/cancel" >/dev/null
+          request POST "/api/sessions/${SESSION_ID}/cancel" >/dev/null || true
+
+          echo "RECONCILE-01 HOSTED SMOKE PASS"
+          echo "sessionId=${SESSION_ID}"
+          echo "matchId=${MATCH_ID}"
