@@ -401,6 +401,145 @@ public class MatchService {
     }
 
     @Transactional
+    public MatchDetails replacePlayingParticipant(
+            UUID matchId,
+            UUID replacedSessionParticipantId,
+            UUID replacementSessionParticipantId
+    ) {
+        if (replacedSessionParticipantId.equals(replacementSessionParticipantId)) {
+            throw new InvalidManualMatchRequestException(
+                    "Replacement participant must be different"
+            );
+        }
+
+        MatchEntity matchEntity = matchRepository.findByIdForUpdate(matchId)
+                .orElseThrow(() -> new MatchNotFoundException(matchId));
+        Match match = matchEntity.toDomain();
+        if (match.status() != MatchStatus.PLAYING) {
+            throw new MatchResourceConflictException(
+                    "Match must be PLAYING to replace a Participant: " + match.id()
+            );
+        }
+
+        SessionCourt sessionCourt = sessionRuntimeLookup
+                .requireScopedSessionCourtForUpdate(
+                        match.sessionId(),
+                        match.sessionCourtId()
+                );
+        if (sessionCourt.status() != SessionCourtStatus.PLAYING) {
+            throw new MatchResourceConflictException(
+                    "Session Court must be PLAYING to replace a Participant"
+            );
+        }
+
+        List<MatchParticipantEntity> participantEntities =
+                matchParticipantRepository
+                        .findAllByMatchIdOrderByTeamSideAscTeamSlotAsc(match.id());
+        List<MatchParticipant> composition = validatePersistedComposition(
+                participantEntities.stream()
+                        .map(MatchParticipantEntity::toDomain)
+                        .toList(),
+                "Persisted Match composition is not valid for Participant replacement"
+        );
+
+        MatchParticipantEntity replacedAssignment = participantEntities.stream()
+                .filter(entity -> entity.getSessionParticipantId()
+                        .equals(replacedSessionParticipantId))
+                .findFirst()
+                .orElseThrow(() -> new MatchResourceConflictException(
+                        "Participant is not assigned to the PLAYING Match: "
+                                + replacedSessionParticipantId
+                ));
+
+        if (composition.stream().anyMatch(participant ->
+                participant.sessionParticipantId()
+                        .equals(replacementSessionParticipantId))) {
+            throw new MatchResourceConflictException(
+                    "Replacement Participant is already assigned to the Match: "
+                            + replacementSessionParticipantId
+            );
+        }
+
+        List<UUID> lockedParticipantIds = composition.stream()
+                .map(MatchParticipant::sessionParticipantId)
+                .collect(java.util.stream.Collectors.toCollection(
+                        java.util.ArrayList::new
+                ));
+        lockedParticipantIds.add(replacementSessionParticipantId);
+        List<SessionParticipant> lockedParticipants = sessionRuntimeLookup
+                .requireSessionParticipantsForUpdate(
+                        match.sessionId(),
+                        lockedParticipantIds
+                );
+
+        SessionParticipant replaced = lockedParticipants.stream()
+                .filter(participant -> participant.id()
+                        .equals(replacedSessionParticipantId))
+                .findFirst()
+                .orElseThrow(() -> new MatchResourceConflictException(
+                        "Participant to replace could not be locked"
+                ));
+        SessionParticipant replacement = lockedParticipants.stream()
+                .filter(participant -> participant.id()
+                        .equals(replacementSessionParticipantId))
+                .findFirst()
+                .orElseThrow(() -> new MatchResourceConflictException(
+                        "Replacement Participant could not be locked"
+                ));
+
+        for (SessionParticipant participant : lockedParticipants) {
+            if (!participant.sessionId().equals(match.sessionId())) {
+                throw new MatchResourceConflictException(
+                        "Session Participant belongs to a different Session: "
+                                + participant.id()
+                );
+            }
+            boolean isReplacement = participant.id()
+                    .equals(replacementSessionParticipantId);
+            ParticipantStatus expected = isReplacement
+                    ? ParticipantStatus.WAITING
+                    : ParticipantStatus.PLAYING;
+            if (participant.status() != expected) {
+                throw new MatchResourceConflictException(
+                        "Session Participant must be " + expected
+                                + " for Participant replacement: "
+                                + participant.id()
+                );
+            }
+        }
+
+        Instant replacementTime = clock.instant();
+        SessionParticipant released = replaced.releaseFromMatch(replacementTime);
+        SessionParticipant promoted = replacement.startMatch(replacementTime);
+
+        replacedAssignment.replaceSessionParticipant(
+                replacementSessionParticipantId
+        );
+        sessionRuntimeLookup.applyMatchRuntimeState(
+                sessionCourt,
+                List.of(released, promoted)
+        );
+        matchParticipantRepository.flush();
+
+        List<MatchParticipant> updatedComposition =
+                validatePersistedComposition(
+                        loadComposition(match.id()),
+                        "Persisted Match composition is invalid after Participant replacement"
+                );
+
+        events.publishEvent(new MatchParticipantReplaced(
+                match.id(),
+                match.sessionId(),
+                sessionCourt.courtId(),
+                replacedSessionParticipantId,
+                replacementSessionParticipantId,
+                replacementTime
+        ));
+
+        return new MatchDetails(matchEntity.toDomain(), updatedComposition);
+    }
+
+    @Transactional
     public ResolvedMatch completeMatch(CompleteMatchCommand command) {
         MatchEntity matchEntity = matchRepository
                 .findByIdForUpdate(command.matchId())
