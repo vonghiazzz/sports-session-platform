@@ -16,6 +16,10 @@ vi.mock('./features/player-session/PlayerSessionPage', () => ({
   PlayerSessionPage: () => <h1>Trạng thái người chơi trong phiên</h1>,
 }))
 
+vi.mock('./features/player-session/PlayerPwaLaunchPage', () => ({
+  PlayerPwaLaunchPage: () => <h1>Player PWA launch</h1>,
+}))
+
 vi.mock('./features/player-session/PlayerSessionAccessPage', () => ({
   PlayerSessionAccessPage: () => <h1>Trạng thái người chơi qua liên kết</h1>,
 }))
@@ -46,6 +50,20 @@ describe('Player management routing', () => {
     await user.click(link)
     expect(screen.getByRole('heading', { name: 'Danh sách quản lý người chơi' }))
       .toBeInTheDocument()
+  })
+
+  it('routes the stable Player PWA launch URL away from Host Home', () => {
+    render(
+      <MemoryRouter initialEntries={['/player-app']}>
+        <App />
+      </MemoryRouter>,
+    )
+    expect(
+      screen.getByRole('heading', { name: 'Player PWA launch' }),
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('heading', { name: 'Vận hành phiên chơi' }),
+    ).not.toBeInTheDocument()
   })
 
   it('registers the Player detail route without changing Session routes', () => {
