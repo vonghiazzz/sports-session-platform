@@ -3,6 +3,7 @@ package com.sportssession.platform.player.api;
 import com.sportssession.platform.player.application.CreatePlayerCommand;
 import com.sportssession.platform.player.application.PlayerResult;
 import com.sportssession.platform.player.application.PlayerService;
+import com.sportssession.platform.player.application.UpdatePlayerIdentityCommand;
 import com.sportssession.platform.player.application.UpdatePlayerSkillLevelCommand;
 import com.sportssession.platform.shared.domain.MatchFormat;
 import com.sportssession.platform.shared.domain.SportCode;
@@ -57,6 +58,21 @@ public class PlayerController {
         return playerService.searchPlayers(name).stream()
                 .map(PlayerResponse::from)
                 .toList();
+    }
+
+    @PutMapping("/{playerId}/identity")
+    public PlayerResponse updateIdentity(
+            @PathVariable UUID playerId,
+            @Valid @RequestBody UpdatePlayerIdentityRequest request
+    ) {
+        return PlayerResponse.from(playerService.updateIdentity(
+                new UpdatePlayerIdentityCommand(
+                        playerId,
+                        request.displayName(),
+                        request.newPhoneNumber(),
+                        request.clearPhoneNumber()
+                )
+        ));
     }
 
     @PutMapping("/{playerId}/sports/{sportCode}/skill-level")
