@@ -74,6 +74,36 @@ public class MatchPlanService {
     }
 
     @Transactional
+    public MatchPlanDetails createPlanned(CreateMatchPlanCommand command) {
+        List<MatchPlanAssignment> assignments = validateStructure(
+                command.participants()
+        );
+        requirePlanningOpen(sessionRuntimeLookup.requireSessionForUpdate(
+                command.sessionId()
+        ));
+        sessionRuntimeLookup.requireScopedSessionCourtForUpdate(
+                command.sessionId(), command.sessionCourtId()
+        );
+        List<SessionParticipant> planningParticipants =
+                validatePlanningParticipants(
+                        command.sessionId(), assignments, false
+                );
+        validateBuddyTeamConsistency(assignments, planningParticipants);
+
+        Instant now = clock.instant();
+        MatchPlan plan = MatchPlan.planManual(
+                command.sessionId(), command.sessionCourtId(), now
+        );
+        MatchPlanEntity entity = planRepository.saveAndFlush(
+                MatchPlanEntity.from(plan)
+        );
+        List<MatchPlanParticipant> participants = saveAssignments(
+                plan, assignments
+        );
+        return new MatchPlanDetails(entity.toDomain(), participants);
+    }
+
+    @Transactional
     public MatchPlanDetails createRecommended(
             CreateRecommendedMatchPlanCommand command
     ) {
@@ -148,21 +178,28 @@ public class MatchPlanService {
                 command.participants()
         );
         MatchPlanEntity entity = requirePlanForUpdate(command.matchPlanId());
-        MatchPlan plan = requireQueued(entity.toDomain(), "edit");
-        requireInProgress(sessionRuntimeLookup.requireSessionForUpdate(
+        MatchPlan plan = requireEditable(entity.toDomain(), "edit");
+        Session session = sessionRuntimeLookup.requireSessionForUpdate(
                 plan.sessionId()
-        ));
+        );
+        if (plan.status() == MatchPlanStatus.PLANNED) {
+            requirePlanningOpen(session);
+        } else {
+            requireInProgress(session);
+        }
         List<SessionParticipant> planningParticipants =
                 validatePlanningParticipants(
                         plan.sessionId(), assignments, false
                 );
         validateBuddyTeamConsistency(assignments, planningParticipants);
 
-        requireNotQueuedElsewhere(
-                plan.sessionId(),
-                assignments,
-                plan.id()
-        );
+        if (plan.status() == MatchPlanStatus.QUEUED) {
+            requireNotQueuedElsewhere(
+                    plan.sessionId(),
+                    assignments,
+                    plan.id()
+            );
+        }
 
         participantRepository.deleteAllByMatchPlanId(plan.id());
         participantRepository.flush();
@@ -182,10 +219,25 @@ public class MatchPlanService {
             );
         }
         MatchPlanEntity entity = requirePlanForUpdate(planId);
-        MatchPlan plan = requireQueued(entity.toDomain(), "move");
-        requireInProgress(sessionRuntimeLookup.requireSessionForUpdate(
+        MatchPlan plan = entity.toDomain();
+        Session session = sessionRuntimeLookup.requireSessionForUpdate(
                 plan.sessionId()
-        ));
+        );
+        if (plan.status() == MatchPlanStatus.PLANNED) {
+            requirePlanningOpen(session);
+            sessionRuntimeLookup.requireScopedSessionCourtForUpdate(
+                    plan.sessionId(), targetSessionCourtId
+            );
+            if (plan.sessionCourtId().equals(targetSessionCourtId)) {
+                return details(entity);
+            }
+            entity.apply(plan.movePlanned(targetSessionCourtId, clock.instant()));
+            planRepository.flush();
+            return details(entity);
+        }
+
+        plan = requireQueued(plan, "move");
+        requireInProgress(session);
         lockCourtsInOrder(
                 plan.sessionId(), plan.sessionCourtId(), targetSessionCourtId
         );
@@ -205,6 +257,35 @@ public class MatchPlanService {
         ));
         planRepository.flush();
         compactQueue(sourceQueue, plan.id(), now);
+        return details(entity);
+    }
+
+    @Transactional
+    public MatchPlanDetails enqueue(UUID planId) {
+        MatchPlanEntity entity = requirePlanForUpdate(planId);
+        MatchPlan plan = requirePlanned(entity.toDomain(), "enqueue");
+        requireInProgress(sessionRuntimeLookup.requireSessionForUpdate(
+                plan.sessionId()
+        ));
+        sessionRuntimeLookup.requireScopedSessionCourtForUpdate(
+                plan.sessionId(), plan.sessionCourtId()
+        );
+        List<MatchPlanParticipant> composition = loadComposition(plan.id());
+        validatePersistedComposition(composition);
+        requireNotQueuedElsewhere(
+                plan.sessionId(),
+                composition.stream()
+                        .map(participant -> new MatchPlanAssignment(
+                                participant.sessionParticipantId(),
+                                participant.teamSide(),
+                                participant.teamSlot()
+                        ))
+                        .toList(),
+                plan.id()
+        );
+        List<MatchPlanEntity> queue = queueForUpdate(plan.sessionCourtId());
+        entity.apply(plan.enqueue(queue.size() + 1, clock.instant()));
+        planRepository.flush();
         return details(entity);
     }
 
@@ -266,22 +347,26 @@ public class MatchPlanService {
     @Transactional
     public MatchPlanDetails cancel(UUID planId) {
         MatchPlanEntity entity = requirePlanForUpdate(planId);
-        MatchPlan plan = requireQueued(entity.toDomain(), "cancel");
+        MatchPlan plan = requireCancellable(entity.toDomain(), "cancel");
         sessionRuntimeLookup.requireScopedSessionCourtForUpdate(
                 plan.sessionId(), plan.sessionCourtId()
         );
-        List<MatchPlanEntity> queue = queueForUpdate(plan.sessionCourtId());
+        List<MatchPlanEntity> queue = plan.status() == MatchPlanStatus.QUEUED
+                ? queueForUpdate(plan.sessionCourtId())
+                : List.of();
         Instant now = clock.instant();
         entity.apply(plan.cancel(now));
         planRepository.flush();
-        compactQueue(queue, plan.id(), now);
+        if (plan.status() == MatchPlanStatus.QUEUED) {
+            compactQueue(queue, plan.id(), now);
+        }
         return details(entity);
     }
 
     @Transactional
     public StartedMatchPlan start(UUID planId) {
         MatchPlanEntity entity = requirePlanForUpdate(planId);
-        MatchPlan plan = requireQueued(entity.toDomain(), "start");
+        MatchPlan plan = requireStartable(entity.toDomain(), "start");
         requireInProgress(sessionRuntimeLookup.requireSessionForUpdate(
                 plan.sessionId()
         ));
@@ -294,9 +379,13 @@ public class MatchPlanService {
                     "Session Court must be AVAILABLE to Start MatchPlan"
             );
         }
-        List<MatchPlanEntity> queue = queueForUpdate(plan.sessionCourtId());
-        if (queue.isEmpty() || !queue.getFirst().getId().equals(plan.id())
-                || plan.queuePosition() != 1) {
+        List<MatchPlanEntity> queue = plan.status() == MatchPlanStatus.QUEUED
+                ? queueForUpdate(plan.sessionCourtId())
+                : List.of();
+        if (plan.status() == MatchPlanStatus.QUEUED
+                && (queue.isEmpty()
+                || !queue.getFirst().getId().equals(plan.id())
+                || plan.queuePosition() != 1)) {
             throw new MatchPlanConflictException(
                     "Only the first MatchPlan in a Court queue can Start"
             );
@@ -304,6 +393,19 @@ public class MatchPlanService {
 
         List<MatchPlanParticipant> composition = loadComposition(plan.id());
         validatePersistedComposition(composition);
+        if (plan.status() == MatchPlanStatus.PLANNED) {
+            requireNotQueuedElsewhere(
+                    plan.sessionId(),
+                    composition.stream()
+                            .map(participant -> new MatchPlanAssignment(
+                                    participant.sessionParticipantId(),
+                                    participant.teamSide(),
+                                    participant.teamSlot()
+                            ))
+                            .toList(),
+                    plan.id()
+            );
+        }
         StartedMatch startedMatch = matchService.createAndStartPlannedMatch(
                 new CreateAndStartPlannedMatchCommand(
                         plan.sessionId(), plan.sessionCourtId(), plan.source(),
@@ -321,7 +423,9 @@ public class MatchPlanService {
         Instant startedAt = startedMatch.match().startedAt();
         entity.apply(plan.start(startedMatch.match().id(), startedAt));
         planRepository.flush();
-        compactQueue(queue, plan.id(), startedAt);
+        if (plan.status() == MatchPlanStatus.QUEUED) {
+            compactQueue(queue, plan.id(), startedAt);
+        }
         return new StartedMatchPlan(
                 new MatchPlanDetails(entity.toDomain(), composition),
                 startedMatch
@@ -560,6 +664,49 @@ public class MatchPlanService {
                 .orElseThrow(() -> new MatchPlanNotFoundException(planId));
     }
 
+    private MatchPlan requirePlanned(MatchPlan plan, String action) {
+        if (plan.status() != MatchPlanStatus.PLANNED) {
+            throw new MatchPlanConflictException(
+                    "MatchPlan cannot " + action + " from status "
+                            + plan.status()
+            );
+        }
+        return plan;
+    }
+
+    private MatchPlan requireEditable(MatchPlan plan, String action) {
+        if (plan.status() != MatchPlanStatus.PLANNED
+                && plan.status() != MatchPlanStatus.QUEUED) {
+            throw new MatchPlanConflictException(
+                    "MatchPlan cannot " + action + " from status "
+                            + plan.status()
+            );
+        }
+        return plan;
+    }
+
+    private MatchPlan requireStartable(MatchPlan plan, String action) {
+        if (plan.status() != MatchPlanStatus.PLANNED
+                && plan.status() != MatchPlanStatus.QUEUED) {
+            throw new MatchPlanConflictException(
+                    "MatchPlan cannot " + action + " from status "
+                            + plan.status()
+            );
+        }
+        return plan;
+    }
+
+    private MatchPlan requireCancellable(MatchPlan plan, String action) {
+        if (plan.status() != MatchPlanStatus.PLANNED
+                && plan.status() != MatchPlanStatus.QUEUED) {
+            throw new MatchPlanConflictException(
+                    "MatchPlan cannot " + action + " from status "
+                            + plan.status()
+            );
+        }
+        return plan;
+    }
+
     private MatchPlan requireQueued(MatchPlan plan, String action) {
         if (plan.status() != MatchPlanStatus.QUEUED) {
             throw new MatchPlanConflictException(
@@ -568,6 +715,15 @@ public class MatchPlanService {
             );
         }
         return plan;
+    }
+
+    private void requirePlanningOpen(Session session) {
+        if (session.status() == SessionStatus.COMPLETED
+                || session.status() == SessionStatus.CANCELLED) {
+            throw new MatchPlanConflictException(
+                    "MatchPlan planning is closed for Session " + session.status()
+            );
+        }
     }
 
     private void requireInProgress(Session session) {
