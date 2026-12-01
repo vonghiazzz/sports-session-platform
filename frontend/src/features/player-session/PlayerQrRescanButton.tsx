@@ -1,5 +1,4 @@
 import { useCallback, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { PlayerQrScanner } from './PlayerQrScanner'
 
 export function PlayerQrRescanButton({
@@ -7,16 +6,12 @@ export function PlayerQrRescanButton({
 }: {
   readonly label?: string
 }) {
-  const navigate = useNavigate()
   const [open, setOpen] = useState(false)
 
-  const handleScanned = useCallback(
-    (path: string) => {
-      setOpen(false)
-      navigate(path)
-    },
-    [navigate],
-  )
+  const handleScanned = useCallback((path: string) => {
+    setOpen(false)
+    window.location.assign(path)
+  }, [])
 
   return (
     <>
