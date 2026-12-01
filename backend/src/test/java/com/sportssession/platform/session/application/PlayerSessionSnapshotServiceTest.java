@@ -54,7 +54,6 @@ class PlayerSessionSnapshotServiceTest {
         UUID sessionId = UUID.randomUUID();
         UUID playerId = UUID.randomUUID();
         UUID participantId = UUID.randomUUID();
-        UUID otherParticipantId = UUID.randomUUID();
         UUID courtId = UUID.randomUUID();
         UUID sessionCourtId = UUID.randomUUID();
 
@@ -104,14 +103,8 @@ class PlayerSessionSnapshotServiceTest {
         MatchDetails ownMatch = playingMatch(
                 sessionId, sessionCourtId, participantId, NOW.minusSeconds(90)
         );
-        MatchDetails foreignMatch = playingMatch(
-                sessionId, UUID.randomUUID(), otherParticipantId, NOW.minusSeconds(30)
-        );
         MatchPlanDetails ownPlan = queuedPlan(
                 sessionId, sessionCourtId, participantId, 2
-        );
-        MatchPlanDetails foreignPlan = queuedPlan(
-                sessionId, UUID.randomUUID(), otherParticipantId, 1
         );
 
         TurnCall turnCall = new TurnCall(
@@ -137,10 +130,14 @@ class PlayerSessionSnapshotServiceTest {
         when(sessionService.resolvePlayerSessionAccess(token)).thenReturn(participant);
         when(sessionService.getSession(sessionId)).thenReturn(session);
         when(playerService.getPlayer(playerId)).thenReturn(new PlayerResult(player, List.of()));
-        when(matchService.getSessionMatches(sessionId))
-                .thenReturn(List.of(foreignMatch, ownMatch));
-        when(matchPlanService.list(sessionId))
-                .thenReturn(List.of(foreignPlan, ownPlan));
+        when(matchService.getPlayingMatchForParticipant(
+                sessionId,
+                participantId
+        )).thenReturn(ownMatch);
+        when(matchPlanService.getQueuedForParticipant(
+                sessionId,
+                participantId
+        )).thenReturn(ownPlan);
         when(turnCallService.listForPlayer(token)).thenReturn(List.of(turnCall));
 
         PlayerSessionSnapshotService service = new PlayerSessionSnapshotService(
@@ -169,6 +166,14 @@ class PlayerSessionSnapshotServiceTest {
         assertThat(response.turnCall().matchId()).isEqualTo(ownMatch.match().id());
 
         verify(sessionService).resolvePlayerSessionAccess(token);
+        verify(matchService).getPlayingMatchForParticipant(
+                sessionId,
+                participantId
+        );
+        verify(matchPlanService).getQueuedForParticipant(
+                sessionId,
+                participantId
+        );
         verify(turnCallService).listForPlayer(token);
     }
 
