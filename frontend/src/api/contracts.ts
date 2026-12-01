@@ -438,6 +438,8 @@ export interface SessionFinanceShuttleItemResponse {
   readonly name: string
   readonly quantity: number
   readonly unitPrice: number
+  readonly usedPieces: number | null
+  readonly piecesPerTube: number | null
   readonly totalCost: number
 }
 
@@ -466,6 +468,8 @@ export interface SaveSessionFinanceShuttleItemRequest {
   readonly name: string
   readonly quantity: number
   readonly unitPrice: number
+  readonly usedPieces: number | null
+  readonly piecesPerTube: number | null
 }
 
 export interface SaveSessionFinanceRequest {
