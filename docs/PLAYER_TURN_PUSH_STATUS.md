@@ -1591,3 +1591,12 @@ The fix adds a dedicated Player HTML entry and manifest with id=/player-app and 
 Physical iPhone Home Screen/Web Push acceptance is explicitly NOT EXECUTED and must not be inferred from WebKit simulation.
 
 Detailed evidence and PWA-01..PWA-20 mapping: docs/PWA_IPHONE_PLAYER_FIX.md.
+
+
+## PWA production quota blocker — 2026-12-01
+
+PR #12 merged to main at `e41c5f44275ed75ddfbb6cba207faddc09065ec0`. Frontend/unit, backend push/TurnCall, Chromium and WebKit gates passed.
+
+Vercel production deployment is blocked by the account's daily deployment quota. A code-equivalent Preview is READY, but it lacks the production VAPID public key and therefore must not be assigned to the production alias.
+
+Render deployed the merged backend first, so a temporary backend compatibility hotfix restores the legacy push click URL until the Player PWA frontend can be deployed with production environment variables. This prevents notification-click regression while the frontend quota blocker remains.
