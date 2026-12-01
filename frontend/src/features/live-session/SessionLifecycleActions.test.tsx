@@ -150,14 +150,15 @@ function sessionHeader() {
 }
 
 function createdMatchCard() {
-  const createdMatches = screen
-    .getByRole('heading', { name: 'Trận chờ bắt đầu' })
-    .closest('section')
-  const card = createdMatches
-    ? within(createdMatches).getByRole('heading', { name: 'Court Two' }).closest('article')
-    : null
+  if (screen.queryByRole('dialog', { name: 'Lịch sử sắp trận' }) === null) {
+    fireEvent.click(
+      screen.getByRole('button', { name: /Lịch sử sắp trận/ }),
+    )
+  }
+  const marker = screen.getByText('Đã tạo trực tiếp')
+  const card = marker.closest('article')
   if (card === null) {
-    throw new Error('Expected a CREATED Match card')
+    throw new Error('Expected a CREATED Match card in planning history')
   }
   return card
 }
