@@ -1,9 +1,10 @@
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
 import { statusLabel } from '../../lib/presentation'
 import type { LiveSessionDataState } from '../live-session/useLiveSessionData'
 import { useLiveSessionData } from '../live-session/useLiveSessionData'
 import { PlayerNotificationOptIn } from './PlayerNotificationOptIn'
+import { PlayerPwaInstallGuide } from './PlayerPwaInstallGuide'
 import {
   composePlayerSessionViewModel,
   type PlayerSessionDisplayState,
@@ -32,11 +33,13 @@ export function PlayerSessionScreen({
   sessionParticipantId,
   personalAccessToken,
   phoneLast4,
+  profileNotice,
 }: {
   readonly state: LiveSessionDataState
   readonly sessionParticipantId: string
   readonly personalAccessToken?: string
   readonly phoneLast4?: string | null
+  readonly profileNotice?: ReactNode
 }) {
   const model = useMemo(
     () =>
@@ -141,6 +144,15 @@ export function PlayerSessionScreen({
         </dl>
       </header>
 
+      {profileNotice}
+
+      {(model.sessionStatus === 'COMPLETED' || model.sessionStatus === 'CANCELLED') && (
+        <section className="player-session-ended" role="status">
+          <strong>Phiên này đã kết thúc.</strong>
+          <span>Để tham gia phiên mới, hãy quét QR mới do host cung cấp.</span>
+        </section>
+      )}
+
       <div className="player-session-turn-alert" aria-live="polite" aria-atomic="true">
         {alertedMatchId !== null && model.playingMatchId === alertedMatchId && (
           <>
@@ -214,6 +226,7 @@ export function PlayerSessionScreen({
           Đang hiển thị dữ liệu gần nhất vì một lần đồng bộ nền chưa thành công.
         </p>
       )}
+      {personalAccessToken && <PlayerPwaInstallGuide />}
       {personalAccessToken && (
         <PlayerNotificationOptIn token={personalAccessToken} primeAudio={primeAudio} />
       )}
@@ -241,11 +254,13 @@ export function PlayerSessionView({
   sessionParticipantId,
   personalAccessToken,
   phoneLast4,
+  profileNotice,
 }: {
   readonly sessionId: string
   readonly sessionParticipantId: string
   readonly personalAccessToken?: string
   readonly phoneLast4?: string | null
+  readonly profileNotice?: ReactNode
 }) {
   const state = useLiveSessionData(sessionId)
 
@@ -256,6 +271,7 @@ export function PlayerSessionView({
       sessionParticipantId={sessionParticipantId}
       personalAccessToken={personalAccessToken}
       phoneLast4={phoneLast4}
+      profileNotice={profileNotice}
     />
   )
 }

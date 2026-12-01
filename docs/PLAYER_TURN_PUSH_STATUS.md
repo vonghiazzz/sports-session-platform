@@ -1577,3 +1577,17 @@ Post-release compatibility backlog, not initial-release blockers:
 
 The production rollout must still be followed by production health, database-backed endpoint, UI, and push smoke checks. If production verification exposes a release regression, stop further rollout work and triage/rollback as appropriate.
 
+
+---
+
+# PWA-IPHONE-PLAYER — Installed Player View relaunch fix — 2026-12-01
+
+Status before release: IMPLEMENTED / RELEASE GATES RUNNING.
+
+Production root cause was confirmed from the live manifest: the only installed app identity had id=/, start_url=/, and scope=/; route "/" is the Host/Home operations view. Player QR routes were "/player-session/:token", so Add to Home Screen relaunched the global Host app rather than a Player-specific installed experience.
+
+The fix adds a dedicated Player HTML entry and manifest with id=/player-app and start_url=/player-app, a stable /player-app restore route, verified Player binding persistence/revalidation, safe QR re-verification when storage is unavailable, iPhone install/settings guidance, and credential-free notification click routing. It keeps one /sw.js and the existing PushSubscription reuse/deduplication behavior.
+
+Physical iPhone Home Screen/Web Push acceptance is explicitly NOT EXECUTED and must not be inferred from WebKit simulation.
+
+Detailed evidence and PWA-01..PWA-20 mapping: docs/PWA_IPHONE_PLAYER_FIX.md.

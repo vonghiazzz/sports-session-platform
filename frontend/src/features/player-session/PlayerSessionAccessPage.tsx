@@ -1,26 +1,37 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import { useParams } from 'react-router-dom'
-import {
-  resolvePlayerSessionAccess,
-  setPlayerPhoneNumber,
-} from '../../api/playerSessionAccessApi'
 import { HttpError } from '../../api/http'
-import { PlayerSessionView } from './PlayerSessionPage'
+import { resolvePlayerSessionAccess } from '../../api/playerSessionAccessApi'
+import { rememberPlayerPwaBinding } from '../../lib/playerPwaIdentity'
+import { ResolvedPlayerAccess } from './ResolvedPlayerAccess'
+import { usePlayerPwaMetadata } from './usePlayerPwaMetadata'
+
+function replaceBootstrapUrlIfSafe(): void {
+  if (!window.location.pathname.startsWith('/player-session/')) return
+  try {
+    window.history.replaceState(window.history.state, '', '/player-app')
+  } catch {
+    // The current Player View remains usable if history replacement is blocked.
+  }
+}
 
 export function PlayerSessionAccessPage() {
+  usePlayerPwaMetadata()
   const { token = '' } = useParams()
-  const [phoneNumber, setPhoneNumber] = useState('')
   const accessQuery = useQuery({
     queryKey: ['playerSessionAccess', token],
     queryFn: ({ signal }) => resolvePlayerSessionAccess(token, signal),
     enabled: token.length > 0,
     retry: false,
   })
-  const phoneMutation = useMutation({
-    mutationFn: () => setPlayerPhoneNumber(token, phoneNumber),
-    retry: false,
-  })
+
+  useEffect(() => {
+    if (accessQuery.data === undefined) return
+    if (rememberPlayerPwaBinding(token, accessQuery.data)) {
+      replaceBootstrapUrlIfSafe()
+    }
+  }, [accessQuery.data, token])
 
   if (accessQuery.isPending) {
     return (
@@ -57,62 +68,11 @@ export function PlayerSessionAccessPage() {
     )
   }
 
-  const access = phoneMutation.data ?? accessQuery.data
-  const phoneLast4 = typeof access.phoneLast4 === 'string'
-    ? access.phoneLast4
-    : null
-
-  if (access.phoneLast4 === null) {
-    const submitPhone = (event: FormEvent<HTMLFormElement>) => {
-      event.preventDefault()
-      if (phoneNumber.trim().length === 0 || phoneMutation.isPending) return
-      phoneMutation.mutate()
-    }
-
-    return (
-      <main className="player-session-state">
-        <p className="eyebrow">Xác nhận người chơi</p>
-        <h1>{access.playerDisplayName ?? 'Người chơi'}</h1>
-        <p>
-          Hồ sơ này chưa có số điện thoại. Nhập số điện thoại để xác nhận
-          danh tính trước khi mở trạng thái trong phiên.
-        </p>
-        <form className="player-phone-form" onSubmit={submitPhone}>
-          <label htmlFor="player-phone-number">Số điện thoại</label>
-          <input
-            id="player-phone-number"
-            type="tel"
-            autoComplete="tel"
-            inputMode="tel"
-            placeholder="Ví dụ: 0912345678"
-            value={phoneNumber}
-            disabled={phoneMutation.isPending}
-            onChange={(event) => setPhoneNumber(event.target.value)}
-          />
-          <button
-            className="player-session-refresh"
-            disabled={phoneMutation.isPending || phoneNumber.trim().length === 0}
-          >
-            {phoneMutation.isPending ? 'Đang lưu…' : 'Lưu và tiếp tục'}
-          </button>
-        </form>
-        {phoneMutation.isError && (
-          <p className="player-session-warning" role="alert">
-            {phoneMutation.error instanceof HttpError
-              ? phoneMutation.error.message
-              : 'Không thể lưu số điện thoại. Hãy thử lại.'}
-          </p>
-        )}
-      </main>
-    )
-  }
-
   return (
-    <PlayerSessionView
-      sessionId={access.sessionId}
-      sessionParticipantId={access.sessionParticipantId}
-      personalAccessToken={token}
-      phoneLast4={phoneLast4}
+    <ResolvedPlayerAccess
+      key={accessQuery.data.sessionParticipantId}
+      initialAccess={accessQuery.data}
+      token={token}
     />
   )
 }

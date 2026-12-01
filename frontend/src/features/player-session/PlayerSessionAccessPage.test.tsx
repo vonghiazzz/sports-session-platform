@@ -92,6 +92,7 @@ function renderRoute(token = TOKEN) {
 describe('PlayerSessionAccessPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    localStorage.clear()
   })
 
   it.each([
@@ -126,7 +127,7 @@ describe('PlayerSessionAccessPage', () => {
     },
   )
 
-  it('requires a phone number when the QR profile has none and then shows the last four digits', async () => {
+  it('does not require a phone number after QR scan and still allows adding one', async () => {
     const user = userEvent.setup()
     resolveAccessMock.mockResolvedValue({
       sessionId: SESSION_ID,
@@ -149,14 +150,84 @@ describe('PlayerSessionAccessPage', () => {
 
     renderRoute()
 
+    expect(await screen.findByText('Đang chờ')).toBeVisible()
     expect(
-      await screen.findByRole('heading', { name: 'Nguyễn An' }),
+      screen.getByRole('heading', {
+        name: 'Thêm số điện thoại (không bắt buộc)',
+      }),
     ).toBeVisible()
+    expect(setPhoneMock).not.toHaveBeenCalled()
+
     await user.type(screen.getByLabelText('Số điện thoại'), '0912345678')
-    await user.click(screen.getByRole('button', { name: 'Lưu và tiếp tục' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Lưu số điện thoại' }),
+    )
 
     expect(await screen.findByText('SĐT •••• 5678')).toBeVisible()
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Thêm số điện thoại (không bắt buộc)',
+      }),
+    ).not.toBeInTheDocument()
     expect(setPhoneMock).toHaveBeenCalledWith(TOKEN, '0912345678')
+  })
+
+  it('stores the verified session/player binding for Home Screen relaunch', async () => {
+    resolveAccessMock.mockResolvedValue({
+      sessionId: SESSION_ID,
+      sessionParticipantId: 'participant-1',
+      playerDisplayName: 'Nguyễn An',
+      phoneLast4: null,
+    })
+    liveSessionDataMock.mockReturnValue({
+      status: 'ready',
+      data: createLiveSessionInput(),
+      refresh: refreshMock,
+      isRefreshing: false,
+    })
+
+    renderRoute()
+
+    expect(await screen.findByText('Đang chờ')).toBeVisible()
+    expect(
+      JSON.parse(
+        localStorage.getItem('sports.player-pwa.binding.v1') ?? '{}',
+      ),
+    ).toMatchObject({
+      token: TOKEN,
+      sessionId: SESSION_ID,
+      sessionParticipantId: 'participant-1',
+    })
+  })
+
+  it('shows a finished-session message and directs the player to a new QR', async () => {
+    resolveAccessMock.mockResolvedValue({
+      sessionId: SESSION_ID,
+      sessionParticipantId: 'participant-1',
+      playerDisplayName: 'Nguyễn An',
+      phoneLast4: '5678',
+    })
+    const input = createLiveSessionInput()
+    liveSessionDataMock.mockReturnValue({
+      status: 'ready',
+      data: {
+        ...input,
+        session: {
+          ...input.session,
+          status: 'COMPLETED',
+          completedAt: '2026-09-02T12:00:00Z',
+        },
+      },
+      refresh: refreshMock,
+      isRefreshing: false,
+    })
+
+    renderRoute()
+
+    expect(
+      await screen.findByText('Phiên này đã kết thúc.'),
+    ).toBeVisible()
+    expect(screen.getByText(/quét QR mới do host cung cấp/i)).toBeVisible()
   })
 
   it('shows the safe not-found state for an unknown token', async () => {
