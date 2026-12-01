@@ -135,7 +135,8 @@
 }
 
 .player-session-refresh,
-.player-session-notification-action {
+.player-session-notification-action,
+.player-session-qr-action {
   border: 1px solid var(--accent-strong);
   border-radius: 0.65rem;
   margin-top: 0.5rem;
@@ -146,7 +147,8 @@
 }
 
 .player-session-refresh:disabled,
-.player-session-notification-action:disabled {
+.player-session-notification-action:disabled,
+.player-session-qr-action:disabled {
   cursor: wait;
   opacity: 0.65;
 }
@@ -240,4 +242,92 @@
 
 .player-session-ended span {
   color: #6d4b0f;
+}
+
+
+.player-session-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.player-session-qr-action {
+  border-color: #6c7d78;
+  background: #42534e;
+}
+
+.player-qr-backdrop {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(0 0 0 / 72%);
+}
+
+.player-qr-scanner {
+  width: min(100%, 34rem);
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  border-radius: 1rem;
+  padding: 1rem;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.player-qr-scanner-header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.player-qr-scanner-header h2 {
+  margin: 0.25rem 0 0;
+}
+
+.player-qr-camera-frame {
+  position: relative;
+  overflow: hidden;
+  margin-top: 1rem;
+  border-radius: 0.85rem;
+  background: #111;
+  aspect-ratio: 3 / 4;
+}
+
+.player-qr-camera-frame video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.player-qr-target {
+  position: absolute;
+  inset: 22%;
+  border: 3px solid #ffffff;
+  border-radius: 0.8rem;
+  box-shadow: 0 0 0 999px rgb(0 0 0 / 22%);
+  pointer-events: none;
+}
+
+.player-qr-status {
+  margin: 0.85rem 0 0;
+  color: var(--muted-text);
+  text-align: center;
+}
+
+.player-session-ended .player-session-qr-action {
+  justify-self: start;
+  margin-top: 0.35rem;
+}
+
+@media (max-width: 42rem) {
+  .player-qr-scanner {
+    width: 100%;
+  }
+
+  .player-qr-camera-frame {
+    aspect-ratio: 1 / 1.25;
+  }
 }
