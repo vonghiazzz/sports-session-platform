@@ -112,7 +112,7 @@ Result:
 
 ## P0.2 Player Session Snapshot API
 
-Status: **IN_PROGRESS — Phase A + Phase B1 targeted lookups DONE; Phase B2 frontend migration next**
+Status: **TESTING — Phase A + B1 DONE; Phase B2a render-ready snapshot contract in progress**
 
 ### Problem
 
@@ -596,3 +596,24 @@ Export targets:
 - Final CI HEAD `630fdd853460a653d902f89334ea57af6b0a2b53` passed all gates.
 - Browser simulation stabilization worked: Chromium/WebKit passed without rerun.
 - P0.2 remains IN_PROGRESS; next phase is frontend snapshot migration with existing endpoints retained as fallback.
+
+
+## 2026-12-01 — P0.2 Phase B2a started
+
+Goal: make the snapshot self-sufficient for Player View rendering before frontend migration.
+
+Implemented on branch `feature/p0-2-snapshot-display-contract`:
+- snapshot assignments now include participant code + display name;
+- active match and queued plan now include resolved court name;
+- own participant identity/phone is resolved from the same batched display lookup;
+- snapshot no longer needs a separate `PlayerService.getPlayer` read;
+- participant/player display data is loaded in two batch queries, not per assignment;
+- selected session-court/court names are loaded in two batch queries;
+- added `PlayerSessionSnapshotDisplayLookupAdapterTest`;
+- snapshot CI gate now runs both service isolation and display batch tests.
+
+Expected outcome:
+- frontend can render participant, teammate, opponents and court from one snapshot payload;
+- no need to fetch the global player list or venue court list merely to render Player View.
+
+Phase B2a test evidence: pending CI.
