@@ -8,6 +8,10 @@ on:
       - 'frontend/**'
       - 'backend/src/main/java/com/sportssession/platform/notification/push/**'
       - 'backend/src/test/java/com/sportssession/platform/notification/push/**'
+      - 'backend/src/main/java/com/sportssession/platform/session/api/PlayerSessionSnapshotResponse.java'
+      - 'backend/src/main/java/com/sportssession/platform/session/api/PlayerSessionAccessController.java'
+      - 'backend/src/main/java/com/sportssession/platform/session/application/PlayerSessionSnapshotService.java'
+      - 'backend/src/test/java/com/sportssession/platform/session/application/PlayerSessionSnapshotServiceTest.java'
       - '.github/workflows/pwa-player-compat.yml'
       - 'docs/PWA_IPHONE_PLAYER_FIX.md'
       - 'docs/PLAYER_TURN_PUSH_STATUS.md'
@@ -61,6 +65,12 @@ jobs:
         run: >-
           mvn -B -ntp
           -Dtest=StartMatchApiIntegrationTest#hostCanReplaceMissingPlayerInPlayingMatchAndRotateTurnCall
+          test
+      - name: Player session snapshot contract
+        working-directory: backend
+        run: >-
+          mvn -B -ntp
+          -Dtest=PlayerSessionSnapshotServiceTest
           test
 
   player-pwa-browser-simulation:
