@@ -49,6 +49,7 @@ import {
 } from './useBuddyPairActions'
 import { ParticipantPersonalLinkAction } from './ParticipantPersonalLinkAction'
 import { HostTurnCallPanel } from './HostTurnCallPanel'
+import { SessionFinancePanel } from './SessionFinancePanel'
 
 function isSessionMutable(status: LiveSessionModel['header']['status']) {
   return status === 'PLANNED' || status === 'IN_PROGRESS'
@@ -951,6 +952,7 @@ export function LiveSessionScreen({
     [now, state],
   )
   const [showMatchPlanHistory, setShowMatchPlanHistory] = useState(false)
+  const [showSessionFinance, setShowSessionFinance] = useState(false)
 
   if (state.status === 'loading') {
     return (
@@ -1039,6 +1041,13 @@ export function LiveSessionScreen({
             <button
               className="secondary-action-button"
               type="button"
+              onClick={() => setShowSessionFinance(true)}
+            >
+              Tài chính buổi chơi
+            </button>
+            <button
+              className="secondary-action-button"
+              type="button"
               onClick={() => setShowMatchPlanHistory(true)}
             >
               Lịch sử sắp trận ({state.data.matchPlans.length + model.createdMatches.length})
@@ -1071,6 +1080,13 @@ export function LiveSessionScreen({
           </div>
         )}
       </section>
+
+      {showSessionFinance && (
+        <SessionFinancePanel
+          sessionId={state.data.session.id}
+          onClose={() => setShowSessionFinance(false)}
+        />
+      )}
 
       {showMatchPlanHistory && (
         <MatchPlanHistory
