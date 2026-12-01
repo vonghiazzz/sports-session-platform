@@ -85,7 +85,7 @@ export function HostTurnCallPanel({
     <section className="host-turn-calls" aria-labelledby={`turn-calls-${matchId}`}>
       <h4 id={`turn-calls-${matchId}`}>Trạng thái thông báo</h4>
       <p className="turn-call-note">
-        “Đã thấy” được xem là người chơi đã nhận lượt. Nếu thiếu người, đổi trực tiếp tại đây.
+        Có thể đổi bất kỳ người đang chơi nào, không phụ thuộc trạng thái “Đã thấy” hay “Chưa thấy”.
       </p>
       <ul>
         {matchMembers.map((member) => {
@@ -158,7 +158,9 @@ export function HostTurnCallPanel({
       )}
       {replacement.isError && (
         <p className="action-feedback" role="status">
-          Chưa thể đổi người. Trạng thái phiên có thể đã thay đổi, hãy thử lại.
+          Không thể đổi người: {replacement.error instanceof Error
+            ? replacement.error.message
+            : 'hãy thử lại.'}
         </p>
       )}
     </section>
