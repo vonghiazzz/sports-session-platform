@@ -18,6 +18,17 @@ export function getSessionMatchPlans(
   return getJson(`/api/sessions/${segment(sessionId)}/match-plans`, signal)
 }
 
+export function createPlannedMatchPlan(
+  sessionId: string,
+  sessionCourtId: string,
+  request: SaveMatchPlanRequest,
+): Promise<MatchPlanResponse> {
+  return postJsonWithBody(
+    `/api/sessions/${segment(sessionId)}/courts/${segment(sessionCourtId)}/match-plans/planned`,
+    request,
+  )
+}
+
 export function createMatchPlan(
   sessionId: string,
   sessionCourtId: string,
@@ -44,6 +55,12 @@ export function moveMatchPlan(
     `/api/match-plans/${segment(matchPlanId)}/move`,
     request,
   )
+}
+
+export function enqueueMatchPlan(
+  matchPlanId: string,
+): Promise<MatchPlanResponse> {
+  return postJson(`/api/match-plans/${segment(matchPlanId)}/enqueue`)
 }
 
 export function reorderMatchPlan(
