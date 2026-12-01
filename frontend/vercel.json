@@ -2,6 +2,14 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
+      "source": "/player-app",
+      "destination": "/player.html"
+    },
+    {
+      "source": "/player-session/:token",
+      "destination": "/player.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
