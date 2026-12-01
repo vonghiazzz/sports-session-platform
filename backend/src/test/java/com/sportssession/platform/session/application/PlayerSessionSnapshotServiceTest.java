@@ -14,9 +14,6 @@ import com.sportssession.platform.matchplan.domain.MatchPlanParticipant;
 import com.sportssession.platform.matchplan.domain.MatchPlanStatus;
 import com.sportssession.platform.notification.turncall.TurnCall;
 import com.sportssession.platform.notification.turncall.TurnCallService;
-import com.sportssession.platform.player.application.PlayerResult;
-import com.sportssession.platform.player.application.PlayerService;
-import com.sportssession.platform.player.domain.Player;
 import com.sportssession.platform.session.api.PlayerSessionSnapshotResponse;
 import com.sportssession.platform.session.domain.ParticipantStatus;
 import com.sportssession.platform.session.domain.Session;
@@ -45,10 +42,11 @@ class PlayerSessionSnapshotServiceTest {
     @Test
     void returnsOnlyTheTokenScopedPlayersActiveAndQueuedAssignments() {
         SessionService sessionService = mock(SessionService.class);
-        PlayerService playerService = mock(PlayerService.class);
         MatchService matchService = mock(MatchService.class);
         MatchPlanService matchPlanService = mock(MatchPlanService.class);
         TurnCallService turnCallService = mock(TurnCallService.class);
+        PlayerSessionSnapshotDisplayLookup displayLookup =
+                mock(PlayerSessionSnapshotDisplayLookup.class);
 
         UUID token = UUID.randomUUID();
         UUID sessionId = UUID.randomUUID();
@@ -91,15 +89,6 @@ class PlayerSessionSnapshotServiceTest {
                 NOW.minusSeconds(8_000),
                 NOW.minusSeconds(20)
         );
-        Player player = new Player(
-                playerId,
-                17,
-                "Player 17",
-                "+84912345678",
-                NOW.minusSeconds(10_000),
-                NOW.minusSeconds(100)
-        );
-
         MatchDetails ownMatch = playingMatch(
                 sessionId, sessionCourtId, participantId, NOW.minusSeconds(90)
         );
@@ -129,7 +118,6 @@ class PlayerSessionSnapshotServiceTest {
 
         when(sessionService.resolvePlayerSessionAccess(token)).thenReturn(participant);
         when(sessionService.getSession(sessionId)).thenReturn(session);
-        when(playerService.getPlayer(playerId)).thenReturn(new PlayerResult(player, List.of()));
         when(matchService.getPlayingMatchForParticipant(
                 sessionId,
                 participantId
@@ -139,13 +127,32 @@ class PlayerSessionSnapshotServiceTest {
                 participantId
         )).thenReturn(ownPlan);
         when(turnCallService.listForPlayer(token)).thenReturn(List.of(turnCall));
+        when(displayLookup.people(
+                sessionId,
+                List.of(participantId)
+        )).thenReturn(java.util.Map.of(
+                participantId,
+                new PlayerSessionSnapshotDisplayLookup.Person(
+                        participantId,
+                        17,
+                        "Player 17",
+                        "5678"
+                )
+        ));
+        when(displayLookup.courtNames(
+                sessionId,
+                List.of(sessionCourtId)
+        )).thenReturn(java.util.Map.of(
+                sessionCourtId,
+                "Court A"
+        ));
 
         PlayerSessionSnapshotService service = new PlayerSessionSnapshotService(
                 sessionService,
-                playerService,
                 matchService,
                 matchPlanService,
                 turnCallService,
+                displayLookup,
                 CLOCK
         );
 
@@ -158,11 +165,18 @@ class PlayerSessionSnapshotServiceTest {
         assertThat(response.participant().playerDisplayName()).isEqualTo("Player 17");
         assertThat(response.participant().phoneLast4()).isEqualTo("5678");
         assertThat(response.activeMatch().id()).isEqualTo(ownMatch.match().id());
+        assertThat(response.activeMatch().courtName()).isEqualTo("Court A");
         assertThat(response.activeMatch().participants())
-                .extracting(PlayerSessionSnapshotResponse.AssignmentView::sessionParticipantId)
-                .contains(participantId);
+                .singleElement()
+                .satisfies(assignment -> {
+                    assertThat(assignment.sessionParticipantId())
+                            .isEqualTo(participantId);
+                    assertThat(assignment.participantCode()).isEqualTo(17);
+                    assertThat(assignment.displayName()).isEqualTo("Player 17");
+                });
         assertThat(response.queuedMatchPlan().id()).isEqualTo(ownPlan.plan().id());
         assertThat(response.queuedMatchPlan().queuePosition()).isEqualTo(2);
+        assertThat(response.queuedMatchPlan().courtName()).isEqualTo("Court A");
         assertThat(response.turnCall().matchId()).isEqualTo(ownMatch.match().id());
 
         verify(sessionService).resolvePlayerSessionAccess(token);
@@ -175,6 +189,8 @@ class PlayerSessionSnapshotServiceTest {
                 participantId
         );
         verify(turnCallService).listForPlayer(token);
+        verify(displayLookup).people(sessionId, List.of(participantId));
+        verify(displayLookup).courtNames(sessionId, List.of(sessionCourtId));
     }
 
     private static MatchDetails playingMatch(
