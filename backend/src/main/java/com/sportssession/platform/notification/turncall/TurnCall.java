@@ -29,11 +29,11 @@ public record TurnCall(
         if (arrivedAt != null) {
             return TurnCallStatus.ARRIVED;
         }
-        if (!now.isBefore(expiresAt)) {
-            return TurnCallStatus.OVERDUE;
-        }
         if (acknowledgedAt != null) {
             return TurnCallStatus.ACKNOWLEDGED;
+        }
+        if (!now.isBefore(expiresAt)) {
+            return TurnCallStatus.OVERDUE;
         }
         return TurnCallStatus.NOT_ACKNOWLEDGED;
     }
