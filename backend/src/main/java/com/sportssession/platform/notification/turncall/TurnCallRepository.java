@@ -31,6 +31,22 @@ public class TurnCallRepository {
     }
 
     public void insertForParticipant(MatchStarted event, UUID participantId) {
+        insertForParticipant(
+                event.matchId(),
+                event.sessionId(),
+                event.courtId(),
+                participantId,
+                event.occurredAt()
+        );
+    }
+
+    public void insertForParticipant(
+            UUID matchId,
+            UUID sessionId,
+            UUID courtId,
+            UUID participantId,
+            Instant occurredAt
+    ) {
         jdbc.update("""
                 INSERT INTO sports_private.turn_calls (
                     id, match_id, session_id, session_participant_id, player_id, court_id,
@@ -40,10 +56,10 @@ public class TurnCallRepository {
                 FROM session_participants sp
                 WHERE sp.id = ? AND sp.session_id = ?
                 ON CONFLICT (match_id, session_participant_id) DO NOTHING
-                """, UUID.randomUUID(), event.matchId(), event.sessionId(), event.courtId(),
-                ts(event.occurredAt()), ts(event.occurredAt().plusSeconds(30)),
-                ts(event.occurredAt()), ts(event.occurredAt()),
-                participantId, event.sessionId());
+                """, UUID.randomUUID(), matchId, sessionId, courtId,
+                ts(occurredAt), ts(occurredAt.plusSeconds(30)),
+                ts(occurredAt), ts(occurredAt),
+                participantId, sessionId);
     }
 
     public List<TurnCall> lockDue(Instant now, int limit) {
@@ -100,6 +116,22 @@ public class TurnCallRepository {
                 """, ts(now), ts(now), matchId);
     }
 
+    public void cancelByMatchParticipant(
+            UUID matchId,
+            UUID sessionParticipantId,
+            Instant now
+    ) {
+        jdbc.update("""
+                UPDATE sports_private.turn_calls
+                SET cancelled_at = COALESCE(cancelled_at, ?),
+                    next_reminder_at = NULL,
+                    updated_at = ?
+                WHERE match_id = ?
+                  AND session_participant_id = ?
+                  AND cancelled_at IS NULL
+                """, ts(now), ts(now), matchId, sessionParticipantId);
+    }
+
     public int acknowledge(UUID token, UUID callId, Instant now) {
         return jdbc.update("""
                 UPDATE sports_private.turn_calls tc
@@ -149,7 +181,9 @@ public class TurnCallRepository {
     public List<TurnCall> findForSession(UUID sessionId) {
         return jdbc.query(SELECT_COLUMNS + """
                 JOIN matches m ON m.id = tc.match_id
-                WHERE tc.session_id = ? AND m.status = 'PLAYING'
+                WHERE tc.session_id = ?
+                  AND m.status = 'PLAYING'
+                  AND tc.cancelled_at IS NULL
                 ORDER BY tc.created_at DESC, tc.session_participant_id
                 """, TurnCallRepository::map, sessionId);
     }

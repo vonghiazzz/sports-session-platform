@@ -5,6 +5,7 @@ import type {
   CreateBuddyPairRequest,
   CreateManualMatchRequest,
   MatchResponse,
+  ReplaceMatchParticipantRequest,
   PlayerResponse,
   SessionCourtResponse,
   SessionParticipantPersonalAccessResponse,
@@ -152,6 +153,17 @@ export function completeMatch(
 
 export function cancelMatch(matchId: string): Promise<MatchResponse> {
   return postJson(`/api/matches/${segment(matchId)}/cancel`)
+}
+
+export function replaceMatchParticipant(
+  matchId: string,
+  sessionParticipantId: string,
+  request: ReplaceMatchParticipantRequest,
+): Promise<MatchResponse> {
+  return postJsonWithBody(
+    `/api/matches/${segment(matchId)}/participants/${segment(sessionParticipantId)}/replace`,
+    request,
+  )
 }
 
 function participantActionPath(

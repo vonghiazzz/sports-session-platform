@@ -3,6 +3,7 @@ package com.sportssession.platform.match.api;
 import com.sportssession.platform.match.application.CreateManualMatchCommand;
 import com.sportssession.platform.match.application.CreatedManualMatch;
 import com.sportssession.platform.match.application.CompleteMatchCommand;
+import com.sportssession.platform.match.application.MatchDetails;
 import com.sportssession.platform.match.application.MatchService;
 import com.sportssession.platform.match.application.ResolvedMatch;
 import com.sportssession.platform.match.application.StartedMatch;
@@ -70,6 +71,20 @@ public class MatchController {
                 started.match(),
                 started.participants()
         );
+    }
+
+    @PostMapping("/api/matches/{matchId}/participants/{sessionParticipantId}/replace")
+    public MatchResponse replaceMatchParticipant(
+            @PathVariable UUID matchId,
+            @PathVariable UUID sessionParticipantId,
+            @Valid @RequestBody ReplaceMatchParticipantRequest request
+    ) {
+        MatchDetails updated = matchService.replacePlayingParticipant(
+                matchId,
+                sessionParticipantId,
+                request.replacementSessionParticipantId()
+        );
+        return MatchResponse.from(updated.match(), updated.participants());
     }
 
     @PostMapping("/api/matches/{matchId}/complete")

@@ -9,6 +9,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import java.util.Objects;
 import java.util.UUID;
 
 @Entity
@@ -66,5 +67,12 @@ public class MatchParticipantEntity {
 
     public UUID getSessionParticipantId() {
         return sessionParticipantId;
+    }
+
+    public void replaceSessionParticipant(UUID replacementSessionParticipantId) {
+        this.sessionParticipantId = Objects.requireNonNull(
+                replacementSessionParticipantId,
+                "replacementSessionParticipantId is required"
+        );
     }
 }

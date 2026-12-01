@@ -188,9 +188,11 @@ function completeRequest(
 function PlayingMatchPanel({
   match,
   sessionId,
+  participants,
 }: {
   readonly match: MatchView
   readonly sessionId: string
+  readonly participants: readonly ParticipantView[]
 }) {
   const actionState = useMatchLifecycleActions(sessionId, match.id)
   const [winnerTeam, setWinnerTeam] = useState<WinnerSelection>('')
@@ -218,7 +220,14 @@ function PlayingMatchPanel({
   return (
     <div className="court-match">
       <MatchTeams match={match} />
-      <HostTurnCallPanel sessionId={sessionId} matchId={match.id} />
+      <HostTurnCallPanel
+        sessionId={sessionId}
+        matchId={match.id}
+        matchMembers={[...match.teamA, ...match.teamB]}
+        replacementCandidates={participants.filter(
+          (participant) => participant.status === 'WAITING',
+        )}
+      />
       <dl className="inline-details">
         <div>
           <dt>Nguồn</dt>
@@ -382,7 +391,11 @@ function CourtCard({
         <p className="data-warning">Không có dữ liệu trận đấu trực tiếp.</p>
       )}
       {court.activeMatch && (
-        <PlayingMatchPanel match={court.activeMatch} sessionId={sessionId} />
+        <PlayingMatchPanel
+          match={court.activeMatch}
+          sessionId={sessionId}
+          participants={participants}
+        />
       )}
       {sessionStatus === 'IN_PROGRESS' && (
         <MatchmakingRecommendation

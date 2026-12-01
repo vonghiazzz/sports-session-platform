@@ -1,5 +1,6 @@
 package com.sportssession.platform.notification.turncall;
 
+import com.sportssession.platform.match.application.MatchParticipantReplaced;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -66,6 +67,39 @@ class TurnCallServiceTest {
 
         assertThatThrownBy(() -> service(repository, START).acknowledge(token, callId))
                 .isInstanceOf(TurnCallNotFoundException.class);
+    }
+
+    @Test
+    void replacementCancelsOldCallAndCreatesCallForNewPlayer() {
+        TurnCallRepository repository = mock(TurnCallRepository.class);
+        UUID matchId = UUID.randomUUID();
+        UUID sessionId = UUID.randomUUID();
+        UUID courtId = UUID.randomUUID();
+        UUID replacedParticipantId = UUID.randomUUID();
+        UUID replacementParticipantId = UUID.randomUUID();
+        MatchParticipantReplaced event = new MatchParticipantReplaced(
+                matchId,
+                sessionId,
+                courtId,
+                replacedParticipantId,
+                replacementParticipantId,
+                START
+        );
+
+        service(repository, START).replaceAfterCommit(event);
+
+        verify(repository).cancelByMatchParticipant(
+                matchId,
+                replacedParticipantId,
+                START
+        );
+        verify(repository).insertForParticipant(
+                matchId,
+                sessionId,
+                courtId,
+                replacementParticipantId,
+                START
+        );
     }
 
     @Test

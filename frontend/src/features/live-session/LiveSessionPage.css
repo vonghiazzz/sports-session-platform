@@ -26,9 +26,41 @@
 
 .host-turn-calls li {
   display: grid;
-  grid-template-columns: minmax(8rem, 1fr) auto auto;
+  grid-template-columns: minmax(8rem, 1fr) auto minmax(16rem, 0.9fr);
   align-items: center;
   gap: 0.65rem;
+}
+
+.turn-call-note {
+  color: var(--muted-text);
+  font-size: 0.8rem;
+}
+
+.turn-call-player {
+  min-width: 0;
+}
+
+.turn-call-player strong {
+  color: var(--accent);
+  margin-right: 0.25rem;
+}
+
+.turn-call-replacement {
+  display: grid;
+  grid-template-columns: minmax(9rem, 1fr) auto;
+  gap: 0.45rem;
+}
+
+.turn-call-replacement select {
+  min-width: 0;
+  border: 1px solid #aebdb8;
+  border-radius: 0.5rem;
+  padding: 0.45rem 0.55rem;
+  background: #fff;
+}
+
+.turn-call-replacement button {
+  white-space: nowrap;
 }
 
 .turn-call-badge {
@@ -39,13 +71,12 @@
   font-weight: 750;
 }
 
-.turn-call-arrived,
-.turn-call-acknowledged {
+.turn-call-seen {
   color: #166534;
   background: #dcfce7;
 }
 
-.turn-call-overdue {
+.turn-call-unseen {
   color: #991b1b;
   background: #fee2e2;
 }

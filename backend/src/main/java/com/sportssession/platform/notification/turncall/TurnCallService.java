@@ -1,6 +1,7 @@
 package com.sportssession.platform.notification.turncall;
 
 import com.sportssession.platform.match.application.MatchCancelled;
+import com.sportssession.platform.match.application.MatchParticipantReplaced;
 import com.sportssession.platform.match.application.MatchStarted;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -30,6 +31,22 @@ public class TurnCallService {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void cancelAfterCommit(MatchCancelled event) {
         repository.cancelByMatchId(event.matchId(), event.occurredAt());
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void replaceAfterCommit(MatchParticipantReplaced event) {
+        repository.cancelByMatchParticipant(
+                event.matchId(),
+                event.replacedSessionParticipantId(),
+                event.occurredAt()
+        );
+        repository.insertForParticipant(
+                event.matchId(),
+                event.sessionId(),
+                event.courtId(),
+                event.replacementSessionParticipantId(),
+                event.occurredAt()
+        );
     }
 
     @Transactional
