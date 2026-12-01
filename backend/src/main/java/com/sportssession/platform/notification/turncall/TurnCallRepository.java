@@ -77,7 +77,7 @@ public class TurnCallRepository {
 
     public void markClaimed(UUID id, Instant now, int previousCount) {
         int nextCount = previousCount + 1;
-        Instant next = nextCount >= 6 ? null : now.plusSeconds(5);
+        Instant next = nextCount >= 3 ? null : now.plusSeconds(10);
         jdbc.update("""
                 UPDATE sports_private.turn_calls
                 SET reminder_count = ?, last_reminder_at = ?, next_reminder_at = ?, updated_at = ?
