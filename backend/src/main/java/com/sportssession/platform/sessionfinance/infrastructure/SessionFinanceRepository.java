@@ -53,7 +53,8 @@ public class SessionFinanceRepository {
         FinanceRow row = rows.getFirst();
         List<SessionFinanceShuttleItem> shuttleItems = jdbc.query(
                 """
-                SELECT id, name, quantity, unit_price
+                SELECT id, name, quantity, unit_price,
+                       used_pieces, pieces_per_tube
                 FROM session_finance_shuttle_items
                 WHERE session_id = ?
                 ORDER BY sort_order ASC, id ASC
@@ -62,7 +63,9 @@ public class SessionFinanceRepository {
                         rs.getObject("id", UUID.class),
                         rs.getString("name"),
                         rs.getInt("quantity"),
-                        rs.getLong("unit_price")
+                        rs.getLong("unit_price"),
+                        rs.getObject("used_pieces", Integer.class),
+                        rs.getObject("pieces_per_tube", Integer.class)
                 ),
                 sessionId
         );
@@ -112,15 +115,18 @@ public class SessionFinanceRepository {
             jdbc.update(
                     """
                     INSERT INTO session_finance_shuttle_items (
-                        id, session_id, name, quantity, unit_price, sort_order
+                        id, session_id, name, quantity, unit_price,
+                        used_pieces, pieces_per_tube, sort_order
                     )
-                    VALUES (?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     UUID.randomUUID(),
                     command.sessionId(),
                     item.name().strip(),
                     item.quantity(),
                     item.unitPrice(),
+                    item.usedPieces(),
+                    item.piecesPerTube(),
                     sortOrder++
             );
         }
