@@ -4,6 +4,7 @@ import { statusLabel } from '../../lib/presentation'
 import type { LiveSessionDataState } from '../live-session/useLiveSessionData'
 import { useLiveSessionData } from '../live-session/useLiveSessionData'
 import { PlayerNotificationOptIn } from './PlayerNotificationOptIn'
+import { PlayerPwaInstallGuide } from './PlayerPwaInstallGuide'
 import {
   composePlayerSessionViewModel,
   type PlayerSessionDisplayState,
@@ -145,6 +146,13 @@ export function PlayerSessionScreen({
 
       {profileNotice}
 
+      {(model.sessionStatus === 'COMPLETED' || model.sessionStatus === 'CANCELLED') && (
+        <section className="player-session-ended" role="status">
+          <strong>Phiên này đã kết thúc.</strong>
+          <span>Để tham gia phiên mới, hãy quét QR mới do host cung cấp.</span>
+        </section>
+      )}
+
       <div className="player-session-turn-alert" aria-live="polite" aria-atomic="true">
         {alertedMatchId !== null && model.playingMatchId === alertedMatchId && (
           <>
@@ -218,6 +226,7 @@ export function PlayerSessionScreen({
           Đang hiển thị dữ liệu gần nhất vì một lần đồng bộ nền chưa thành công.
         </p>
       )}
+      {personalAccessToken && <PlayerPwaInstallGuide />}
       {personalAccessToken && (
         <PlayerNotificationOptIn token={personalAccessToken} primeAudio={primeAudio} />
       )}
