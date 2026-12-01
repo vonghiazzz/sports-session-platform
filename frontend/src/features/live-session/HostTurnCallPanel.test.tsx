@@ -37,7 +37,7 @@ const waiting: readonly ParticipantView[] = [
 
 afterEach(() => vi.unstubAllGlobals())
 
-it('shows seen state without arrival control and replaces a player directly', async () => {
+it('allows replacing a player even after they acknowledged the notification', async () => {
   const replacementResponse = {
     id: 'match-1', sessionId: 'session-1', sessionCourtId: 'court-1',
     status: 'PLAYING', source: 'MANUAL', winnerTeam: null,
@@ -68,14 +68,14 @@ it('shows seen state without arrival control and replaces a player directly', as
   expect(screen.getByText('Chưa thấy')).toBeVisible()
   expect(screen.queryByRole('button', { name: 'Đã tới sân' })).not.toBeInTheDocument()
 
-  fireEvent.change(screen.getByRole('combobox', { name: 'Người thay cho Player B' }), {
+  fireEvent.change(screen.getByRole('combobox', { name: 'Người thay cho Player A' }), {
     target: { value: 'participant-c' },
   })
-  fireEvent.click(screen.getAllByRole('button', { name: 'Đổi người' })[1])
+  fireEvent.click(screen.getAllByRole('button', { name: 'Đổi người' })[0])
 
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3))
   expect(fetch.mock.calls[1][0]).toBe(
-    '/api/matches/match-1/participants/participant-b/replace',
+    '/api/matches/match-1/participants/participant-a/replace',
   )
   expect(fetch.mock.calls[1][1]).toMatchObject({
     method: 'POST',
