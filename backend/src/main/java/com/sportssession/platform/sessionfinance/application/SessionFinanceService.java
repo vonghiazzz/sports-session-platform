@@ -103,6 +103,21 @@ public class SessionFinanceService {
                         "shuttle item quantity and price must not be negative"
                 );
             }
+            if ((item.usedPieces() == null) != (item.piecesPerTube() == null)) {
+                throw new IllegalArgumentException(
+                        "usedPieces and piecesPerTube must be provided together"
+                );
+            }
+            if (item.usedPieces() != null && item.usedPieces() < 0) {
+                throw new IllegalArgumentException(
+                        "usedPieces must not be negative"
+                );
+            }
+            if (item.piecesPerTube() != null && item.piecesPerTube() <= 0) {
+                throw new IllegalArgumentException(
+                        "piecesPerTube must be positive"
+                );
+            }
         }
     }
 
