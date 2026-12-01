@@ -7,11 +7,16 @@ import {
   saveSessionFinance,
 } from '../../api/sessionFinanceApi'
 
+type ShuttlePricingMode = 'TUBE' | 'PIECE'
+
 interface ShuttleDraft {
   readonly key: string
   readonly name: string
+  readonly mode: ShuttlePricingMode
   readonly quantity: number
   readonly unitPrice: number
+  readonly usedPieces: number
+  readonly piecesPerTube: number
 }
 
 function nonNegativeNumber(value: string): number {
@@ -29,6 +34,14 @@ function money(value: number): string {
     currency: 'VND',
     maximumFractionDigits: 0,
   }).format(value)
+}
+
+function shuttleItemCost(item: ShuttleDraft): number {
+  if (item.mode === 'PIECE') {
+    if (item.piecesPerTube <= 0) return 0
+    return Math.round(item.usedPieces * item.unitPrice / item.piecesPerTube)
+  }
+  return item.quantity * item.unitPrice
 }
 
 export function SessionFinancePanel({
@@ -69,8 +82,15 @@ export function SessionFinancePanel({
       finance.shuttleItems.map((item) => ({
         key: item.id,
         name: item.name,
+        mode:
+          typeof item.usedPieces === 'number' &&
+          typeof item.piecesPerTube === 'number'
+            ? 'PIECE'
+            : 'TUBE',
         quantity: item.quantity,
         unitPrice: item.unitPrice,
+        usedPieces: item.usedPieces ?? 0,
+        piecesPerTube: item.piecesPerTube ?? 12,
       })),
     )
     setInitialized(true)
@@ -82,7 +102,7 @@ export function SessionFinancePanel({
     const participantRevenue = maleRevenue + femaleRevenue
     const courtCost = Math.round(courtCount * courtHours * courtHourlyRate)
     const shuttleCost = shuttles.reduce(
-      (sum, item) => sum + item.quantity * item.unitPrice,
+      (sum, item) => sum + shuttleItemCost(item),
       0,
     )
     const totalExpense = courtCost + shuttleCost
@@ -138,8 +158,10 @@ export function SessionFinancePanel({
         .filter((item) => item.name.trim().length > 0)
         .map((item) => ({
           name: item.name.trim(),
-          quantity: item.quantity,
+          quantity: item.mode === 'TUBE' ? item.quantity : 0,
           unitPrice: item.unitPrice,
+          usedPieces: item.mode === 'PIECE' ? item.usedPieces : null,
+          piecesPerTube: item.mode === 'PIECE' ? item.piecesPerTube : null,
         })),
     }
     mutation.mutate(request)
@@ -298,8 +320,11 @@ export function SessionFinancePanel({
                       {
                         key: `draft-${Date.now()}-${current.length}`,
                         name: '',
+                        mode: 'PIECE',
                         quantity: 0,
                         unitPrice: 0,
+                        usedPieces: 0,
+                        piecesPerTube: 12,
                       },
                     ])
                   }
@@ -327,21 +352,68 @@ export function SessionFinancePanel({
                         />
                       </label>
                       <label>
-                        <span>Số lượng</span>
-                        <input
-                          type="number"
-                          min="0"
-                          step="1"
-                          value={item.quantity}
+                        <span>Cách tính</span>
+                        <select
+                          value={item.mode}
                           onChange={(event) =>
                             updateShuttle(item.key, {
-                              quantity: integer(event.target.value),
+                              mode: event.target.value as ShuttlePricingMode,
                             })
                           }
-                        />
+                        >
+                          <option value="PIECE">Theo trái</option>
+                          <option value="TUBE">Theo ống</option>
+                        </select>
                       </label>
+                      {item.mode === 'TUBE' ? (
+                        <label>
+                          <span>Số ống</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            value={item.quantity}
+                            onChange={(event) =>
+                              updateShuttle(item.key, {
+                                quantity: integer(event.target.value),
+                              })
+                            }
+                          />
+                        </label>
+                      ) : (
+                        <>
+                          <label>
+                            <span>Đã dùng (trái)</span>
+                            <input
+                              type="number"
+                              min="0"
+                              step="1"
+                              value={item.usedPieces}
+                              onChange={(event) =>
+                                updateShuttle(item.key, {
+                                  usedPieces: integer(event.target.value),
+                                })
+                              }
+                            />
+                          </label>
+                          <label>
+                            <span>Trái / ống</span>
+                            <input
+                              type="number"
+                              min="1"
+                              step="1"
+                              value={item.piecesPerTube}
+                              onChange={(event) =>
+                                updateShuttle(item.key, {
+                                  piecesPerTube: integer(event.target.value),
+                                })
+                              }
+                            />
+                          </label>
+                        </>
+                      )}
                       <label>
-                        <span>Đơn giá</span>
+                        <span>Giá / ống</span>
                         <input
                           type="number"
                           min="0"
@@ -354,9 +426,14 @@ export function SessionFinancePanel({
                           }
                         />
                       </label>
-                      <strong>
-                        {money(item.quantity * item.unitPrice)}
-                      </strong>
+                      <div className="finance-shuttle-total">
+                        {item.mode === 'PIECE' && (
+                          <small>
+                            {item.usedPieces}/{item.piecesPerTube} × {money(item.unitPrice)}
+                          </small>
+                        )}
+                        <strong>{money(shuttleItemCost(item))}</strong>
+                      </div>
                       <button
                         className="danger-action-button"
                         type="button"

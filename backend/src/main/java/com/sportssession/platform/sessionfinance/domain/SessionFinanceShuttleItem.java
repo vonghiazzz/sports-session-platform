@@ -1,5 +1,7 @@
 package com.sportssession.platform.sessionfinance.domain;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -7,7 +9,9 @@ public record SessionFinanceShuttleItem(
         UUID id,
         String name,
         int quantity,
-        long unitPrice
+        long unitPrice,
+        Integer usedPieces,
+        Integer piecesPerTube
 ) {
     public SessionFinanceShuttleItem {
         Objects.requireNonNull(id, "id is required");
@@ -25,9 +29,34 @@ public record SessionFinanceShuttleItem(
         if (unitPrice < 0) {
             throw new IllegalArgumentException("unitPrice must not be negative");
         }
+        if ((usedPieces == null) != (piecesPerTube == null)) {
+            throw new IllegalArgumentException(
+                    "usedPieces and piecesPerTube must be provided together"
+            );
+        }
+        if (usedPieces != null && usedPieces < 0) {
+            throw new IllegalArgumentException("usedPieces must not be negative");
+        }
+        if (piecesPerTube != null && piecesPerTube <= 0) {
+            throw new IllegalArgumentException("piecesPerTube must be positive");
+        }
+    }
+
+    public boolean usesPartialTubePricing() {
+        return usedPieces != null;
     }
 
     public long totalCost() {
-        return Math.multiplyExact(quantity, unitPrice);
+        if (!usesPartialTubePricing()) {
+            return Math.multiplyExact(quantity, unitPrice);
+        }
+        return BigDecimal.valueOf(unitPrice)
+                .multiply(BigDecimal.valueOf(usedPieces))
+                .divide(
+                        BigDecimal.valueOf(piecesPerTube),
+                        0,
+                        RoundingMode.HALF_UP
+                )
+                .longValueExact();
     }
 }

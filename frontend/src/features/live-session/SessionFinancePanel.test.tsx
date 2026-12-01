@@ -29,7 +29,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('calculates the session summary and saves host-entered finance data', async () => {
+it('calculates partial shuttle tube cost and saves host-entered finance data', async () => {
   const user = userEvent.setup()
   const fetch = vi.fn()
     .mockResolvedValueOnce(
@@ -52,13 +52,15 @@ it('calculates the session summary and saves host-entered finance data', async (
         shuttleItems: [{
           id: 'item-1',
           name: 'Yonex AS-30',
-          quantity: 2,
-          unitPrice: 450000,
-          totalCost: 900000,
+          quantity: 0,
+          unitPrice: 270000,
+          usedPieces: 8,
+          piecesPerTube: 12,
+          totalCost: 180000,
         }],
-        shuttleCost: 900000,
-        totalExpense: 3000000,
-        netAmount: -200000,
+        shuttleCost: 180000,
+        totalExpense: 2280000,
+        netAmount: 520000,
       }), { status: 200 }),
     )
   vi.stubGlobal('fetch', fetch)
@@ -95,15 +97,19 @@ it('calculates the session summary and saves host-entered finance data', async (
 
   await user.click(screen.getByRole('button', { name: '+ Thêm loại cầu' }))
   await user.type(screen.getByLabelText('Loại cầu'), 'Yonex AS-30')
-  await user.clear(screen.getByLabelText('Số lượng'))
-  await user.type(screen.getByLabelText('Số lượng'), '2')
-  await user.clear(screen.getByLabelText('Đơn giá'))
-  await user.type(screen.getByLabelText('Đơn giá'), '450000')
+  await user.clear(screen.getByLabelText('Đã dùng (trái)'))
+  await user.type(screen.getByLabelText('Đã dùng (trái)'), '8')
+  await user.clear(screen.getByLabelText('Trái / ống'))
+  await user.type(screen.getByLabelText('Trái / ống'), '12')
+  await user.clear(screen.getByLabelText('Giá / ống'))
+  await user.type(screen.getByLabelText('Giá / ống'), '270000')
+
+  expect(screen.getByText(/8\/12 ×/)).toBeVisible()
 
   const summary = screen.getByLabelText('Tổng kết tài chính')
   expect(within(summary).getByText(/2\.800\.000/)).toBeVisible()
-  expect(within(summary).getByText(/900\.000/)).toBeVisible()
-  expect(within(summary).getByText(/-200\.000/)).toBeVisible()
+  expect(within(summary).getByText(/180\.000/)).toBeVisible()
+  expect(within(summary).getByText(/520\.000/)).toBeVisible()
 
   await user.click(screen.getByRole('button', { name: 'Lưu tài chính' }))
 
@@ -121,8 +127,10 @@ it('calculates the session summary and saves host-entered finance data', async (
       courtHourlyRate: 150000,
       shuttleItems: [{
         name: 'Yonex AS-30',
-        quantity: 2,
-        unitPrice: 450000,
+        quantity: 0,
+        unitPrice: 270000,
+        usedPieces: 8,
+        piecesPerTube: 12,
       }],
     }),
   })

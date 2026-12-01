@@ -27,13 +27,17 @@ class SessionFinanceTest {
                                 UUID.randomUUID(),
                                 "Yonex AS-30",
                                 2,
-                                450_000
+                                450_000,
+                                null,
+                                null
                         ),
                         new SessionFinanceShuttleItem(
                                 UUID.randomUUID(),
                                 "Victor Gold",
                                 1,
-                                300_000
+                                300_000,
+                                null,
+                                null
                         )
                 ),
                 Instant.parse("2026-12-01T10:00:00Z"),
@@ -47,5 +51,20 @@ class SessionFinanceTest {
         assertThat(finance.shuttleCost()).isEqualTo(1_200_000);
         assertThat(finance.totalExpense()).isEqualTo(3_300_000);
         assertThat(finance.netAmount()).isEqualTo(-500_000);
+    }
+
+    @Test
+    void calculatesPartialTubeCostFromUsedPieces() {
+        SessionFinanceShuttleItem item = new SessionFinanceShuttleItem(
+                UUID.randomUUID(),
+                "Yonex AS-30",
+                0,
+                270_000,
+                8,
+                12
+        );
+
+        assertThat(item.usesPartialTubePricing()).isTrue();
+        assertThat(item.totalCost()).isEqualTo(180_000);
     }
 }

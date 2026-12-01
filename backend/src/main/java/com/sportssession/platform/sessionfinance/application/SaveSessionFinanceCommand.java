@@ -18,7 +18,9 @@ public record SaveSessionFinanceCommand(
     public record ShuttleItemInput(
             String name,
             int quantity,
-            long unitPrice
+            long unitPrice,
+            Integer usedPieces,
+            Integer piecesPerTube
     ) {
     }
 }

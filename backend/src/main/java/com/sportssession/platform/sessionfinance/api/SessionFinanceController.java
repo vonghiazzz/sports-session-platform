@@ -47,7 +47,9 @@ public class SessionFinanceController {
                                         new SaveSessionFinanceCommand.ShuttleItemInput(
                                                 item.name(),
                                                 item.quantity(),
-                                                item.unitPrice()
+                                                item.unitPrice(),
+                                                item.usedPieces(),
+                                                item.piecesPerTube()
                                         )
                                 )
                                 .toList()

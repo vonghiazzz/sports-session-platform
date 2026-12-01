@@ -1,6 +1,7 @@
 package com.sportssession.platform.sessionfinance.api;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import jakarta.validation.constraints.Size;
 
@@ -13,6 +14,12 @@ public record SessionFinanceShuttleItemRequest(
         int quantity,
 
         @PositiveOrZero(message = "unitPrice must not be negative")
-        long unitPrice
+        long unitPrice,
+
+        @PositiveOrZero(message = "usedPieces must not be negative")
+        Integer usedPieces,
+
+        @Positive(message = "piecesPerTube must be positive")
+        Integer piecesPerTube
 ) {
 }
