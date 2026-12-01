@@ -112,7 +112,7 @@ Result:
 
 ## P0.2 Player Session Snapshot API
 
-Status: **TESTING — Phase A DONE; Phase B targeted DB lookups in progress**
+Status: **IN_PROGRESS — Phase A + Phase B1 targeted lookups DONE; Phase B2 frontend migration next**
 
 ### Problem
 
@@ -210,7 +210,22 @@ Expected query-shape improvement:
 - before: 1 collection query + up to N composition queries for matches, plus 1 collection query + up to M composition queries for plans;
 - after: 1 targeted match query + at most 1 composition query, plus 1 targeted plan query + at most 1 composition query.
 
-Phase B1 test evidence: pending final CI.
+Phase B1 test evidence:
+- PR: #19
+- tested HEAD: `630fdd853460a653d902f89334ea57af6b0a2b53`
+- frontend lint: PASS
+- frontend Vitest: **53 files / 474 tests PASS**
+- frontend production build: PASS
+- TurnCall + Web Push regression: **19 tests PASS**, BUILD SUCCESS
+- player replacement Spring integration: **1 test PASS**, BUILD SUCCESS
+- snapshot contract: **1 test PASS**, BUILD SUCCESS
+- participant-scoped JPQL queries validated by Spring integration startup: PASS
+- Player PWA browser simulation: **Chromium + WebKit PASS on first run of the stabilized test**
+- Vercel Preview remains externally blocked by Hobby daily deployment quota (>100/day).
+
+Phase B1 result: **DONE**.
+
+Next: Phase B2 frontend snapshot client + controlled fallback migration.
 
 CI reliability adjustment included in this batch:
 - repeated browser-simulation failures were the same flaky 30-second wait for downstream Player runtime text at `pwa-player-browser-sim.mjs:123`;
@@ -573,3 +588,11 @@ Export targets:
 - Root issue: routing test depended on unrelated Player runtime hydration/error timing.
 - Replaced that wait with deterministic verification of the token access response + Player route/manifest.
 - This change is part of P0 reliability because flaky CI was causing unnecessary reruns and deployment noise.
+
+
+## 2026-12-01 — P0.2 Phase B1 completed
+
+- Targeted participant lookup implementation removed snapshot full-session match/plan scans.
+- Final CI HEAD `630fdd853460a653d902f89334ea57af6b0a2b53` passed all gates.
+- Browser simulation stabilization worked: Chromium/WebKit passed without rerun.
+- P0.2 remains IN_PROGRESS; next phase is frontend snapshot migration with existing endpoints retained as fallback.
