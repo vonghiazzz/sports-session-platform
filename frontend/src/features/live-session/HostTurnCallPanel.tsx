@@ -1,74 +1,166 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { TurnCallResponse, TurnCallStatus } from '../../api/contracts'
+import { useMemo, useState } from 'react'
+import type { TurnCallResponse } from '../../api/contracts'
 import {
   getSessionTurnCalls,
-  markTurnCallArrived,
+  replaceMatchParticipant,
 } from '../../api/liveSessionApi'
+import type { ParticipantView, TeamMemberView } from './liveSessionModel'
 import { LIVE_SESSION_POLL_INTERVAL_MS } from './useLiveSessionData'
 
-const LABELS: Readonly<Record<TurnCallStatus, string>> = {
-  NOT_ACKNOWLEDGED: 'Chưa xác nhận',
-  ACKNOWLEDGED: 'Đã thấy',
-  ARRIVED: 'Đã tới sân',
-  OVERDUE: 'Quá 30 giây — chưa tới sân',
-  CANCELLED: 'Đã hủy',
+function notificationLabel(status: TurnCallResponse['status']) {
+  return status === 'ACKNOWLEDGED' || status === 'ARRIVED'
+    ? 'Đã thấy'
+    : 'Chưa thấy'
 }
 
 export function HostTurnCallPanel({
   sessionId,
   matchId,
+  matchMembers,
+  replacementCandidates,
 }: {
   readonly sessionId: string
   readonly matchId: string
+  readonly matchMembers: readonly TeamMemberView[]
+  readonly replacementCandidates: readonly ParticipantView[]
 }) {
   const queryClient = useQueryClient()
   const queryKey = ['sessionTurnCalls', sessionId] as const
+  const [replacementByParticipant, setReplacementByParticipant] = useState<
+    Readonly<Record<string, string>>
+  >({})
   const calls = useQuery({
     queryKey,
     queryFn: ({ signal }) => getSessionTurnCalls(sessionId, signal),
     refetchInterval: LIVE_SESSION_POLL_INTERVAL_MS,
   })
-  const arrival = useMutation({
-    mutationFn: (turnCallId: string) => markTurnCallArrived(sessionId, turnCallId),
-    onSuccess: (updated) => {
-      queryClient.setQueryData<readonly TurnCallResponse[]>(queryKey, (current) =>
-        (current ?? []).map((call) => (call.id === updated.id ? updated : call)),
-      )
+  const replacement = useMutation({
+    mutationFn: ({
+      replacedSessionParticipantId,
+      replacementSessionParticipantId,
+    }: {
+      readonly replacedSessionParticipantId: string
+      readonly replacementSessionParticipantId: string
+    }) => replaceMatchParticipant(
+      matchId,
+      replacedSessionParticipantId,
+      { replacementSessionParticipantId },
+    ),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ['sessionTurnCalls', sessionId],
+          exact: true,
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ['sessionMatches', sessionId],
+          exact: true,
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ['sessionParticipants', sessionId],
+          exact: true,
+        }),
+      ])
     },
   })
-  const matchCalls = (calls.data ?? []).filter((call) => call.matchId === matchId)
+
+  const callByParticipantId = useMemo(
+    () => new Map(
+      (calls.data ?? [])
+        .filter((call) => call.matchId === matchId)
+        .map((call) => [call.sessionParticipantId, call]),
+    ),
+    [calls.data, matchId],
+  )
 
   if (calls.isPending) {
-    return <p className="turn-call-loading">Đang tải xác nhận người chơi…</p>
+    return <p className="turn-call-loading">Đang tải trạng thái thông báo…</p>
   }
   if (calls.isError) {
-    return <p className="action-feedback" role="status">Không thể tải trạng thái vào sân.</p>
+    return <p className="action-feedback" role="status">Không thể tải trạng thái thông báo.</p>
   }
 
   return (
     <section className="host-turn-calls" aria-labelledby={`turn-calls-${matchId}`}>
-      <h4 id={`turn-calls-${matchId}`}>Xác nhận vào sân</h4>
+      <h4 id={`turn-calls-${matchId}`}>Trạng thái thông báo</h4>
+      <p className="turn-call-note">
+        “Đã thấy” được xem là người chơi đã nhận lượt. Nếu thiếu người, đổi trực tiếp tại đây.
+      </p>
       <ul>
-        {matchCalls.map((call) => (
-          <li key={call.id}>
-            <span>{call.playerDisplayName}</span>
-            <span className={`turn-call-badge turn-call-${call.status.toLowerCase()}`}>
-              {LABELS[call.status]}
-            </span>
-            {call.status !== 'ARRIVED' && call.status !== 'CANCELLED' && (
-              <button
-                type="button"
-                disabled={arrival.isPending}
-                onClick={() => arrival.mutate(call.id)}
+        {matchMembers.map((member) => {
+          const participantId = member.sessionParticipantId
+          const call = participantId === null
+            ? undefined
+            : callByParticipantId.get(participantId)
+          const selected = participantId === null
+            ? ''
+            : replacementByParticipant[participantId] ?? ''
+
+          return (
+            <li key={`${member.teamSide}-${member.teamSlot}`}>
+              <span className="turn-call-player">
+                <strong>{member.slotLabel}</strong> {member.displayName}
+              </span>
+              <span
+                className={`turn-call-badge ${
+                  call && (call.status === 'ACKNOWLEDGED' || call.status === 'ARRIVED')
+                    ? 'turn-call-seen'
+                    : 'turn-call-unseen'
+                }`}
               >
-                Đã tới sân
-              </button>
-            )}
-          </li>
-        ))}
+                {call ? notificationLabel(call.status) : 'Chưa thấy'}
+              </span>
+              {participantId !== null && (
+                <div className="turn-call-replacement">
+                  <select
+                    aria-label={`Người thay cho ${member.displayName}`}
+                    value={selected}
+                    disabled={replacement.isPending}
+                    onChange={(event) =>
+                      setReplacementByParticipant((current) => ({
+                        ...current,
+                        [participantId]: event.target.value,
+                      }))
+                    }
+                  >
+                    <option value="">Chọn người thay</option>
+                    {replacementCandidates.map((candidate) => (
+                      <option
+                        key={candidate.sessionParticipantId}
+                        value={candidate.sessionParticipantId}
+                      >
+                        {candidate.displayName}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={replacement.isPending || selected === ''}
+                    onClick={() => {
+                      if (selected === '') return
+                      replacement.mutate({
+                        replacedSessionParticipantId: participantId,
+                        replacementSessionParticipantId: selected,
+                      })
+                    }}
+                  >
+                    Đổi người
+                  </button>
+                </div>
+              )}
+            </li>
+          )
+        })}
       </ul>
-      {matchCalls.length === 0 && <p>Chưa có lệnh gọi vào sân.</p>}
-      {arrival.isError && <p className="action-feedback" role="status">Chưa thể cập nhật trạng thái tới sân.</p>}
+      {replacementCandidates.length === 0 && (
+        <p className="turn-call-note">Hiện không có người chơi đang chờ để thay.</p>
+      )}
+      {replacement.isError && (
+        <p className="action-feedback" role="status">
+          Chưa thể đổi người. Trạng thái phiên có thể đã thay đổi, hãy thử lại.
+        </p>
+      )}
     </section>
   )
 }
