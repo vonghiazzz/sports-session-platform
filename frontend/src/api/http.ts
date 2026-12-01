@@ -76,13 +76,19 @@ async function requestJson<T>(
 
 async function requestWithoutResponse(
   path: string,
-  method: 'DELETE',
+  method: 'DELETE' | 'POST',
   signal?: AbortSignal,
+  body?: unknown,
 ): Promise<void> {
+  const hasBody = body !== undefined
   const response = await fetch(apiUrl(path), {
     method,
-    headers: { Accept: 'application/json' },
+    headers: {
+      Accept: 'application/json',
+      ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
+    },
     signal,
+    ...(hasBody ? { body: JSON.stringify(body) } : {}),
   })
 
   if (!response.ok) {
@@ -130,4 +136,12 @@ export function deleteWithoutResponse(
   signal?: AbortSignal,
 ): Promise<void> {
   return requestWithoutResponse(path, 'DELETE', signal)
+}
+
+export function postJsonWithoutResponse<TBody>(
+  path: string,
+  body: TBody,
+  signal?: AbortSignal,
+): Promise<void> {
+  return requestWithoutResponse(path, 'POST', signal, body)
 }

@@ -52,6 +52,7 @@ export function PlayerSessionAccessPage() {
     <PlayerSessionView
       sessionId={accessQuery.data.sessionId}
       sessionParticipantId={accessQuery.data.sessionParticipantId}
+      personalAccessToken={token}
     />
   )
 }

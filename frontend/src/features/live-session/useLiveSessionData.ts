@@ -52,6 +52,9 @@ export type LiveSessionDataState =
   | (LiveSessionQueryState & {
       readonly status: 'ready'
       readonly data: LiveSessionData
+      readonly isRuntimeHydrating?: boolean
+      readonly isQueueSnapshotUnavailable?: boolean
+      readonly queueSnapshotUpdatedAt?: number
     })
 
 export function retryLiveSessionRead(
@@ -218,6 +221,12 @@ export function useLiveSessionData(sessionId: string): LiveSessionDataState {
   return {
     ...state,
     status: 'ready',
+    isRuntimeHydrating: !participantsQuery.isFetchedAfterMount || !matchesQuery.isFetchedAfterMount
+      || !participantsQuery.isSuccess || !matchesQuery.isSuccess,
+    isQueueSnapshotUnavailable: !sessionQuery.isFetchedAfterMount || !sessionQuery.isSuccess
+      || !matchPlansQuery.isFetchedAfterMount || !matchPlansQuery.isSuccess
+      || matchPlansQuery.fetchStatus === 'paused',
+    queueSnapshotUpdatedAt: matchPlansQuery.dataUpdatedAt,
     data: {
       session: sessionQuery.data,
       venue: venueQuery.data,

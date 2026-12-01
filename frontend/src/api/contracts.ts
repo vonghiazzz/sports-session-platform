@@ -81,6 +81,35 @@ export interface PlayerSessionAccessResponse {
   readonly sessionParticipantId: UUID
 }
 
+export type TurnCallStatus =
+  | 'NOT_ACKNOWLEDGED'
+  | 'ACKNOWLEDGED'
+  | 'ARRIVED'
+  | 'OVERDUE'
+  | 'CANCELLED'
+
+export interface TurnCallResponse {
+  readonly id: UUID
+  readonly matchId: UUID
+  readonly sessionParticipantId: UUID
+  readonly playerDisplayName: string
+  readonly courtName: string | null
+  readonly status: TurnCallStatus
+  readonly createdAt: ISOInstant
+  readonly acknowledgedAt: ISOInstant | null
+  readonly arrivedAt: ISOInstant | null
+  readonly expiresAt: ISOInstant
+  readonly reminderCount: number
+}
+
+export interface PlayerPushSubscriptionRequest {
+  readonly endpoint: string
+  readonly keys: {
+    readonly p256dh: string
+    readonly auth: string
+  }
+}
+
 export interface SessionParticipantPersonalAccessResponse {
   readonly sessionId: UUID
   readonly sessionParticipantId: UUID

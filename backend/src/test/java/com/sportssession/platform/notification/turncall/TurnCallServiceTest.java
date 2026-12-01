@@ -1,0 +1,96 @@
+package com.sportssession.platform.notification.turncall;
+
+import org.junit.jupiter.api.Test;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class TurnCallServiceTest {
+    private static final Instant START = Instant.parse("2026-11-30T10:00:00Z");
+
+    @Test
+    void claimsExactlyT0T5T10T15T20T25AndStopsAtExpiry() {
+        for (int count = 0; count < 6; count++) {
+            Instant now = START.plusSeconds(count * 5L);
+            TurnCallRepository repository = mock(TurnCallRepository.class);
+            TurnCall call = call(count, now);
+            when(repository.lockDue(now, 32)).thenReturn(List.of(call));
+            TurnCallService service = service(repository, now);
+
+            assertThat(service.claimDue()).containsExactly(call);
+            verify(repository).expire(now);
+            verify(repository).markClaimed(call.id(), now, count);
+        }
+
+        Instant expiry = START.plusSeconds(30);
+        TurnCallRepository repository = mock(TurnCallRepository.class);
+        when(repository.lockDue(expiry, 32)).thenReturn(List.of());
+        assertThat(service(repository, expiry).claimDue()).isEmpty();
+        verify(repository).expire(expiry);
+    }
+
+    @Test
+    void ackAndArrivalAreIdempotentThroughScopedUpdates() {
+        UUID token = UUID.randomUUID();
+        UUID sessionId = UUID.randomUUID();
+        UUID callId = UUID.randomUUID();
+        TurnCallRepository repository = mock(TurnCallRepository.class);
+        TurnCall call = call(1, START.plusSeconds(5));
+        when(repository.acknowledge(token, callId, START)).thenReturn(1);
+        when(repository.findForToken(token, callId)).thenReturn(call);
+        when(repository.arrive(sessionId, callId, START)).thenReturn(1);
+        when(repository.findForSession(sessionId, callId)).thenReturn(call);
+        TurnCallService service = service(repository, START);
+
+        assertThat(service.acknowledge(token, callId)).isSameAs(call);
+        assertThat(service.acknowledge(token, callId)).isSameAs(call);
+        assertThat(service.markArrived(sessionId, callId)).isSameAs(call);
+        assertThat(service.markArrived(sessionId, callId)).isSameAs(call);
+    }
+
+    @Test
+    void anotherPlayersTokenCannotAcknowledge() {
+        TurnCallRepository repository = mock(TurnCallRepository.class);
+        UUID token = UUID.randomUUID();
+        UUID callId = UUID.randomUUID();
+        when(repository.acknowledge(token, callId, START)).thenReturn(0);
+
+        assertThatThrownBy(() -> service(repository, START).acknowledge(token, callId))
+                .isInstanceOf(TurnCallNotFoundException.class);
+    }
+
+    @Test
+    void acknowledgedButUnarrivedBecomesOverdueAndArrivedHasPriority() {
+        TurnCall acknowledged = new TurnCall(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "Sân 2", "Player", START,
+                START.plusSeconds(6), null, START.plusSeconds(30), null, 2, START.plusSeconds(5), null,
+                START.plusSeconds(6));
+        assertThat(acknowledged.status(START.plusSeconds(29))).isEqualTo(TurnCallStatus.ACKNOWLEDGED);
+        assertThat(acknowledged.status(START.plusSeconds(30))).isEqualTo(TurnCallStatus.OVERDUE);
+        TurnCall arrived = new TurnCall(acknowledged.id(), acknowledged.matchId(), acknowledged.sessionId(),
+                acknowledged.sessionParticipantId(), acknowledged.playerId(), acknowledged.courtId(),
+                acknowledged.courtName(), acknowledged.playerDisplayName(), acknowledged.createdAt(),
+                acknowledged.acknowledgedAt(), START.plusSeconds(31), acknowledged.expiresAt(), null, 2,
+                acknowledged.lastReminderAt(), null, START.plusSeconds(31));
+        assertThat(arrived.status(START.plusSeconds(31))).isEqualTo(TurnCallStatus.ARRIVED);
+    }
+
+    private TurnCallService service(TurnCallRepository repository, Instant now) {
+        return new TurnCallService(repository, Clock.fixed(now, ZoneOffset.UTC));
+    }
+
+    private TurnCall call(int count, Instant due) {
+        return new TurnCall(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(),
+                UUID.randomUUID(), UUID.randomUUID(), "Sân 2", "Player", START, null, null,
+                START.plusSeconds(30), due, count, count == 0 ? null : due.minusSeconds(5), null, due);
+    }
+}

@@ -47,6 +47,7 @@ import {
   type BuddyPairActions,
 } from './useBuddyPairActions'
 import { ParticipantPersonalLinkAction } from './ParticipantPersonalLinkAction'
+import { HostTurnCallPanel } from './HostTurnCallPanel'
 
 function isSessionMutable(status: LiveSessionModel['header']['status']) {
   return status === 'PLANNED' || status === 'IN_PROGRESS'
@@ -217,6 +218,7 @@ function PlayingMatchPanel({
   return (
     <div className="court-match">
       <MatchTeams match={match} />
+      <HostTurnCallPanel sessionId={sessionId} matchId={match.id} />
       <dl className="inline-details">
         <div>
           <dt>Nguồn</dt>

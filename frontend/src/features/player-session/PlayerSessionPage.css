@@ -62,6 +62,47 @@
   margin-top: 1rem;
 }
 
+.player-session-turn-alert:not(:empty) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  margin-top: 1rem;
+  border-left: 3px solid var(--accent-strong);
+  border-radius: 0.5rem;
+  padding: 0.75rem 0.9rem;
+  color: var(--accent-strong);
+  background: var(--accent);
+}
+
+.player-turn-call {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 1rem;
+  border: 2px solid var(--accent-strong);
+  border-radius: 0.8rem;
+  padding: 1rem;
+  background: var(--accent);
+}
+
+.player-turn-call h2,
+.player-turn-call p {
+  margin: 0;
+}
+
+.player-turn-call-court {
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.player-turn-call-overdue {
+  border-color: #b42318;
+  background: #fff1f0;
+}
+
+.player-turn-call .primary-action-button {
+  justify-self: start;
+}
+
 .player-session-details {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-top: 1rem;
@@ -87,7 +128,14 @@
   font-size: 0.85rem;
 }
 
-.player-session-refresh {
+.player-session-notification-status {
+  margin: 1rem 0 0;
+  color: var(--muted-text);
+  font-size: 0.85rem;
+}
+
+.player-session-refresh,
+.player-session-notification-action {
   border: 1px solid var(--accent-strong);
   border-radius: 0.65rem;
   margin-top: 0.5rem;
@@ -97,7 +145,8 @@
   font-weight: 750;
 }
 
-.player-session-refresh:disabled {
+.player-session-refresh:disabled,
+.player-session-notification-action:disabled {
   cursor: wait;
   opacity: 0.65;
 }

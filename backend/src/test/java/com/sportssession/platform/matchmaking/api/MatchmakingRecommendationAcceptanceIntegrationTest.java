@@ -1,5 +1,8 @@
 package com.sportssession.platform.matchmaking.api;
 
+import com.sportssession.platform.match.application.MatchStarted;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sportssession.platform.match.application.CreateAndStartRecommendedMatchCommand;
@@ -85,8 +88,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @AutoConfigureMockMvc
+@RecordApplicationEvents
 class MatchmakingRecommendationAcceptanceIntegrationTest
         extends PostgreSqlIntegrationTest {
+
+    @Autowired
+    private ApplicationEvents events;
 
     private static final String GENERATE_ENDPOINT =
             "/api/sessions/{sessionId}/courts/{sessionCourtId}"
@@ -200,6 +207,10 @@ class MatchmakingRecommendationAcceptanceIntegrationTest
         JsonNode response = objectMapper.readTree(
                 accepted.getResponse().getContentAsString()
         );
+        assertThat(events.stream(MatchStarted.class).toList()).singleElement().satisfies(event -> {
+            assertThat(event.matchId()).isEqualTo(UUID.fromString(response.get("id").asText()));
+            assertThat(event.participantIds()).containsExactlyInAnyOrderElementsOf(fixture.participantIds());
+        });
         assertThat(response.get("createdAt").asText())
                 .isEqualTo(OPERATION_TIME.toString());
         assertThat(response.get("startedAt").asText())

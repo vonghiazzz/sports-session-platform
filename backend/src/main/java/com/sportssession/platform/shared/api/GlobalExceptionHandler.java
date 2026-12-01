@@ -8,6 +8,7 @@ import com.sportssession.platform.match.domain.InvalidMatchResultException;
 import com.sportssession.platform.match.domain.InvalidMatchStateException;
 import com.sportssession.platform.match.domain.MatchNotFoundException;
 import com.sportssession.platform.match.domain.MatchResourceConflictException;
+import com.sportssession.platform.notification.turncall.TurnCallNotFoundException;
 import com.sportssession.platform.matchplan.domain.InvalidMatchPlanRequestException;
 import com.sportssession.platform.matchplan.domain.MatchPlanConflictException;
 import com.sportssession.platform.matchplan.domain.MatchPlanNotFoundException;
@@ -18,6 +19,7 @@ import com.sportssession.platform.matchmaking.application.MatchmakingRecommendat
 import com.sportssession.platform.matchmaking.application.MatchmakingRecommendationFailureReason;
 import com.sportssession.platform.matchmaking.application.MatchmakingSessionSnapshotException;
 import com.sportssession.platform.matchmaking.domain.InvalidMatchmakingInputException;
+import com.sportssession.platform.session.api.InvalidPlayerPushSubscriptionRequestException;
 import com.sportssession.platform.session.domain.DuplicateSessionCourtException;
 import com.sportssession.platform.session.domain.DuplicateSessionParticipantException;
 import com.sportssession.platform.session.domain.InvalidBuddyPairRequestException;
@@ -82,7 +84,8 @@ public class GlobalExceptionHandler {
             PlayerSessionAccessNotFoundException.class,
             SessionBuddyPairNotFoundException.class,
             SessionParticipantNotFoundException.class,
-            SessionCourtNotFoundException.class
+            SessionCourtNotFoundException.class,
+            TurnCallNotFoundException.class
     })
     ResponseEntity<ApiError> handleSessionResourceNotFound(
             RuntimeException exception,
@@ -178,6 +181,14 @@ public class GlobalExceptionHandler {
                 "Malformed request or unsupported sport/skillLevel value",
                 request,
                 Map.of());
+    }
+
+    @ExceptionHandler(InvalidPlayerPushSubscriptionRequestException.class)
+    ResponseEntity<ApiError> handleInvalidPlayerPushSubscription(
+            InvalidPlayerPushSubscriptionRequestException exception,
+            HttpServletRequest request
+    ) {
+        return error(HttpStatus.BAD_REQUEST, exception.getMessage(), request, exception.fieldErrors());
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)

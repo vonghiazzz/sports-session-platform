@@ -1,11 +1,14 @@
 package com.sportssession.platform.match.api;
 
+import com.sportssession.platform.match.application.MatchStarted;
 import com.sportssession.platform.match.domain.Match;
 import com.sportssession.platform.match.domain.MatchParticipant;
 import com.sportssession.platform.match.domain.MatchResult;
 import com.sportssession.platform.match.domain.MatchSource;
 import com.sportssession.platform.match.domain.MatchStatus;
 import com.sportssession.platform.match.domain.TeamSide;
+import com.sportssession.platform.notification.turncall.TurnCallService;
+import com.sportssession.platform.notification.turncall.TurnCall;
 import com.sportssession.platform.match.infrastructure.MatchEntity;
 import com.sportssession.platform.match.infrastructure.MatchParticipantEntity;
 import com.sportssession.platform.match.infrastructure.MatchParticipantRepository;
@@ -39,7 +42,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -55,10 +63,13 @@ import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @AutoConfigureMockMvc
+@RecordApplicationEvents
+@TestPropertySource(properties = "app.web-push.enabled=false")
 class StartMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
 
     @Autowired
@@ -91,8 +102,21 @@ class StartMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
     @Autowired
     private CourtRepository courtRepository;
 
+    @Autowired
+    private ApplicationEvents events;
+
+    @Autowired
+    private TransactionTemplate transactions;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private TurnCallService turnCalls;
+
     @BeforeEach
     void cleanDatabase() {
+        jdbc.update("DELETE FROM sports_private.turn_calls");
         matchParticipantRepository.deleteAll();
         matchRepository.deleteAll();
         sessionCourtRepository.deleteAll();
@@ -188,6 +212,183 @@ class StartMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message")
                         .value("Match must be CREATED to Start: " + matchId));
+    }
+
+    @Test
+    void startedMatchCreatesOnePersistentCallPerRecipientOnlyAfterCommit() throws Exception {
+        RuntimeFixture fixture = createFixture(1, 5);
+        List<UUID> recipients = fixture.participantIds().subList(0, 4);
+        UUID matchId = createMatchFor(fixture, 0, recipients);
+
+        transactions.executeWithoutResult(status -> {
+            try {
+                start(matchId).andExpect(status().isOk());
+            } catch (Exception exception) {
+                throw new AssertionError(exception);
+            }
+            assertThat(turnCallCount(matchId)).isZero();
+        });
+
+        assertThat(turnCallCount(matchId)).isEqualTo(4);
+        assertThat(jdbc.queryForList("""
+                SELECT session_participant_id FROM sports_private.turn_calls
+                WHERE match_id = ? ORDER BY session_participant_id
+                """, UUID.class, matchId)).containsExactlyInAnyOrderElementsOf(recipients);
+        assertThat(events.stream(MatchStarted.class).toList()).singleElement().satisfies(event -> {
+            assertThat(event.matchId()).isEqualTo(matchId);
+            assertThat(event.sessionId()).isEqualTo(fixture.sessionId());
+            assertThat(event.courtId()).isEqualTo(court(fixture.courtIds().getFirst()).courtId());
+            assertThat(event.participantIds()).containsExactlyInAnyOrderElementsOf(recipients);
+            assertThat(event.occurredAt()).isEqualTo(match(matchId).startedAt());
+            assertThat(MatchStarted.class.getRecordComponents()).extracting(java.lang.reflect.RecordComponent::getName)
+                    .containsExactly("matchId", "sessionId", "courtId", "participantIds", "occurredAt");
+        });
+
+        start(matchId).andExpect(status().isConflict());
+        assertThat(events.stream(MatchStarted.class).count()).isOne();
+        assertThat(turnCallCount(matchId)).isEqualTo(4);
+        assertThat(match(matchId).status()).isEqualTo(MatchStatus.PLAYING);
+    }
+
+    @Test
+    void rolledBackMatchStartDoesNotQueuePush() throws Exception {
+        RuntimeFixture fixture = createFixture(1, 4);
+        UUID matchId = createMatchFor(fixture, 0, fixture.participantIds());
+
+        transactions.executeWithoutResult(transaction -> {
+            try {
+                start(matchId).andExpect(status().isOk());
+            } catch (Exception exception) {
+                throw new AssertionError(exception);
+            }
+            assertThat(events.stream(MatchStarted.class).count()).isOne();
+            transaction.setRollbackOnly();
+        });
+
+        assertThat(turnCallCount(matchId)).isZero();
+        assertThat(match(matchId).status()).isEqualTo(MatchStatus.CREATED);
+    }
+
+    @Test
+    void playerAckAndHostArrivalAreScopedAndIdempotent() throws Exception {
+        RuntimeFixture fixture = createFixture(1, 5);
+        List<UUID> recipients = fixture.participantIds().subList(0, 4);
+        UUID matchId = createMatchFor(fixture, 0, recipients);
+        start(matchId).andExpect(status().isOk());
+        UUID participantA = recipients.get(0);
+        UUID participantB = recipients.get(1);
+        UUID tokenA = sessionParticipantRepository.findById(participantA).orElseThrow().getPersonalAccessToken();
+        UUID tokenB = sessionParticipantRepository.findById(participantB).orElseThrow().getPersonalAccessToken();
+        UUID callA = jdbc.queryForObject("""
+                SELECT id FROM sports_private.turn_calls
+                WHERE match_id = ? AND session_participant_id = ?
+                """, UUID.class, matchId, participantA);
+
+        mockMvc.perform(get("/api/player-session-access/{token}/turn-calls", tokenA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(callA.toString()))
+                .andExpect(jsonPath("$[0].sessionParticipantId").value(participantA.toString()))
+                .andExpect(jsonPath("$[0].status").value("NOT_ACKNOWLEDGED"));
+
+        mockMvc.perform(post("/api/player-session-access/{token}/turn-calls/{callId}/ack", tokenB, callA))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/player-session-access/{token}/turn-calls/{callId}/ack", tokenA, callA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACKNOWLEDGED"));
+        Instant firstAcknowledgedAt = jdbc.queryForObject(
+                "SELECT acknowledged_at FROM sports_private.turn_calls WHERE id = ?",
+                (result, row) -> result.getTimestamp(1).toInstant(), callA);
+        mockMvc.perform(post("/api/player-session-access/{token}/turn-calls/{callId}/ack", tokenA, callA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACKNOWLEDGED"));
+        Instant secondAcknowledgedAt = jdbc.queryForObject(
+                "SELECT acknowledged_at FROM sports_private.turn_calls WHERE id = ?",
+                (result, row) -> result.getTimestamp(1).toInstant(), callA);
+        assertThat(secondAcknowledgedAt).isEqualTo(firstAcknowledgedAt);
+        assertThat(jdbc.queryForObject(
+                "SELECT next_reminder_at IS NULL FROM sports_private.turn_calls WHERE id = ?",
+                Boolean.class, callA)).isTrue();
+
+        mockMvc.perform(post("/api/sessions/{sessionId}/turn-calls/{callId}/arrive", UUID.randomUUID(), callA))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/sessions/{sessionId}/turn-calls/{callId}/arrive", fixture.sessionId(), callA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ARRIVED"));
+        Instant firstArrivedAt = jdbc.queryForObject(
+                "SELECT arrived_at FROM sports_private.turn_calls WHERE id = ?",
+                (result, row) -> result.getTimestamp(1).toInstant(), callA);
+        mockMvc.perform(post("/api/sessions/{sessionId}/turn-calls/{callId}/arrive", fixture.sessionId(), callA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ARRIVED"));
+        Instant secondArrivedAt = jdbc.queryForObject(
+                "SELECT arrived_at FROM sports_private.turn_calls WHERE id = ?",
+                (result, row) -> result.getTimestamp(1).toInstant(), callA);
+        assertThat(secondArrivedAt).isEqualTo(firstArrivedAt);
+    }
+
+    @Test
+    void persistedDueCallsCanBeClaimedAfterTheStartRequestHasFinished() throws Exception {
+        RuntimeFixture fixture = createFixture(1, 4);
+        UUID matchId = createMatchFor(fixture, 0, fixture.participantIds());
+        start(matchId).andExpect(status().isOk());
+
+        assertThat(turnCalls.claimDue()).hasSize(4)
+                .allSatisfy(call -> assertThat(call.matchId()).isEqualTo(matchId));
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM sports_private.turn_calls
+                WHERE match_id = ?
+                  AND reminder_count = 1
+                  AND last_reminder_at IS NOT NULL
+                  AND next_reminder_at = last_reminder_at + INTERVAL '5 seconds'
+                """, Integer.class, matchId)).isEqualTo(4);
+    }
+
+    @Test
+    void concurrentWorkersClaimEachPersistentReminderAtMostOnce() throws Exception {
+        RuntimeFixture fixture = createFixture(1, 4);
+        UUID matchId = createMatchFor(fixture, 0, fixture.participantIds());
+        start(matchId).andExpect(status().isOk());
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch startGate = new CountDownLatch(1);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+
+        try {
+            Future<List<TurnCall>> first = executor.submit(() -> claimAfterGate(ready, startGate));
+            Future<List<TurnCall>> second = executor.submit(() -> claimAfterGate(ready, startGate));
+            assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+            startGate.countDown();
+
+            List<TurnCall> claimed = new ArrayList<>();
+            claimed.addAll(first.get(15, TimeUnit.SECONDS));
+            claimed.addAll(second.get(15, TimeUnit.SECONDS));
+            assertThat(claimed).hasSize(4);
+            assertThat(claimed).extracting(TurnCall::id).doesNotHaveDuplicates();
+            assertThat(claimed).allSatisfy(call -> assertThat(call.matchId()).isEqualTo(matchId));
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void cancellingPlayingMatchCancelsCallsAndClearsReminders() throws Exception {
+        RuntimeFixture fixture = createFixture(1, 4);
+        UUID matchId = createMatchFor(fixture, 0, fixture.participantIds());
+        start(matchId).andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/matches/{matchId}/cancel", matchId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM sports_private.turn_calls
+                WHERE match_id = ? AND cancelled_at IS NOT NULL AND next_reminder_at IS NULL
+                """, Integer.class, matchId)).isEqualTo(4);
+    }
+
+    private int turnCallCount(UUID matchId) {
+        return jdbc.queryForObject(
+                "SELECT count(*) FROM sports_private.turn_calls WHERE match_id = ?",
+                Integer.class, matchId);
     }
 
     @Test
@@ -296,6 +497,7 @@ class StartMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
         moveParticipantTo(invalidParticipantId, ParticipantStatus.PAUSED);
 
         start(matchId).andExpect(status().isConflict());
+        assertThat(events.stream(MatchStarted.class)).isEmpty();
 
         assertThat(match(matchId).status()).isEqualTo(MatchStatus.CREATED);
         assertThat(court(fixture.courtIds().getFirst()).status())
@@ -563,6 +765,14 @@ class StartMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
             throw new IllegalStateException("Concurrent start gate timed out");
         }
         return action.execute();
+    }
+
+    private List<TurnCall> claimAfterGate(CountDownLatch ready, CountDownLatch startGate) throws Exception {
+        ready.countDown();
+        if (!startGate.await(5, TimeUnit.SECONDS)) {
+            throw new IllegalStateException("Concurrent claim gate timed out");
+        }
+        return turnCalls.claimDue();
     }
 
     private int startStatus(UUID matchId) throws Exception {

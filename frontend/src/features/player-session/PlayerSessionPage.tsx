@@ -3,11 +3,15 @@ import { useParams } from 'react-router-dom'
 import { statusLabel } from '../../lib/presentation'
 import type { LiveSessionDataState } from '../live-session/useLiveSessionData'
 import { useLiveSessionData } from '../live-session/useLiveSessionData'
+import { PlayerNotificationOptIn } from './PlayerNotificationOptIn'
 import {
   composePlayerSessionViewModel,
   type PlayerSessionDisplayState,
   type PlayerSessionPersonView,
 } from './playerSessionModel'
+import { useNextMatchAlert } from './useNextMatchAlert'
+import { usePlayerTurnAlert } from './usePlayerTurnAlert'
+import { PlayerTurnCallCard } from './PlayerTurnCallCard'
 import './PlayerSessionPage.css'
 
 const DISPLAY_STATE_LABELS: Readonly<Record<PlayerSessionDisplayState, string>> = {
@@ -26,9 +30,11 @@ function PersonIdentity({ person }: { readonly person: PlayerSessionPersonView }
 export function PlayerSessionScreen({
   state,
   sessionParticipantId,
+  personalAccessToken,
 }: {
   readonly state: LiveSessionDataState
   readonly sessionParticipantId: string
+  readonly personalAccessToken?: string
 }) {
   const model = useMemo(
     () =>
@@ -36,6 +42,20 @@ export function PlayerSessionScreen({
         ? composePlayerSessionViewModel(state.data, sessionParticipantId)
         : null,
     [sessionParticipantId, state],
+  )
+  const observedModel = state.status === 'ready' && !state.isRuntimeHydrating ? model : null
+  const { primeAudio, alertedMatchId } = usePlayerTurnAlert(
+    observedModel?.displayState ?? null,
+    observedModel?.playingMatchId ?? null,
+  )
+  const queuedMatch = state.status === 'ready' && !state.isQueueSnapshotUnavailable
+    ? observedModel?.queuedMatch ?? null
+    : null
+  const showNextMatch = useNextMatchAlert(
+    observedModel?.sessionId,
+    sessionParticipantId,
+    queuedMatch,
+    state.status === 'ready' ? state.queueSnapshotUpdatedAt : undefined,
   )
 
   if (state.status === 'loading') {
@@ -116,6 +136,23 @@ export function PlayerSessionScreen({
         </dl>
       </header>
 
+      <div className="player-session-turn-alert" aria-live="polite" aria-atomic="true">
+        {alertedMatchId !== null && model.playingMatchId === alertedMatchId && (
+          <>
+            <strong>Tới lượt bạn!</strong>
+            {model.activity && <span>{model.activity.courtName}</span>}
+          </>
+        )}
+        {showNextMatch && queuedMatch && (
+          <>
+            <strong>Sắp tới lượt</strong>
+            <span>Bạn là trận kế tiếp ở {queuedMatch.courtName}.</span>
+          </>
+        )}
+      </div>
+
+      {personalAccessToken && <PlayerTurnCallCard token={personalAccessToken} />}
+
       {model.activity !== null && (
         <section className="player-session-activity" aria-labelledby="activity-heading">
           <div>
@@ -125,6 +162,7 @@ export function PlayerSessionScreen({
                 ? 'Trận đang chơi'
                 : 'Trận trong hàng đợi'}
             </h2>
+            {queuedMatch && <p>Vị trí hàng chờ: {queuedMatch.position}</p>}
           </div>
           <dl className="player-session-details">
             <div>
@@ -171,6 +209,9 @@ export function PlayerSessionScreen({
           Đang hiển thị dữ liệu gần nhất vì một lần đồng bộ nền chưa thành công.
         </p>
       )}
+      {personalAccessToken && (
+        <PlayerNotificationOptIn token={personalAccessToken} primeAudio={primeAudio} />
+      )}
       <p className="player-session-read-only">
         Đây là màn hình chỉ xem. Mọi thay đổi trạng thái do người tổ chức thực
         hiện.
@@ -193,16 +234,20 @@ export function PlayerSessionPage() {
 export function PlayerSessionView({
   sessionId,
   sessionParticipantId,
+  personalAccessToken,
 }: {
   readonly sessionId: string
   readonly sessionParticipantId: string
+  readonly personalAccessToken?: string
 }) {
   const state = useLiveSessionData(sessionId)
 
   return (
     <PlayerSessionScreen
+      key={JSON.stringify([sessionId, sessionParticipantId, personalAccessToken])}
       state={state}
       sessionParticipantId={sessionParticipantId}
+      personalAccessToken={personalAccessToken}
     />
   )
 }

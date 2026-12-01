@@ -2,6 +2,7 @@ package com.sportssession.platform.session.api;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.sportssession.platform.player.domain.Player;
 import com.sportssession.platform.player.infrastructure.PlayerEntity;
 import com.sportssession.platform.player.infrastructure.PlayerRepository;
@@ -10,7 +11,10 @@ import com.sportssession.platform.shared.domain.MatchFormat;
 import com.sportssession.platform.session.application.AddParticipantCommand;
 import com.sportssession.platform.session.application.SessionService;
 import com.sportssession.platform.session.domain.SessionParticipant;
+import com.sportssession.platform.session.infrastructure.PlayerPushSubscriptionEntity;
+import com.sportssession.platform.session.infrastructure.PlayerPushSubscriptionRepository;
 import com.sportssession.platform.session.infrastructure.SessionCourtRepository;
+import com.sportssession.platform.session.infrastructure.SessionParticipantEntity;
 import com.sportssession.platform.session.infrastructure.SessionParticipantRepository;
 import com.sportssession.platform.session.infrastructure.SessionRepository;
 import com.sportssession.platform.shared.domain.SportCode;
@@ -23,12 +27,15 @@ import com.sportssession.platform.venue.infrastructure.VenueEntity;
 import com.sportssession.platform.venue.infrastructure.VenueRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -44,12 +51,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @AutoConfigureMockMvc
 class SessionRuntimeApiIntegrationTest extends PostgreSqlIntegrationTest {
+
+    private static final String PUSH_ENDPOINT = "https://push.example.test/subscription/device";
+    private static final String PUSH_ACCESS_PATH = "/api/player-session-access/{token}/push-subscriptions";
 
     @Autowired
     private MockMvc mockMvc;
@@ -65,6 +76,9 @@ class SessionRuntimeApiIntegrationTest extends PostgreSqlIntegrationTest {
 
     @Autowired
     private SessionParticipantRepository participantRepository;
+
+    @Autowired
+    private PlayerPushSubscriptionRepository pushSubscriptions;
 
     @Autowired
     private SessionCourtRepository sessionCourtRepository;
@@ -334,6 +348,170 @@ class SessionRuntimeApiIntegrationTest extends PostgreSqlIntegrationTest {
         mockMvc.perform(get("/api/player-session-access/not-a-uuid"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Invalid value for token"));
+    }
+
+    @Test
+    void validPushSubscriptionUsesResolvedParticipantAndCascadesWithIt() throws Exception {
+        var participant = createPushParticipant();
+
+        registerPush(participant.getPersonalAccessToken(), pushJson(PUSH_ENDPOINT))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        assertThat(pushSubscriptions.findAllBySessionParticipantId(participant.getId()))
+                .singleElement()
+                .satisfies(subscription -> {
+                    assertThat(subscription.getSessionParticipantId()).isEqualTo(participant.getId());
+                    assertThat(subscription.getEndpoint()).isEqualTo(PUSH_ENDPOINT);
+                    assertThat(subscription.getP256dh()).isEqualTo("key-data");
+                    assertThat(subscription.getAuth()).isEqualTo("auth-data");
+                    assertThat(subscription.getCreatedAt()).isEqualTo(subscription.getUpdatedAt());
+                });
+        assertThat(pushSubscriptions.findAllBySessionParticipantId(participant.getPersonalAccessToken()))
+                .isEmpty();
+
+        participantRepository.deleteById(participant.getId());
+        assertThat(pushSubscriptions.count()).isZero();
+    }
+
+    @Test
+    void unknownTokenCannotRegisterPushSubscription() throws Exception {
+        registerPush(UUID.randomUUID(), pushJson(PUSH_ENDPOINT))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("Player Session access was not found"));
+        assertThat(pushSubscriptions.count()).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "not-a-url", "http://push.example.test/device",
+            "https:///device", "https://user@push.example.test/device",
+            "https://push.example.test/device#fragment"})
+    void invalidPushSubscriptionEndpointIsRejected(String endpoint) throws Exception {
+        registerPush(createPushParticipant().getPersonalAccessToken(), pushJson(endpoint))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Request validation failed"));
+        assertThat(pushSubscriptions.count()).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"p256dh", "auth"})
+    void missingPushSubscriptionKeyIsRejected(String key) throws Exception {
+        var body = pushBody(PUSH_ENDPOINT);
+        ((ObjectNode) body.path("keys")).remove(key);
+        registerPush(createPushParticipant().getPersonalAccessToken(), body.toString())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors['keys." + key + "']").exists());
+        assertThat(pushSubscriptions.count()).isZero();
+    }
+
+    @Test
+    void requestCannotChooseAnotherPushSubscriptionParticipant() throws Exception {
+        var first = createPushParticipant();
+        var second = createPushParticipant();
+        var body = pushBody(PUSH_ENDPOINT);
+        body.put("sessionParticipantId", second.getId().toString());
+
+        registerPush(first.getPersonalAccessToken(), body.toString()).andExpect(status().isBadRequest());
+        assertThat(pushSubscriptions.count()).isZero();
+    }
+
+    @Test
+    void sameParticipantRefreshesPushSubscriptionAndCanAddAnotherDevice() throws Exception {
+        var participant = createPushParticipant();
+        UUID token = participant.getPersonalAccessToken();
+        registerPush(token, pushJson(PUSH_ENDPOINT)).andExpect(status().isNoContent());
+        var original = pushSubscriptions.findAllBySessionParticipantId(participant.getId()).getFirst();
+
+        registerPush(token, pushBody(PUSH_ENDPOINT, "refreshed-p256dh", "refreshed-auth").toString())
+                .andExpect(status().isNoContent());
+        assertThat(pushSubscriptions.findAllBySessionParticipantId(participant.getId()))
+                .singleElement()
+                .satisfies(refreshed -> {
+                    assertThat(refreshed.getId()).isEqualTo(original.getId());
+                    assertThat(refreshed.getCreatedAt()).isEqualTo(original.getCreatedAt());
+                    assertThat(refreshed.getUpdatedAt()).isAfter(original.getUpdatedAt());
+                    assertThat(refreshed.getP256dh()).isEqualTo("refreshed-p256dh");
+                    assertThat(refreshed.getAuth()).isEqualTo("refreshed-auth");
+                });
+
+        registerPush(token, pushJson(PUSH_ENDPOINT + "-2")).andExpect(status().isNoContent());
+        assertThat(pushSubscriptions.findAllBySessionParticipantId(participant.getId()))
+                .extracting(PlayerPushSubscriptionEntity::getEndpoint)
+                .containsExactlyInAnyOrder(PUSH_ENDPOINT, PUSH_ENDPOINT + "-2");
+    }
+
+    @Test
+    void differentParticipantCannotTakeOverExistingPushSubscription() throws Exception {
+        var owner = createPushParticipant();
+        var claimant = createPushParticipant();
+        registerPush(owner.getPersonalAccessToken(), pushJson(PUSH_ENDPOINT))
+                .andExpect(status().isNoContent());
+        var original = pushSubscriptions.findAllBySessionParticipantId(owner.getId()).getFirst();
+
+        registerPush(claimant.getPersonalAccessToken(), pushBody(PUSH_ENDPOINT, "key-data", "other-key").toString())
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message")
+                        .value("This browser subscription is already registered to another participant"));
+
+        assertThat(pushSubscriptions.findAllBySessionParticipantId(claimant.getId())).isEmpty();
+        assertThat(pushSubscriptions.findAll()).singleElement().satisfies(stored -> {
+            assertThat(stored.getSessionParticipantId()).isEqualTo(owner.getId());
+            assertThat(stored.getAuth()).isEqualTo("auth-data");
+            assertThat(stored.getUpdatedAt()).isEqualTo(original.getUpdatedAt());
+        });
+    }
+
+    @Test
+    void concurrentPushSubscriptionClaimsHaveOneOwner() throws Exception {
+        var first = createPushParticipant();
+        var second = createPushParticipant();
+        var start = new CountDownLatch(1);
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var claims = List.of(first, second).stream().map(participant -> executor.submit(() -> {
+                if (!start.await(5, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Claim did not start");
+                }
+                return registerPush(participant.getPersonalAccessToken(), pushJson(PUSH_ENDPOINT))
+                        .andReturn().getResponse().getStatus();
+            })).toList();
+            start.countDown();
+            assertThat(List.of(claims.get(0).get(10, TimeUnit.SECONDS), claims.get(1).get(10, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(204, 409);
+        }
+        assertThat(pushSubscriptions.count()).isEqualTo(1);
+    }
+
+    @Test
+    void pushSubscriptionRequestDoesNotExposeCredentialsThroughToString() {
+        var keys = new RegisterPlayerPushSubscriptionRequest.Keys("key-data", "auth-data");
+        var request = new RegisterPlayerPushSubscriptionRequest(PUSH_ENDPOINT, keys);
+        assertThat(request.toString()).doesNotContain(PUSH_ENDPOINT, "key-data", "auth-data");
+        assertThat(keys.toString()).doesNotContain("key-data", "auth-data");
+    }
+
+    private SessionParticipantEntity createPushParticipant() throws Exception {
+        UUID session = createSession(createVenue("Push Venue", true));
+        UUID participant = createParticipant(session, createPlayer("Push Player"));
+        return participantRepository.findById(participant).orElseThrow();
+    }
+
+    private ResultActions registerPush(UUID token, String body) throws Exception {
+        return mockMvc.perform(post(PUSH_ACCESS_PATH, token)
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private String pushJson(String endpoint) {
+        return pushBody(endpoint).toString();
+    }
+
+    private ObjectNode pushBody(String endpoint) {
+        return pushBody(endpoint, "key-data", "auth-data");
+    }
+
+    private ObjectNode pushBody(String endpoint, String p256dh, String auth) {
+        return objectMapper.createObjectNode()
+                .put("endpoint", endpoint)
+                .set("keys", objectMapper.createObjectNode().put("p256dh", p256dh).put("auth", auth));
     }
 
     @Test
