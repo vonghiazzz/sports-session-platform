@@ -45,4 +45,48 @@ public class PlayerTurnPushDeliveryService {
             return;
         }
         List<PlayerPushSubscriptionEntity> targets =
-                subscriptions.findAllByS...[truncated]
+                subscriptions.findAllBySessionParticipantIdIn(List.of(call.sessionParticipantId()));
+        if (targets.isEmpty()) {
+            return;
+        }
+        String courtName = call.courtName() != null
+                ? call.courtName()
+                : courts.findById(call.courtId()).map(CourtEntity::getName).orElse(null);
+
+        for (PlayerPushSubscriptionEntity subscription : targets) {
+            int ttl = remainingTtl(call);
+            if (ttl <= 0 || Thread.currentThread().isInterrupted() || !turnCalls.isDeliverable(call.id())) {
+                return;
+            }
+            PlayerTurnMessage message = PlayerTurnMessage.forMatch(call.matchId(), courtName);
+            try {
+                int status = gateway.send(new WebPushGateway.PushTarget(
+                        subscription.getEndpoint(), subscription.getP256dh(), subscription.getAuth()
+                ), message, ttl);
+                if (status == 404 || status == 410) {
+                    subscriptions.deleteIfUnchanged(subscription.getId(), subscription.getUpdatedAt());
+                    log.debug("Player turn endpoint expired: matchId={}, subscriptionId={}, status={}",
+                            call.matchId(), subscription.getId(), status);
+                } else if (status < 200 || status >= 300) {
+                    log.warn("Player turn push rejected: matchId={}, subscriptionId={}, status={}",
+                            call.matchId(), subscription.getId(), status);
+                } else {
+                    log.debug("Player turn push accepted: matchId={}, subscriptionId={}, status={}",
+                            call.matchId(), subscription.getId(), status);
+                }
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                return;
+            } catch (Exception exception) {
+                log.warn("Player turn push failed: matchId={}, subscriptionId={}, category={}",
+                        call.matchId(), subscription.getId(), exception.getClass().getSimpleName());
+            }
+        }
+    }
+
+    private int remainingTtl(TurnCall call) {
+        long remaining = Duration.between(clock.instant(), call.expiresAt())
+                .toSeconds();
+        return (int) Math.min(TTL_SECONDS, Math.max(0, remaining));
+    }
+}
