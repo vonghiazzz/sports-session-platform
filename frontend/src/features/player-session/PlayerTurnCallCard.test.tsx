@@ -70,20 +70,21 @@ it('shows ARRIVED without an ACK control and renders nothing without an active c
   expect(screen.queryByRole('heading', { name: 'TỚI LƯỢT BẠN' })).not.toBeInTheDocument()
 })
 
-it('keeps late acknowledgement available while the authoritative status remains OVERDUE', async () => {
+it('reconciles a late acknowledgement to ACKNOWLEDGED after 30 seconds', async () => {
   const fetch = vi.fn()
     .mockResolvedValueOnce(new Response(JSON.stringify([{ ...call, status: 'OVERDUE' }]), { status: 200 }))
     .mockResolvedValueOnce(new Response(JSON.stringify({
       ...call,
-      status: 'OVERDUE',
+      status: 'ACKNOWLEDGED',
       acknowledgedAt: '2026-11-30T10:00:35Z',
     }), { status: 200 }))
   vi.stubGlobal('fetch', fetch)
   renderCard()
 
-  expect(await screen.findByText('Quá 30 giây — chưa tới sân')).toBeVisible()
+  expect(await screen.findByText('Quá 30 giây — chưa xác nhận đã thấy')).toBeVisible()
   fireEvent.click(screen.getByRole('button', { name: 'TÔI ĐÃ THẤY' }))
 
   await vi.waitFor(() => expect(fetch.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1))
+  expect(await screen.findByText('Đã xác nhận')).toBeVisible()
   expect(screen.queryByRole('button', { name: 'TÔI ĐÃ THẤY' })).not.toBeInTheDocument()
 })
