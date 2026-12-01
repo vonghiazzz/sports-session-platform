@@ -148,7 +148,7 @@ describe('LiveSessionScreen', () => {
     expect(screen.getByRole('heading', { name: 'Court One' })).toBeVisible()
     expect(screen.getAllByRole('heading', { name: 'Court Two' })).toHaveLength(1)
     expect(screen.getByRole('heading', { name: 'Court Three' })).toBeVisible()
-    expect(screen.getAllByText('An Nguyen')).toHaveLength(2)
+    expect(screen.getAllByText('An Nguyen')).toHaveLength(1)
     expect(screen.getByText('Chờ 30 phút')).toBeVisible()
     expect(
       screen.queryByRole('heading', { name: 'Trận chờ bắt đầu' }),
@@ -160,6 +160,7 @@ describe('LiveSessionScreen', () => {
       screen.getByRole('dialog', { name: 'Lịch sử sắp trận' }),
     ).toBeVisible()
     expect(screen.getByText('Đã tạo trực tiếp')).toBeVisible()
+    expect(screen.getAllByText('An Nguyen')).toHaveLength(2)
     expect(screen.getByText(/16:00 02\/09\/2026/)).toBeVisible()
     expect(screen.getByText(/19:00 02\/09\/2026/)).toBeVisible()
     expect(screen.getByText('16:05 02/09/2026')).toBeVisible()
@@ -655,8 +656,8 @@ describe('LiveSessionScreen', () => {
       )
       const history = screen.getByRole('dialog', { name: 'Lịch sử sắp trận' })
       expect(
-        within(history).getByRole('button', { name: 'Bắt đầu trận' }),
-      ).toBeDisabled()
+        within(history).queryByRole('button', { name: 'Bắt đầu trận' }),
+      ).not.toBeInTheDocument()
       expect(
         within(history).getByRole('button', { name: 'Hủy trận' }),
       ).toBeEnabled()
