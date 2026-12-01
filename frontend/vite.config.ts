@@ -4,6 +4,14 @@ import { defineConfig } from 'vitest/config'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  build: {
+    rollupOptions: {
+      input: {
+        host: 'index.html',
+        player: 'player.html',
+      },
+    },
+  },
   server: {
     proxy: {
       '/api': {
