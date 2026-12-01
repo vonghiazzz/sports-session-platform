@@ -5,6 +5,7 @@ import { HostCheckInPage } from './features/check-in/HostCheckInPage'
 import { PlayerDetailPage } from './features/player-management/PlayerDetailPage'
 import { PlayerListPage } from './features/player-management/PlayerListPage'
 import { PlayerSessionAccessPage } from './features/player-session/PlayerSessionAccessPage'
+import { PlayerPwaLaunchPage } from './features/player-session/PlayerPwaLaunchPage'
 import { PlayerSessionPage } from './features/player-session/PlayerSessionPage'
 import { SessionDiscoveryList } from './features/session-discovery/SessionDiscoveryList'
 import { SessionSetupPage } from './features/session-setup/SessionSetupPage'
@@ -46,6 +47,7 @@ function App() {
       <Route path="/" element={<HomePage />} />
       <Route path="/sessions/new" element={<SessionSetupPage />} />
       <Route path="/player-session/:token" element={<PlayerSessionAccessPage />} />
+      <Route path="/player-app" element={<PlayerPwaLaunchPage />} />
       <Route
         path="/sessions/:sessionId/player/:sessionParticipantId"
         element={<PlayerSessionPage />}
