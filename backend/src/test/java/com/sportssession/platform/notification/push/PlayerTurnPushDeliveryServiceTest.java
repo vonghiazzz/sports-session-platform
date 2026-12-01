@@ -39,4 +39,72 @@ class PlayerTurnPushDeliveryServiceTest {
     }
 
     @Test
-    void sendsOnlyToTheCalledParticipantsDevicesWithoutCredentialAndWithBounded...[truncated]
+    void sendsOnlyToTheCalledParticipantsDevicesWithoutCredentialAndWithBoundedTtl() throws Exception {
+        PlayerPushSubscriptionEntity phone = device("phone");
+        PlayerPushSubscriptionEntity laptop = device("laptop");
+        when(subscriptions.findAllBySessionParticipantIdIn(List.of(participantId)))
+                .thenReturn(List.of(phone, laptop));
+        when(gateway.send(any(), any(), eq(30))).thenReturn(201);
+
+        service.deliver(call);
+
+        PlayerTurnMessage expected = new PlayerTurnMessage("PLAYER_TURN", call.matchId(), "Tới lượt bạn!",
+                "Vui lòng vào Sân 2 — hãy xác nhận đã thấy.", "Sân 2");
+        verify(gateway).send(target(phone), expected, 30);
+        verify(gateway).send(target(laptop), expected, 30);
+        verify(subscriptions).findAllBySessionParticipantIdIn(List.of(participantId));
+        verifyNoMoreInteractions(gateway, subscriptions);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {404, 410, 503})
+    void deadEndpointsAreRemovedButTemporaryFailuresAreNotRetried(int status) throws Exception {
+        PlayerPushSubscriptionEntity failed = device("failed");
+        when(subscriptions.findAllBySessionParticipantIdIn(List.of(participantId)))
+                .thenReturn(List.of(failed));
+        when(gateway.send(any(), any(), eq(30))).thenReturn(status);
+
+        service.deliver(call);
+
+        verify(gateway).send(any(), any(), eq(30));
+        if (status == 404 || status == 410) {
+            verify(subscriptions).deleteIfUnchanged(failed.getId(), failed.getUpdatedAt());
+        }
+        verifyNoMoreInteractions(gateway);
+    }
+
+    @Test
+    void expiredCallDoesNotResolveRecipientsOrSend() {
+        service.deliver(call(NOW));
+        verifyNoInteractions(subscriptions, courts, gateway);
+    }
+
+    @Test
+    void acknowledgementOrArrivalObservedAfterClaimSuppressesQueuedDelivery() {
+        when(turnCalls.isDeliverable(call.id())).thenReturn(false);
+
+        service.deliver(call);
+
+        verifyNoInteractions(subscriptions, courts, gateway);
+    }
+
+    private TurnCall call(Instant expiresAt) {
+        return new TurnCall(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), participantId,
+                UUID.randomUUID(), UUID.randomUUID(), "Sân 2", "Player A", NOW, null, null,
+                expiresAt, NOW, 0, null, null, NOW);
+    }
+    private PlayerPushSubscriptionEntity device(String suffix) {
+        PlayerPushSubscriptionEntity entity = mock(PlayerPushSubscriptionEntity.class);
+        when(entity.getSessionParticipantId()).thenReturn(participantId);
+        when(entity.getId()).thenReturn(UUID.randomUUID());
+        when(entity.getUpdatedAt()).thenReturn(NOW);
+        when(entity.getEndpoint()).thenReturn("https://fcm.googleapis.com/wp/" + suffix);
+        when(entity.getP256dh()).thenReturn("key");
+        when(entity.getAuth()).thenReturn("auth");
+        return entity;
+    }
+
+    private WebPushGateway.PushTarget target(PlayerPushSubscriptionEntity entity) {
+        return new WebPushGateway.PushTarget(entity.getEndpoint(), entity.getP256dh(), entity.getAuth());
+    }
+}
