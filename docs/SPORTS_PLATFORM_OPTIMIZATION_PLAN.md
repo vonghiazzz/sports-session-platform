@@ -38,7 +38,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 
 ## P0.1 Adaptive polling and cache policy
 
-Status: **IN_PROGRESS**
+Status: **TESTING**
 
 ### Problem
 
@@ -82,7 +82,18 @@ The live session UI currently polls several runtime endpoints every 5 seconds. W
 
 ### Evidence
 
-Pending.
+Implementation committed on branch `chore/platform-optimization-roadmap-p0-1`.
+
+Implemented:
+- active runtime polling remains 5s for participants, matches, and match plans;
+- session metadata and session-court polling reduced to 10s;
+- session-scoped polling returns `false` for COMPLETED/CANCELLED sessions;
+- player reference data uses 60s stale time;
+- venue and venue-court reference data use 5m stale time;
+- manual refresh still invalidates all eight query groups;
+- adaptive policy covered by unit tests.
+
+CI evidence: pending.
 
 ---
 
