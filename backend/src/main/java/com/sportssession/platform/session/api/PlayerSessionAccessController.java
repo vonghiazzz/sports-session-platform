@@ -3,6 +3,7 @@ package com.sportssession.platform.session.api;
 import com.sportssession.platform.player.application.PlayerResult;
 import com.sportssession.platform.player.application.PlayerService;
 import com.sportssession.platform.session.application.PlayerPushSubscriptionService;
+import com.sportssession.platform.session.application.PlayerSessionSnapshotService;
 import com.sportssession.platform.session.domain.SessionParticipant;
 import com.sportssession.platform.session.application.SessionService;
 import jakarta.validation.Valid;
@@ -28,15 +29,18 @@ public class PlayerSessionAccessController {
     private final SessionService sessionService;
     private final PlayerPushSubscriptionService subscriptions;
     private final PlayerService playerService;
+    private final PlayerSessionSnapshotService snapshots;
 
     public PlayerSessionAccessController(
             SessionService sessionService,
             PlayerPushSubscriptionService subscriptions,
-            PlayerService playerService
+            PlayerService playerService,
+            PlayerSessionSnapshotService snapshots
     ) {
         this.sessionService = sessionService;
         this.subscriptions = subscriptions;
         this.playerService = playerService;
+        this.snapshots = snapshots;
     }
 
     @GetMapping("/{token}")
@@ -48,6 +52,11 @@ public class PlayerSessionAccessController {
                 participant,
                 player.player()
         );
+    }
+
+    @GetMapping("/{token}/snapshot")
+    public PlayerSessionSnapshotResponse snapshot(@PathVariable UUID token) {
+        return snapshots.get(token);
     }
 
     @PutMapping("/{token}/phone-number")
