@@ -1,0 +1,73 @@
+package com.sportssession.platform.sessionfinance.api;
+
+import com.sportssession.platform.sessionfinance.domain.SessionFinance;
+import com.sportssession.platform.sessionfinance.domain.SessionFinanceShuttleItem;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+public record SessionFinanceResponse(
+        UUID sessionId,
+        int maleCount,
+        long maleFeePerPerson,
+        long maleRevenue,
+        int femaleCount,
+        long femaleFeePerPerson,
+        long femaleRevenue,
+        long participantRevenue,
+        int courtCount,
+        BigDecimal courtHours,
+        long courtHourlyRate,
+        long courtCost,
+        List<ShuttleItemResponse> shuttleItems,
+        long shuttleCost,
+        long totalExpense,
+        long netAmount,
+        Instant createdAt,
+        Instant updatedAt
+) {
+    public static SessionFinanceResponse from(SessionFinance finance) {
+        return new SessionFinanceResponse(
+                finance.sessionId(),
+                finance.maleCount(),
+                finance.maleFeePerPerson(),
+                finance.maleRevenue(),
+                finance.femaleCount(),
+                finance.femaleFeePerPerson(),
+                finance.femaleRevenue(),
+                finance.participantRevenue(),
+                finance.courtCount(),
+                finance.courtHours(),
+                finance.courtHourlyRate(),
+                finance.courtCost(),
+                finance.shuttleItems().stream()
+                        .map(ShuttleItemResponse::from)
+                        .toList(),
+                finance.shuttleCost(),
+                finance.totalExpense(),
+                finance.netAmount(),
+                finance.createdAt(),
+                finance.updatedAt()
+        );
+    }
+
+    public record ShuttleItemResponse(
+            UUID id,
+            String name,
+            int quantity,
+            long unitPrice,
+            long totalCost
+    ) {
+        static ShuttleItemResponse from(SessionFinanceShuttleItem item) {
+            return new ShuttleItemResponse(
+                    item.id(),
+                    item.name(),
+                    item.quantity(),
+                    item.unitPrice(),
+                    item.totalCost()
+            );
+        }
+    }
+}
