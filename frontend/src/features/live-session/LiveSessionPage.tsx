@@ -41,6 +41,7 @@ import type {
 } from '../../api/contracts'
 import { MatchmakingRecommendation } from './MatchmakingRecommendation'
 import { MatchPlanQueue } from './MatchPlanQueue'
+import { MatchPlanHistory } from './MatchPlanHistory'
 import { BuddyPairControls } from './BuddyPairControls'
 import {
   useBuddyPairActions,
@@ -1036,6 +1037,7 @@ export function LiveSessionScreen({
         : null,
     [now, state],
   )
+  const [showMatchPlanHistory, setShowMatchPlanHistory] = useState(false)
 
   if (state.status === 'loading') {
     return (
@@ -1119,7 +1121,16 @@ export function LiveSessionScreen({
             <p className="eyebrow">Khu vực thi đấu</p>
             <h2 id="court-board-heading">Bảng sân</h2>
           </div>
-          <span>{model.courts.length} sân</span>
+          <div className="court-board-actions">
+            <span>{model.courts.length} sân</span>
+            <button
+              className="secondary-action-button"
+              type="button"
+              onClick={() => setShowMatchPlanHistory(true)}
+            >
+              Lịch sử sắp trận ({state.data.matchPlans.length})
+            </button>
+          </div>
         </div>
         <LiveAddCourt
           sessionId={state.data.session.id}
@@ -1148,6 +1159,17 @@ export function LiveSessionScreen({
         )}
       </section>
 
+      {showMatchPlanHistory && (
+        <MatchPlanHistory
+          sessionId={state.data.session.id}
+          sessionStatus={model.header.status}
+          courts={model.courts}
+          participants={allParticipants}
+          plans={state.data.matchPlans}
+          onClose={() => setShowMatchPlanHistory(false)}
+        />
+      )}
+
       <div className="operational-grid">
         <PeoplePanel
           model={model}
@@ -1156,34 +1178,6 @@ export function LiveSessionScreen({
           participants={state.data.participants}
         />
 
-        <section className="panel created-matches" aria-labelledby="created-matches-heading">
-          <div className="section-title section-title-large">
-            <div>
-              <p className="eyebrow">Hàng chờ bền vững</p>
-              <h2 id="created-matches-heading">Trận chờ bắt đầu</h2>
-            </div>
-            <span>{model.createdMatches.length}</span>
-          </div>
-          {model.createdMatches.length === 0 ? (
-            <p className="empty-panel">Không có trận nào đang chờ bắt đầu.</p>
-          ) : (
-            <div className="created-match-list">
-              {model.createdMatches.map((match) => (
-                <CreatedMatchCard
-                  key={match.id}
-                  match={match}
-                  sessionId={state.data.session.id}
-                  sessionStatus={model.header.status}
-                />
-              ))}
-            </div>
-          )}
-          {model.resolvedMatchCount > 0 && (
-            <p className="resolved-count">
-              {model.resolvedMatchCount} trận đã kết thúc hoặc bị hủy
-            </p>
-          )}
-        </section>
       </div>
     </main>
   )
