@@ -96,7 +96,7 @@ class PlayerSessionSnapshotServiceTest {
                 playerId,
                 17,
                 "Player 17",
-                "0912345678",
+                "+84912345678",
                 NOW.minusSeconds(10_000),
                 NOW.minusSeconds(100)
         );
