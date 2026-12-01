@@ -1469,3 +1469,61 @@ No merge, ready-for-review transition, production deployment, preview promotion,
 ### Rollback
 
 - V10.1 is additive. If the application deploy must be rolled back, the previous V10 application ignores `sports_private.turn_calls`; migration history and table data remain intact. A rollback does not reverse Flyway. Before any later re-deploy, verify compatibility and staging health. Production is outside PUSH-09 and must not be mutated.
+
+## RECONCILE-01 — RANK-01 + PUSH-09 staging reconciliation — 2026-12-01
+
+**Decision: `PASS` for reconciliation/hosted staging verification. Production remains unchanged.**
+
+### Reconciliation and migration
+
+- Feature application reconciliation commit: `e7495222adddd521b6d5d9810909ce07be26c72d`, a normal merge of `main` RANK-01 into the PUSH feature line.
+- Canonical migration order is `V1…V9 → V9.1 → V10 → V10.1`. No V11 was introduced and existing migration checksums were not rewritten.
+- Clean Render staging PostgreSQL: `dpg-dc73eb2fngtc738fis7g-a` (PostgreSQL 17, Oregon, free staging only).
+- Reconciled Render staging deploy: `dep-dc73fhbl550s73ee0md0`, status `live`, running application commit `e7495222adddd521b6d5d9810909ce07be26c72d`.
+- Fresh staging startup applied exactly 12 Flyway migrations and finished at `v10.1`, including `V9.1 - expand badminton skill levels and rating recalibration`, `V10 - create player push subscriptions`, and `V10.1 - create turn call runtime`.
+- Hibernate/JPA initialized successfully and the Render service reached `server_available`.
+
+### Automated reconciliation evidence
+
+- Backend: **705/705 PASS** after combining RANK-01 and PUSH.
+- Frontend: **469/469 PASS** across 47 files.
+- Frontend lint: **PASS**.
+- Frontend production build: **PASS**.
+- Combined browser E2E: **PASS**.
+- Disposable production-upgrade simulation: `V9.1 → V10 → V10.1` **PASS**.
+- Earlier Android Chrome real-phone PUSH-09 UAT remains authoritative for native notification sound/reminder behavior.
+
+### Hosted external smoke
+
+A repository QA workflow was added at `.github/workflows/reconcile-staging-smoke.yml`. The bounded run:
+
+- workflow run: `46569681354`
+- run commit: `27ed2c24d0f467055c292ec05d0e315d199c71f1`
+- result: **SUCCESS**
+- staging API: `https://sports-session-platform-api-staging.onrender.com`
+
+The smoke verified through the public staging API with disposable data:
+
+- `GET /api/health` → `UP`;
+- DB-backed `GET /api/venues` → successful array response;
+- explicit `NEWBIE` creation persisted correctly with Rating prior **7** and `ratedMatches=0`;
+- Manager recalibration to `GOOD_MINUS` persisted skill, reset Rating prior to **34**, reset uncertainty to `25/3`, and preserved `ratedMatches`;
+- four disposable participants reached authoritative `WAITING`;
+- matchmaking returned algorithm `fairness-anchor-buddy-level-session-count-diversity-rating-sum-v6` with four eligible players;
+- accepting the recommendation created a `PLAYING` Match;
+- Match start created exactly four TurnCalls;
+- Player A saw only its own TurnCall and ACK changed it to `ACKNOWLEDGED`;
+- Host ARRIVED changed Player B to `ARRIVED`; repeating ARRIVED preserved the same `arrivedAt`, proving idempotency;
+- Player A token attempting to ACK Player B TurnCall returned HTTP **404**;
+- Host authoritative read showed Player A `ACKNOWLEDGED` and Player B `ARRIVED`;
+- the disposable Match and Session were cancelled after evidence capture.
+
+The first health request experienced a free-tier cold-start timeout, then bounded retry succeeded; this did not invalidate the smoke.
+
+### Preview and release boundary
+
+- Vercel Preview `dpl_7Tueh7Cn5649QHT5n7X8BBj3GXsB` is `READY` for QA commit `27ed2c24d0f467055c292ec05d0e315d199c71f1`.
+- The QA commits after `e749522...` change only release verification workflow/evidence; the Render application deploy remains `e749522...`.
+- PR #3 remains draft during release-gate review.
+- No PR merge, production deployment, production database mutation, V11, IAM/EOP work, or SINGLES work occurred during RECONCILE-01.
+
