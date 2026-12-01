@@ -65,6 +65,13 @@ const updatedMaturePlayer: PlayerResponse = {
   sportProfiles: [{
     ...maturePlayer.sportProfiles[0],
     skillLevel: 'INTERMEDIATE_PLUS',
+    rating: {
+      ratingValue: 31,
+      uncertainty: 8.333333333,
+      ratedMatches: 14,
+      ratingBasis: 'PERSISTED',
+      ratingAlgorithmVersion: 'weng-lin-pl-v1',
+    },
     updatedAt: '2026-09-02T00:00:00Z',
   }],
 }
@@ -308,13 +315,28 @@ describe('PlayerDetailPage', () => {
     expect(screen.getByText('weng-lin-pl-v1')).toBeInTheDocument()
   })
 
-  it('shows exactly six choices with the current Skill selected', async () => {
+  it('shows all 14 badminton choices with the current Skill selected', async () => {
     renderPage()
     const select = await screen.findByLabelText('Thay đổi trình độ')
     expect(select).toHaveValue('INTERMEDIATE')
-    expect(within(select).getAllByRole('option')).toHaveLength(6)
+    expect(within(select).getAllByRole('option')).toHaveLength(14)
     expect(within(select).getAllByRole('option').map((option) => option.textContent))
-      .toEqual(['Yếu', 'Yếu+', 'TB-', 'TB', 'TB+', 'Khá'])
+      .toEqual([
+        'Newbie',
+        'Yếu-',
+        'Yếu',
+        'Yếu+',
+        'TBY-',
+        'TBY',
+        'TBY+',
+        'TB-',
+        'TB',
+        'TB+',
+        'TB-Khá',
+        'Khá-',
+        'Khá',
+        'Khá+',
+      ])
   })
 
   it('does not allow submitting an unchanged Skill', async () => {
@@ -339,9 +361,12 @@ describe('PlayerDetailPage', () => {
     expect(updatePlayerSkillLevel).toHaveBeenCalledWith(
       'player-1',
       'BADMINTON',
-      { skillLevel: 'INTERMEDIATE_PLUS' },
+      {
+        skillLevel: 'INTERMEDIATE_PLUS',
+        recalibrateRating: true,
+      },
     )
-    expect(screen.getByText('28,77')).toBeInTheDocument()
+    expect(screen.getByText('31,0')).toBeInTheDocument()
     expect(
       screen.getByText('14 trận đã tính điểm xếp hạng'),
     ).toBeInTheDocument()

@@ -11,14 +11,22 @@ import {
 } from './playerManagementModel'
 
 describe('Player management presentation model', () => {
-  it('contains exactly the six Host-controlled SkillLevel choices', () => {
+  it('contains the full ordered badminton SkillLevel ladder', () => {
     expect(PLAYER_SKILL_LEVELS).toEqual([
+      'NEWBIE',
+      'WEAK_MINUS',
       'WEAK',
       'WEAK_PLUS',
+      'LOWER_INTERMEDIATE_MINUS',
+      'LOWER_INTERMEDIATE',
+      'LOWER_INTERMEDIATE_PLUS',
       'INTERMEDIATE_MINUS',
       'INTERMEDIATE',
       'INTERMEDIATE_PLUS',
+      'UPPER_INTERMEDIATE',
+      'GOOD_MINUS',
       'GOOD',
+      'GOOD_PLUS',
     ])
   })
 

@@ -14,7 +14,7 @@ public final class MatchmakingEngine {
 
     public static final String ALGORITHM_VERSION =
             "fairness-anchor-buddy-level-session-count-diversity-"
-                    + "rating-sum-v5";
+                    + "rating-sum-v6";
 
     private static final Comparator<MatchmakingCandidate> PLAYER_KEY_ORDER =
             Comparator.comparing(candidate -> candidate.playerId().toString());
@@ -207,12 +207,20 @@ public final class MatchmakingEngine {
 
     private int skillRank(SkillLevel skillLevel) {
         return switch (skillLevel) {
-            case WEAK -> 0;
-            case WEAK_PLUS -> 1;
-            case INTERMEDIATE_MINUS -> 2;
-            case INTERMEDIATE -> 3;
-            case INTERMEDIATE_PLUS -> 4;
-            case GOOD -> 5;
+            case NEWBIE -> 0;
+            case WEAK_MINUS -> 1;
+            case WEAK -> 2;
+            case WEAK_PLUS -> 3;
+            case LOWER_INTERMEDIATE_MINUS -> 4;
+            case LOWER_INTERMEDIATE -> 5;
+            case LOWER_INTERMEDIATE_PLUS -> 6;
+            case INTERMEDIATE_MINUS -> 7;
+            case INTERMEDIATE -> 8;
+            case INTERMEDIATE_PLUS -> 9;
+            case UPPER_INTERMEDIATE -> 10;
+            case GOOD_MINUS -> 11;
+            case GOOD -> 12;
+            case GOOD_PLUS -> 13;
         };
     }
 

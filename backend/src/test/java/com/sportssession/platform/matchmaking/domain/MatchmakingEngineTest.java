@@ -30,7 +30,7 @@ class MatchmakingEngineTest {
         assertThat(MatchmakingEngine.ALGORITHM_VERSION)
                 .isEqualTo(
                         "fairness-anchor-buddy-level-session-count-"
-                                + "diversity-rating-sum-v5"
+                                + "diversity-rating-sum-v6"
                 );
     }
 

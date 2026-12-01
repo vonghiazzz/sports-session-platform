@@ -26,7 +26,8 @@ class FlywaySchemaIntegrationTest extends PostgreSqlIntegrationTest {
         assertThat(jdbcTemplate.queryForList("""
                 SELECT version FROM flyway_schema_history
                 WHERE success AND version IS NOT NULL ORDER BY installed_rank
-                """, String.class)).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "10.1");
+                """, String.class)).containsExactly(
+                "1", "2", "3", "4", "5", "6", "7", "8", "9", "9.1", "10", "10.1");
 
         assertThat(jdbcTemplate.queryForList("""
                 SELECT column_name FROM information_schema.columns
@@ -95,6 +96,7 @@ class FlywaySchemaIntegrationTest extends PostgreSqlIntegrationTest {
                 "match_participants",
                 "player_ratings",
                 "rating_events",
+                "rating_adjustments",
                 "match_plans",
                 "match_plan_participants");
         assertThat(tables).doesNotContain(
@@ -168,6 +170,13 @@ class FlywaySchemaIntegrationTest extends PostgreSqlIntegrationTest {
                 WHERE version = '9' AND success = true
                 """, Integer.class);
         assertThat(playerCodeMigrationCount).isEqualTo(1);
+
+        Integer rankMigrationCount = jdbcTemplate.queryForObject("""
+                SELECT count(*)
+                FROM flyway_schema_history
+                WHERE version = '9.1' AND success = true
+                """, Integer.class);
+        assertThat(rankMigrationCount).isEqualTo(1);
 
         assertThat(playerCodeColumnCount("public")).isEqualTo(1);
 

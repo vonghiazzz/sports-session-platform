@@ -69,7 +69,8 @@ public class PlayerController {
                 new UpdatePlayerSkillLevelCommand(
                         playerId,
                         sportCode,
-                        request.skillLevel()
+                        request.skillLevel(),
+                        request.recalibrateRating()
                 )
         ));
     }

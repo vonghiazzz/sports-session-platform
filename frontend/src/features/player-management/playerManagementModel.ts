@@ -2,17 +2,10 @@ import type {
   PlayerRatingBasis,
   PlayerRatingHistoryOutcome,
   PlayerSportProfileResponse,
-  SkillLevel,
 } from '../../api/contracts'
+import { BADMINTON_SKILL_LEVELS } from '../../lib/badmintonSkillLevels'
 
-export const PLAYER_SKILL_LEVELS: readonly SkillLevel[] = [
-  'WEAK',
-  'WEAK_PLUS',
-  'INTERMEDIATE_MINUS',
-  'INTERMEDIATE',
-  'INTERMEDIATE_PLUS',
-  'GOOD',
-]
+export const PLAYER_SKILL_LEVELS = BADMINTON_SKILL_LEVELS
 
 const ratingFormatter = new Intl.NumberFormat('vi-VN', {
   minimumFractionDigits: 1,

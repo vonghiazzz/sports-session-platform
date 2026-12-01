@@ -12,6 +12,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 
 import java.time.Instant;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class PlayerSportProfileConstraintIntegrationTest extends PostgreSqlIntegrationTest {
@@ -26,6 +27,27 @@ class PlayerSportProfileConstraintIntegrationTest extends PostgreSqlIntegrationT
     void cleanDatabase() {
         profileRepository.deleteAll();
         playerRepository.deleteAll();
+    }
+
+    @Test
+    void expandedBadmintonSkillLevelsAreAccepted() {
+        Instant now = Instant.now();
+        Player player = Player.create("Newbie Player", now);
+        playerRepository.saveAndFlush(PlayerEntity.from(player));
+
+        PlayerSportProfile profile = PlayerSportProfile.create(
+                player.id(),
+                SportCode.BADMINTON,
+                SkillLevel.NEWBIE,
+                now
+        );
+        profileRepository.saveAndFlush(PlayerSportProfileEntity.from(profile));
+
+        assertThat(profileRepository
+                .findByPlayerIdAndSportCode(player.id(), SportCode.BADMINTON))
+                .get()
+                .extracting(PlayerSportProfileEntity::getSkillLevel)
+                .isEqualTo(SkillLevel.NEWBIE);
     }
 
     @Test

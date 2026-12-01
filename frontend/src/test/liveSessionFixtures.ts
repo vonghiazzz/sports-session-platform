@@ -9,17 +9,10 @@ import type {
   SkillLevel,
 } from '../api/contracts'
 import type { LiveSessionModelInput } from '../features/live-session/liveSessionModel'
+import { BADMINTON_INITIAL_RATING } from '../lib/badmintonSkillLevels'
 
 const createdAt = '2026-09-02T08:00:00Z'
 const updatedAt = '2026-09-02T09:00:00Z'
-const initialRatingBySkillLevel: Readonly<Record<SkillLevel, number>> = {
-  WEAK: 15,
-  WEAK_PLUS: 19,
-  INTERMEDIATE_MINUS: 23,
-  INTERMEDIATE: 27,
-  INTERMEDIATE_PLUS: 31,
-  GOOD: 35,
-}
 
 function player(id: string, displayName: string, skillLevel: SkillLevel): PlayerResponse {
   return {
@@ -32,7 +25,7 @@ function player(id: string, displayName: string, skillLevel: SkillLevel): Player
         sport: 'BADMINTON',
         skillLevel,
         rating: {
-          ratingValue: initialRatingBySkillLevel[skillLevel],
+          ratingValue: BADMINTON_INITIAL_RATING[skillLevel],
           uncertainty: 8.333333333,
           ratedMatches: 0,
           ratingBasis: 'INITIAL_PRIOR',
