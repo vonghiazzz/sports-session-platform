@@ -1041,7 +1041,7 @@ export function LiveSessionScreen({
               type="button"
               onClick={() => setShowMatchPlanHistory(true)}
             >
-              Lịch sử sắp trận ({state.data.matchPlans.length})
+              Lịch sử sắp trận ({state.data.matchPlans.length + model.createdMatches.length})
             </button>
           </div>
         </div>
@@ -1079,6 +1079,7 @@ export function LiveSessionScreen({
           courts={model.courts}
           participants={allParticipants}
           plans={state.data.matchPlans}
+          createdMatches={model.createdMatches}
           onClose={() => setShowMatchPlanHistory(false)}
         />
       )}
