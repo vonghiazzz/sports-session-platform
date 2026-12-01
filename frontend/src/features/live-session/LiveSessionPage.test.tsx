@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -146,11 +146,20 @@ describe('LiveSessionScreen', () => {
     ).toBeVisible()
     expect(screen.getByText('Riverside Sports Hall · District 2')).toBeVisible()
     expect(screen.getByRole('heading', { name: 'Court One' })).toBeVisible()
-    expect(screen.getAllByRole('heading', { name: 'Court Two' })).toHaveLength(2)
+    expect(screen.getAllByRole('heading', { name: 'Court Two' })).toHaveLength(1)
     expect(screen.getByRole('heading', { name: 'Court Three' })).toBeVisible()
     expect(screen.getAllByText('An Nguyen')).toHaveLength(2)
     expect(screen.getByText('Chờ 30 phút')).toBeVisible()
-    expect(screen.getByText('Đã tạo — chưa bắt đầu')).toBeVisible()
+    expect(
+      screen.queryByRole('heading', { name: 'Trận chờ bắt đầu' }),
+    ).not.toBeInTheDocument()
+    fireEvent.click(
+      screen.getByRole('button', { name: /Lịch sử sắp trận/ }),
+    )
+    expect(
+      screen.getByRole('dialog', { name: 'Lịch sử sắp trận' }),
+    ).toBeVisible()
+    expect(screen.getByText('Đã tạo trực tiếp')).toBeVisible()
     expect(screen.getByText(/16:00 02\/09\/2026/)).toBeVisible()
     expect(screen.getByText(/19:00 02\/09\/2026/)).toBeVisible()
     expect(screen.getByText('16:05 02/09/2026')).toBeVisible()
@@ -594,6 +603,9 @@ describe('LiveSessionScreen', () => {
         name: 'Tạo đề xuất cho các sân sẵn sàng',
       }),
     ).not.toBeInTheDocument()
+    fireEvent.click(
+      screen.getByRole('button', { name: /Lịch sử sắp trận/ }),
+    )
     expect(screen.getByRole('button', { name: 'Bắt đầu trận' })).toBeEnabled()
   })
 
@@ -617,7 +629,6 @@ describe('LiveSessionScreen', () => {
       })
 
       expect(screen.queryByRole('button', { name: 'Tạo trận' })).not.toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Bắt đầu trận' })).not.toBeInTheDocument()
       expect(
         screen.queryByRole('button', { name: 'Xếp vào hàng chờ' }),
       ).not.toBeInTheDocument()
@@ -639,17 +650,18 @@ describe('LiveSessionScreen', () => {
           name: 'Tạo đề xuất cho các sân sẵn sàng',
         }),
       ).not.toBeInTheDocument()
-      const createdMatches = screen
-        .getByRole('heading', { name: 'Trận chờ bắt đầu' })
-        .closest('section')
-      expect(createdMatches).not.toBeNull()
+      fireEvent.click(
+        screen.getByRole('button', { name: /Lịch sử sắp trận/ }),
+      )
+      const history = screen.getByRole('dialog', { name: 'Lịch sử sắp trận' })
       expect(
-        within(createdMatches as HTMLElement).getByRole('button', {
-          name: 'Hủy trận',
-        }),
+        within(history).getByRole('button', { name: 'Bắt đầu trận' }),
+      ).toBeDisabled()
+      expect(
+        within(history).getByRole('button', { name: 'Hủy trận' }),
       ).toBeEnabled()
       expect(
-        screen.getByText(
+        within(history).getByText(
           'Trận này chỉ có thể bắt đầu khi phiên đang diễn ra.',
         ),
       ).toBeVisible()
@@ -707,6 +719,9 @@ describe('LiveSessionScreen', () => {
       },
     })
 
+    fireEvent.click(
+      screen.getByRole('button', { name: /Lịch sử sắp trận/ }),
+    )
     expect(screen.getByRole('button', { name: 'Bắt đầu trận' })).toBeEnabled()
   })
 
