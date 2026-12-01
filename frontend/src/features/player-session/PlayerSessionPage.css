@@ -177,3 +177,28 @@
 .player-phone-mask {
   font-weight: 700;
 }
+
+
+.player-phone-optional {
+  margin-top: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  padding: clamp(1rem, 3vw, 1.35rem);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.player-phone-optional h2 {
+  margin: 0.25rem 0 0.45rem;
+  font-size: 1.05rem;
+}
+
+.player-phone-optional p {
+  margin: 0;
+  color: var(--muted-text);
+  line-height: 1.45;
+}
+
+.player-phone-optional .player-phone-form {
+  margin-top: 0.85rem;
+}
