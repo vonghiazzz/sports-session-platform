@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { SessionFinancePanel } from './SessionFinancePanel'
@@ -100,9 +100,10 @@ it('calculates the session summary and saves host-entered finance data', async (
   await user.clear(screen.getByLabelText('Đơn giá'))
   await user.type(screen.getByLabelText('Đơn giá'), '450000')
 
-  expect(screen.getByText(/2\.800\.000/)).toBeVisible()
-  expect(screen.getByText(/900\.000/)).toBeVisible()
-  expect(screen.getByText(/-200\.000/)).toBeVisible()
+  const summary = screen.getByLabelText('Tổng kết tài chính')
+  expect(within(summary).getByText(/2\.800\.000/)).toBeVisible()
+  expect(within(summary).getByText(/900\.000/)).toBeVisible()
+  expect(within(summary).getByText(/-200\.000/)).toBeVisible()
 
   await user.click(screen.getByRole('button', { name: 'Lưu tài chính' }))
 
