@@ -112,7 +112,7 @@ Result:
 
 ## P0.2 Player Session Snapshot API
 
-Status: **TESTING — Phase A backend contract**
+Status: **IN_PROGRESS — Phase A backend contract DONE; Phase B optimized lookup + frontend migration next**
 
 ### Problem
 
@@ -175,7 +175,25 @@ Implemented on branch `feature/p0-2-player-session-snapshot`:
 
 Phase A intentionally does **not** migrate Player View yet. Existing APIs remain the runtime source until backend CI passes and Phase B adds the frontend client/mapping.
 
-Phase A test evidence: pending CI.
+Phase A test evidence:
+- PR: #18
+- tested code HEAD: `04291508bd596ea76b3fc94eb5b3e7895a22bb42`
+- frontend lint: PASS
+- frontend Vitest: **53 files / 474 tests PASS**
+- frontend production build: PASS
+- existing TurnCall + Web Push regression: **19 tests PASS**, BUILD SUCCESS
+- player replacement integration: **1 test PASS**, BUILD SUCCESS
+- snapshot contract isolation test: **1 test PASS**, BUILD SUCCESS
+- Player PWA Chromium/WebKit simulation: first attempt timed out at the existing `waitForFunction` recovery check; rerun of the same SHA: **PASS**
+- Vercel Preview: blocked by Hobby daily deployment quota (>100/day), unrelated to snapshot code.
+- CI workflow was expanded so future snapshot backend changes trigger the compatibility workflow automatically.
+
+Phase A result: **DONE**.
+
+Performance note before frontend migration:
+- Phase A deliberately composes the contract through existing `MatchService.getSessionMatches` and `MatchPlanService.list`.
+- Those methods load complete session collections/compositions and may become N+1-heavy.
+- Phase B must introduce targeted participant-scoped active-match and queued-plan lookups before the Player View starts polling this snapshot endpoint.
 
 ---
 
@@ -504,3 +522,16 @@ Export targets:
 - Added snapshot backend contract and token-scoped composition service.
 - Added isolation-oriented unit test.
 - Next gate: backend compile/test + full compatibility CI before frontend migration.
+
+
+## 2026-12-01 — P0.2 Phase A completed
+
+- First snapshot test run failed because its phone fixture used non-normalized `0912345678`; production domain validation correctly rejected it.
+- Fixture corrected to normalized E.164 `+84912345678`.
+- Final snapshot contract test: 1/1 PASS.
+- Full frontend compatibility: 474/474 PASS + production build PASS.
+- Existing backend push/TurnCall and replacement regression PASS.
+- Chromium/WebKit simulation PASS on rerun of the same SHA after an existing flaky timeout.
+- Phase A marked DONE.
+- P0.2 remains IN_PROGRESS.
+- Next: Phase B targeted DB lookups to remove collection/N+1 behavior, then frontend snapshot hydration/fallback migration.
