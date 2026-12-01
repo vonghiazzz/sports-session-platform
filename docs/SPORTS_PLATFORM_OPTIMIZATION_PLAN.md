@@ -112,7 +112,7 @@ Result:
 
 ## P0.2 Player Session Snapshot API
 
-Status: **PLANNED**
+Status: **TESTING — Phase A backend contract**
 
 ### Problem
 
@@ -158,6 +158,24 @@ Player View composes state from multiple endpoints and polling streams. Reads ca
 - Existing Player View tests.
 - PWA simulation.
 - Production smoke.
+
+### Phase A implementation — 2026-12-01
+
+Implemented on branch `feature/p0-2-player-session-snapshot`:
+- new `GET /api/player-session-access/{token}/snapshot` endpoint;
+- schema version + server snapshot timestamp;
+- session identity/status/version;
+- token-scoped participant identity/status/version and masked phone;
+- current PLAYING match containing only the resolved token participant;
+- nearest QUEUED MatchPlan containing only the resolved token participant;
+- current TurnCall;
+- assignment IDs/team side/team slot for active/queued compositions;
+- one TurnCall lookup per snapshot;
+- unit test explicitly seeds foreign active/queued records and verifies they are not selected.
+
+Phase A intentionally does **not** migrate Player View yet. Existing APIs remain the runtime source until backend CI passes and Phase B adds the frontend client/mapping.
+
+Phase A test evidence: pending CI.
 
 ---
 
@@ -478,3 +496,11 @@ Export targets:
 - Final P0.1 evidence: frontend 474/474 PASS, lint PASS, production build PASS, backend regression PASS, Chromium/WebKit simulation PASS.
 - P0.1 status moved to **DONE**.
 - Next selected implementation batch: **P0.2 Player Session Snapshot API**.
+
+
+## 2026-12-01 — P0.2 Phase A started
+
+- Created branch `feature/p0-2-player-session-snapshot` from main `a0cda77e68f526a592f1b08aa6c25506a075be7d`.
+- Added snapshot backend contract and token-scoped composition service.
+- Added isolation-oriented unit test.
+- Next gate: backend compile/test + full compatibility CI before frontend migration.
