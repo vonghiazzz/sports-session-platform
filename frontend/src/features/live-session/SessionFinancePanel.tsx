@@ -405,10 +405,7 @@ export function SessionFinancePanel({
                               value={item.piecesPerTube}
                               onChange={(event) =>
                                 updateShuttle(item.key, {
-                                  piecesPerTube: Math.max(
-                                    1,
-                                    integer(event.target.value),
-                                  ),
+                                  piecesPerTube: integer(event.target.value),
                                 })
                               }
                             />
