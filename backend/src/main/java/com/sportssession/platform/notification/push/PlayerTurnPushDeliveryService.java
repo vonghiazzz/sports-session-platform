@@ -4,6 +4,8 @@ import com.sportssession.platform.notification.turncall.TurnCall;
 import com.sportssession.platform.notification.turncall.TurnCallService;
 import com.sportssession.platform.session.infrastructure.PlayerPushSubscriptionEntity;
 import com.sportssession.platform.session.infrastructure.PlayerPushSubscriptionRepository;
+import com.sportssession.platform.session.infrastructure.SessionParticipantEntity;
+import com.sportssession.platform.session.infrastructure.SessionParticipantRepository;
 import com.sportssession.platform.venue.infrastructure.CourtEntity;
 import com.sportssession.platform.venue.infrastructure.CourtRepository;
 import org.slf4j.Logger;
@@ -14,6 +16,7 @@ import org.springframework.stereotype.Service;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 @ConditionalOnProperty(name = "app.web-push.enabled", havingValue = "true")
@@ -22,17 +25,19 @@ public class PlayerTurnPushDeliveryService {
     static final int TTL_SECONDS = 30;
 
     private final PlayerPushSubscriptionRepository subscriptions;
+    private final SessionParticipantRepository participants;
     private final CourtRepository courts;
     private final WebPushGateway gateway;
     private final TurnCallService turnCalls;
     private final Clock clock;
 
     public PlayerTurnPushDeliveryService(
-            PlayerPushSubscriptionRepository subscriptions,
+            PlayerPushSubscriptionRepository subscriptions, SessionParticipantRepository participants,
             CourtRepository courts,
             WebPushGateway gateway, TurnCallService turnCalls, Clock clock
     ) {
         this.subscriptions = subscriptions;
+        this.participants = participants;
         this.courts = courts;
         this.gateway = gateway;
         this.turnCalls = turnCalls;
@@ -49,6 +54,9 @@ public class PlayerTurnPushDeliveryService {
         if (targets.isEmpty()) {
             return;
         }
+        UUID token = participants.findAllBySessionIdAndIdIn(
+                        call.sessionId(), List.of(call.sessionParticipantId()))
+                .stream().findFirst().map(SessionParticipantEntity::getPersonalAccessToken).orElse(null);
         String courtName = call.courtName() != null
                 ? call.courtName()
                 : courts.findById(call.courtId()).map(CourtEntity::getName).orElse(null);
@@ -58,7 +66,10 @@ public class PlayerTurnPushDeliveryService {
             if (ttl <= 0 || Thread.currentThread().isInterrupted() || !turnCalls.isDeliverable(call.id())) {
                 return;
             }
-            PlayerTurnMessage message = PlayerTurnMessage.forMatch(call.matchId(), courtName);
+            if (token == null) {
+                continue;
+            }
+            PlayerTurnMessage message = PlayerTurnMessage.forMatch(call.matchId(), courtName, token);
             try {
                 int status = gateway.send(new WebPushGateway.PushTarget(
                         subscription.getEndpoint(), subscription.getP256dh(), subscription.getAuth()
