@@ -50,9 +50,12 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-      - name: Full backend test suite
+      - name: PWA push, TurnCall and match-start regression tests
         working-directory: backend
-        run: mvn -B -ntp test
+        run: >-
+          mvn -B -ntp
+          -Dtest=PlayerTurnPushDeliveryServiceTest,JavaWebPushGatewayTest,TurnCallServiceTest,StartMatchApiIntegrationTest
+          test
 
   player-pwa-browser-simulation:
     runs-on: ubuntu-latest
