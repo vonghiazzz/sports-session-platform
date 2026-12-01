@@ -1,0 +1,80 @@
+name: Production Read-Only Smoke
+
+on:
+  push:
+    branches:
+      - qa/prod-smoke-20261201
+    paths:
+      - .github/workflows/prod-readonly-smoke.yml
+
+permissions:
+  contents: read
+
+jobs:
+  prod-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      API: https://sports-session-platform-api.onrender.com
+      WEB: https://sports-session-platform-web.vercel.app
+    steps:
+      - name: Production read-only smoke
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          get() {
+            curl --silent --show-error --fail-with-body \
+              --connect-timeout 10 --max-time 30 \
+              --retry 2 --retry-all-errors --retry-delay 2 \
+              "$1"
+          }
+
+          echo "=== BACKEND HEALTH ==="
+          HEALTH="$(get "$API/api/health")"
+          echo "$HEALTH" | jq .
+          jq -e '.status == "UP"' <<<"$HEALTH" >/dev/null
+
+          echo "=== DB-BACKED READS ==="
+          VENUES="$(get "$API/api/venues")"
+          jq -e 'type == "array"' <<<"$VENUES" >/dev/null
+          PLAYERS="$(get "$API/api/players")"
+          jq -e 'type == "array"' <<<"$PLAYERS" >/dev/null
+
+          echo "=== INVALID PERSONAL TOKEN SAFETY ==="
+          CODE="$(curl --silent --show-error --output /tmp/invalid-token.json --write-out '%{http_code}' \
+            --connect-timeout 10 --max-time 30 \
+            "$API/api/player-session-access/00000000-0000-0000-0000-000000000000")"
+          test "$CODE" = "404"
+
+          echo "=== CORS FROM PRODUCTION WEB ==="
+          curl --silent --show-error --fail-with-body \
+            --connect-timeout 10 --max-time 30 \
+            -D /tmp/cors.headers -o /tmp/cors.body \
+            -H "Origin: $WEB" "$API/api/venues"
+          grep -i '^access-control-allow-origin: https://sports-session-platform-web.vercel.app' /tmp/cors.headers
+
+          echo "=== FRONTEND ==="
+          get "$WEB/" > /tmp/index.html
+          grep -q '<div id="root"></div>' /tmp/index.html
+
+          echo "=== PWA ASSETS ==="
+          get "$WEB/manifest.webmanifest" > /tmp/manifest.json
+          jq -e '(.display == "standalone" or .display == "minimal-ui") and (.name|length > 0)' /tmp/manifest.json >/dev/null
+          get "$WEB/sw.js" > /tmp/sw.js
+          test -s /tmp/sw.js
+
+          echo "=== BUILT BUNDLE BASIC SAFETY ==="
+          ASSET="$(grep -oE 'src="/assets/[^"]+\.js"' /tmp/index.html | head -1 | cut -d'"' -f2)"
+          test -n "$ASSET"
+          get "$WEB$ASSET" > /tmp/app.js
+          ! grep -E 'VAPID_PRIVATE_KEY|SPRING_DATASOURCE_PASSWORD|jdbc:postgresql://' /tmp/app.js
+
+          echo "PASS: backend health"
+          echo "PASS: DB-backed venues/players reads"
+          echo "PASS: invalid personal token returns 404"
+          echo "PASS: production CORS"
+          echo "PASS: production frontend root"
+          echo "PASS: manifest + service worker"
+          echo "PASS: no obvious private backend secret markers in built JS"
+          echo "PRODUCTION READ-ONLY SMOKE PASS"
