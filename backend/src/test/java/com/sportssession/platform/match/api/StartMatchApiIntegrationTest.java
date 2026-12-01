@@ -1,5 +1,6 @@
 package com.sportssession.platform.match.api;
 
+import com.sportssession.platform.match.application.MatchParticipantReplaced;
 import com.sportssession.platform.match.application.MatchStarted;
 import com.sportssession.platform.match.domain.Match;
 import com.sportssession.platform.match.domain.MatchParticipant;
@@ -646,6 +647,50 @@ class StartMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
                     ParticipantStatus.WAITING
             );
         }
+    }
+
+    @Test
+    void hostCanReplaceMissingPlayerInPlayingMatchAndRotateTurnCall() throws Exception {
+        RuntimeFixture fixture = createFixture(1, 5);
+        List<UUID> starters = fixture.participantIds().subList(0, 4);
+        UUID replacedParticipantId = starters.getFirst();
+        UUID replacementParticipantId = fixture.participantIds().getLast();
+        UUID matchId = createMatchFor(fixture, 0, starters);
+
+        start(matchId).andExpect(status().isOk());
+
+        mockMvc.perform(post(
+                        "/api/matches/{matchId}/participants/{participantId}/replace",
+                        matchId,
+                        replacedParticipantId
+                )
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content("{\"replacementSessionParticipantId\":\""
+                        + replacementParticipantId + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PLAYING"))
+                .andExpect(jsonPath("$.participants.length()").value(4));
+
+        assertThat(participant(replacedParticipantId).status())
+                .isEqualTo(ParticipantStatus.WAITING);
+        assertThat(participant(replacementParticipantId).status())
+                .isEqualTo(ParticipantStatus.PLAYING);
+
+        List<UUID> updatedParticipants = composition(matchId).stream()
+                .map(MatchParticipant::sessionParticipantId)
+                .toList();
+        assertThat(updatedParticipants)
+                .contains(replacementParticipantId)
+                .doesNotContain(replacedParticipantId);
+
+        assertThat(events.stream(MatchParticipantReplaced.class)).hasSize(1);
+
+        List<TurnCall> activeCalls = turnCalls.listForSession(fixture.sessionId());
+        assertThat(activeCalls).hasSize(4);
+        assertThat(activeCalls)
+                .extracting(TurnCall::sessionParticipantId)
+                .contains(replacementParticipantId)
+                .doesNotContain(replacedParticipantId);
     }
 
     private void assertParticipantConflict(ParticipantStatus staleStatus)
