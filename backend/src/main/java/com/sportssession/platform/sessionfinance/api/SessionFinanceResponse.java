@@ -58,6 +58,8 @@ public record SessionFinanceResponse(
             String name,
             int quantity,
             long unitPrice,
+            Integer usedPieces,
+            Integer piecesPerTube,
             long totalCost
     ) {
         static ShuttleItemResponse from(SessionFinanceShuttleItem item) {
@@ -66,6 +68,8 @@ public record SessionFinanceResponse(
                     item.name(),
                     item.quantity(),
                     item.unitPrice(),
+                    item.usedPieces(),
+                    item.piecesPerTube(),
                     item.totalCost()
             );
         }
