@@ -1,0 +1,196 @@
+name: PUSH-08 WebKit Compatibility Gate
+
+on:
+  push:
+    branches:
+      - feature/host-live-session-ui-v1
+    paths:
+      - .github/workflows/push08-webkit-compat.yml
+
+permissions:
+  contents: read
+
+jobs:
+  webkit-player-view:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      API: https://sports-session-platform-api-staging.onrender.com
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend and WebKit runner
+        working-directory: frontend
+        run: |
+          npm ci
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps webkit
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+
+      - name: Create disposable staging session and TurnCall
+        shell: bash
+        run: |
+          set -euo pipefail
+          RUN_KEY="webkit-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
+          request() {
+            local method="$1"
+            local path="$2"
+            local body="${3:-}"
+            if [ -n "$body" ]; then
+              curl --silent --show-error --fail-with-body \
+                --connect-timeout 10 --max-time 30 \
+                --retry 2 --retry-all-errors --retry-delay 2 \
+                -X "$method" -H 'Content-Type: application/json' \
+                --data "$body" "${API}${path}"
+            else
+              curl --silent --show-error --fail-with-body \
+                --connect-timeout 10 --max-time 30 \
+                --retry 2 --retry-all-errors --retry-delay 2 \
+                -X "$method" "${API}${path}"
+            fi
+          }
+
+          declare -a PLAYER_IDS=()
+          for n in 1 2 3 4; do
+            P="$(request POST /api/players "$(jq -nc --arg name "WEBKIT-P${n}-${RUN_KEY}" '{displayName:$name,sport:"BADMINTON",skillLevel:"INTERMEDIATE"}')")"
+            PLAYER_IDS+=("$(jq -r '.id' <<<"$P")")
+          done
+
+          VENUE="$(request POST /api/venues "$(jq -nc --arg n "WEBKIT Venue ${RUN_KEY}" '{name:$n,locationText:"Disposable WebKit compatibility gate",active:true}')")"
+          VENUE_ID="$(jq -r '.id' <<<"$VENUE")"
+          COURT="$(request POST "/api/venues/${VENUE_ID}/courts" "$(jq -nc --arg n "WEBKIT Court ${RUN_KEY}" '{name:$n,sport:"BADMINTON",active:true}')")"
+          COURT_ID="$(jq -r '.id' <<<"$COURT")"
+
+          START_AT="$(date -u -d '+5 minutes' '+%Y-%m-%dT%H:%M:%SZ')"
+          END_AT="$(date -u -d '+2 hours' '+%Y-%m-%dT%H:%M:%SZ')"
+          SESSION="$(request POST /api/sessions "$(jq -nc --arg venue "$VENUE_ID" --arg title "WEBKIT Session ${RUN_KEY}" --arg start "$START_AT" --arg end "$END_AT" '{venueId:$venue,title:$title,sport:"BADMINTON",matchFormat:"DOUBLES",plannedStartAt:$start,plannedEndAt:$end}')")"
+          SESSION_ID="$(jq -r '.id' <<<"$SESSION")"
+          SESSION_COURT="$(request POST "/api/sessions/${SESSION_ID}/courts" "$(jq -nc --arg id "$COURT_ID" '{courtId:$id}')")"
+          SESSION_COURT_ID="$(jq -r '.id' <<<"$SESSION_COURT")"
+
+          declare -a SP_IDS=()
+          for pid in "${PLAYER_IDS[@]}"; do
+            SP="$(request POST "/api/sessions/${SESSION_ID}/participants" "$(jq -nc --arg id "$pid" '{playerId:$id}')")"
+            SP_IDS+=("$(jq -r '.id' <<<"$SP")")
+          done
+
+          request POST "/api/sessions/${SESSION_ID}/start" >/dev/null
+          for sp in "${SP_IDS[@]}"; do
+            request POST "/api/sessions/${SESSION_ID}/participants/${sp}/check-in" >/dev/null
+          done
+
+          TOKEN="$(request GET "/api/sessions/${SESSION_ID}/participants/${SP_IDS[0]}/personal-access" | jq -r '.personalAccessToken')"
+
+          REC="$(request POST "/api/sessions/${SESSION_ID}/courts/${SESSION_COURT_ID}/match-recommendations")"
+          ACCEPT_BODY="$(jq -c '{algorithmVersion:.algorithmVersion,assignments:[.teamA.slot1,.teamA.slot2,.teamB.slot1,.teamB.slot2] | map({sessionParticipantId:.sessionParticipantId,teamSide:.teamSide,teamSlot:.teamSlot})}' <<<"$REC")"
+          MATCH="$(request POST "/api/sessions/${SESSION_ID}/courts/${SESSION_COURT_ID}/match-recommendations/accept" "$ACCEPT_BODY")"
+          MATCH_ID="$(jq -r '.id' <<<"$MATCH")"
+
+          echo "SESSION_ID=${SESSION_ID}" >> "$GITHUB_ENV"
+          echo "MATCH_ID=${MATCH_ID}" >> "$GITHUB_ENV"
+          echo "TOKEN=${TOKEN}" >> "$GITHUB_ENV"
+
+      - name: Run WebKit Player View + semantic compatibility gate
+        working-directory: frontend
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/vite-preview.log 2>&1 &
+          PREVIEW_PID=$!
+          trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
+
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 1
+          done
+
+          cat > /tmp/webkit-gate.mjs <<'EOF'
+          import { webkit } from 'playwright';
+
+          const api = process.env.API;
+          const token = process.env.TOKEN;
+          if (!api || !token) throw new Error('Missing API/TOKEN');
+
+          const browser = await webkit.launch();
+          const page = await browser.newPage();
+
+          await page.route('**/api/**', async route => {
+            const req = route.request();
+            const url = new URL(req.url());
+            const target = api + url.pathname + url.search;
+            const headers = { 'content-type': req.headers()['content-type'] ?? 'application/json' };
+            const response = await fetch(target, {
+              method: req.method(),
+              headers,
+              body: ['GET', 'HEAD'].includes(req.method()) ? undefined : req.postData() ?? undefined,
+            });
+            await route.fulfill({
+              status: response.status,
+              contentType: response.headers.get('content-type') ?? 'application/json',
+              body: await response.text(),
+            });
+          });
+
+          await page.goto('http://127.0.0.1:4173/player-session/' + token, { waitUntil: 'domcontentloaded' });
+
+          const turnHeading = page.getByRole('heading', { name: 'TỚI LƯỢT BẠN' });
+          await turnHeading.waitFor({ state: 'visible', timeout: 30000 });
+
+          const mainCount = await page.locator('main.player-session-page').count();
+          if (mainCount !== 1) throw new Error('Expected exactly one Player View main');
+
+          const readonly = page.getByText(/Đây là màn hình chỉ xem/);
+          if (!(await readonly.isVisible())) throw new Error('Read-only notice missing');
+
+          const refresh = page.getByRole('button', { name: 'Làm mới' });
+          if (!(await refresh.isEnabled())) throw new Error('Refresh button not accessible/enabled');
+
+          const checkinCount = await page.getByRole('button', { name: /Điểm danh/ }).count();
+          if (checkinCount !== 0) throw new Error('Player View unexpectedly exposes Host check-in');
+
+          const alertRegion = page.locator('.player-session-turn-alert');
+          if (await alertRegion.getAttribute('aria-live') !== 'polite') throw new Error('Turn alert aria-live mismatch');
+          if (await alertRegion.getAttribute('aria-atomic') !== 'true') throw new Error('Turn alert aria-atomic mismatch');
+
+          const turnSection = page.locator('section.player-turn-call');
+          if (await turnSection.getAttribute('aria-live') !== 'polite') throw new Error('TurnCall aria-live mismatch');
+          if (await turnSection.getAttribute('aria-labelledby') !== 'player-turn-call-heading') throw new Error('TurnCall label mismatch');
+
+          const ack = page.getByRole('button', { name: 'TÔI ĐÃ THẤY' });
+          if (!(await ack.isVisible())) throw new Error('ACK control missing accessible name');
+          await ack.click();
+          await page.getByText('Đã xác nhận').waitFor({ state: 'visible', timeout: 15000 });
+          if (await ack.count() !== 0) throw new Error('ACK control should disappear after acknowledgement');
+
+          console.log('PASS: WebKit rendered Player View');
+          console.log('PASS: Player View remained read-only');
+          console.log('PASS: live-region semantics present');
+          console.log('PASS: ACK accessible name + mutation reconciliation');
+          await browser.close();
+          EOF
+
+          node /tmp/webkit-gate.mjs
+
+      - name: Cleanup disposable staging Match and Session
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          if [ -n "${MATCH_ID:-}" ]; then
+            curl --silent --show-error --connect-timeout 10 --max-time 30 \
+              -X POST "${API}/api/matches/${MATCH_ID}/cancel" >/dev/null
+          fi
+          if [ -n "${SESSION_ID:-}" ]; then
+            curl --silent --show-error --connect-timeout 10 --max-time 30 \
+              -X POST "${API}/api/sessions/${SESSION_ID}/cancel" >/dev/null
+          fi
