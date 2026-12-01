@@ -31,14 +31,16 @@ jobs:
             local body="${3:-}"
             if [ -n "$body" ]; then
               curl --silent --show-error --fail-with-body \
-                --retry 4 --retry-all-errors --retry-delay 3 \
+                --connect-timeout 10 --max-time 30 \
+                --retry 2 --retry-all-errors --retry-delay 2 \
                 -X "$method" \
                 -H 'Content-Type: application/json' \
                 --data "$body" \
                 "${API}${path}"
             else
               curl --silent --show-error --fail-with-body \
-                --retry 4 --retry-all-errors --retry-delay 3 \
+                --connect-timeout 10 --max-time 30 \
+                --retry 2 --retry-all-errors --retry-delay 2 \
                 -X "$method" "${API}${path}"
             fi
           }
@@ -167,7 +169,7 @@ jobs:
           assert_jq "$ARRIVED2" '.status == "ARRIVED" and .arrivedAt == "'"$(jq -r '.arrivedAt' <<<"$ARRIVED")"'"' "ARRIVED is idempotent"
 
           echo "=== CROSS-PLAYER ISOLATION ==="
-          HTTP_CODE="$(curl --silent --output /tmp/cross.json --write-out '%{http_code}' \
+          HTTP_CODE="$(curl --silent --connect-timeout 10 --max-time 30 --output /tmp/cross.json --write-out '%{http_code}' \
             -X POST "${API}/api/player-session-access/${TOKEN1}/turn-calls/${CALL2_ID}/ack")"
           if [ "$HTTP_CODE" != "404" ]; then
             echo "::error::Expected cross-player ACK 404, got $HTTP_CODE"
