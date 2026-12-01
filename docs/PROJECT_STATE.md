@@ -522,3 +522,24 @@ The first health request experienced a free-tier cold-start timeout, then bounde
 - PR #3 remains draft during release-gate review.
 - No PR merge, production deployment, production database mutation, V11, IAM/EOP work, or SINGLES work occurred during RECONCILE-01.
 
+## PUSH-08 WebKit compatibility automation — 2026-12-01
+
+**Automated compatibility result: PASS. Manual physical-device acceptance remains open.**
+
+- Workflow: `.github/workflows/push08-webkit-compat.yml`.
+- Passing run: `46571002140`.
+- Run commit: `12f00bd35e0d1db00f6fc3820239e6345a265dbd`.
+- Engine: Playwright WebKit on Ubuntu GitHub Actions, used as a Safari-like rendering/interaction compatibility check. This is not represented as physical iPhone Safari/Home Screen Web Push evidence.
+- Frontend production build completed successfully before browser execution.
+- The workflow created a disposable staging BADMINTON DOUBLES Session and real TurnCall through the hosted staging API, then proxied the local production bundle's API requests to that staging service.
+- WebKit rendered the personal Player View and active `TỚI LƯỢT BẠN` TurnCall successfully.
+- Player View remained read-only; no Host check-in control was exposed.
+- `Làm mới` had an accessible button name and remained operable.
+- Player turn alert retained `aria-live="polite"` and `aria-atomic="true"`.
+- TurnCall section retained `aria-live="polite"` and `aria-labelledby="player-turn-call-heading"`.
+- `TÔI ĐÃ THẤY` had an accessible button name, ACK succeeded against staging, the UI reconciled to `Đã xác nhận`, and the ACK button disappeared afterward.
+- Disposable Match and Session cleanup completed successfully.
+- An earlier run `46570844589` failed before app execution because npm hit an internal dependency-tree error while installing Playwright into the frontend tree. The runner was isolated into `/tmp/pw`; the passing run then completed without changing application dependencies.
+
+This reduces Safari-like DOM/rendering/interaction risk and reinforces the existing live-region regression evidence. It does **not** close the physical-device requirements in PUSH-08. Remaining manual acceptance still includes native notification click behavior, iPhone Safari/Home Screen PWA Web Push where supported, and actual screen-reader spoken output/ordering/deduplication.
+
