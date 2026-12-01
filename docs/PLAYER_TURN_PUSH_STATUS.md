@@ -72,7 +72,7 @@ If a phase finds a P0 blocker, mark the phase `BLOCKED`, record the evidence, fi
 | Item | Status |
 | --- | --- |
 | Current phase | `PUSH-09` |
-| Current gate | `IN_PROGRESS — local/staging/browser gates PASS; real-phone reminder smoke pending` |
+| Current gate | `PASS — local, staging, browser and real-phone acceptance complete` |
 | Implementation started | YES |
 | Production code changed for push | YES — browser opt-in, persistence, post-commit delivery, Player View click destination, and foreground alerts |
 | Database changed for push | Additive V10.1 is live on staging after a verified V10 → V10.1 migration. |
@@ -86,7 +86,7 @@ If a phase finds a P0 blocker, mark the phase `BLOCKED`, record the evidence, fi
 
 - Backend: Java 25 / Spring Boot 3.5.16 / Flyway.
 - Frontend: React 19 / TypeScript / Vite / TanStack Query.
-- Current migration head in source and `docs/PROJECT_STATE.md`: `V10 — Player Push Subscription Persistence`.
+- Current migration head on this branch and Render staging: `V10.1 — Turn Call Runtime`; V1–V10 remain immutable and V11 does not exist.
 - Player Session View route: `/player-session/:token` resolves an opaque personal token and remains read-only.
 - Internal Player Session View route: `/sessions/:sessionId/player/:sessionParticipantId`.
 - Current runtime state is polling-based; WebSocket/SSE is not required for background notification MVP.
@@ -108,7 +108,7 @@ If a phase finds a P0 blocker, mark the phase `BLOCKED`, record the evidence, fi
 | PUSH-06 | Foreground sound/vibration | `PASS` | PUSH-05 PASS | Visible Player View alerts once per observed turn. Physical audio and vibration pending. |
 | PUSH-07 | "Sắp tới lượt" notification | `PASS` | PUSH-06 PASS | Observed queue promotion produces one in-page alert per plan and participant |
 | PUSH-08 | Production device/UAT verification | `BLOCKED` | PUSH-07 PASS | Local automated QA passed. Real-device UAT and production acceptance remain pending. |
-| PUSH-09 | Turn Call + ACK + Arrival | `IN_PROGRESS` | Explicit PUSH-09 authorization | Local QA, staging V10 → V10.1, Preview and hosted browser E2E passed. Real-phone reminder acceptance remains. |
+| PUSH-09 | Turn Call + ACK + Arrival | `PASS` | Explicit PUSH-09 authorization | Local QA, staging V10 → V10.1, hosted browser E2E and real-phone T0/T5/ACK/OVERDUE/ARRIVED acceptance passed. |
 
 # PUSH-00 — Architecture & Source Audit
 
@@ -712,7 +712,7 @@ git add .
 | PUSH-06 | PASS | `feat(push): add foreground turn alert` | 102 passed across 7 files | 447 frontend tests passed. Lint, build, built Chrome flow, and Git checks passed. | 0 | 0 | Physical sound, vibration, and OS overlap pending. PUSH-07 unlocked. |
 | PUSH-07 | PASS | `feat(push): add next match alert` | 118 passed across 7 files | 463 frontend tests passed. Lint, build, Chrome polling and reconnect, and Git checks passed. | 0 | 0 | Production and physical-device verification pending. PUSH-08 unlocked. |
 | PUSH-08 | BLOCKED | `test(push): record release readiness and device UAT gate` | Frontend 120 and backend 60 passed | Frontend 463, lint, build, isolated Browser E2E, and local rollback passed. | 0 known | 0 known | `MANUAL_UAT_PENDING`. Production NO-GO. |
-| PUSH-09 | IN_PROGRESS | `e57955ce95af2f00b4825a59ce71710a97fbc93f` | Backend TurnCall/Match start/push; frontend TurnCall/worker/UI | Backend 684 and frontend 467 passed; lint/build, staging and browser E2E PASS. | 0 known | 0 known | Real-phone T0/T5/ACK acceptance pending. |
+| PUSH-09 | PASS | `e57955ce95af2f00b4825a59ce71710a97fbc93f` | Backend TurnCall/Match start/push; frontend TurnCall/worker/UI | Backend 684 and frontend 467 passed; lint/build, staging, browser E2E and Android Chrome real-phone UAT PASS. | 0 | 0 | T0/T5, ACK suppression, six-send cutoff, OVERDUE, ARRIVED and token isolation proven. |
 
 ## 8. Required Status Update Format
 
@@ -1418,7 +1418,7 @@ No merge, ready-for-review transition, production deployment, preview promotion,
 
 ## 21. PUSH-09 — Turn Call + ACK + Arrival — 2026-11-30
 
-**Phase `IN_PROGRESS` · local, staging and browser gates PASS · real-phone reminder acceptance pending**
+**Phase `PASS` · local, staging, browser and real-phone gates PASS**
 
 ### Architecture and state
 
@@ -1454,7 +1454,17 @@ No merge, ready-for-review transition, production deployment, preview promotion,
 - Vercel Preview deployment `dpl_HwJxFy7GZU4e6T5uv54fZSmLpCmb` reached `READY` with the stable feature alias. Bundle inspection found the staging API origin, Turn Call route and ACK UI, and did not contain the production API origin. No promotion occurred.
 - Headless Chrome opened the protected Preview against disposable staging data. P1 saw the authoritative active call and ACKed through the UI; the card reconciled to `Đã xác nhận`. Its persisted reminder count stopped at 4 because ACK occurred after the T15 claim. P2–P4 did not ACK, reached exactly 6 claims, and displayed OVERDUE after T30. The acknowledged but unarrived P1 also displayed OVERDUE as designed.
 - Host Preview showed `Quá 30 giây — chưa tới sân`, sent the Session-scoped ARRIVED action for P2, and reconciled to `Đã tới sân`. A P1 token attempting to ACK P3 received HTTP 404. Repeating P1's own ACK returned HTTP 200 with the original `acknowledgedAt`, proving hosted idempotency.
-- The automated browser Match was cancelled after verification. A separate CREATED staging Match is prepared for the physical-phone run and has not been started. Real-phone T0 receipt, a second receipt around T5, ACK suppression on the device, and the final hosted phone acceptance are still required before PUSH-09 can become PASS.
+- The automated browser Match was cancelled after verification. The later physical-phone Matches were also cancelled after their evidence was captured, leaving the disposable staging court and participants released.
+
+### Real-phone acceptance — 2026-12-01
+
+- Device/browser family: Samsung Android phone. Android Chrome was the acceptance browser; Samsung Internet was retained as supplemental compatibility evidence. The Preview used the stable feature alias against Render staging. Production was not accessed or changed.
+- Test A started at `01:54:14.313Z`. The user confirmed the T=0 and T≈5 native alerts as exactly two Chrome notification sounds. Player ACK reached staging at `01:54:22.817Z`, about 8.5 seconds after start. Before expiry the authoritative status was `ACKNOWLEDGED`; `reminder_count` was 2 at ACK and remained 2 through the T=30 boundary. No T≈10/15/20/25 alert occurred after ACK.
+- Test B started at `02:09:05.333Z` with a different disposable player and excluded Player A from the Match. The user confirmed one OS notification card, replaced in place by the stable tag, and six Chrome alert sounds for T≈0/5/10/15/20/25. Staging recorded `reminder_count=6`, changed the Host-visible state to `OVERDUE` at `02:09:35.333Z`, and produced no seventh claim or alert at/after T=30. Timing tolerance was the documented scheduler/provider/device latency around each five-second opportunity.
+- Host ARRIVED returned HTTP 200 twice for the same Player B TurnCall. Both responses remained `ARRIVED` with the identical `arrivedAt` value `02:11:26.006Z` and `reminder_count=6`, proving idempotency and no future reminder scheduling.
+- Recipient isolation was proven authoritatively in both directions: Player A's token returned no TurnCall for Test B, Player B's token returned no TurnCall for Test A, and each token received HTTP 404 when attempting to ACK the other player's TurnCall. Player A's browser subscription had been cleared before the final Test B device run, so native A-side silence is not represented as independent device evidence; the scoped staging API and cross-token 404 checks are the isolation gate evidence.
+- Render emitted no warning/error log during the accepted Test A or Test B send windows. The final staging health check returned HTTP 200 with `{"status":"UP"}`. The matching Vercel Preview remained `READY`; neither service was promoted to production.
+- Samsung Internet supplemental run reached the same authoritative six-claim cutoff and OVERDUE state but surfaced one card and one audible alert because that browser/OS combination suppressed later re-alerts. This did not replace the passing Android Chrome acceptance evidence and did not trigger a code change.
 
 ### Rollback
 
