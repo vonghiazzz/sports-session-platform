@@ -8,6 +8,7 @@ export interface CheckInParticipantView {
   readonly sessionParticipantId: string
   readonly participantCode: number
   readonly displayName: string
+  readonly phoneLast4: string | null
   readonly status: SessionParticipantResponse['status']
   readonly checkedInAt: string | null
   readonly playerDataUnavailable: boolean
@@ -32,6 +33,7 @@ export function composeCheckInParticipants(
         sessionParticipantId: participant.id,
         participantCode: participant.participantCode,
         displayName: player?.displayName ?? 'Không có dữ liệu người chơi',
+        phoneLast4: player?.phoneLast4 ?? null,
         status: participant.status,
         checkedInAt: participant.checkedInAt,
         playerDataUnavailable: player === undefined,
