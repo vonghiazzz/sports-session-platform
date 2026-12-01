@@ -78,11 +78,12 @@ public class PlayerSessionSnapshotService {
                 ))
                 .orElse(null);
 
-        TurnCall turnCall = turnCallService.listForPlayer(token).stream()
+        List<TurnCall> turnCalls = turnCallService.listForPlayer(token);
+        TurnCall turnCall = turnCalls.stream()
                 .filter(call -> activeMatch == null
                         || call.matchId().equals(activeMatch.match().id()))
                 .findFirst()
-                .orElseGet(() -> firstOrNull(turnCallService.listForPlayer(token)));
+                .orElseGet(() -> firstOrNull(turnCalls));
 
         return PlayerSessionSnapshotResponse.from(
                 session,
