@@ -126,7 +126,7 @@ describe('PlayerSessionAccessPage', () => {
     },
   )
 
-  it('requires a phone number when the QR profile has none and then shows the last four digits', async () => {
+  it('does not require a phone number after QR scan and still allows adding one', async () => {
     const user = userEvent.setup()
     resolveAccessMock.mockResolvedValue({
       sessionId: SESSION_ID,
@@ -149,13 +149,25 @@ describe('PlayerSessionAccessPage', () => {
 
     renderRoute()
 
+    expect(await screen.findByText('Đang chờ')).toBeVisible()
     expect(
-      await screen.findByRole('heading', { name: 'Nguyễn An' }),
+      screen.getByRole('heading', {
+        name: 'Thêm số điện thoại (không bắt buộc)',
+      }),
     ).toBeVisible()
+    expect(setPhoneMock).not.toHaveBeenCalled()
+
     await user.type(screen.getByLabelText('Số điện thoại'), '0912345678')
-    await user.click(screen.getByRole('button', { name: 'Lưu và tiếp tục' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Lưu số điện thoại' }),
+    )
 
     expect(await screen.findByText('SĐT •••• 5678')).toBeVisible()
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Thêm số điện thoại (không bắt buộc)',
+      }),
+    ).not.toBeInTheDocument()
     expect(setPhoneMock).toHaveBeenCalledWith(TOKEN, '0912345678')
   })
 
