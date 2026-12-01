@@ -92,6 +92,7 @@ function renderRoute(token = TOKEN) {
 describe('PlayerSessionAccessPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    localStorage.clear()
   })
 
   it.each([
@@ -169,6 +170,64 @@ describe('PlayerSessionAccessPage', () => {
       }),
     ).not.toBeInTheDocument()
     expect(setPhoneMock).toHaveBeenCalledWith(TOKEN, '0912345678')
+  })
+
+  it('stores the verified session/player binding for Home Screen relaunch', async () => {
+    resolveAccessMock.mockResolvedValue({
+      sessionId: SESSION_ID,
+      sessionParticipantId: 'participant-1',
+      playerDisplayName: 'Nguyễn An',
+      phoneLast4: null,
+    })
+    liveSessionDataMock.mockReturnValue({
+      status: 'ready',
+      data: createLiveSessionInput(),
+      refresh: refreshMock,
+      isRefreshing: false,
+    })
+
+    renderRoute()
+
+    expect(await screen.findByText('Đang chờ')).toBeVisible()
+    expect(
+      JSON.parse(
+        localStorage.getItem('sports.player-pwa.binding.v1') ?? '{}',
+      ),
+    ).toMatchObject({
+      token: TOKEN,
+      sessionId: SESSION_ID,
+      sessionParticipantId: 'participant-1',
+    })
+  })
+
+  it('shows a finished-session message and directs the player to a new QR', async () => {
+    resolveAccessMock.mockResolvedValue({
+      sessionId: SESSION_ID,
+      sessionParticipantId: 'participant-1',
+      playerDisplayName: 'Nguyễn An',
+      phoneLast4: '5678',
+    })
+    const input = createLiveSessionInput()
+    liveSessionDataMock.mockReturnValue({
+      status: 'ready',
+      data: {
+        ...input,
+        session: {
+          ...input.session,
+          status: 'COMPLETED',
+          completedAt: '2026-09-02T12:00:00Z',
+        },
+      },
+      refresh: refreshMock,
+      isRefreshing: false,
+    })
+
+    renderRoute()
+
+    expect(
+      await screen.findByText('Phiên này đã kết thúc.'),
+    ).toBeVisible()
+    expect(screen.getByText(/quét QR mới do host cung cấp/i)).toBeVisible()
   })
 
   it('shows the safe not-found state for an unknown token', async () => {
