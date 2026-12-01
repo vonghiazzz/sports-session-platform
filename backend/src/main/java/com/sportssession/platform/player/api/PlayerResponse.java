@@ -10,6 +10,7 @@ public record PlayerResponse(
         UUID id,
         String playerCode,
         String displayName,
+        String phoneLast4,
         List<PlayerSportProfileResponse> sportProfiles,
         Instant createdAt,
         Instant updatedAt
@@ -19,6 +20,7 @@ public record PlayerResponse(
                 result.player().id(),
                 result.player().formattedPlayerCode(),
                 result.player().displayName(),
+                result.player().phoneLast4(),
                 result.sportProfiles().stream()
                         .map(PlayerSportProfileResponse::from)
                         .toList(),
