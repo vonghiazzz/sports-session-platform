@@ -342,7 +342,10 @@ describe('foreground player turn', () => {
     resume.mockResolvedValue(undefined)
     close.mockResolvedValue(undefined)
     createOscillator.mockImplementation(() => ({
-      frequency: { setValueAtTime: vi.fn() },
+      frequency: {
+        setValueAtTime: vi.fn(),
+        linearRampToValueAtTime: vi.fn(),
+      },
       connect: vi.fn(), start, stop,
     }))
     AudioContext.mockImplementation(function () { return context })
@@ -412,8 +415,10 @@ describe('foreground player turn', () => {
 
     player.update(playing())
     expect(start).toHaveBeenCalledExactlyOnceWith(2)
-    expect(stop).toHaveBeenCalledExactlyOnceWith(2.65)
-    expect(vibrate).toHaveBeenCalledExactlyOnceWith([150, 75, 150])
+    expect(stop).toHaveBeenCalledExactlyOnceWith(4.4)
+    expect(vibrate).toHaveBeenCalledExactlyOnceWith([
+      220, 100, 300, 100, 420,
+    ])
     expect(screen.getByText(visualAlert).parentElement).toHaveTextContent('Court Two')
 
     player.update(playing())
