@@ -31,10 +31,12 @@ export function PlayerSessionScreen({
   state,
   sessionParticipantId,
   personalAccessToken,
+  phoneLast4,
 }: {
   readonly state: LiveSessionDataState
   readonly sessionParticipantId: string
   readonly personalAccessToken?: string
+  readonly phoneLast4?: string | null
 }) {
   const model = useMemo(
     () =>
@@ -113,6 +115,9 @@ export function PlayerSessionScreen({
             <PersonIdentity person={model.participant} />
           </h1>
           <p>{model.sessionTitle}</p>
+          {phoneLast4 != null && (
+            <p className="player-phone-mask">SĐT •••• {phoneLast4}</p>
+          )}
           <button
             className="player-session-refresh"
             type="button"
@@ -235,10 +240,12 @@ export function PlayerSessionView({
   sessionId,
   sessionParticipantId,
   personalAccessToken,
+  phoneLast4,
 }: {
   readonly sessionId: string
   readonly sessionParticipantId: string
   readonly personalAccessToken?: string
+  readonly phoneLast4?: string | null
 }) {
   const state = useLiveSessionData(sessionId)
 
@@ -248,6 +255,7 @@ export function PlayerSessionView({
       state={state}
       sessionParticipantId={sessionParticipantId}
       personalAccessToken={personalAccessToken}
+      phoneLast4={phoneLast4}
     />
   )
 }
