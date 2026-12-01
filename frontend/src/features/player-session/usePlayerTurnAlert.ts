@@ -3,16 +3,21 @@ import type { PlayerSessionDisplayState } from './playerSessionModel'
 
 function playChime(context: AudioContext) {
   const start = context.currentTime
-  const end = start + 0.65
+  const end = start + 2.4
   const tone = context.createOscillator()
   const volume = context.createGain()
 
+  tone.type = 'sine'
   tone.frequency.setValueAtTime(523.25, start)
-  tone.frequency.setValueAtTime(659.25, start + 0.24)
+  tone.frequency.linearRampToValueAtTime(659.25, start + 0.75)
+  tone.frequency.linearRampToValueAtTime(783.99, start + 1.5)
+  tone.frequency.linearRampToValueAtTime(880, start + 2.05)
+
   volume.gain.setValueAtTime(0, start)
-  volume.gain.linearRampToValueAtTime(0.11, start + 0.04)
-  volume.gain.linearRampToValueAtTime(0.06, start + 0.22)
-  volume.gain.linearRampToValueAtTime(0.11, start + 0.28)
+  volume.gain.linearRampToValueAtTime(0.06, start + 0.12)
+  volume.gain.linearRampToValueAtTime(0.1, start + 0.75)
+  volume.gain.linearRampToValueAtTime(0.15, start + 1.5)
+  volume.gain.linearRampToValueAtTime(0.22, start + 2.05)
   volume.gain.linearRampToValueAtTime(0, end)
 
   tone.connect(volume)
@@ -82,7 +87,7 @@ export function usePlayerTurnAlert(
       // Audio failures leave the visual and haptic alert available.
     }
     try {
-      navigator.vibrate?.([150, 75, 150])
+      navigator.vibrate?.([220, 100, 300, 100, 420])
     } catch {
       // Some browsers or devices reject requests for vibration.
     }
