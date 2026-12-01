@@ -119,11 +119,25 @@ async function run(name, browserType) {
       throw new Error(`${name}: wrong stored Player binding`)
     }
 
-    await page.goto(base + '/player-app')
-    await page.waitForFunction(
-      () => document.body.textContent?.includes('Không thể tải trạng thái') === true ||
-        document.body.textContent?.includes('Browser Sim Player') === true,
+    const restoredAccess = page.waitForResponse(
+      (response) =>
+        response.url() === base + `/api/player-session-access/${token}` &&
+        response.status() === 200,
     )
+    await page.goto(base + '/player-app')
+    await restoredAccess
+    await page.locator('main').first().waitFor({ state: 'visible' })
+    if (new URL(page.url()).pathname !== '/player-app') {
+      throw new Error(`${name}: Player launch left the Player app route`)
+    }
+    const restoredManifest = await page
+      .locator('link[rel="manifest"]')
+      .getAttribute('href')
+    if (restoredManifest !== '/player-manifest.webmanifest') {
+      throw new Error(
+        `${name}: restored Player manifest changed: ${restoredManifest}`,
+      )
+    }
     if ((await page.getByText('Vận hành phiên chơi').count()) !== 0) {
       throw new Error(`${name}: Player launch rendered Host View`)
     }
