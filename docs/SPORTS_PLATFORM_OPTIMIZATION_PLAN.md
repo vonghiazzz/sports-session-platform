@@ -1,0 +1,452 @@
+# Sports Session Platform — Optimization & Product Roadmap
+
+Last updated: 2026-12-01
+Source of truth for optimization execution after Player PWA, TurnCall, finance, match planning, and QR rescan reached production.
+
+## Working rules
+
+- Every roadmap item must move through: `PLANNED -> IN_PROGRESS -> TESTING -> DONE`.
+- No item is `DONE` without test evidence.
+- After each implementation batch:
+  1. run targeted tests;
+  2. run relevant full regression/build gates;
+  3. update this file with evidence;
+  4. open PR;
+  5. merge only when required gates pass;
+  6. deploy production when the change is production-facing and deployment is available;
+  7. record production evidence separately in this file.
+- Preserve backward compatibility unless the item explicitly includes a migration strategy.
+- Prefer measurable changes: request count, latency, error rate, DB load, bundle size, or operator workflow steps.
+
+## Current production baseline
+
+- Player-specific PWA with `/player-app`.
+- iPhone/WebKit-compatible Player View routing.
+- Web Push + TurnCall acknowledgement.
+- Player replacement and notification reassignment.
+- In-app QR camera rescan.
+- Host live session controls.
+- Match planning/history and planned queue.
+- Player/rating management.
+- Session finance with per-tube and partial-tube shuttle costing.
+- React Query-based polling for live session state.
+- Spring Boot backend + PostgreSQL + Flyway.
+
+---
+
+# P0 — Performance, reliability, and production safety
+
+## P0.1 Adaptive polling and cache policy
+
+Status: **IN_PROGRESS**
+
+### Problem
+
+The live session UI currently polls several runtime endpoints every 5 seconds. With many players and concurrent sessions, request volume grows linearly with connected clients. Some reference data also refetches more often than necessary.
+
+### Goals
+
+- Stop runtime polling when a session is terminal.
+- Keep high-frequency polling only for data that can change during an active session.
+- Give reference/static data longer stale windows.
+- Keep manual refresh behavior.
+- Preserve Player TurnCall correctness.
+- Do not suppress the first fresh snapshot after reconnect.
+
+### Proposed implementation
+
+- Introduce shared interval helpers rather than repeating literal `5000`.
+- Active runtime data:
+  - participants: 5s
+  - matches: 5s
+  - match plans: 5s
+- Lower-volatility active data:
+  - session metadata: 10s
+  - session courts: 10s
+- Static/reference data:
+  - players: stale for 60s
+  - venue: stale for 5m
+  - venue courts: stale for 5m
+- Stop all session-scoped polling when status is `COMPLETED` or `CANCELLED`.
+- Keep browser-hidden polling disabled using React Query default behavior.
+- Preserve manual refresh invalidation across all query keys.
+
+### Test gates
+
+- Unit test adaptive interval helpers.
+- Existing `useLiveSessionData` tests PASS.
+- Full frontend Vitest PASS.
+- Lint PASS.
+- Production build PASS.
+- Player PWA Chromium/WebKit simulation PASS.
+
+### Evidence
+
+Pending.
+
+---
+
+## P0.2 Player Session Snapshot API
+
+Status: **PLANNED**
+
+### Problem
+
+Player View composes state from multiple endpoints and polling streams. Reads can land at slightly different versions and produce transient inconsistent UI.
+
+### Target API
+
+`GET /api/player-session-access/{token}/snapshot`
+
+### Snapshot contents
+
+- session identity/status/title
+- participant identity/status
+- masked phone state
+- current court/activity
+- active match
+- queued match and queue position
+- active TurnCall
+- server timestamp/version marker
+
+### Design requirements
+
+- Token-scoped authorization only.
+- Never expose other participants' personal tokens or phone numbers.
+- Single transaction/read-consistency boundary where practical.
+- Response version field for forward compatibility.
+- Existing endpoints remain available during migration.
+
+### Rollout
+
+1. Add backend DTO/service/repository composition.
+2. Add integration tests for WAITING/QUEUED/PLAYING/terminal states.
+3. Add frontend client method.
+4. Migrate Player View initial hydration.
+5. Keep old requests as fallback for one release.
+6. Remove fallback after production evidence.
+
+### Test gates
+
+- Backend unit + integration tests.
+- Token isolation test.
+- Frontend snapshot mapper tests.
+- Existing Player View tests.
+- PWA simulation.
+- Production smoke.
+
+---
+
+## P0.3 Server-Sent Events (SSE) for realtime session updates
+
+Status: **PLANNED**
+
+### Goal
+
+Replace most 5-second polling with server-pushed invalidation/events.
+
+### Initial event stream
+
+`GET /api/player-session-access/{token}/events`
+
+Player events:
+- SESSION_UPDATED
+- PARTICIPANT_UPDATED
+- MATCH_PLAN_UPDATED
+- MATCH_STARTED
+- MATCH_FINISHED
+- TURN_CALL_CREATED
+- TURN_CALL_ACKNOWLEDGED
+- TURN_CALL_CANCELLED
+- PLAYER_REPLACED
+
+Host stream:
+`GET /api/sessions/{sessionId}/events`
+
+### Client strategy
+
+- SSE event does not need to send full state initially.
+- Event invalidates the smallest React Query key necessary.
+- Snapshot/API remains source of truth.
+- Reconnect with exponential backoff.
+- First post-reconnect read becomes baseline; do not replay stale turn alerts.
+
+### Production safety
+
+- Heartbeat event.
+- Connection cap/timeout.
+- Proxy buffering disabled where needed.
+- Metrics for open streams and reconnect rate.
+- Polling fallback when SSE cannot connect.
+
+### Test gates
+
+- Backend event ordering tests.
+- Reconnect tests.
+- Duplicate event/idempotency tests.
+- WebKit/Chromium browser tests.
+- Load test with hundreds of SSE clients.
+
+---
+
+## P0.4 Production observability
+
+Status: **PLANNED**
+
+### Metrics
+
+HTTP:
+- request count
+- p50/p95/p99 latency
+- 4xx/5xx rate
+- per-route latency
+
+Database:
+- connection pool active/idle/wait
+- slow query count
+- query latency where available
+
+Domain:
+- active sessions
+- active participants
+- active matches
+- queued match plans
+- push subscription count
+- push delivery success/failure
+- TurnCall created/acknowledged/overdue
+- `turn_call_ack_seconds`
+- SSE connected clients/reconnects
+
+Frontend:
+- production runtime errors
+- API failure rate where observable
+- PWA install/notification permission state if privacy-safe and intentionally instrumented
+
+### Alert candidates
+
+- 5xx rate > threshold
+- p95 latency regression
+- DB pool saturation
+- push failure spike
+- TurnCall overdue spike
+
+---
+
+## P0.5 Realistic load testing
+
+Status: **PLANNED**
+
+### Scenarios
+
+Scenario A:
+- 1 host
+- 50 players
+- 4 courts
+- active polling baseline
+
+Scenario B:
+- 20 concurrent sessions
+- 50 players/session
+
+Scenario C:
+- 50 concurrent sessions
+- 100 players/session
+- TurnCall bursts
+
+Scenario D:
+- SSE equivalent after P0.3
+
+### Measurements
+
+- requests/sec
+- backend CPU/memory
+- DB connections
+- p50/p95/p99
+- error rate
+- push dispatch latency
+- TurnCall acknowledgement API latency
+- saturation point
+
+### Acceptance
+
+Define limits from measured infrastructure rather than an arbitrary "10k users" number.
+
+---
+
+# P1 — Host operations and fairness
+
+## P1.1 Host Control Center
+
+Status: **PLANNED**
+
+### One-screen operational summary
+
+- active/idle courts
+- current match per court
+- next queued match
+- waiting players
+- longest waiting players
+- unacknowledged TurnCalls
+- planned matches
+- session status
+- finance mini-summary
+
+### UX
+
+- prioritize exceptions, not raw tables
+- quick actions from each alert
+- mobile/tablet responsive
+- no duplicate source of truth; cards link to existing controls
+
+---
+
+## P1.2 Fair-play and workload analytics
+
+Status: **PLANNED**
+
+Per player:
+- matches played
+- estimated minutes played
+- total/average waiting time
+- unique teammates
+- unique opponents
+- repeated teammate count
+- repeated opponent count
+
+Session:
+- max/min match-count difference
+- wait-time distribution
+- fairness score
+
+### Purpose
+
+Make matchmaking quality measurable rather than subjective.
+
+---
+
+## P1.3 Reconnect and offline UX
+
+Status: **PLANNED**
+
+- explicit offline banner
+- "last updated" timestamp
+- exponential retry
+- stale-data indicator
+- no stale turn alert replay
+- reconnect event baseline
+- manual retry
+- terminal-session polling stop
+
+---
+
+## P1.4 Audit log
+
+Status: **PLANNED**
+
+Track host mutations:
+- player replacement
+- court changes
+- match start/cancel/finish
+- match-plan edits
+- participant status changes
+- finance edits
+
+Record:
+- actor
+- timestamp
+- entity
+- action
+- previous state
+- new state
+
+Future-ready for authentication even if actor identity is initially session/operator-based.
+
+---
+
+# P2 — Product differentiation
+
+## P2.1 Explainable smart matchmaking
+
+Status: **PLANNED**
+
+Candidate scoring inputs:
+- rating balance
+- waiting time
+- matches played
+- teammate diversity
+- opponent diversity
+- buddy preference
+- recent rematch penalty
+
+### Requirement
+
+Every recommendation should expose a human-readable reason, for example:
+
+> Balanced rating, all four players have waited at least 12 minutes, and no teammate pair is repeated from the previous two matches.
+
+### Safety
+
+Host remains final decision-maker.
+
+---
+
+## P2.2 Finance settlement and inventory
+
+Status: **PLANNED**
+
+- shuttle catalog presets
+- default tube price
+- default pieces/tube
+- beginning/ending shuttle inventory
+- shuttle cost per match
+- shuttle cost per player
+- participant payment status
+- amount owed/paid
+- session closeout
+- exportable settlement summary
+
+---
+
+## P2.3 QR scanner improvements
+
+Status: **PLANNED**
+
+- throttle QR decoding to ~8–12 FPS to reduce phone CPU/battery
+- flashlight/torch where supported
+- camera selector/front-back fallback
+- scan from photo library
+- manual link paste
+- vibration/success feedback
+- duplicate-scan debounce
+- clearer permission recovery instructions
+
+---
+
+## P2.4 Session report/export
+
+Status: **PLANNED**
+
+End-of-session summary:
+- attendance
+- matches
+- results
+- rating changes
+- fairness statistics
+- finance
+- shuttle usage
+
+Export targets:
+- printable view
+- CSV where appropriate
+- later PDF if needed
+
+---
+
+# Execution log
+
+## 2026-12-01 — Roadmap initialized
+
+- Created this roadmap after production release of in-app Player QR camera rescan.
+- First implementation batch selected: **P0.1 Adaptive polling and cache policy**.
+- Branch: `chore/platform-optimization-roadmap-p0-1`.
+- Test evidence: pending.
