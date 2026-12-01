@@ -11,6 +11,10 @@ on:
       - 'backend/src/main/java/com/sportssession/platform/session/api/PlayerSessionSnapshotResponse.java'
       - 'backend/src/main/java/com/sportssession/platform/session/api/PlayerSessionAccessController.java'
       - 'backend/src/main/java/com/sportssession/platform/session/application/PlayerSessionSnapshotService.java'
+      - 'backend/src/main/java/com/sportssession/platform/session/application/PlayerSessionSnapshotDisplayLookup.java'
+      - 'backend/src/main/java/com/sportssession/platform/session/infrastructure/PlayerSessionSnapshotDisplayLookupAdapter.java'
+      - 'backend/src/main/java/com/sportssession/platform/session/infrastructure/SessionCourtRepository.java'
+      - 'backend/src/test/java/com/sportssession/platform/session/infrastructure/PlayerSessionSnapshotDisplayLookupAdapterTest.java'
       - 'backend/src/main/java/com/sportssession/platform/match/application/MatchService.java'
       - 'backend/src/main/java/com/sportssession/platform/match/infrastructure/MatchRepository.java'
       - 'backend/src/main/java/com/sportssession/platform/matchplan/application/MatchPlanService.java'
@@ -74,7 +78,7 @@ jobs:
         working-directory: backend
         run: >-
           mvn -B -ntp
-          -Dtest=PlayerSessionSnapshotServiceTest
+          -Dtest=PlayerSessionSnapshotServiceTest,PlayerSessionSnapshotDisplayLookupAdapterTest
           test
 
   player-pwa-browser-simulation:
