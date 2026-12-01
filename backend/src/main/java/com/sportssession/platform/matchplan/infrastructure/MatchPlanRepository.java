@@ -40,6 +40,26 @@ public interface MatchPlanRepository
     );
 
     @Query("""
+            select plan
+            from MatchPlanEntity plan
+            where plan.sessionId = :sessionId
+              and plan.status = :status
+              and exists (
+                  select participant.id
+                  from MatchPlanParticipantEntity participant
+                  where participant.matchPlanId = plan.id
+                    and participant.sessionId = :sessionId
+                    and participant.sessionParticipantId = :sessionParticipantId
+              )
+            order by plan.queuePosition asc, plan.createdAt asc, plan.id asc
+            """)
+    List<MatchPlanEntity> findForSessionParticipantByStatus(
+            @Param("sessionId") UUID sessionId,
+            @Param("sessionParticipantId") UUID sessionParticipantId,
+            @Param("status") MatchPlanStatus status
+    );
+
+    @Query("""
             select distinct participant.sessionParticipantId
             from MatchPlanParticipantEntity participant, MatchPlanEntity plan
             where participant.matchPlanId = plan.id

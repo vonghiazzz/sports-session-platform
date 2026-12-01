@@ -2,10 +2,8 @@ package com.sportssession.platform.session.application;
 
 import com.sportssession.platform.match.application.MatchDetails;
 import com.sportssession.platform.match.application.MatchService;
-import com.sportssession.platform.match.domain.MatchStatus;
 import com.sportssession.platform.matchplan.application.MatchPlanDetails;
 import com.sportssession.platform.matchplan.application.MatchPlanService;
-import com.sportssession.platform.matchplan.domain.MatchPlanStatus;
 import com.sportssession.platform.notification.turncall.TurnCall;
 import com.sportssession.platform.notification.turncall.TurnCallService;
 import com.sportssession.platform.player.application.PlayerResult;
@@ -17,7 +15,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
-import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -55,28 +52,16 @@ public class PlayerSessionSnapshotService {
         PlayerResult player = playerService.getPlayer(participant.playerId());
 
         MatchDetails activeMatch = matchService
-                .getSessionMatches(session.id())
-                .stream()
-                .filter(details -> details.match().status() == MatchStatus.PLAYING)
-                .filter(details -> details.participants().stream().anyMatch(
-                        assignment -> assignment.sessionParticipantId()
-                                .equals(participant.id())
-                ))
-                .max(Comparator.comparing(details -> details.match().startedAt()))
-                .orElse(null);
+                .getPlayingMatchForParticipant(
+                        session.id(),
+                        participant.id()
+                );
 
         MatchPlanDetails queuedMatchPlan = matchPlanService
-                .list(session.id())
-                .stream()
-                .filter(details -> details.plan().status() == MatchPlanStatus.QUEUED)
-                .filter(details -> details.participants().stream().anyMatch(
-                        assignment -> assignment.sessionParticipantId()
-                                .equals(participant.id())
-                ))
-                .min(Comparator.comparingInt(
-                        details -> details.plan().queuePosition()
-                ))
-                .orElse(null);
+                .getQueuedForParticipant(
+                        session.id(),
+                        participant.id()
+                );
 
         List<TurnCall> turnCalls = turnCallService.listForPlayer(token);
         TurnCall turnCall = turnCalls.stream()

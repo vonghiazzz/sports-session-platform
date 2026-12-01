@@ -23,6 +23,25 @@ public interface MatchRepository extends JpaRepository<MatchEntity, UUID> {
     );
 
     @Query("""
+            select match
+            from MatchEntity match
+            where match.sessionId = :sessionId
+              and match.status = :status
+              and exists (
+                  select participant.id
+                  from MatchParticipantEntity participant
+                  where participant.matchId = match.id
+                    and participant.sessionParticipantId = :sessionParticipantId
+              )
+            order by match.startedAt desc, match.id desc
+            """)
+    List<MatchEntity> findForSessionParticipantByStatus(
+            @Param("sessionId") UUID sessionId,
+            @Param("sessionParticipantId") UUID sessionParticipantId,
+            @Param("status") MatchStatus status
+    );
+
+    @Query("""
             select distinct match.sessionCourtId
             from MatchEntity match
             where match.sessionId = :sessionId
