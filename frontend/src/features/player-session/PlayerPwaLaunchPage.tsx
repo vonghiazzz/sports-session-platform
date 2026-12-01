@@ -8,6 +8,7 @@ import {
   readPlayerPwaBinding,
 } from '../../lib/playerPwaIdentity'
 import { ResolvedPlayerAccess } from './ResolvedPlayerAccess'
+import { PlayerQrRescanButton } from './PlayerQrRescanButton'
 import { usePlayerPwaMetadata } from './usePlayerPwaMetadata'
 
 function RecoveryView({
@@ -23,9 +24,10 @@ function RecoveryView({
       <h1>{title}</h1>
       <p>{message}</p>
       <p>
-        Mở camera hoặc trình quét QR trên iPhone và quét lại mã cá nhân do host
-        cung cấp. Player View sẽ tự lưu lại phiên mới nếu trình duyệt cho phép.
+        Quét lại mã cá nhân do host cung cấp. Player View sẽ tự lưu lại phiên
+        mới nếu trình duyệt cho phép.
       </p>
+      <PlayerQrRescanButton label="Mở camera quét QR" />
     </main>
   )
 }

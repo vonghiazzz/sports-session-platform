@@ -5,6 +5,7 @@ import type { LiveSessionDataState } from '../live-session/useLiveSessionData'
 import { useLiveSessionData } from '../live-session/useLiveSessionData'
 import { PlayerNotificationOptIn } from './PlayerNotificationOptIn'
 import { PlayerPwaInstallGuide } from './PlayerPwaInstallGuide'
+import { PlayerQrRescanButton } from './PlayerQrRescanButton'
 import {
   composePlayerSessionViewModel,
   type PlayerSessionDisplayState,
@@ -121,14 +122,17 @@ export function PlayerSessionScreen({
           {phoneLast4 != null && (
             <p className="player-phone-mask">SĐT •••• {phoneLast4}</p>
           )}
-          <button
-            className="player-session-refresh"
-            type="button"
-            disabled={state.isRefreshing}
-            onClick={() => void state.refresh()}
-          >
-            {state.isRefreshing ? 'Đang làm mới…' : 'Làm mới'}
-          </button>
+          <div className="player-session-header-actions">
+            <button
+              className="player-session-refresh"
+              type="button"
+              disabled={state.isRefreshing}
+              onClick={() => void state.refresh()}
+            >
+              {state.isRefreshing ? 'Đang làm mới…' : 'Làm mới'}
+            </button>
+            <PlayerQrRescanButton />
+          </div>
         </div>
         <dl>
           <div>
@@ -150,6 +154,7 @@ export function PlayerSessionScreen({
         <section className="player-session-ended" role="status">
           <strong>Phiên này đã kết thúc.</strong>
           <span>Để tham gia phiên mới, hãy quét QR mới do host cung cấp.</span>
+          <PlayerQrRescanButton label="Quét QR phiên mới" />
         </section>
       )}
 
