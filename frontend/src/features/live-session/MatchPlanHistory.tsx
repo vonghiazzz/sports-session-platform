@@ -219,6 +219,7 @@ function CreatedMatchHistoryCard({
             Đã tạo trực tiếp
           </span>
           <strong>{match.courtName}</strong>
+          <span className="source-label">{match.sourceLabel}</span>
         </div>
         <small>Tạo lúc {match.createdAtLabel}</small>
       </header>
@@ -230,6 +231,11 @@ function CreatedMatchHistoryCard({
           </div>
         ))}
       </div>
+      {sessionStatus !== 'IN_PROGRESS' && (
+        <p className="match-plan-history-note">
+          Trận này chỉ có thể bắt đầu khi phiên đang diễn ra.
+        </p>
+      )}
       <div className="action-area">
         <button
           className="primary-action-button"
