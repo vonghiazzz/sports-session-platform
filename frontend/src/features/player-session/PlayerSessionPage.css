@@ -202,3 +202,42 @@
 .player-phone-optional .player-phone-form {
   margin-top: 0.85rem;
 }
+
+.player-pwa-guide,
+.player-session-ended {
+  display: grid;
+  gap: 0.55rem;
+  margin-top: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  padding: 1rem;
+  background: var(--surface);
+}
+
+.player-pwa-guide h2,
+.player-pwa-guide p,
+.player-session-ended strong,
+.player-session-ended span {
+  margin: 0;
+}
+
+.player-pwa-guide ol {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding-left: 1.35rem;
+}
+
+.player-pwa-guide > p:last-child {
+  color: var(--muted-text);
+  font-size: 0.85rem;
+}
+
+.player-session-ended {
+  border-color: #d4a72c;
+  background: #fff9e8;
+}
+
+.player-session-ended span {
+  color: #6d4b0f;
+}
