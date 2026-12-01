@@ -242,12 +242,12 @@ describe('useLiveSessionData', () => {
   it('stops adaptive polling for terminal sessions', () => {
     expect(isTerminalSessionStatus('COMPLETED')).toBe(true)
     expect(isTerminalSessionStatus('CANCELLED')).toBe(true)
-    expect(isTerminalSessionStatus('ACTIVE')).toBe(false)
-    expect(activeSessionPollInterval('ACTIVE', LIVE_SESSION_POLL_INTERVAL_MS)).toBe(
+    expect(isTerminalSessionStatus('IN_PROGRESS')).toBe(false)
+    expect(activeSessionPollInterval('IN_PROGRESS', LIVE_SESSION_POLL_INTERVAL_MS)).toBe(
       LIVE_SESSION_POLL_INTERVAL_MS,
     )
     expect(
-      activeSessionPollInterval('ACTIVE', LIVE_SESSION_METADATA_POLL_INTERVAL_MS),
+      activeSessionPollInterval('IN_PROGRESS', LIVE_SESSION_METADATA_POLL_INTERVAL_MS),
     ).toBe(LIVE_SESSION_METADATA_POLL_INTERVAL_MS)
     expect(
       activeSessionPollInterval('COMPLETED', LIVE_SESSION_POLL_INTERVAL_MS),
