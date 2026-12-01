@@ -1,7 +1,9 @@
 package com.sportssession.platform.shared.api;
 
 import com.sportssession.platform.player.domain.DuplicatePlayerSportProfileException;
+import com.sportssession.platform.player.domain.InvalidPlayerPhoneNumberException;
 import com.sportssession.platform.player.domain.PlayerNotFoundException;
+import com.sportssession.platform.player.domain.PlayerPhoneAlreadySetException;
 import com.sportssession.platform.player.domain.PlayerSportProfileNotFoundException;
 import com.sportssession.platform.match.domain.InvalidManualMatchRequestException;
 import com.sportssession.platform.match.domain.InvalidMatchResultException;
@@ -169,6 +171,32 @@ public class GlobalExceptionHandler {
                 "Request validation failed",
                 request,
                 fieldErrors);
+    }
+
+    @ExceptionHandler(InvalidPlayerPhoneNumberException.class)
+    ResponseEntity<ApiError> handleInvalidPlayerPhoneNumber(
+            InvalidPlayerPhoneNumberException exception,
+            HttpServletRequest request
+    ) {
+        return error(
+                HttpStatus.BAD_REQUEST,
+                exception.getMessage(),
+                request,
+                Map.of()
+        );
+    }
+
+    @ExceptionHandler(PlayerPhoneAlreadySetException.class)
+    ResponseEntity<ApiError> handlePlayerPhoneAlreadySet(
+            PlayerPhoneAlreadySetException exception,
+            HttpServletRequest request
+    ) {
+        return error(
+                HttpStatus.CONFLICT,
+                exception.getMessage(),
+                request,
+                Map.of()
+        );
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)

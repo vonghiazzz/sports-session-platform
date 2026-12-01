@@ -94,6 +94,11 @@ export function PlayerListPage() {
                       <td>
                         <strong>{player.playerCode}</strong>
                         <small>{player.displayName}</small>
+                        <small>
+                          {player.phoneLast4 == null
+                            ? 'Chưa có SĐT'
+                            : `SĐT •••• ${player.phoneLast4}`}
+                        </small>
                       </td>
                       <td>
                         {profile === undefined ? (

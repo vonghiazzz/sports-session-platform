@@ -37,6 +37,11 @@ function CheckInParticipantRow({
     <li className="check-in-participant-row" aria-label={participantLabel}>
       <div className="check-in-participant-details">
         <strong>{participantLabel}</strong>
+        <small>
+          {participant.phoneLast4 === null
+            ? 'Chưa có SĐT'
+            : `SĐT •••• ${participant.phoneLast4}`}
+        </small>
         <span className={`status-badge status-${statusClassName}`}>
           {statusLabel(participant.status)}
         </span>

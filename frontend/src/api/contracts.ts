@@ -79,6 +79,8 @@ export interface SessionParticipantResponse {
 export interface PlayerSessionAccessResponse {
   readonly sessionId: UUID
   readonly sessionParticipantId: UUID
+  readonly playerDisplayName?: string
+  readonly phoneLast4?: string | null
 }
 
 export type TurnCallStatus =
@@ -149,6 +151,7 @@ export interface PlayerResponse {
   readonly id: UUID
   readonly playerCode: string
   readonly displayName: string
+  readonly phoneLast4?: string | null
   readonly sportProfiles: readonly PlayerSportProfileResponse[]
   readonly createdAt: ISOInstant
   readonly updatedAt: ISOInstant
@@ -413,6 +416,16 @@ export interface CreatePlayerRequest {
   readonly displayName: string
   readonly sport: SportCode
   readonly skillLevel: SkillLevel
+}
+
+export interface UpdatePlayerIdentityRequest {
+  readonly displayName: string
+  readonly newPhoneNumber: string | null
+  readonly clearPhoneNumber: boolean
+}
+
+export interface SetPlayerPhoneNumberRequest {
+  readonly phoneNumber: string
 }
 
 export interface UpdatePlayerSkillLevelRequest {

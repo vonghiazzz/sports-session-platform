@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import type { SkillLevel } from '../../api/contracts'
 import { HttpError } from '../../api/http'
@@ -19,6 +19,7 @@ import {
 } from './playerManagementModel'
 import {
   usePlayerDetail,
+  usePlayerIdentityUpdate,
   usePlayerRatingHistory,
   usePlayerSkillLevelUpdate,
 } from './usePlayerManagement'
@@ -27,7 +28,19 @@ import './PlayerManagement.css'
 export function PlayerDetailPage() {
   const { playerId = '' } = useParams()
   const playerQuery = usePlayerDetail(playerId)
+  const identityUpdate = usePlayerIdentityUpdate(playerId)
   const skillUpdate = usePlayerSkillLevelUpdate(playerId)
+  const [identityName, setIdentityName] = useState('')
+  const [newPhoneNumber, setNewPhoneNumber] = useState('')
+  const [clearPhoneNumber, setClearPhoneNumber] = useState(false)
+
+  useEffect(() => {
+    if (playerQuery.data !== undefined) {
+      setIdentityName(playerQuery.data.displayName)
+      setNewPhoneNumber('')
+      setClearPhoneNumber(false)
+    }
+  }, [playerQuery.data])
   const profile = playerQuery.data === undefined
     ? undefined
     : badmintonProfile(playerQuery.data.sportProfiles)
@@ -47,6 +60,18 @@ export function PlayerDetailPage() {
     : skillEdit?.baseSkill === profile.skillLevel
       ? skillEdit.selectedSkill
       : profile.skillLevel
+
+  function submitIdentity(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (identityName.trim().length === 0 || identityUpdate.isPending) return
+    identityUpdate.mutate({
+      displayName: identityName.trim(),
+      newPhoneNumber: newPhoneNumber.trim().length === 0
+        ? null
+        : newPhoneNumber.trim(),
+      clearPhoneNumber,
+    })
+  }
 
   function submitSkill(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -108,6 +133,68 @@ export function PlayerDetailPage() {
         </div>
         <Link to="/players">Về danh sách</Link>
       </header>
+
+      <section className="player-panel" aria-labelledby="identity-title">
+        <h2 id="identity-title">Thông tin nhận diện</h2>
+        <dl className="player-details">
+          <div>
+            <dt>Số điện thoại hiện tại</dt>
+            <dd>
+              {player.phoneLast4 == null
+                ? 'Chưa có số điện thoại'
+                : `•••• ${player.phoneLast4}`}
+            </dd>
+          </div>
+        </dl>
+        <form className="skill-form" onSubmit={submitIdentity}>
+          <label htmlFor="player-display-name">Tên người chơi</label>
+          <input
+            id="player-display-name"
+            value={identityName}
+            disabled={identityUpdate.isPending}
+            onChange={(event) => setIdentityName(event.target.value)}
+          />
+          <label htmlFor="player-phone-update">Số điện thoại mới</label>
+          <input
+            id="player-phone-update"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            placeholder="Để trống nếu giữ nguyên"
+            value={newPhoneNumber}
+            disabled={identityUpdate.isPending || clearPhoneNumber}
+            onChange={(event) => setNewPhoneNumber(event.target.value)}
+          />
+          {player.phoneLast4 != null && (
+            <label className="rating-note">
+              <input
+                type="checkbox"
+                checked={clearPhoneNumber}
+                disabled={identityUpdate.isPending}
+                onChange={(event) => setClearPhoneNumber(event.target.checked)}
+              />
+              {' '}Xóa số điện thoại hiện tại
+            </label>
+          )}
+          <button
+            disabled={identityUpdate.isPending || identityName.trim().length === 0}
+          >
+            {identityUpdate.isPending ? 'Đang lưu…' : 'Lưu thông tin'}
+          </button>
+        </form>
+        {identityUpdate.isSuccess && (
+          <p className="player-success" role="status">
+            Đã cập nhật thông tin người chơi.
+          </p>
+        )}
+        {identityUpdate.isError && (
+          <p className="player-error" role="alert">
+            {identityUpdate.error instanceof HttpError
+              ? identityUpdate.error.message
+              : 'Không thể cập nhật thông tin người chơi.'}
+          </p>
+        )}
+      </section>
 
       {profile === undefined ? (
         <section className="player-panel">

@@ -3,6 +3,8 @@ package com.sportssession.platform.player.application;
 import com.sportssession.platform.player.domain.DuplicatePlayerSportProfileException;
 import com.sportssession.platform.player.domain.Player;
 import com.sportssession.platform.player.domain.PlayerNotFoundException;
+import com.sportssession.platform.player.domain.PlayerPhoneAlreadySetException;
+import com.sportssession.platform.player.domain.PlayerPhoneNumber;
 import com.sportssession.platform.player.domain.PlayerSportProfile;
 import com.sportssession.platform.player.domain.PlayerSportProfileNotFoundException;
 import com.sportssession.platform.player.infrastructure.PlayerEntity;
@@ -178,6 +180,67 @@ public class PlayerService {
                 .map(PlayerSportProfileEntity::toDomain)
                 .toList();
         return result(player, profiles);
+    }
+
+    @Transactional
+    public PlayerResult updateIdentity(UpdatePlayerIdentityCommand command) {
+        Objects.requireNonNull(command, "command is required");
+        PlayerEntity entity = playerRepository.findByIdForUpdate(command.playerId())
+                .orElseThrow(() -> new PlayerNotFoundException(command.playerId()));
+
+        String phoneNumber = entity.getPhoneNumber();
+        if (command.clearPhoneNumber()) {
+            phoneNumber = null;
+        } else if (command.newPhoneNumber() != null
+                && !command.newPhoneNumber().isBlank()) {
+            phoneNumber = PlayerPhoneNumber.normalize(command.newPhoneNumber());
+        }
+
+        Player updated = entity.toDomain().updateIdentity(
+                command.displayName(),
+                phoneNumber,
+                Instant.now()
+        );
+        entity.applyIdentity(updated);
+        playerRepository.flush();
+
+        List<PlayerSportProfile> profiles = profileRepository
+                .findAllByPlayerIdOrderByCreatedAtAsc(command.playerId())
+                .stream()
+                .map(PlayerSportProfileEntity::toDomain)
+                .toList();
+        return result(entity.toDomain(), profiles);
+    }
+
+    @Transactional
+    public PlayerResult setPhoneNumberIfMissing(
+            UUID playerId,
+            String rawPhoneNumber
+    ) {
+        PlayerEntity entity = playerRepository.findByIdForUpdate(playerId)
+                .orElseThrow(() -> new PlayerNotFoundException(playerId));
+        String normalized = PlayerPhoneNumber.normalize(rawPhoneNumber);
+
+        if (entity.getPhoneNumber() != null) {
+            if (!entity.getPhoneNumber().equals(normalized)) {
+                throw new PlayerPhoneAlreadySetException();
+            }
+        } else {
+            Player updated = entity.toDomain().updateIdentity(
+                    entity.getDisplayName(),
+                    normalized,
+                    Instant.now()
+            );
+            entity.applyIdentity(updated);
+            playerRepository.flush();
+        }
+
+        List<PlayerSportProfile> profiles = profileRepository
+                .findAllByPlayerIdOrderByCreatedAtAsc(playerId)
+                .stream()
+                .map(PlayerSportProfileEntity::toDomain)
+                .toList();
+        return result(entity.toDomain(), profiles);
     }
 
     @Transactional(readOnly = true)

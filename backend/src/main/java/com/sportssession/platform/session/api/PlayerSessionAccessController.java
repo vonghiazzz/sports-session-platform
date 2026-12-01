@@ -1,6 +1,9 @@
 package com.sportssession.platform.session.api;
 
+import com.sportssession.platform.player.application.PlayerResult;
+import com.sportssession.platform.player.application.PlayerService;
 import com.sportssession.platform.session.application.PlayerPushSubscriptionService;
+import com.sportssession.platform.session.domain.SessionParticipant;
 import com.sportssession.platform.session.application.SessionService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -8,6 +11,7 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -23,19 +27,43 @@ public class PlayerSessionAccessController {
 
     private final SessionService sessionService;
     private final PlayerPushSubscriptionService subscriptions;
+    private final PlayerService playerService;
 
     public PlayerSessionAccessController(
             SessionService sessionService,
-            PlayerPushSubscriptionService subscriptions
+            PlayerPushSubscriptionService subscriptions,
+            PlayerService playerService
     ) {
         this.sessionService = sessionService;
         this.subscriptions = subscriptions;
+        this.playerService = playerService;
     }
 
     @GetMapping("/{token}")
     public PlayerSessionAccessResponse resolve(@PathVariable UUID token) {
+        SessionParticipant participant =
+                sessionService.resolvePlayerSessionAccess(token);
+        PlayerResult player = playerService.getPlayer(participant.playerId());
         return PlayerSessionAccessResponse.from(
-                sessionService.resolvePlayerSessionAccess(token)
+                participant,
+                player.player()
+        );
+    }
+
+    @PutMapping("/{token}/phone-number")
+    public PlayerSessionAccessResponse setPhoneNumber(
+            @PathVariable UUID token,
+            @Valid @RequestBody SetPlayerPhoneNumberRequest request
+    ) {
+        SessionParticipant participant =
+                sessionService.resolvePlayerSessionAccess(token);
+        PlayerResult player = playerService.setPhoneNumberIfMissing(
+                participant.playerId(),
+                request.phoneNumber()
+        );
+        return PlayerSessionAccessResponse.from(
+                participant,
+                player.player()
         );
     }
 

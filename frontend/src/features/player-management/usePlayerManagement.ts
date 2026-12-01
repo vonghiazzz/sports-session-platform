@@ -11,6 +11,7 @@ import {
   getPlayer,
   getPlayerRatingHistory,
   getPlayers,
+  updatePlayerIdentity,
   updatePlayerSkillLevel,
 } from '../../api/playerApi'
 import { badmintonProfile } from './playerManagementModel'
@@ -74,6 +75,32 @@ function knownFailureMessage(error: HttpError): string {
     return 'Trình độ đã chọn không hợp lệ.'
   }
   return 'Không thể cập nhật trình độ. Dữ liệu người chơi vẫn được giữ nguyên.'
+}
+
+export function usePlayerIdentityUpdate(playerId: string) {
+  const queryClient = useQueryClient()
+  const mutation = useMutation({
+    mutationKey: ['updatePlayerIdentity', playerId],
+    mutationFn: ({
+      displayName,
+      newPhoneNumber,
+      clearPhoneNumber,
+    }: {
+      readonly displayName: string
+      readonly newPhoneNumber: string | null
+      readonly clearPhoneNumber: boolean
+    }) => updatePlayerIdentity(playerId, {
+      displayName,
+      newPhoneNumber,
+      clearPhoneNumber,
+    }),
+    onSuccess: (player) => {
+      queryClient.setQueryData(playerQueryKeys.detail(playerId), player)
+      void queryClient.invalidateQueries({ queryKey: playerQueryKeys.all })
+    },
+  })
+
+  return mutation
 }
 
 export function usePlayerSkillLevelUpdate(playerId: string) {

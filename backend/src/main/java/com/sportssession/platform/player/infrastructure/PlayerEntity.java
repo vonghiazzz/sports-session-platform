@@ -25,6 +25,9 @@ public class PlayerEntity {
     @Column(name = "display_name", nullable = false, length = 120)
     private String displayName;
 
+    @Column(name = "phone_number", length = 32)
+    private String phoneNumber;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -34,20 +37,39 @@ public class PlayerEntity {
     protected PlayerEntity() {
     }
 
-    private PlayerEntity(UUID id, String displayName, Instant createdAt, Instant updatedAt) {
+    private PlayerEntity(
+            UUID id,
+            String displayName,
+            String phoneNumber,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
         this.id = id;
         this.displayName = displayName;
+        this.phoneNumber = phoneNumber;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
     }
 
     public static PlayerEntity from(Player player) {
         return new PlayerEntity(
-                player.id(), player.displayName(), player.createdAt(), player.updatedAt());
+                player.id(),
+                player.displayName(),
+                player.phoneNumber(),
+                player.createdAt(),
+                player.updatedAt()
+        );
     }
 
     public Player toDomain() {
-        return new Player(id, playerCode, displayName, createdAt, updatedAt);
+        return new Player(
+                id,
+                playerCode,
+                displayName,
+                phoneNumber,
+                createdAt,
+                updatedAt
+        );
     }
 
     public UUID getId() {
@@ -60,6 +82,16 @@ public class PlayerEntity {
 
     public long getPlayerCode() {
         return playerCode;
+    }
+
+    public String getPhoneNumber() {
+        return phoneNumber;
+    }
+
+    public void applyIdentity(Player player) {
+        this.displayName = player.displayName();
+        this.phoneNumber = player.phoneNumber();
+        this.updatedAt = player.updatedAt();
     }
 
     public Instant getCreatedAt() {

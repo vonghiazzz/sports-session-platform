@@ -3,6 +3,7 @@ import type {
   PlayerRatingHistoryResponse,
   PlayerResponse,
   SportCode,
+  UpdatePlayerIdentityRequest,
   UpdatePlayerSkillLevelRequest,
 } from './contracts'
 import { getJson, putJsonWithBody } from './http'
@@ -38,6 +39,16 @@ export function getPlayerRatingHistory(
   return getJson(
     `/api/players/${segment(playerId)}/sports/${segment(sportCode)}/ratings/${segment(matchFormat)}/history`,
     signal,
+  )
+}
+
+export function updatePlayerIdentity(
+  playerId: string,
+  request: UpdatePlayerIdentityRequest,
+): Promise<PlayerResponse> {
+  return putJsonWithBody(
+    `/api/players/${segment(playerId)}/identity`,
+    request,
   )
 }
 

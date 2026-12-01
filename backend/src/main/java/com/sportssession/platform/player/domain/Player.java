@@ -8,12 +8,17 @@ public record Player(
         UUID id,
         long playerCode,
         String displayName,
+        String phoneNumber,
         Instant createdAt,
         Instant updatedAt
 ) {
     public Player {
         Objects.requireNonNull(id, "id is required");
         Objects.requireNonNull(displayName, "displayName is required");
+        if (phoneNumber != null
+                && !phoneNumber.equals(PlayerPhoneNumber.normalize(phoneNumber))) {
+            throw new IllegalArgumentException("phoneNumber must be normalized");
+        }
         Objects.requireNonNull(createdAt, "createdAt is required");
         Objects.requireNonNull(updatedAt, "updatedAt is required");
 
@@ -31,15 +36,44 @@ public record Player(
 
     public Player(
             UUID id,
+            long playerCode,
             String displayName,
             Instant createdAt,
             Instant updatedAt
     ) {
-        this(id, 0, displayName, createdAt, updatedAt);
+        this(id, playerCode, displayName, null, createdAt, updatedAt);
+    }
+
+    public Player(
+            UUID id,
+            String displayName,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
+        this(id, 0, displayName, null, createdAt, updatedAt);
     }
 
     public static Player create(String displayName, Instant now) {
-        return new Player(UUID.randomUUID(), displayName, now, now);
+        return new Player(UUID.randomUUID(), 0, displayName, null, now, now);
+    }
+
+    public Player updateIdentity(
+            String updatedDisplayName,
+            String updatedPhoneNumber,
+            Instant now
+    ) {
+        return new Player(
+                id,
+                playerCode,
+                updatedDisplayName,
+                updatedPhoneNumber,
+                createdAt,
+                now
+        );
+    }
+
+    public String phoneLast4() {
+        return PlayerPhoneNumber.last4(phoneNumber);
     }
 
     public String formattedPlayerCode() {

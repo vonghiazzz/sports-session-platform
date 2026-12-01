@@ -10,13 +10,17 @@ import {
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MatchPlanResponse } from '../../api/contracts'
 import { HttpError } from '../../api/http'
-import { resolvePlayerSessionAccess } from '../../api/playerSessionAccessApi'
+import {
+  resolvePlayerSessionAccess,
+  setPlayerPhoneNumber,
+} from '../../api/playerSessionAccessApi'
 import { createLiveSessionInput } from '../../test/liveSessionFixtures'
 import { useLiveSessionData } from '../live-session/useLiveSessionData'
 import { PlayerSessionAccessPage } from './PlayerSessionAccessPage'
 
 vi.mock('../../api/playerSessionAccessApi', () => ({
   resolvePlayerSessionAccess: vi.fn(),
+  setPlayerPhoneNumber: vi.fn(),
 }))
 
 vi.mock('../live-session/useLiveSessionData', () => ({
@@ -26,6 +30,7 @@ vi.mock('../live-session/useLiveSessionData', () => ({
 const TOKEN = '550e8400-e29b-41d4-a716-446655440000'
 const SESSION_ID = 'session-1'
 const resolveAccessMock = vi.mocked(resolvePlayerSessionAccess)
+const setPhoneMock = vi.mocked(setPlayerPhoneNumber)
 const liveSessionDataMock = vi.mocked(useLiveSessionData)
 const refreshMock = vi.fn(async () => undefined)
 
@@ -120,6 +125,39 @@ describe('PlayerSessionAccessPage', () => {
       ).not.toBeInTheDocument()
     },
   )
+
+  it('requires a phone number when the QR profile has none and then shows the last four digits', async () => {
+    const user = userEvent.setup()
+    resolveAccessMock.mockResolvedValue({
+      sessionId: SESSION_ID,
+      sessionParticipantId: 'participant-1',
+      playerDisplayName: 'Nguyễn An',
+      phoneLast4: null,
+    })
+    setPhoneMock.mockResolvedValue({
+      sessionId: SESSION_ID,
+      sessionParticipantId: 'participant-1',
+      playerDisplayName: 'Nguyễn An',
+      phoneLast4: '5678',
+    })
+    liveSessionDataMock.mockReturnValue({
+      status: 'ready',
+      data: createLiveSessionInput(),
+      refresh: refreshMock,
+      isRefreshing: false,
+    })
+
+    renderRoute()
+
+    expect(
+      await screen.findByRole('heading', { name: 'Nguyễn An' }),
+    ).toBeVisible()
+    await user.type(screen.getByLabelText('Số điện thoại'), '0912345678')
+    await user.click(screen.getByRole('button', { name: 'Lưu và tiếp tục' }))
+
+    expect(await screen.findByText('SĐT •••• 5678')).toBeVisible()
+    expect(setPhoneMock).toHaveBeenCalledWith(TOKEN, '0912345678')
+  })
 
   it('shows the safe not-found state for an unknown token', async () => {
     resolveAccessMock.mockRejectedValue(new HttpError(404, 'not found'))
