@@ -38,7 +38,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 
 ## P0.1 Adaptive polling and cache policy
 
-Status: **TESTING**
+Status: **DONE**
 
 ### Problem
 
@@ -93,7 +93,20 @@ Implemented:
 - manual refresh still invalidates all eight query groups;
 - adaptive policy covered by unit tests.
 
-CI evidence: pending.
+CI evidence:
+- PR: #17
+- tested code HEAD: `848380b000905a6d02c4bbe31c1519d27a94f121`
+- frontend lint: PASS
+- frontend Vitest: **53 files / 474 tests PASS**
+- frontend production build: PASS
+- backend TurnCall + Web Push regression: **19 tests PASS**, BUILD SUCCESS
+- player-replacement integration: **1 test PASS**, BUILD SUCCESS
+- Player PWA browser simulation: **Chromium + WebKit PASS**
+- first CI attempt exposed an invalid test-only SessionStatus literal (`ACTIVE`); corrected to the real `IN_PROGRESS` contract before final PASS.
+
+Result:
+- P0.1 implementation accepted.
+- Next roadmap item: **P0.2 Player Session Snapshot API**.
 
 ---
 
@@ -460,4 +473,8 @@ Export targets:
 - Created this roadmap after production release of in-app Player QR camera rescan.
 - First implementation batch selected: **P0.1 Adaptive polling and cache policy**.
 - Branch: `chore/platform-optimization-roadmap-p0-1`.
-- Test evidence: pending.
+- Initial P0.1 test attempt failed at TypeScript build because the new unit test used non-contract status `ACTIVE`.
+- Fixed test to use `IN_PROGRESS`.
+- Final P0.1 evidence: frontend 474/474 PASS, lint PASS, production build PASS, backend regression PASS, Chromium/WebKit simulation PASS.
+- P0.1 status moved to **DONE**.
+- Next selected implementation batch: **P0.2 Player Session Snapshot API**.
