@@ -83,7 +83,8 @@ export function SessionFinancePanel({
         key: item.id,
         name: item.name,
         mode:
-          item.usedPieces !== null && item.piecesPerTube !== null
+          typeof item.usedPieces === 'number' &&
+          typeof item.piecesPerTube === 'number'
             ? 'PIECE'
             : 'TUBE',
         quantity: item.quantity,
