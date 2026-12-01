@@ -154,3 +154,15 @@ After production deploy:
 - Arbitrary background audio timers are not guaranteed by iOS; native push is the supported lock-screen/background path.
 - Web apps cannot programmatically increase system notification volume.
 - If iOS purges site storage, the safe recovery is QR re-verification.
+
+
+## Release evidence — 2026-12-01
+
+- Source release commit on `main`: `e41c5f44275ed75ddfbb6cba207faddc09065ec0`.
+- Render production deploy `dep-dc7bkshsrm7s73cq4ns0`: `live` for that exact commit.
+- Vercel automatic production build was blocked by the Hobby-plan daily API deployment quota, not by a source/build error.
+- Runtime frontend files on READY deployment `dpl_4Syj9SHFQsXmnnenKyCpMwxAnKQ4` were verified byte-for-byte against `main` for the Player PWA runtime files, then the production aliases were reassigned to that READY deployment without rebuilding.
+- Production smoke confirmed Host `/` still serves the Host manifest, `/player-app` serves the Player HTML entry, the Player manifest has `id=/player-app` and `start_url=/player-app`, and the single service worker routes notification clicks only to Player View.
+- Physical iPhone Home Screen / native Web Push acceptance remains `BLOCKED-DEVICE` until tested on an actual iPhone; WebKit simulation must not be reported as a physical-device PASS.
+
+This documentation-only follow-up PR intentionally triggers the Player PWA compatibility workflow so Java 25 backend tests, player-replacement regression, frontend regression, and Chromium/WebKit simulation can be attached as hosted CI evidence after the production routing fix is already live.
