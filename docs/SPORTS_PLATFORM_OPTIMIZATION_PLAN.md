@@ -112,7 +112,7 @@ Result:
 
 ## P0.2 Player Session Snapshot API
 
-Status: **IN_PROGRESS — Phase A backend contract DONE; Phase B optimized lookup + frontend migration next**
+Status: **TESTING — Phase A DONE; Phase B targeted DB lookups in progress**
 
 ### Problem
 
@@ -191,9 +191,26 @@ Phase A test evidence:
 Phase A result: **DONE**.
 
 Performance note before frontend migration:
-- Phase A deliberately composes the contract through existing `MatchService.getSessionMatches` and `MatchPlanService.list`.
+- Phase A deliberately composed the contract through existing `MatchService.getSessionMatches` and `MatchPlanService.list`.
 - Those methods load complete session collections/compositions and may become N+1-heavy.
-- Phase B must introduce targeted participant-scoped active-match and queued-plan lookups before the Player View starts polling this snapshot endpoint.
+- Phase B replaces those full-session scans with participant-scoped repository queries.
+
+### Phase B1 implementation — targeted lookups
+
+Implemented on branch `feature/p0-2-snapshot-targeted-lookups`:
+- participant-scoped PLAYING match query in `MatchRepository`;
+- participant-scoped QUEUED MatchPlan query in `MatchPlanRepository`;
+- `MatchService.getPlayingMatchForParticipant` loads at most one selected match composition;
+- `MatchPlanService.getQueuedForParticipant` loads at most one selected plan composition;
+- snapshot service no longer calls the full-session match/plan collection readers;
+- snapshot unit test now verifies the targeted service methods are used;
+- CI path coverage expanded to include these lookup dependencies.
+
+Expected query-shape improvement:
+- before: 1 collection query + up to N composition queries for matches, plus 1 collection query + up to M composition queries for plans;
+- after: 1 targeted match query + at most 1 composition query, plus 1 targeted plan query + at most 1 composition query.
+
+Phase B1 test evidence: pending CI.
 
 ---
 
@@ -535,3 +552,11 @@ Export targets:
 - Phase A marked DONE.
 - P0.2 remains IN_PROGRESS.
 - Next: Phase B targeted DB lookups to remove collection/N+1 behavior, then frontend snapshot hydration/fallback migration.
+
+
+## 2026-12-01 — P0.2 Phase B1 started
+
+- Created branch `feature/p0-2-snapshot-targeted-lookups` from main after Phase A merge.
+- Replaced snapshot full-session match/plan scans with participant-scoped repository queries.
+- Existing Spring integration job will validate JPQL repository startup in addition to the snapshot unit contract.
+- Next gate: full compatibility CI, then update this file with exact evidence before merge.
