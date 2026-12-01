@@ -433,6 +433,52 @@ export interface UpdatePlayerSkillLevelRequest {
   readonly recalibrateRating?: boolean
 }
 
+export interface SessionFinanceShuttleItemResponse {
+  readonly id: UUID
+  readonly name: string
+  readonly quantity: number
+  readonly unitPrice: number
+  readonly totalCost: number
+}
+
+export interface SessionFinanceResponse {
+  readonly sessionId: UUID
+  readonly maleCount: number
+  readonly maleFeePerPerson: number
+  readonly maleRevenue: number
+  readonly femaleCount: number
+  readonly femaleFeePerPerson: number
+  readonly femaleRevenue: number
+  readonly participantRevenue: number
+  readonly courtCount: number
+  readonly courtHours: number
+  readonly courtHourlyRate: number
+  readonly courtCost: number
+  readonly shuttleItems: readonly SessionFinanceShuttleItemResponse[]
+  readonly shuttleCost: number
+  readonly totalExpense: number
+  readonly netAmount: number
+  readonly createdAt: ISOInstant | null
+  readonly updatedAt: ISOInstant | null
+}
+
+export interface SaveSessionFinanceShuttleItemRequest {
+  readonly name: string
+  readonly quantity: number
+  readonly unitPrice: number
+}
+
+export interface SaveSessionFinanceRequest {
+  readonly maleCount: number
+  readonly maleFeePerPerson: number
+  readonly femaleCount: number
+  readonly femaleFeePerPerson: number
+  readonly courtCount: number
+  readonly courtHours: number
+  readonly courtHourlyRate: number
+  readonly shuttleItems: readonly SaveSessionFinanceShuttleItemRequest[]
+}
+
 export interface CreateSessionRequest {
   readonly venueId: UUID
   readonly title: string
