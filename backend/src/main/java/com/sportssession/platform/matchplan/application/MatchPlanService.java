@@ -172,6 +172,26 @@ public class MatchPlanService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public MatchPlanDetails getQueuedForParticipant(
+            UUID sessionId,
+            UUID sessionParticipantId
+    ) {
+        sessionRuntimeLookup.requireSessionParticipant(
+                sessionId,
+                sessionParticipantId
+        );
+        return planRepository.findForSessionParticipantByStatus(
+                        sessionId,
+                        sessionParticipantId,
+                        MatchPlanStatus.QUEUED
+                )
+                .stream()
+                .findFirst()
+                .map(this::details)
+                .orElse(null);
+    }
+
     @Transactional
     public MatchPlanDetails update(UpdateMatchPlanCommand command) {
         List<MatchPlanAssignment> assignments = validateStructure(
