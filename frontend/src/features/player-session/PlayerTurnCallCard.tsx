@@ -15,7 +15,7 @@ function stateLabel(call: TurnCallResponse): string {
     case 'ARRIVED':
       return 'Đã tới sân'
     case 'OVERDUE':
-      return 'Quá 30 giây — chưa tới sân'
+      return 'Quá 30 giây — chưa xác nhận đã thấy'
     case 'CANCELLED':
       return 'Lệnh gọi đã hủy'
     case 'NOT_ACKNOWLEDGED':
