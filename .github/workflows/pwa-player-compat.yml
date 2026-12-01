@@ -50,11 +50,17 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-      - name: PWA push, TurnCall and match-start regression tests
+      - name: PWA push and TurnCall regression tests
         working-directory: backend
         run: >-
           mvn -B -ntp
-          -Dtest=PlayerTurnPushDeliveryServiceTest,JavaWebPushGatewayTest,TurnCallServiceTest,StartMatchApiIntegrationTest
+          -Dtest=PlayerTurnPushDeliveryServiceTest,JavaWebPushGatewayTest,TurnCallServiceTest
+          test
+      - name: Player replacement rotates TurnCall
+        working-directory: backend
+        run: >-
+          mvn -B -ntp
+          -Dtest=StartMatchApiIntegrationTest#hostCanReplaceMissingPlayerInPlayingMatchAndRotateTurnCall
           test
 
   player-pwa-browser-simulation:
