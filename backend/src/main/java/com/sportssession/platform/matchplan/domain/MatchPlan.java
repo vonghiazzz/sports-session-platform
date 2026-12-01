@@ -36,6 +36,18 @@ public record MatchPlan(
         );
     }
 
+    public static MatchPlan planManual(
+            UUID sessionId,
+            UUID sessionCourtId,
+            Instant now
+    ) {
+        return new MatchPlan(
+                UUID.randomUUID(), sessionId, sessionCourtId,
+                MatchSource.MANUAL, MatchPlanStatus.PLANNED,
+                null, null, null, null, 0, now, now
+        );
+    }
+
     public static MatchPlan queueManual(
             UUID sessionId,
             UUID sessionCourtId,
@@ -71,13 +83,32 @@ public record MatchPlan(
     }
 
     public MatchPlan edit(Instant now) {
-        requireQueued("edit");
+        requireEditable("edit");
         MatchSource editedSource = source == MatchSource.RECOMMENDATION
                 ? MatchSource.MODIFIED_RECOMMENDATION
                 : source;
         return new MatchPlan(
                 id, sessionId, sessionCourtId, editedSource, status,
                 queuePosition, null, null, null, version, createdAt, now
+        );
+    }
+
+    public MatchPlan movePlanned(
+            UUID targetSessionCourtId,
+            Instant now
+    ) {
+        requirePlanned("move");
+        return new MatchPlan(
+                id, sessionId, targetSessionCourtId, source, status,
+                null, null, null, null, version, createdAt, now
+        );
+    }
+
+    public MatchPlan enqueue(int targetPosition, Instant now) {
+        requirePlanned("enqueue");
+        return new MatchPlan(
+                id, sessionId, sessionCourtId, source, MatchPlanStatus.QUEUED,
+                targetPosition, null, null, null, version, createdAt, now
         );
     }
 
@@ -90,7 +121,7 @@ public record MatchPlan(
     }
 
     public MatchPlan start(UUID matchId, Instant now) {
-        requireQueued("start");
+        requireStartable("start");
         return new MatchPlan(
                 id, sessionId, sessionCourtId, source, MatchPlanStatus.STARTED,
                 null, matchId, now, null, version, createdAt, now
@@ -98,7 +129,7 @@ public record MatchPlan(
     }
 
     public MatchPlan cancel(Instant now) {
-        requireQueued("cancel");
+        requireCancellable("cancel");
         return new MatchPlan(
                 id, sessionId, sessionCourtId, source, MatchPlanStatus.CANCELLED,
                 null, null, null, now, version, createdAt, now
@@ -113,6 +144,41 @@ public record MatchPlan(
         }
     }
 
+    private void requirePlanned(String action) {
+        if (status != MatchPlanStatus.PLANNED) {
+            throw new MatchPlanConflictException(
+                    "MatchPlan cannot " + action + " from status " + status
+            );
+        }
+    }
+
+    private void requireEditable(String action) {
+        if (status != MatchPlanStatus.PLANNED
+                && status != MatchPlanStatus.QUEUED) {
+            throw new MatchPlanConflictException(
+                    "MatchPlan cannot " + action + " from status " + status
+            );
+        }
+    }
+
+    private void requireStartable(String action) {
+        if (status != MatchPlanStatus.PLANNED
+                && status != MatchPlanStatus.QUEUED) {
+            throw new MatchPlanConflictException(
+                    "MatchPlan cannot " + action + " from status " + status
+            );
+        }
+    }
+
+    private void requireCancellable(String action) {
+        if (status != MatchPlanStatus.PLANNED
+                && status != MatchPlanStatus.QUEUED) {
+            throw new MatchPlanConflictException(
+                    "MatchPlan cannot " + action + " from status " + status
+            );
+        }
+    }
+
     private static void validateState(
             MatchPlanStatus status,
             Integer queuePosition,
@@ -121,6 +187,9 @@ public record MatchPlan(
             Instant cancelledAt
     ) {
         boolean valid = switch (status) {
+            case PLANNED -> queuePosition == null
+                    && startedMatchId == null && startedAt == null
+                    && cancelledAt == null;
             case QUEUED -> queuePosition != null && queuePosition > 0
                     && startedMatchId == null && startedAt == null
                     && cancelledAt == null;

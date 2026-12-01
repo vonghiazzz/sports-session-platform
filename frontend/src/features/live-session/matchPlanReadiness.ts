@@ -10,7 +10,7 @@ export function matchPlanStartReason(
   if (sessionStatus !== 'IN_PROGRESS') {
     return 'Phiên không còn diễn ra'
   }
-  if (plan.queuePosition !== 1) {
+  if (plan.status === 'QUEUED' && plan.queuePosition !== 1) {
     return 'Chờ đến lượt'
   }
   if (court.status === 'PLAYING') {

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { PropsWithChildren } from 'react'
 import { MemoryRouter } from 'react-router-dom'
@@ -129,10 +129,15 @@ function playingCourtCard() {
 }
 
 function createdMatchCard() {
-  const heading = screen.getAllByRole('heading', { name: 'Court Two' }).at(-1)
-  const card = heading?.closest('article')
-  if (card === null || card === undefined) {
-    throw new Error('Expected the CREATED Match card')
+  if (screen.queryByRole('dialog', { name: 'Lịch sử sắp trận' }) === null) {
+    fireEvent.click(
+      screen.getByRole('button', { name: /Lịch sử sắp trận/ }),
+    )
+  }
+  const marker = screen.getByText('Đã tạo trực tiếp')
+  const card = marker.closest('article')
+  if (card === null) {
+    throw new Error('Expected the CREATED Match card in planning history')
   }
   return card
 }
@@ -529,7 +534,7 @@ describe('Cancel Match lifecycle', () => {
     expect(getSessionParticipantsMock).toHaveBeenCalledTimes(2)
     expect(getSessionCourtsMock).toHaveBeenCalledTimes(2)
     expect(getSessionMock).toHaveBeenCalledTimes(1)
-    expect(screen.queryByText('Đã tạo — chưa bắt đầu')).not.toBeInTheDocument()
+    expect(screen.queryByText('Đã tạo trực tiếp')).not.toBeInTheDocument()
     expect(screen.getByText('Sẵn sàng')).toBeVisible()
     expect(screen.getByRole('heading', { name: 'Đang chờ' }).closest('section')).toHaveTextContent('An Nguyen')
   })

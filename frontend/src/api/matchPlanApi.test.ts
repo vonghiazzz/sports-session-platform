@@ -3,6 +3,8 @@ import type { MatchPlanResponse, SaveMatchPlanRequest } from './contracts'
 import {
   cancelMatchPlan,
   createMatchPlan,
+  createPlannedMatchPlan,
+  enqueueMatchPlan,
   getSessionMatchPlans,
   moveMatchPlan,
   reorderMatchPlan,
@@ -72,6 +74,29 @@ describe('MatchPlan API', () => {
         body: JSON.stringify(assignments),
       }),
     )
+  })
+
+  it('creates a planned match without placing it in the queue', async () => {
+    const planned = { ...plan, status: 'PLANNED' as const, queuePosition: null }
+    const fetchMock = respond(planned, 201)
+    await createPlannedMatchPlan('session-1', 'court-1', assignments)
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/sessions/session-1/courts/court-1/match-plans/planned',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify(assignments),
+      }),
+    )
+  })
+
+  it('enqueues a planned match through a bodyless POST', async () => {
+    const fetchMock = respond(plan)
+    await enqueueMatchPlan('plan-1')
+    expect(fetchMock).toHaveBeenCalledWith('/api/match-plans/plan-1/enqueue', {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      signal: undefined,
+    })
   })
 
   it('updates all assignments with PUT', async () => {

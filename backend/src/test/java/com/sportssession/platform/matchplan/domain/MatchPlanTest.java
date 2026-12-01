@@ -12,6 +12,40 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class MatchPlanTest {
 
     @Test
+    void plannedPlanCanBeAdjustedThenQueuedStartedOrCancelled() {
+        Instant now = Instant.parse("2026-12-01T08:30:00Z");
+        UUID sessionId = UUID.randomUUID();
+        UUID initialCourtId = UUID.randomUUID();
+        UUID movedCourtId = UUID.randomUUID();
+
+        MatchPlan planned = MatchPlan.planManual(
+                sessionId, initialCourtId, now
+        );
+
+        assertThat(planned.status()).isEqualTo(MatchPlanStatus.PLANNED);
+        assertThat(planned.queuePosition()).isNull();
+
+        MatchPlan moved = planned.movePlanned(
+                movedCourtId, now.plusSeconds(1)
+        );
+        assertThat(moved.sessionCourtId()).isEqualTo(movedCourtId);
+        assertThat(moved.status()).isEqualTo(MatchPlanStatus.PLANNED);
+
+        MatchPlan queued = moved.enqueue(3, now.plusSeconds(2));
+        assertThat(queued.status()).isEqualTo(MatchPlanStatus.QUEUED);
+        assertThat(queued.queuePosition()).isEqualTo(3);
+
+        UUID matchId = UUID.randomUUID();
+        MatchPlan started = planned.start(matchId, now.plusSeconds(3));
+        assertThat(started.status()).isEqualTo(MatchPlanStatus.STARTED);
+        assertThat(started.startedMatchId()).isEqualTo(matchId);
+
+        MatchPlan cancelled = planned.cancel(now.plusSeconds(4));
+        assertThat(cancelled.status()).isEqualTo(MatchPlanStatus.CANCELLED);
+        assertThat(cancelled.cancelledAt()).isEqualTo(now.plusSeconds(4));
+    }
+
+    @Test
     void queuedPlanMovesReordersStartsAndCancelsWithoutRuntimeState() {
         Instant createdAt = Instant.parse("2026-09-06T01:00:00Z");
         MatchPlan plan = MatchPlan.queueManual(

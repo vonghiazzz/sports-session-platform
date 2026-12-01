@@ -9,6 +9,8 @@ import { HttpError } from '../../api/http'
 import {
   cancelMatchPlan,
   createMatchPlan,
+  createPlannedMatchPlan,
+  enqueueMatchPlan,
   moveMatchPlan,
   reorderMatchPlan,
   startMatchPlan,
@@ -27,6 +29,7 @@ export type MatchPlanAction =
   | { readonly type: 'EDIT'; readonly request: SaveMatchPlanRequest }
   | { readonly type: 'MOVE'; readonly targetSessionCourtId: string }
   | { readonly type: 'REORDER'; readonly targetPosition: number }
+  | { readonly type: 'ENQUEUE' }
   | { readonly type: 'CANCEL' }
   | { readonly type: 'START' }
 
@@ -55,9 +58,13 @@ function knownFailureMessage(error: HttpError, action: MatchPlanAction['type']) 
     return 'Trận chờ hoặc tài nguyên liên quan không còn khả dụng.'
   }
   if (error.status === 409) {
-    return action === 'START'
-      ? 'Không thể bắt đầu trận vì trạng thái sân hoặc người chơi đã thay đổi.'
-      : 'Không thể lưu hàng chờ vì Buddy, người chơi hoặc hàng chờ đã thay đổi. Dữ liệu mới nhất đã được tải lại.'
+    if (action === 'START') {
+      return 'Không thể bắt đầu trận vì trạng thái sân hoặc người chơi đã thay đổi.'
+    }
+    if (action === 'ENQUEUE') {
+      return 'Không thể thêm kế hoạch vào hàng đợi vì người chơi hoặc hàng chờ đã thay đổi.'
+    }
+    return 'Không thể lưu kế hoạch vì Buddy, người chơi hoặc hàng chờ đã thay đổi. Dữ liệu mới nhất đã được tải lại.'
   }
   return 'Không thể hoàn tất thao tác với hàng chờ trận.'
 }
@@ -145,6 +152,82 @@ export function useCreateMatchPlan(
   }
 }
 
+export function useCreatePlannedMatchPlan(
+  sessionId: string,
+  sessionCourtId: string,
+): CreateMatchPlanState {
+  const queryClient = useQueryClient()
+  const inFlight = useRef(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [hasUnknownOutcome, setHasUnknownOutcome] = useState(false)
+  const mutation = useMutation<MatchPlanResponse, Error, SaveMatchPlanRequest>({
+    mutationKey: ['createPlannedMatchPlan', sessionId, sessionCourtId],
+    mutationFn: (request) =>
+      createPlannedMatchPlan(sessionId, sessionCourtId, request),
+    retry: false,
+  })
+
+  const reconcile = useCallback(async () => {
+    await queryClient.refetchQueries(
+      {
+        queryKey: ['sessionMatchPlans', sessionId],
+        exact: true,
+        type: 'active',
+      },
+      { throwOnError: true },
+    )
+  }, [queryClient, sessionId])
+
+  const execute = useCallback(
+    async (request: SaveMatchPlanRequest) => {
+      if (inFlight.current || hasUnknownOutcome) return false
+      inFlight.current = true
+      setErrorMessage(null)
+      try {
+        await mutation.mutateAsync(request)
+        await reconcile()
+        return true
+      } catch (error) {
+        try {
+          await reconcile()
+        } catch {
+          // Preserve uncertain outcome below.
+        }
+        if (error instanceof HttpError) {
+          setErrorMessage(knownFailureMessage(error, 'EDIT'))
+        } else {
+          setHasUnknownOutcome(true)
+          setErrorMessage(
+            'Chưa xác định được kế hoạch đã được tạo hay chưa. Hãy kiểm tra lại trước khi tạo thêm.',
+          )
+        }
+        return false
+      } finally {
+        inFlight.current = false
+      }
+    },
+    [hasUnknownOutcome, mutation, reconcile],
+  )
+
+  const reconcileUnknown = useCallback(async () => {
+    try {
+      await reconcile()
+      setHasUnknownOutcome(false)
+      setErrorMessage(null)
+    } catch {
+      setErrorMessage('Chưa thể kiểm tra danh sách kế hoạch.')
+    }
+  }, [reconcile])
+
+  return {
+    execute,
+    reconcileUnknown,
+    isPending: mutation.isPending,
+    errorMessage,
+    hasUnknownOutcome,
+  }
+}
+
 export function useMatchPlanActions(
   sessionId: string,
   matchPlanId: string,
@@ -171,6 +254,8 @@ export function useMatchPlanActions(
           return reorderMatchPlan(matchPlanId, {
             targetPosition: action.targetPosition,
           })
+        case 'ENQUEUE':
+          return enqueueMatchPlan(matchPlanId)
         case 'CANCEL':
           return cancelMatchPlan(matchPlanId)
         case 'START':

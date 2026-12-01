@@ -47,6 +47,30 @@ public class MatchPlanController {
         return ResponseEntity.created(location).body(response);
     }
 
+    @PostMapping("/api/sessions/{sessionId}/courts/{sessionCourtId}/match-plans/planned")
+    public ResponseEntity<MatchPlanResponse> createPlanned(
+            @PathVariable UUID sessionId,
+            @PathVariable UUID sessionCourtId,
+            @Valid @RequestBody CreateMatchPlanRequest request
+    ) {
+        MatchPlanResponse response = MatchPlanResponse.from(
+                service.createPlanned(
+                        new CreateMatchPlanCommand(
+                                sessionId,
+                                sessionCourtId,
+                                request.participants().stream()
+                                        .map(MatchPlanParticipantRequest::toAssignment)
+                                        .toList()
+                        )
+                )
+        );
+        URI location = ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path("/api/match-plans/{planId}")
+                .buildAndExpand(response.id())
+                .toUri();
+        return ResponseEntity.created(location).body(response);
+    }
+
     @GetMapping("/api/sessions/{sessionId}/match-plans")
     public List<MatchPlanResponse> list(@PathVariable UUID sessionId) {
         return service.list(sessionId).stream()
@@ -77,6 +101,11 @@ public class MatchPlanController {
         return MatchPlanResponse.from(service.move(
                 planId, request.targetSessionCourtId()
         ));
+    }
+
+    @PostMapping("/api/match-plans/{planId}/enqueue")
+    public MatchPlanResponse enqueue(@PathVariable UUID planId) {
+        return MatchPlanResponse.from(service.enqueue(planId));
     }
 
     @PostMapping("/api/match-plans/{planId}/reorder")

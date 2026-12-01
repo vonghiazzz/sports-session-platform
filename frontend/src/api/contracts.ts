@@ -29,7 +29,7 @@ export type SkillLevel =
 export type MatchStatus = 'CREATED' | 'PLAYING' | 'COMPLETED' | 'CANCELLED'
 export type MatchSource = 'MANUAL' | 'RECOMMENDATION' | 'MODIFIED_RECOMMENDATION'
 export type TeamSide = 'A' | 'B'
-export type MatchPlanStatus = 'QUEUED' | 'STARTED' | 'CANCELLED'
+export type MatchPlanStatus = 'PLANNED' | 'QUEUED' | 'STARTED' | 'CANCELLED'
 export type PlayerRatingBasis = 'INITIAL_PRIOR' | 'PERSISTED'
 
 export interface SessionResponse {

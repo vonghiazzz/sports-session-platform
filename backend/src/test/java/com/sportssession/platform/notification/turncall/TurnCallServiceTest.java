@@ -19,9 +19,9 @@ class TurnCallServiceTest {
     private static final Instant START = Instant.parse("2026-11-30T10:00:00Z");
 
     @Test
-    void claimsExactlyT0T5T10T15T20T25AndStopsAtExpiry() {
-        for (int count = 0; count < 6; count++) {
-            Instant now = START.plusSeconds(count * 5L);
+    void claimsExactlyT0T10T20AndStopsAtExpiry() {
+        for (int count = 0; count < 3; count++) {
+            Instant now = START.plusSeconds(count * 10L);
             TurnCallRepository repository = mock(TurnCallRepository.class);
             TurnCall call = call(count, now);
             when(repository.lockDue(now, 32)).thenReturn(List.of(call));

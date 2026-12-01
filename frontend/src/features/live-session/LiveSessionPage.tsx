@@ -41,6 +41,7 @@ import type {
 } from '../../api/contracts'
 import { MatchmakingRecommendation } from './MatchmakingRecommendation'
 import { MatchPlanQueue } from './MatchPlanQueue'
+import { MatchPlanHistory } from './MatchPlanHistory'
 import { BuddyPairControls } from './BuddyPairControls'
 import {
   useBuddyPairActions,
@@ -714,93 +715,6 @@ function PeoplePanel({
   )
 }
 
-function CreatedMatchCard({
-  match,
-  sessionId,
-  sessionStatus,
-}: {
-  readonly match: MatchView
-  readonly sessionId: string
-  readonly sessionStatus: LiveSessionModel['header']['status']
-}) {
-  const actionState = useMatchLifecycleActions(sessionId, match.id)
-  const [isConfirmingCancel, setIsConfirmingCancel] = useState(false)
-  const canStart = sessionStatus === 'IN_PROGRESS'
-
-  return (
-    <article className="created-match-card">
-      <header>
-        <div>
-          <h3>{match.courtName}</h3>
-          <p>Đã tạo — chưa bắt đầu</p>
-        </div>
-        <span className="source-label">{match.sourceLabel}</span>
-      </header>
-      <MatchTeams match={match} />
-      <p className="created-time">Tạo lúc {match.createdAtLabel}</p>
-      <div className="action-area created-match-actions">
-        {canStart && (
-          <button
-            className="primary-action-button"
-            type="button"
-            disabled={actionState.isPending || isConfirmingCancel}
-            onClick={() => void actionState.execute({ type: 'START' })}
-          >
-            {actionState.pendingAction === 'START'
-              ? MATCH_ACTION_LABELS.START.pending
-              : MATCH_ACTION_LABELS.START.idle}
-          </button>
-        )}
-        {!isConfirmingCancel && (
-          <button
-            className="danger-action-button"
-            type="button"
-            disabled={actionState.isPending}
-            onClick={() => setIsConfirmingCancel(true)}
-          >
-            {MATCH_ACTION_LABELS.CANCEL.idle}
-          </button>
-        )}
-      </div>
-      {!canStart && (
-        <p className="action-note">
-          Trận này chỉ có thể bắt đầu khi phiên đang diễn ra.
-        </p>
-      )}
-      {isConfirmingCancel && (
-        <div className="cancel-confirmation">
-          <p>Hủy trận đã tạo này?</p>
-          <div className="action-area">
-            <button
-              className="danger-action-button"
-              type="button"
-              disabled={actionState.isPending}
-              onClick={() => void actionState.execute({ type: 'CANCEL' })}
-            >
-              {actionState.pendingAction === 'CANCEL'
-                ? MATCH_ACTION_LABELS.CANCEL.pending
-                : 'Xác nhận hủy'}
-            </button>
-            <button
-              className="secondary-action-button"
-              type="button"
-              disabled={actionState.isPending}
-              onClick={() => setIsConfirmingCancel(false)}
-            >
-              Giữ trận đấu
-            </button>
-          </div>
-        </div>
-      )}
-      {actionState.errorMessage && (
-        <p className="action-feedback" role="alert">
-          {actionState.errorMessage}
-        </p>
-      )}
-    </article>
-  )
-}
-
 function SessionHeader({
   model,
   sessionId,
@@ -1036,6 +950,7 @@ export function LiveSessionScreen({
         : null,
     [now, state],
   )
+  const [showMatchPlanHistory, setShowMatchPlanHistory] = useState(false)
 
   if (state.status === 'loading') {
     return (
@@ -1119,7 +1034,16 @@ export function LiveSessionScreen({
             <p className="eyebrow">Khu vực thi đấu</p>
             <h2 id="court-board-heading">Bảng sân</h2>
           </div>
-          <span>{model.courts.length} sân</span>
+          <div className="court-board-actions">
+            <span>{model.courts.length} sân</span>
+            <button
+              className="secondary-action-button"
+              type="button"
+              onClick={() => setShowMatchPlanHistory(true)}
+            >
+              Lịch sử sắp trận ({state.data.matchPlans.length + model.createdMatches.length})
+            </button>
+          </div>
         </div>
         <LiveAddCourt
           sessionId={state.data.session.id}
@@ -1148,6 +1072,18 @@ export function LiveSessionScreen({
         )}
       </section>
 
+      {showMatchPlanHistory && (
+        <MatchPlanHistory
+          sessionId={state.data.session.id}
+          sessionStatus={model.header.status}
+          courts={model.courts}
+          participants={allParticipants}
+          plans={state.data.matchPlans}
+          createdMatches={model.createdMatches}
+          onClose={() => setShowMatchPlanHistory(false)}
+        />
+      )}
+
       <div className="operational-grid">
         <PeoplePanel
           model={model}
@@ -1156,34 +1092,6 @@ export function LiveSessionScreen({
           participants={state.data.participants}
         />
 
-        <section className="panel created-matches" aria-labelledby="created-matches-heading">
-          <div className="section-title section-title-large">
-            <div>
-              <p className="eyebrow">Hàng chờ bền vững</p>
-              <h2 id="created-matches-heading">Trận chờ bắt đầu</h2>
-            </div>
-            <span>{model.createdMatches.length}</span>
-          </div>
-          {model.createdMatches.length === 0 ? (
-            <p className="empty-panel">Không có trận nào đang chờ bắt đầu.</p>
-          ) : (
-            <div className="created-match-list">
-              {model.createdMatches.map((match) => (
-                <CreatedMatchCard
-                  key={match.id}
-                  match={match}
-                  sessionId={state.data.session.id}
-                  sessionStatus={model.header.status}
-                />
-              ))}
-            </div>
-          )}
-          {model.resolvedMatchCount > 0 && (
-            <p className="resolved-count">
-              {model.resolvedMatchCount} trận đã kết thúc hoặc bị hủy
-            </p>
-          )}
-        </section>
       </div>
     </main>
   )

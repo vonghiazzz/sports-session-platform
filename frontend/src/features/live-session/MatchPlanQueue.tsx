@@ -102,13 +102,14 @@ function planningOptionLabel(
   return `#${participant.participantCode} ${participant.displayName} · ${participant.skillLabel ?? 'Chưa có trình độ'} · ${statusContext}${buddyContext}${planContext}`
 }
 
-function MatchPlanEditor({
+export function MatchPlanEditor({
   participants,
   initialPlan,
   pending,
   submitLabel,
   onSubmit,
   onClose,
+  allowFuturePlanning = false,
 }: {
   readonly participants: readonly ParticipantView[]
   readonly initialPlan?: MatchPlanResponse
@@ -116,6 +117,7 @@ function MatchPlanEditor({
   readonly submitLabel: string
   readonly onSubmit: (request: SaveMatchPlanRequest) => Promise<boolean>
   readonly onClose: () => void
+  readonly allowFuturePlanning?: boolean
 }) {
   const initialParticipantIds = new Set(
     initialPlan?.participants.map(
@@ -125,6 +127,9 @@ function MatchPlanEditor({
   const candidates = participants.filter((participant) => {
     if (participant.status === 'LEFT') {
       return false
+    }
+    if (allowFuturePlanning) {
+      return true
     }
     if (initialParticipantIds.has(participant.sessionParticipantId)) {
       return true
