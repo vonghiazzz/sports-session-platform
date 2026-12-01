@@ -76,6 +76,29 @@ public class MatchService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public MatchDetails getPlayingMatchForParticipant(
+            UUID sessionId,
+            UUID sessionParticipantId
+    ) {
+        sessionRuntimeLookup.requireSessionParticipant(
+                sessionId,
+                sessionParticipantId
+        );
+        return matchRepository.findForSessionParticipantByStatus(
+                        sessionId,
+                        sessionParticipantId,
+                        MatchStatus.PLAYING
+                )
+                .stream()
+                .findFirst()
+                .map(matchEntity -> new MatchDetails(
+                        matchEntity.toDomain(),
+                        loadComposition(matchEntity.getId())
+                ))
+                .orElse(null);
+    }
+
     @Transactional
     public CreatedManualMatch createManualMatch(CreateManualMatchCommand command) {
         List<ValidatedAssignment> assignments = validateStructure(
