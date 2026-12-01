@@ -15,7 +15,12 @@ import {
 import { getSessionMatchPlans } from '../../api/matchPlanApi'
 import { createLiveSessionInput } from '../../test/liveSessionFixtures'
 import {
+  LIVE_SESSION_METADATA_POLL_INTERVAL_MS,
   LIVE_SESSION_POLL_INTERVAL_MS,
+  PLAYERS_STALE_TIME_MS,
+  VENUE_STALE_TIME_MS,
+  activeSessionPollInterval,
+  isTerminalSessionStatus,
   useLiveSessionData,
 } from './useLiveSessionData'
 
@@ -205,56 +210,51 @@ describe('useLiveSessionData', () => {
     queryClient.clear()
   })
 
-  it('polls only the five runtime queries every five seconds', async () => {
+  it('uses adaptive polling functions only for session-scoped runtime queries', async () => {
     arrangeSuccessfulReads()
     const { result, queryClient } = renderLiveSessionData()
 
     await waitFor(() => expect(result.current.status).toBe('ready'))
 
-    const intervalFor = (queryKey: readonly string[]) =>
-      (queryClient.getQueryCache().find({ queryKey, exact: true })?.options as
-        | { readonly refetchInterval?: number }
-        | undefined)?.refetchInterval
-    expect(intervalFor(['session', SESSION_ID])).toBe(
-      LIVE_SESSION_POLL_INTERVAL_MS,
-    )
-    expect(intervalFor(['sessionParticipants', SESSION_ID])).toBe(
-      LIVE_SESSION_POLL_INTERVAL_MS,
-    )
-    expect(intervalFor(['sessionCourts', SESSION_ID])).toBe(
-      LIVE_SESSION_POLL_INTERVAL_MS,
-    )
-    expect(intervalFor(['sessionMatches', SESSION_ID])).toBe(
-      LIVE_SESSION_POLL_INTERVAL_MS,
-    )
-    expect(intervalFor(['sessionMatchPlans', SESSION_ID])).toBe(
-      LIVE_SESSION_POLL_INTERVAL_MS,
-    )
-    expect(intervalFor(['players'])).toBeUndefined()
-    expect(intervalFor(['venue', 'venue-1'])).toBeUndefined()
-    expect(intervalFor(['venueCourts', 'venue-1'])).toBeUndefined()
+    const optionsFor = (queryKey: readonly string[]) =>
+      queryClient.getQueryCache().find({ queryKey, exact: true })?.options as
+        | {
+            readonly refetchInterval?: unknown
+            readonly staleTime?: number
+          }
+        | undefined
+
+    expect(typeof optionsFor(['session', SESSION_ID])?.refetchInterval).toBe('function')
+    expect(typeof optionsFor(['sessionParticipants', SESSION_ID])?.refetchInterval).toBe('function')
+    expect(typeof optionsFor(['sessionCourts', SESSION_ID])?.refetchInterval).toBe('function')
+    expect(typeof optionsFor(['sessionMatches', SESSION_ID])?.refetchInterval).toBe('function')
+    expect(typeof optionsFor(['sessionMatchPlans', SESSION_ID])?.refetchInterval).toBe('function')
+
+    expect(optionsFor(['players'])?.refetchInterval).toBeUndefined()
+    expect(optionsFor(['players'])?.staleTime).toBe(PLAYERS_STALE_TIME_MS)
+    expect(optionsFor(['venue', 'venue-1'])?.refetchInterval).toBeUndefined()
+    expect(optionsFor(['venue', 'venue-1'])?.staleTime).toBe(VENUE_STALE_TIME_MS)
+    expect(optionsFor(['venueCourts', 'venue-1'])?.refetchInterval).toBeUndefined()
+    expect(optionsFor(['venueCourts', 'venue-1'])?.staleTime).toBe(VENUE_STALE_TIME_MS)
     queryClient.clear()
   })
 
-  it('keeps Match polling enabled for a terminal Session', async () => {
-    const input = arrangeSuccessfulReads()
-    getSessionMock.mockResolvedValue({
-      ...input.session,
-      status: 'CANCELLED',
-      cancelledAt: '2026-09-02T10:00:00Z',
-    })
-    const { result, queryClient } = renderLiveSessionData()
-
-    await waitFor(() => expect(result.current.status).toBe('ready'))
-
+  it('stops adaptive polling for terminal sessions', () => {
+    expect(isTerminalSessionStatus('COMPLETED')).toBe(true)
+    expect(isTerminalSessionStatus('CANCELLED')).toBe(true)
+    expect(isTerminalSessionStatus('IN_PROGRESS')).toBe(false)
+    expect(activeSessionPollInterval('IN_PROGRESS', LIVE_SESSION_POLL_INTERVAL_MS)).toBe(
+      LIVE_SESSION_POLL_INTERVAL_MS,
+    )
     expect(
-      (queryClient.getQueryCache().find({
-        queryKey: ['sessionMatches', SESSION_ID],
-        exact: true,
-      })?.options as { readonly refetchInterval?: number } | undefined)
-        ?.refetchInterval,
-    ).toBe(LIVE_SESSION_POLL_INTERVAL_MS)
-    queryClient.clear()
+      activeSessionPollInterval('IN_PROGRESS', LIVE_SESSION_METADATA_POLL_INTERVAL_MS),
+    ).toBe(LIVE_SESSION_METADATA_POLL_INTERVAL_MS)
+    expect(
+      activeSessionPollInterval('COMPLETED', LIVE_SESSION_POLL_INTERVAL_MS),
+    ).toBe(false)
+    expect(
+      activeSessionPollInterval('CANCELLED', LIVE_SESSION_METADATA_POLL_INTERVAL_MS),
+    ).toBe(false)
   })
 
   it('keeps cached data ready after a transient background refetch failure', async () => {
