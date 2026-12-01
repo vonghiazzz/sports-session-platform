@@ -210,7 +210,12 @@ Expected query-shape improvement:
 - before: 1 collection query + up to N composition queries for matches, plus 1 collection query + up to M composition queries for plans;
 - after: 1 targeted match query + at most 1 composition query, plus 1 targeted plan query + at most 1 composition query.
 
-Phase B1 test evidence: pending CI.
+Phase B1 test evidence: pending final CI.
+
+CI reliability adjustment included in this batch:
+- repeated browser-simulation failures were the same flaky 30-second wait for downstream Player runtime text at `pwa-player-browser-sim.mjs:123`;
+- routing verification now waits for the deterministic token-access HTTP 200, then asserts `/player-app`, Player manifest, visible Player root, and absence of Host View;
+- the browser test no longer depends on unrelated downstream runtime APIs returning a particular error message within 30 seconds.
 
 ---
 
@@ -560,3 +565,11 @@ Export targets:
 - Replaced snapshot full-session match/plan scans with participant-scoped repository queries.
 - Existing Spring integration job will validate JPQL repository startup in addition to the snapshot unit contract.
 - Next gate: full compatibility CI, then update this file with exact evidence before merge.
+
+
+## 2026-12-01 — PWA CI flake addressed during P0.2 B1
+
+- Two consecutive first-attempt browser simulations timed out at the same downstream runtime-text wait while backend/frontend gates were green.
+- Root issue: routing test depended on unrelated Player runtime hydration/error timing.
+- Replaced that wait with deterministic verification of the token access response + Player route/manifest.
+- This change is part of P0 reliability because flaky CI was causing unnecessary reruns and deployment noise.
