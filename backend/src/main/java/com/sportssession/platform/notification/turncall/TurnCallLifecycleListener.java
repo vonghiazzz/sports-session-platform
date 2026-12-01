@@ -1,6 +1,7 @@
 package com.sportssession.platform.notification.turncall;
 
 import com.sportssession.platform.match.application.MatchCancelled;
+import com.sportssession.platform.match.application.MatchParticipantReplaced;
 import com.sportssession.platform.match.application.MatchStarted;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionPhase;
@@ -22,5 +23,10 @@ public class TurnCallLifecycleListener {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onCancelled(MatchCancelled event) {
         service.cancelAfterCommit(event);
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onParticipantReplaced(MatchParticipantReplaced event) {
+        service.replaceAfterCommit(event);
     }
 }
