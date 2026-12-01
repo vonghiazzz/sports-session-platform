@@ -1548,3 +1548,32 @@ The first health request experienced a free-tier cold-start timeout, then bounde
 
 This reduces Safari-like DOM/rendering/interaction risk and reinforces the existing live-region regression evidence. It does **not** close the physical-device requirements in PUSH-08. Remaining manual acceptance still includes native notification click behavior, iPhone Safari/Home Screen PWA Web Push where supported, and actual screen-reader spoken output/ordering/deduplication.
 
+## PUSH-08 release decision — Android-first production — 2026-12-01
+
+**Release policy: APPROVED_ANDROID_FIRST.**
+
+The first production release of the PUSH series is approved based on the completed Android Chrome native UAT plus reconciled hosted staging evidence and WebKit/Safari-like compatibility automation.
+
+This decision does **not** remove, disable, or de-scope iPhone support. The existing PWA/Web Push implementation remains unchanged. iPhone Safari/Home Screen PWA notification delivery/click behavior and actual VoiceOver spoken-output verification move to **post-release compatibility validation** rather than blocking the initial production rollout.
+
+Release evidence accepted for the initial production rollout:
+
+- Android Chrome native notification receipt and sound: PASS.
+- T≈0/5/10/15/20/25 reminder cadence for non-ACK player: PASS.
+- ACK suppression of later reminders: PASS.
+- 30-second cutoff and Host-visible OVERDUE: PASS.
+- ARRIVED and idempotency: PASS.
+- Recipient/token isolation: PASS.
+- RECONCILE-01 clean staging migration and hosted RANK/PUSH smoke: PASS.
+- Playwright WebKit Player View/rendering/ACK/ARIA compatibility gate: PASS.
+- PR mergeability and latest Preview readiness: PASS.
+
+Post-release compatibility backlog, not initial-release blockers:
+
+- physical iPhone Safari/Home Screen PWA Web Push receipt;
+- native notification click routing on iPhone;
+- actual VoiceOver spoken output, ordering, and deduplication;
+- broader iOS device/browser-version matrix.
+
+The production rollout must still be followed by production health, database-backed endpoint, UI, and push smoke checks. If production verification exposes a release regression, stop further rollout work and triage/rollback as appropriate.
+
