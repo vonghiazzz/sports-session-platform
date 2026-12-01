@@ -154,3 +154,14 @@ After production deploy:
 - Arbitrary background audio timers are not guaranteed by iOS; native push is the supported lock-screen/background path.
 - Web apps cannot programmatically increase system notification volume.
 - If iOS purges site storage, the safe recovery is QR re-verification.
+
+
+## Production deployment compatibility note — 2026-12-01
+
+PR #12 merged to main as e41c5f44275ed75ddfbb6cba207faddc09065ec0 after all PWA release-relevant CI gates passed.
+
+Vercel then blocked new production deployments because the team exceeded the Free-plan API deployment quota (more than 100 deployments/day). The verified Preview cannot safely be aliased to production because Preview build environment does not contain the production VAPID public key.
+
+Render auto-deployed the merged backend before the frontend could deploy. To avoid breaking notification clicks for the still-live legacy service worker, a temporary backward-compatibility hotfix restores the legacy push `url` field while retaining all new frontend Player PWA code on main. The new service worker ignores that field, so this compatibility payload works with both old and new frontend versions.
+
+The token-free push payload remains a release target, but it must be re-enabled only after the new Player PWA frontend is actually live on the production Vercel alias. Physical iPhone acceptance also remains NOT EXECUTED.
