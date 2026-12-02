@@ -18,7 +18,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 - P2.4 is **TESTING** as a read-only client report over authoritative existing APIs. It aggregates attendance, completed-match results, rating history filtered by Session Match IDs, Fair-play Analytics, Finance and shuttle usage; adds a broad CSV and browser print view; and persists no duplicate report state.
 - P2.4 first release intentionally does not generate PDF. Printable browser output + CSV satisfy the current roadmap target; PDF remains a later enhancement.
 - P2.4 exact-head code `189c822791fa823dece2c8d4aebd10877ebecf53` passed GitHub Actions run `46857530354`: frontend lint/full tests/build PASS, Chromium+WebKit PASS, backend full `mvn clean verify` PASS.
-- Exactly one hosted P2.4 Preview `dpl_AKV2HNZa4jvtV1dHRwkFwA5eNURd` is READY; `/` and `/player-app` returned HTTP 200, Player manifest remained correct, and bundle `main-UNVAuqMy.js` contains report entry/title, CSV, print, rating and finance markers.
+- Two P2.4 Preview records were created for the same exact code SHA because the manual Preview request overlapped Vercel Git auto-deploy: `dpl_AKV2HNZa4jvtV1dHRwkFwA5eNURd` and `dpl_5TLsKexRAZTUhbuK8jpxgfFjrfs6`; both are READY; `/` and `/player-app` returned HTTP 200, Player manifest remained correct, and bundle `main-UNVAuqMy.js` contains report entry/title, CSV, print, rating and finance markers.
 - Release gate now unlocked: merge PR #39 -> observe automatic production deployment -> production smoke. No backend/schema migration is planned for P2.4.
 - After P2.4 production verification, re-read the ordered roadmap/status matrix before selecting another historical backlog item; do not invent a P2.5 task.
 
@@ -39,7 +39,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 | P2.1 | Explainable matchmaking | PRODUCTION_VERIFIED — non-destructive frontend/backend smoke | merged #30 | exact merge SHA live on Vercel + Render; destructive production fixture intentionally not created |
 | P2.2 | Finance settlement and inventory | PRODUCTION_VERIFIED — B2A + B2B | PR #34 + PR #36 merged | finance frontend/backend compatibility revalidated by P0.6 through V18 |
 | P2.3 | QR scanner improvements | PRODUCTION_VERIFIED | merged #38 | CI 46855183040 PASS; Preview dpl_CCFx8ySXsnMSGUuTu5QTpZ4AJ6jt PASS; Vercel dpl_29QissAsT2Ggju2L15RZUfPFVpUn READY; Render unchanged/LIVE |
-| P2.4 | Session report/export | PREVIEW_PASSED | PR #39 | exact-head CI 46857530354 PASS; exactly one Preview dpl_AKV2HNZa4jvtV1dHRwkFwA5eNURd READY + Host/Player/bundle smoke PASS -> merge/production verification |
+| P2.4 | Session report/export | PREVIEW_PASSED | PR #39 | exact-head CI 46857530354 PASS; duplicate same-SHA Previews dpl_AKV2HNZa4jvtV1dHRwkFwA5eNURd + dpl_5TLsKexRAZTUhbuK8jpxgfFjrfs6 READY; no further Preview; Host/Player/bundle smoke PASS -> merge/production verification |
 | IAM | EOP integration and tenant boundaries | DESIGN / UNVERIFIED | — | security/tenant acceptance before commercial expansion |
 
 ## 2. Product Goal
@@ -918,7 +918,7 @@ Implementation candidate:
 
 Release evidence:
 - exact-head code `189c822791fa823dece2c8d4aebd10877ebecf53`, Actions `46857530354`: frontend lint/full tests/build PASS, Chromium+WebKit PASS, backend full regression PASS;
-- exactly one hosted Preview `dpl_AKV2HNZa4jvtV1dHRwkFwA5eNURd`: READY; Host/Player routes HTTP 200, Player manifest correct, report bundle markers PASS;
+- two same-SHA Preview records (`dpl_AKV2HNZa4jvtV1dHRwkFwA5eNURd`, `dpl_5TLsKexRAZTUhbuK8jpxgfFjrfs6`) were created by a manual/automatic deployment race; both READY; smoke used `dpl_AKV2HNZa4jvtV1dHRwkFwA5eNURd` and Host/Player routes HTTP 200, Player manifest correct, report bundle markers PASS; no further Preview is permitted for this batch;
 - production verification pending merge.
 
 ---
