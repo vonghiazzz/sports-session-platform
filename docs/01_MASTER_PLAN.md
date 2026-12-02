@@ -6,7 +6,7 @@ Source baseline: `main` `4ada3f26a2b585a4ac25a41e24c93786a1c0b747` after documen
 Last updated: 2026-12-02
 Source of truth for optimization execution after Player PWA, TurnCall, finance, match planning, and QR rescan reached production.
 
-## Current checkpoint — 2026-12-02 (P2.1 production verified; P2.2A testing)
+## Current checkpoint — 2026-12-02 (P2.2B1 production verified; P2.2B2A inventory in progress)
 
 - Audited current main: `4ada3f26a2b585a4ac25a41e24c93786a1c0b747`; PR #31 documentation gate is merged. P0.1–P0.5 and P1.1–P1.4 remain merged.
 - P2.1 PR #30 merged at `a56e3bd89dbc7d1f4bf5a4364efc270ff2aa369a`. CI `46834272434` PASS; Vercel Preview `dpl_G2gxTzANXPYzm2is8JgbmTyJFY8p` READY; Vercel production `dpl_EpnsKrb7NCjBaFaGzhcjvnFwJGVV` READY; Render deploy `dep-dc7t35k0916s739m94e0` is LIVE for the exact merge SHA. Production root/UI and backend startup/observability were verified non-destructively. No production matchmaking fixture was created.
@@ -30,7 +30,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 | P1.3 | Reconnect/offline | DONE | merged | PR #28 production release recorded |
 | P1.4 | Audit log | DONE | merged | PR #29 production READY/LIVE, V15; physical UAT separate |
 | P2.1 | Explainable matchmaking | PRODUCTION_VERIFIED — non-destructive frontend/backend smoke | merged #30 | exact merge SHA live on Vercel + Render; destructive production fixture intentionally not created |
-| P2.2 | Finance settlement and inventory | IN_PROGRESS — Phase A PRODUCTION_VERIFIED; B1 presets implementation | PR #32 merged; B1 feature branch | V17 + preset API/UI + exact-head CI pending |
+| P2.2 | Finance settlement and inventory | IN_PROGRESS — A + B1 PRODUCTION_VERIFIED; B2A inventory implementation | PRs #32–33 merged; B2A feature branch | V18 + inventory UI + exact-head CI pending |
 | P2.3 | QR scanner improvements | PLANNED | — | after dependencies |
 | P2.4 | Session report/export | PLANNED | — | after dependencies |
 | IAM | EOP integration and tenant boundaries | DESIGN / UNVERIFIED | — | security/tenant acceptance before commercial expansion |
@@ -804,7 +804,7 @@ PR #30 merged into main at `a56e3bd89dbc7d1f4bf5a4364efc270ff2aa369a`. Exact-hea
 
 ## P2.2 Finance settlement and inventory
 
-Status: **IN_PROGRESS — Phase B1 shuttle catalog presets**
+Status: **IN_PROGRESS — Phase B2A shuttle inventory snapshot**
 
 Phase A scope:
 - participant-level amount owed / amount paid;
@@ -824,20 +824,32 @@ Phase A: **PRODUCTION_VERIFIED**
 - Flyway V16 applied successfully from V15;
 - production error/fatal scan: 0.
 
-Phase B1 in progress:
-- shuttle catalog presets;
-- default tube price;
-- default pieces/tube;
-- catalog changes never rewrite historical Session Finance snapshots.
+Phase B1: **PRODUCTION_VERIFIED**
+- merged PR #33 at `f6c013c40b53cccd479495aa729e692c0f31392e`;
+- exact-head CI run `46843248647` PASS;
+- Preview `dpl_Gv9L1UFxJcf9mvPdjgVUazJDrZFp` READY;
+- Vercel production `dpl_3cdyxjxPxfoLkzTxAkfEg5ecTCuS` READY;
+- Render `dep-dc7tjvou01pc73aqr7n0` LIVE;
+- Flyway V17 applied successfully from V16;
+- Spring/Tomcat startup clean; post-cutover `http_5xx=0`;
+- production error/fatal scan: 0;
+- direct read-only catalog GET from the assistant tool network was UNVERIFIED because the tool could not resolve/access onrender.com; CI Testcontainers + MockMvc contract remained PASS.
 
-Phase B2 remains:
-- beginning/ending shuttle inventory
-- shuttle cost per match
-- shuttle cost per player
-- participant payment status
-- amount owed/paid
-- session closeout
-- exportable settlement summary
+Phase B2A in progress:
+- optional opening/closing shuttle inventory snapshot per Finance shuttle row;
+- usage is derived as opening minus closing pieces;
+- existing manual used-pieces flow remains backward-compatible;
+- V18 additive migration + PostgreSQL/UI gates.
+
+Phase B2B remains:
+- shuttle cost per match;
+- shuttle cost per player;
+- exportable settlement summary.
+
+Already completed in Phase A and must not be reimplemented:
+- participant payment status;
+- amount owed/paid;
+- session closeout.
 
 ---
 
@@ -1517,3 +1529,14 @@ Read this checkpoint; verify actual GitHub HEAD/PR/CI and provider deployment SH
 - The only failing assertion exposed a repository exception-boundary bug: a duplicate preset DB constraint was translated by Spring `@Repository` after the repository wrapped it in `IllegalArgumentException`.
 - Correction: repository leaves DB integrity exceptions untouched; service maps duplicate-name races to a dedicated conflict exception, and missing preset IDs to a dedicated not-found exception. Global API mapping is 409 / 404 respectively.
 - No Preview, merge, or production deployment occurred from this failed head.
+
+
+## P2.2B2A execution checkpoint — 2026-12-02
+
+- B1 production exact merge: `f6c013c40b53cccd479495aa729e692c0f31392e`.
+- New branch: `feature/p2-2b2a-shuttle-inventory`.
+- V18 strategy: add nullable `opening_pieces` / `closing_pieces` to existing Session Finance shuttle snapshots.
+- Inventory invariant: when tracked, `used_pieces = opening_pieces - closing_pieces`, closing cannot exceed opening, and pieces/tube is required.
+- Existing rows remain valid with null inventory columns.
+- Frontend capability-gates inventory controls using `inventoryTrackingSupported`, preserving Vercel/Render rollout compatibility.
+- Next after B2A: B2B cost-per-match/player + exportable settlement summary.

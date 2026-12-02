@@ -1282,3 +1282,12 @@ Evidence so far:
 - CI run `46842680915` showed that converting a DB integrity exception to `IllegalArgumentException` inside an `@Repository` is unstable under Spring persistence exception translation.
 - Decision: repositories expose data-access failure semantics; application service translates known uniqueness conflicts into `DuplicateShuttleCatalogPresetException`; missing IDs use `ShuttleCatalogPresetNotFoundException`.
 - HTTP contract: duplicate preset name = 409, missing preset = 404.
+
+
+## 2026-12-02 — P2.2B2A shuttle inventory decision
+
+- B1 production verified on merge `f6c013c40b53cccd479495aa729e692c0f31392e`, Vercel `dpl_3cdyxjxPxfoLkzTxAkfEg5ecTCuS`, Render `dep-dc7tjvou01pc73aqr7n0`, Flyway V17.
+- Decision: inventory belongs to the immutable per-session shuttle expense snapshot, not the mutable global preset.
+- Inventory is represented in pieces so partial tubes remain exact; Host UI derives usage from opening minus closing.
+- Existing `usedPieces` remains the costing input for backward compatibility, but when inventory is tracked its value is derived and DB-constrained to the inventory delta.
+- B2B cost allocation/export is intentionally deferred until B2A inventory evidence is stable.

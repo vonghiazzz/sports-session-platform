@@ -524,6 +524,8 @@ export interface SessionFinanceShuttleItemResponse {
   readonly unitPrice: number
   readonly usedPieces: number | null
   readonly piecesPerTube: number | null
+  readonly openingPieces?: number | null
+  readonly closingPieces?: number | null
   readonly totalCost: number
 }
 
@@ -564,6 +566,7 @@ export interface SessionFinanceResponse {
   readonly courtHours: number
   readonly courtHourlyRate: number
   readonly courtCost: number
+  readonly inventoryTrackingSupported?: boolean
   readonly shuttleItems: readonly SessionFinanceShuttleItemResponse[]
   readonly shuttleCost: number
   readonly totalExpense: number
@@ -584,6 +587,8 @@ export interface SaveSessionFinanceShuttleItemRequest {
   readonly unitPrice: number
   readonly usedPieces: number | null
   readonly piecesPerTube: number | null
+  readonly openingPieces?: number | null
+  readonly closingPieces?: number | null
 }
 
 export interface SaveSessionFinanceParticipantPaymentRequest {

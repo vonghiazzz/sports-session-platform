@@ -58,7 +58,8 @@ public class SessionFinanceRepository {
         List<SessionFinanceShuttleItem> shuttleItems = jdbc.query(
                 """
                 SELECT id, name, quantity, unit_price,
-                       used_pieces, pieces_per_tube
+                       used_pieces, pieces_per_tube,
+                       opening_pieces, closing_pieces
                 FROM session_finance_shuttle_items
                 WHERE session_id = ?
                 ORDER BY sort_order ASC, id ASC
@@ -69,7 +70,9 @@ public class SessionFinanceRepository {
                         rs.getInt("quantity"),
                         rs.getLong("unit_price"),
                         rs.getObject("used_pieces", Integer.class),
-                        rs.getObject("pieces_per_tube", Integer.class)
+                        rs.getObject("pieces_per_tube", Integer.class),
+                        rs.getObject("opening_pieces", Integer.class),
+                        rs.getObject("closing_pieces", Integer.class)
                 ),
                 sessionId
         );
@@ -184,17 +187,20 @@ public class SessionFinanceRepository {
                     """
                     INSERT INTO session_finance_shuttle_items (
                         id, session_id, name, quantity, unit_price,
-                        used_pieces, pieces_per_tube, sort_order
+                        used_pieces, pieces_per_tube,
+                        opening_pieces, closing_pieces, sort_order
                     )
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     UUID.randomUUID(),
                     command.sessionId(),
                     item.name().strip(),
                     item.quantity(),
                     item.unitPrice(),
-                    item.usedPieces(),
+                    item.effectiveUsedPieces(),
                     item.piecesPerTube(),
+                    item.openingPieces(),
+                    item.closingPieces(),
                     sortOrder++
             );
         }

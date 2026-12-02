@@ -2325,3 +2325,20 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+.finance-inventory-toggle {
+  align-self: center;
+}
+
+.finance-inventory-toggle input {
+  width: auto;
+  margin-right: 0.4rem;
+}
+
+.finance-inventory-used {
+  align-self: end;
+  padding-bottom: 0.55rem;
+  color: var(--muted-text);
+  font-size: 0.78rem;
+}

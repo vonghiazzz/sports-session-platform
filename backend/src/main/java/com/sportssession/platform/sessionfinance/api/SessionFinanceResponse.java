@@ -22,6 +22,7 @@ public record SessionFinanceResponse(
         BigDecimal courtHours,
         long courtHourlyRate,
         long courtCost,
+        boolean inventoryTrackingSupported,
         List<ShuttleItemResponse> shuttleItems,
         long shuttleCost,
         long totalExpense,
@@ -49,6 +50,7 @@ public record SessionFinanceResponse(
                 finance.courtHours(),
                 finance.courtHourlyRate(),
                 finance.courtCost(),
+                true,
                 finance.shuttleItems().stream()
                         .map(ShuttleItemResponse::from)
                         .toList(),
@@ -97,6 +99,8 @@ public record SessionFinanceResponse(
             long unitPrice,
             Integer usedPieces,
             Integer piecesPerTube,
+            Integer openingPieces,
+            Integer closingPieces,
             long totalCost
     ) {
         static ShuttleItemResponse from(SessionFinanceShuttleItem item) {
@@ -107,6 +111,8 @@ public record SessionFinanceResponse(
                     item.unitPrice(),
                     item.usedPieces(),
                     item.piecesPerTube(),
+                    item.openingPieces(),
+                    item.closingPieces(),
                     item.totalCost()
             );
         }
