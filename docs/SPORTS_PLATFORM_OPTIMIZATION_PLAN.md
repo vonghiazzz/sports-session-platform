@@ -438,7 +438,7 @@ Next roadmap item: **P1.1 Host Control Center**.
 
 ## P1.1 Host Control Center
 
-Status: **PLANNED**
+Status: **DONE — implementation and full frontend regression passed in sandbox; hosted release gate pending**
 
 ### One-screen operational summary
 
@@ -458,6 +458,43 @@ Status: **PLANNED**
 - quick actions from each alert
 - mobile/tablet responsive
 - no duplicate source of truth; cards link to existing controls
+
+### 2026-12-02 implementation evidence
+
+Implemented without adding backend endpoints or duplicating runtime source-of-truth:
+- Control Center directly below the Host session header;
+- court summary: active / available / unavailable;
+- current playing courts;
+- waiting-player count + top 3 longest waiting;
+- next queued MatchPlan + planned-match count;
+- TurnCall exceptions: not acknowledged / overdue;
+- finance mini-summary: participant revenue / expense / net;
+- session status + operational health badge;
+- quick actions scroll/open existing Court Board, People, MatchPlan History and Finance controls;
+- Host SSE `TURN_CALL_*` events now invalidate `sessionTurnCalls` immediately; 5-second query polling remains fallback.
+
+Responsive layout:
+- desktop: 5 KPI cards + 3 operational detail columns;
+- tablet: 2-column KPI layout + stacked details;
+- mobile: compact 2-column KPIs with finance full-width and wrapped quick actions.
+
+Sandbox validation:
+- Control Center model tests: 2/2 PASS;
+- Control Center component test: 1/1 PASS;
+- LiveSession regression: 30/30 PASS;
+- Host realtime targeted tests: 4/4 PASS;
+- full frontend: **57 files / 493 tests PASS**;
+- production build: PASS;
+- `git diff --check`: PASS;
+- lint: PASS with only pre-existing warnings outside P1.1.
+
+Release discipline:
+- no branch push occurred during implementation/testing;
+- one final branch commit will be used for one hosted Preview;
+- merge only after Preview/CI pass;
+- one Production deployment after merge.
+
+Next roadmap item after release: **P1.2 Fair-play and workload analytics**.
 
 ---
 
@@ -867,3 +904,14 @@ Fix:
 - Verified TurnCall burst ACK path (12/12 PASS, p95 15.9 ms).
 - P0.5 moved to DONE.
 - Next: P1.1 Host Control Center.
+
+
+## 2026-12-02 — P1.1 Host Control Center completed in sandbox
+
+- Added one-screen Host operational summary from existing session/finance/TurnCall data.
+- Prioritizes exceptions before raw operational tables.
+- Added quick navigation to existing controls rather than new mutation paths.
+- Added realtime invalidation for Host TurnCall query.
+- Full frontend regression: 493/493 PASS; production build PASS.
+- Hosted Preview/Production evidence will be attached to the release PR to avoid a follow-up docs-only deployment.
+- Next: P1.2 Fair-play and workload analytics.

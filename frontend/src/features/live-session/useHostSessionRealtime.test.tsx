@@ -74,6 +74,12 @@ describe('useHostSessionRealtime', () => {
     expect(hostRealtimeQueryKeys('s1', 'PARTICIPANT_UPDATED')).toEqual([
       ['sessionParticipants', 's1'],
     ])
+    expect(hostRealtimeQueryKeys('s1', 'TURN_CALL_CREATED')).toEqual([
+      ['sessionTurnCalls', 's1'],
+    ])
+    expect(hostRealtimeQueryKeys('s1', 'TURN_CALL_ACKNOWLEDGED')).toEqual([
+      ['sessionTurnCalls', 's1'],
+    ])
   })
 
   it('connects, invalidates a baseline and deduplicates event ids', () => {

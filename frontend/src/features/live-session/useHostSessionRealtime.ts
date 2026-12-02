@@ -39,6 +39,13 @@ export function hostRealtimeQueryKeys(
     ]
   }
   if (
+    reason === 'TURN_CALL_CREATED' ||
+    reason === 'TURN_CALL_ACKNOWLEDGED' ||
+    reason === 'TURN_CALL_CANCELLED'
+  ) {
+    return [['sessionTurnCalls', sessionId]]
+  }
+  if (
     reason === 'MATCH_STARTED' ||
     reason === 'MATCH_FINISHED' ||
     reason === 'MATCH_CANCELLED'
