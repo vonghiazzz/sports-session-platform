@@ -1,12 +1,22 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-08B test-only release policy — 2026-12-02
+
+- CR-08B modifies finance regression tests and canonical documentation only.
+- No Vercel Preview is required; branch frontend deployment count is 0.
+- No production database mutation, Flyway change or business/runtime API change is allowed.
+- Merge may still cause Render to rebuild because the service watches `backend/`; if so, treat it as deployment noise, verify normal startup/health and do not manually redeploy.
+- Code gate `46902763911`: backend 769 PASS, frontend/browser PASS.
+- Final docs commit triggers compatibility + DR; both must pass before merge.
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+
 ## CR-08A test-only release policy — 2026-12-02
 
 - CR-08A changes backend integration tests and canonical documentation only.
 - No Vercel Preview is required because `frontend/` is unchanged; observed branch deployment count remains 0.
 - No production database mutation is allowed.
 - No Flyway/runtime API change exists, so a production backend release is not required by product behavior; if Render auto-deploy reacts to the backend test-path merge, treat it as deployment noise and verify health without triggering another redeploy.
-- Keep exact-head CI and DR restore as the release gate.
+- Final CR-08A rebased CI `46900882600` and DR `46900882800` passed; PR #58 merged as `b8e9b0dc9521485d1e28db05350ae4278a130848`. Render `dep-dc82ig0u01pc73b2hdqg` auto-deployed the test-only merge and reached LIVE; no manual redeploy was used.
 - EOP/IAM remains deferred.
 
 ## CR-05A production release evidence — 2026-12-02

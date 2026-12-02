@@ -67,4 +67,37 @@ class SessionFinanceTest {
         assertThat(item.usesPartialTubePricing()).isTrue();
         assertThat(item.totalCost()).isEqualTo(180_000);
     }
+    @Test
+    void roundsCourtCostHalfUpToWholeCurrencyUnit() {
+        SessionFinance finance = new SessionFinance(
+                UUID.randomUUID(),
+                0,
+                0,
+                0,
+                0,
+                1,
+                new BigDecimal("1.50"),
+                150_001,
+                List.of(),
+                Instant.parse("2026-12-02T08:00:00Z"),
+                Instant.parse("2026-12-02T08:00:00Z")
+        );
+
+        assertThat(finance.courtCost()).isEqualTo(225_002);
+    }
+
+    @Test
+    void roundsPartialShuttleCostHalfUpToWholeCurrencyUnit() {
+        SessionFinanceShuttleItem item = new SessionFinanceShuttleItem(
+                UUID.randomUUID(),
+                "Rounding shuttle",
+                0,
+                10,
+                1,
+                4
+        );
+
+        assertThat(item.totalCost()).isEqualTo(3);
+    }
+
 }

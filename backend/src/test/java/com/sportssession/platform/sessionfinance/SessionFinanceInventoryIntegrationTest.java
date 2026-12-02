@@ -2,6 +2,8 @@ package com.sportssession.platform.sessionfinance;
 
 import com.sportssession.platform.sessionfinance.application.SaveSessionFinanceCommand;
 import com.sportssession.platform.sessionfinance.application.SessionFinanceService;
+import com.sportssession.platform.sessionfinance.catalog.application.SaveShuttleCatalogPresetCommand;
+import com.sportssession.platform.sessionfinance.catalog.application.ShuttleCatalogPresetService;
 import com.sportssession.platform.support.PostgreSqlIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +26,9 @@ class SessionFinanceInventoryIntegrationTest extends PostgreSqlIntegrationTest {
 
     @Autowired
     private SessionFinanceService service;
+
+    @Autowired
+    private ShuttleCatalogPresetService presetService;
 
     @Test
     void persistsInventorySnapshotAndDerivesExistingUsedPiecesCost() {
@@ -57,6 +62,47 @@ class SessionFinanceInventoryIntegrationTest extends PostgreSqlIntegrationTest {
         assertThat(item.inventoryTracked()).isTrue();
         assertThat(item.totalCost()).isEqualTo(180_000);
         assertThat(finance.shuttleCost()).isEqualTo(180_000);
+    }
+
+    @Test
+    void presetChangesDoNotRewriteHistoricalSessionFinanceSnapshot() {
+        UUID sessionId = createSession();
+        var preset = presetService.create(new SaveShuttleCatalogPresetCommand(
+                "Historical AS-30", 270_000, 12, true
+        ));
+
+        service.save(new SaveSessionFinanceCommand(
+                sessionId,
+                0,
+                0,
+                0,
+                0,
+                0,
+                BigDecimal.ZERO,
+                0,
+                List.of(new SaveSessionFinanceCommand.ShuttleItemInput(
+                        preset.name(),
+                        0,
+                        preset.defaultTubePrice(),
+                        6,
+                        preset.defaultPiecesPerTube()
+                )),
+                null
+        ));
+
+        presetService.update(
+                preset.id(),
+                new SaveShuttleCatalogPresetCommand(
+                        "Historical AS-30 Updated", 300_000, 10, false
+                )
+        );
+
+        var historicalItem = service.get(sessionId).shuttleItems().getFirst();
+        assertThat(historicalItem.name()).isEqualTo("Historical AS-30");
+        assertThat(historicalItem.unitPrice()).isEqualTo(270_000);
+        assertThat(historicalItem.piecesPerTube()).isEqualTo(12);
+        assertThat(historicalItem.usedPieces()).isEqualTo(6);
+        assertThat(historicalItem.totalCost()).isEqualTo(135_000);
     }
 
     @Test

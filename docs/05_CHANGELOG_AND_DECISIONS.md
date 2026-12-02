@@ -1,12 +1,21 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-08B deterministic finance coverage
+
+- Added explicit HALF_UP edge tests for court and partial-shuttle whole-VND costs.
+- Added a two-transaction PostgreSQL regression proving finance save blocks on the Session row lock and rejects state after a competing transaction closes the ledger.
+- Added regression proving later shuttle preset edits do not rewrite historical Session Finance values.
+- Code gate `46902763911`: backend 769/769 PASS, frontend-unit PASS, Chromium/WebKit PASS.
+- No runtime/API/schema/Flyway/frontend/EOP/IAM change; no Vercel Preview.
+- Final canonical-doc + DR gate runs before merge.
+
 ## 2026-12-02 — CR-08A finance integrity gate
 
 - Added regression proof for legacy settlement preservation when `participantPayments` is omitted.
 - Added direct PostgreSQL proof that V16 rejects `amount_paid > amount_owed`.
-- Pre-rebase compatibility run `46897360727`: backend 765/765 PASS, frontend-unit PASS, Chromium/WebKit PASS; DR `46897360849` PASS.
+- Final rebased compatibility `46900882600`: backend 765/765 PASS, frontend-unit PASS, Chromium/WebKit PASS; DR `46900882800` PASS.
+- PR #58 merged as `b8e9b0dc9521485d1e28db05350ae4278a130848`; Render `dep-dc82ig0u01pc73b2hdqg` reached LIVE after an automatic test-only rebuild; Vercel frontend build was canceled.
 - No runtime, API, schema, Flyway, frontend, EOP or IAM changes.
-- Rebased onto concurrent docs-only main `430c4156c3a18ff37b8efa1054dd924e9ae0a9f7` rather than overwriting PR #59 evidence; exact rebased-head CI remains the final merge gate.
 
 ## 2026-12-02 — CR-05A production verified
 

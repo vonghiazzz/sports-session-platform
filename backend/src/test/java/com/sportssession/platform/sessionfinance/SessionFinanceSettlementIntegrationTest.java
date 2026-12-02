@@ -11,11 +11,20 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import javax.sql.DataSource;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -23,6 +32,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class SessionFinanceSettlementIntegrationTest extends PostgreSqlIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired SessionFinanceService service;
+    @Autowired DataSource dataSource;
 
     @Test
     void persistsParticipantSettlementAndClosesOnlyWhenFullyPaid() {
@@ -114,6 +124,74 @@ class SessionFinanceSettlementIntegrationTest extends PostgreSqlIntegrationTest 
                 60_000,
                 Timestamp.from(Instant.parse("2026-12-02T08:30:00Z"))
         )).isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void saveWaitsForSessionLockAndRejectsFinanceClosedByConcurrentTransaction() throws Exception {
+        Fixture fixture = fixture();
+        service.save(command(fixture, 100_000, 100_000));
+
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try (Connection owner = dataSource.getConnection()) {
+            owner.setAutoCommit(false);
+            try (PreparedStatement lock = owner.prepareStatement(
+                    "SELECT id FROM sessions WHERE id = ? FOR UPDATE"
+            )) {
+                lock.setObject(1, fixture.sessionId());
+                lock.executeQuery().close();
+            }
+
+            Future<SessionFinance> pendingSave = executor.submit(
+                    () -> service.save(command(fixture, 100_000, 100_000))
+            );
+            awaitBlockedSessionLock();
+
+            try (PreparedStatement close = owner.prepareStatement(
+                    """
+                    UPDATE session_finances
+                    SET closed_at = ?, updated_at = ?
+                    WHERE session_id = ?
+                    """
+            )) {
+                Timestamp closedAt = Timestamp.from(
+                        Instant.parse("2026-12-02T08:45:00Z")
+                );
+                close.setTimestamp(1, closedAt);
+                close.setTimestamp(2, closedAt);
+                close.setObject(3, fixture.sessionId());
+                assertThat(close.executeUpdate()).isEqualTo(1);
+            }
+            owner.commit();
+
+            assertThatThrownBy(() -> pendingSave.get(5, TimeUnit.SECONDS))
+                    .isInstanceOf(ExecutionException.class)
+                    .satisfies(error -> assertThat(error.getCause())
+                            .isInstanceOf(SessionResourceConflictException.class)
+                            .hasMessageContaining("already closed"));
+        } finally {
+            executor.shutdownNow();
+            assertThat(executor.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
+        }
+    }
+
+    private void awaitBlockedSessionLock() throws InterruptedException {
+        for (int attempt = 0; attempt < 100; attempt++) {
+            Integer blocked = jdbc.queryForObject(
+                    """
+                    SELECT COUNT(*)
+                    FROM pg_stat_activity
+                    WHERE datname = current_database()
+                      AND wait_event_type = 'Lock'
+                      AND query LIKE '%SELECT id FROM sessions WHERE id = %FOR UPDATE%'
+                    """,
+                    Integer.class
+            );
+            if (blocked != null && blocked > 0) {
+                return;
+            }
+            Thread.sleep(50);
+        }
+        throw new AssertionError("Timed out waiting for finance save to block on Session row lock");
     }
 
     private SaveSessionFinanceCommand command(Fixture fixture, long firstOwed, long firstPaid) {
