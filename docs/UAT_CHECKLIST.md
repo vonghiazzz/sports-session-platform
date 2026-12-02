@@ -1,5 +1,22 @@
 # Production UAT Checklist — Badminton Doubles
 
+## Additional acceptance gates — 2026-12-02
+
+The original Host checklist below remains valid. For current releases add these scenarios in an authorized disposable session; do not alter existing user sessions for testing. Record device/browser, build SHA, environment, observed result and issue link. These are test requirements, **not** new PASS results.
+
+- [ ] Player installed PWA relaunch opens Player View rather than Host; QR rescan works.
+- [ ] On physical iPhone and Android, validate notification permission, receipt, tap destination and acknowledgement; note OS/browser limits.
+- [ ] Host changes queue/court/match; Player snapshot updates via SSE without manual refresh; confirm Host realtime refresh too.
+- [ ] Disconnect/reconnect network; offline/stale indicator appears as appropriate, state synchronizes without replaying old turn alerts; polling fallback works.
+- [ ] Finish/cancel session; terminal state stops realtime/polling as designed.
+- [ ] Host Control Center totals agree with underlying court/queue/finance views; fair-play metrics agree with completed matches.
+- [ ] Audit log shows the expected event for a permitted test mutation and does not expose personal access tokens.
+- [ ] When P2.1 is released, explanation corresponds to actual selected players and engine criteria; Host remains final decision-maker.
+- [ ] Record rollback/issue decision for any failing gate before release.
+
+See [roadmap](./SPORTS_PLATFORM_OPTIMIZATION_PLAN.md) for release status and [iPhone PWA](./PWA_IPHONE_PLAYER_FIX.md) for device-specific requirements.
+
+
 Checklist này dành cho Host không cần kiến thức kỹ thuật và xác minh đúng một
 phiên `BADMINTON` + `DOUBLES` trên production.
 

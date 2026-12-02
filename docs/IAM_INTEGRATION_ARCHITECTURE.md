@@ -1,5 +1,10 @@
 # EOP IAM Integration Architecture
 
+## Status and scope — 2026-12-02
+
+This document is the **TO-BE integration design**, not proof of deployed IAM enforcement. The original context below is a historical design audit. P0/P1 runtime improvements, token-scoped Player APIs, and P1.4 audit logging do not establish Host authentication, authorization, or organization isolation. No IAM implementation/release was verified during this documentation sync. Keep all eight implementation slices and deferred decisions as design/backlog until code, authorization tests and release evidence establish otherwise. Before commercial multi-host onboarding, explicitly validate tenant isolation, resource ownership, authentication and authorization. Track current priorities in the [optimization roadmap](./SPORTS_PLATFORM_OPTIMIZATION_PLAN.md); see [project state](./PROJECT_STATE.md) for the runtime checkpoint.
+
+
 ## 1. Context
 
 The Sports Session Platform currently has no authentication or authorization.

@@ -1,5 +1,10 @@
 # P0.5 Realistic Load Test Evidence — 2026-12-02
 
+## Evidence interpretation / maintenance note — 2026-12-02
+
+This is a frozen historical load-test evidence record; do not rewrite measured values to reflect later releases. HTTP polling request latency and SSE event delivery latency measure different operations. The 1,020 connected streams are an isolated scenario result, not a production concurrency guarantee or a measured 10,000-user capacity. Full 5,000-player Scenario C remains deferred to dedicated production-like staging. P1.4 introduced database audit triggers (V15) after this baseline; remeasure mutation and database load on an isolated environment before claiming equivalent capacity for newer releases. No new load test was executed during this documentation sync. Use [roadmap](./SPORTS_PLATFORM_OPTIMIZATION_PLAN.md) for current status and [deployment](./DEPLOYMENT.md) for safe operations.
+
+
 ## Scope and environment
 
 All load tests were executed against an isolated Vercel Sandbox, **not production**.

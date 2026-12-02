@@ -1,7 +1,16 @@
 # Sports Session Platform — Optimization & Product Roadmap
 
-Last updated: 2026-12-01
+Last updated: 2026-12-02
 Source of truth for optimization execution after Player PWA, TurnCall, finance, match planning, and QR rescan reached production.
+
+## Current checkpoint — 2026-12-02 (documentation sync)
+
+- Audited main: `dea4306ac6f50659f5321b6d3dcedba78ca72721`; P0.1–P0.5 and P1.1–P1.4 merged. P1.4 PR [#29](https://github.com/vonghiazzz/sports-session-platform/pull/29) records production READY/LIVE, Flyway V15 and health 200.
+- Active P2.1 PR [#30](https://github.com/vonghiazzz/sports-session-platform/pull/30) is OPEN at `892d4df174242ac120b71e9579fcb20907428291`. Sandbox implementation complete; GitHub Actions [46834272434](https://github.com/vonghiazzz/sports-session-platform/actions/runs/46834272434) success including explainable matchmaking PostgreSQL gate and Chromium/WebKit; Vercel commit status success. Direct Preview smoke, merge, and production verification remain pending for this checkpoint. The detailed P2.1 implementation section lives on that PR until merged.
+- Next actionable task: verify P2.1 Preview smoke and release gates, then merge/release per policy and record evidence before P2.2 Finance settlement and inventory.
+- Historical execution log entries are snapshots of their dates; this checkpoint supersedes old next-action/status statements.
+- Documentation ownership: this roadmap = task status and next action; [project state](./PROJECT_STATE.md) = runtime/domain architecture; [IAM design](./IAM_INTEGRATION_ARCHITECTURE.md) = TO-BE; [deployment](./DEPLOYMENT.md) = operations; [Push history](./PLAYER_TURN_PUSH_STATUS.md), [iPhone fix](./PWA_IPHONE_PLAYER_FIX.md), [load evidence](./P0_5_LOAD_TEST_EVIDENCE_20261202.md) and [UAT](./UAT_CHECKLIST.md) retain specialized contracts/evidence.
+- No new runtime tests or deployment were performed by this docs sync. Preserve historical evidence; verify source, PR, CI and deployed SHA before marking status.
 
 ## Working rules
 
@@ -438,7 +447,7 @@ Next roadmap item: **P1.1 Host Control Center**.
 
 ## P1.1 Host Control Center
 
-Status: **DONE — implementation and full frontend regression passed in sandbox; hosted release gate pending**
+Status: **DONE — production release recorded in PR #26**
 
 ### One-screen operational summary
 
@@ -500,7 +509,7 @@ Next roadmap item after release: **P1.2 Fair-play and workload analytics**.
 
 ## P1.2 Fair-play and workload analytics
 
-Status: **DONE — implementation and full frontend regression passed in sandbox; hosted release gate pending**
+Status: **DONE — merged in PR #27; see PR for release evidence**
 
 Per player:
 - matches played
@@ -628,7 +637,7 @@ Release discipline:
 
 ## P1.4 Audit log
 
-Status: **TESTING — implementation complete in sandbox; GitHub PostgreSQL gate pending**
+Status: **DONE — merged and production release verified in PR #29; physical UAT remains separate**
 
 Track host mutations:
 - player replacement

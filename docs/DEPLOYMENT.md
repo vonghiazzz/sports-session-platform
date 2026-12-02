@@ -1,5 +1,17 @@
 # Deployment — Render + Vercel + Supabase
 
+## Operational checkpoint — 2026-12-02
+
+- Last audited main release: `dea4306ac6f50659f5321b6d3dcedba78ca72721`; PR [#29](https://github.com/vonghiazzz/sports-session-platform/pull/29) records Vercel deployment `dpl_FEjPKn13uVrKx2Boe3iBSWEeSxUv` READY and Render `dep-dc7sc35g1s2s738g0h4g` LIVE; Flyway V15 applied, health 200, invalid-session audit read expected 404. These are prior recorded release results, not a fresh deployment probe.
+- Production canonical frontend: https://sports-session-platform-web.vercel.app
+- Metrics and Prometheus export opt-in; public health only by default. Monitor HTTP errors/latency, Hikari saturation, SSE connections/rejections, Push outcomes and actionable TurnCall overdue.
+- SSE: Player cap 1,000/process and 3/participant; Host cap 200/process and 5/session; default heartbeat 20s, emitter timeout 30m. These are configured ceilings, not measured production capacity. Retain polling fallback and account for long-lived proxy connections.
+- Load testing must target isolated staging, never production by default. See [P0.5 evidence](./P0_5_LOAD_TEST_EVIDENCE_20261202.md).
+- Release discipline: test in sandbox, final commit, CI, one hosted Preview where needed, merge only after gates pass, one automatic production release and smoke. Docs-only edits should not intentionally trigger manual deploy/redeploy; Git integration may still auto-build unless configured to skip unaffected changes.
+- P2.1 PR #30 CI/Vercel check success; direct Preview smoke and production release not verified in this sync. See [roadmap](./SPORTS_PLATFORM_OPTIMIZATION_PLAN.md).
+- Backup/restore and horizontal scaling require separate verified runbooks and drills before commercial readiness; do not infer that they have passed from this deployment guide.
+
+
 ## 1. Architecture
 
 ```text

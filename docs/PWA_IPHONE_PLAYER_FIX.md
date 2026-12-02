@@ -1,5 +1,10 @@
 # iPhone Player PWA fix
 
+## Follow-up compatibility checkpoint — 2026-12-02
+
+The 2026-12-01 root-cause and release record below is preserved. P0.2 snapshot v2, P0.3 SSE and P1.3 reconnect/offline UX were subsequently integrated (PRs [#20](https://github.com/vonghiazzz/sports-session-platform/pull/20), [#21](https://github.com/vonghiazzz/sports-session-platform/pull/21), [#22](https://github.com/vonghiazzz/sports-session-platform/pull/22), [#28](https://github.com/vonghiazzz/sports-session-platform/pull/28)). Preserve Player-specific manifest/start route, token-scoped access, OS Web Push permission and notification-click routing. SSE is not a substitute for Web Push when the app is closed. The P2.1 PR #30 CI run [46834272434](https://github.com/vonghiazzz/sports-session-platform/actions/runs/46834272434) completed Chromium and WebKit simulation successfully; this is not a new physical iPhone acceptance result. Recheck installed PWA relaunch, notification receipt/tap and QR rescan on a real iPhone after relevant changes. Track open work in [optimization roadmap](./SPORTS_PLATFORM_OPTIMIZATION_PLAN.md).
+
+
 Date: 2026-12-01
 
 ## Root cause

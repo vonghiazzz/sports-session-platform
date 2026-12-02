@@ -1,5 +1,20 @@
 # Sports Session & Player Management Platform — Project State
 
+## Current verified checkpoint — 2026-12-02
+
+This section supersedes the historical 2026-11-30 snapshot and next-work descriptions below. The original audit remains useful as historical context, not the current source of truth.
+
+- Audited main: `dea4306ac6f50659f5321b6d3dcedba78ca72721` (PR [#29](https://github.com/vonghiazzz/sports-session-platform/pull/29), P1.4).
+- Production release evidence in PR #29: Vercel READY, Render LIVE, Flyway V15, health 200, invalid-session audit endpoint expected 404. This is recorded release evidence, not a new live probe.
+- P0.1–P0.5: implemented and merged; snapshot v2, Player/Host SSE, observability and isolated load harness.
+- P1.1–P1.4: merged, including Host Control Center, fair-play analytics, reconnect/offline UX and session audit log.
+- Runtime state remains REST/React Query and snapshot v2; SSE is post-commit invalidation, not a replacement for authoritative reads. Polling fallback remains.
+- Audit log: transaction-local events; V15 migration; redaction of participant personal access token. The audit feature is not an authentication/authorization boundary.
+- P2.1: PR [#30](https://github.com/vonghiazzz/sports-session-platform/pull/30) open at `892d4df174242ac120b71e9579fcb20907428291`; CI and Vercel status success; direct Preview smoke and merge/production verification still pending at this checkpoint. The v6 engine selection semantics are unchanged in that PR.
+- Next: finish P2.1 release gate, then P2.2. See [optimization roadmap](./SPORTS_PLATFORM_OPTIMIZATION_PLAN.md) for authoritative task status.
+- IAM integration remains a design unless implementation and enforcement are independently verified. See [IAM architecture](./IAM_INTEGRATION_ARCHITECTURE.md).
+
+
 ## 1. Snapshot
 
 | Thuộc tính | Giá trị |

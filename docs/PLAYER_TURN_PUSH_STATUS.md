@@ -1,5 +1,10 @@
 # Player Turn Push Notification — Implementation Status & Phase Gates
 
+## Current scope and handoff — 2026-12-02
+
+PUSH-00–09 sections below retain their original implementation and release checkpoints; they are historical evidence, not the latest overall project status. Current work is tracked in [optimization roadmap](./SPORTS_PLATFORM_OPTIMIZATION_PLAN.md). P0.2 migrated Player View to snapshot v2; P0.3 added post-commit Player/Host SSE invalidation, reconnect baseline, duplicate suppression and polling fallback. See PR [#21](https://github.com/vonghiazzz/sports-session-platform/pull/21), [#22](https://github.com/vonghiazzz/sports-session-platform/pull/22), [#28](https://github.com/vonghiazzz/sports-session-platform/pull/28). Web Push and iPhone PWA remain separate required capabilities: SSE is foreground realtime, not a replacement for OS notifications. P1.3 adds connectivity UI; preserve the no-stale-turn-alert invariant. The existing physical-device acceptance evidence must not be replaced by browser simulations. Re-run device-specific acceptance when changing Push, PWA routing, permissions or TurnCall. Refer to [iPhone fix](./PWA_IPHONE_PLAYER_FIX.md) and [UAT checklist](./UAT_CHECKLIST.md).
+
+
 > Canonical execution/status document for the Sports Session & Player Management Platform player turn notification work.
 >
 > Repository: `vonghiazzz/sports-session-platform`
