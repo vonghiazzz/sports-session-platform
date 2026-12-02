@@ -1,5 +1,14 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-04A thresholds and incident triage — 2026-12-02
+
+Defaults:
+- frontend telemetry intake: 30 reports/client/minute, 10,000 tracked client keys;
+- alert threshold: 5 frontend runtime errors per 60-second observability interval;
+- payload: enum kind + enum route group only.
+
+When `FRONTEND_RUNTIME_ERROR_SPIKE` appears: correlate the release SHA with HTTP 5xx/p95, Hikari pending, SSE rejection, Push and TurnCall signals; inspect only aggregate route-group metrics; reproduce in Preview/staging; avoid repeated production deploys. External alert delivery is not claimed in CR-04A.
+
 ## CR-03E production deployment — 2026-12-02
 
 - Main: `fd26439108de99b5db01aa1d36c9d04650a9d2bd`.
