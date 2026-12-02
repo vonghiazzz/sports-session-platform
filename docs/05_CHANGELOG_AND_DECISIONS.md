@@ -1,5 +1,13 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-04 residual audit closed; CR-05A started
+
+- CR-04A production evidence is merged on main `057a5fcb3788348cd50e2a98aef751e3241b95fe`.
+- Residual CR-04 audit found Render already exposes CPU/memory/limit time series and the application already carries Actuator/Micrometer, JVM/Hikari metrics, application alert thresholds and incident triage.
+- Decision: do not create a duplicate CR-04B monitoring subsystem. External alert transport remains provider/operations configuration until a concrete destination/SLA exists.
+- Latest measured frontend build is 656.08 kB minified / 195.86 kB gzip in one main JS chunk.
+- CR-05A starts with route-based lazy loading; Finance/Report/QR subfeature splitting is conditional on the measured post-split largest chunk.
+
 ## 2026-12-02 — CR-04A production verified
 
 - PR #55 merged as `0caaa987e982ed74e5a77a0cd8b69cee9b958383`.
