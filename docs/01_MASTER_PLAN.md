@@ -8,7 +8,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 
 ## Current checkpoint — 2026-12-02 (P0–P2 production verified; Sports Independent Readiness active)
 
-- Current repository main: `a3785f2525d1d93c44d55f085fd58491c69aff46`; CR-09A is **PRODUCTION_VERIFIED** on Vercel `dpl_58DU5cuczFcwhEdnwXfxG4k6Tg66`; Render remains LIVE on CR-08B `dep-dc82r4sipgvc73e890bg`; Flyway remains V18. Next: reconcile and finish existing CR-05B1 PR #60 before opening another slice.
+- Current repository main: `88c387ee3cf6cee4b1aa97e6591e1cdd9c4b9c85`; CR-09A production evidence is canonical. Existing CR-05B1 work was reconciled from closed PR #60 into replacement PR #64; exact code + one Preview are PASS and final docs CI/merge remain. Render remains LIVE on CR-08B `dep-dc82r4sipgvc73e890bg`; Flyway remains V18.
 - P0.6 remains **PRODUCTION_VERIFIED** from PR #37 / merge `6aad85ac529973db44558818400464e8d31fd9ab`.
 - P2.3 remains **PRODUCTION_VERIFIED** from PR #38 / merge `75f8b1f25bdf3fe98853d81422660322e3ba68b5`; physical iPhone camera/torch/photo-library acceptance remains **UNVERIFIED-DEVICE**.
 - P2.4 PR #39 merged as `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`.
@@ -56,7 +56,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 | CR-02 Backup / Restore / DR | FOUNDATION_VERIFIED / BLOCKED_PROVIDER_ACCESS | P0 | Isolated logical backup/restore drill PASS through V18; Sports Supabase managed-backup/live-backup evidence remains unavailable | Sports DB provider access for live-backup evidence, not IAM | Keep DR tooling/runbook; capture one real Sports backup + isolated restore when provider access is available; meanwhile continue independent Sports work |
 | CR-03 Security hardening | PRODUCTION_VERIFIED — CR-03A/CR-03B/CR-03C/CR-03D/CR-03E verified | P0 | Independent security hardening is live: capability validation/redaction, headers/no-store, bounded rate limits, SpringDoc default-off | Host auth/RBAC/tenant isolation deferred to EOP; multi-instance limiter needs shared store before horizontal scale | Re-audit residual independent security gaps; if none P0, advance to CR-04 Monitoring & Alerting |
 | CR-04 Monitoring / alerting | INDEPENDENT_BASELINE_COMPLETE | P1 | P0.4 + CR-04A cover backend/app/frontend signals, thresholds and incident triage; Render provides CPU/memory/limit time series; Prometheus/JVM/Hikari are opt-in | none | no CR-04B: external alert transport is provider/operations configuration, not a missing Sports subsystem; revisit only with a concrete alert destination/SLA |
-| CR-05 Performance | CR-05A PRODUCTION_VERIFIED | P1 | route split reduced main JS **656.08→273.84 kB (-58.3%)**, gzip **195.86→87.50 kB (-55.3%)**; largest emitted JS 273.84 kB; no >500 kB warning | none | do not split Finance/Report/QR further without new evidence; next audit avoidable React re-renders, duplicate requests and query/cache efficiency |
+| CR-05 Performance | CR-05A PRODUCTION_VERIFIED / CR-05B1 PREVIEW_PASSED | P1 | route split solved >500 kB; CR-05B1 removes effect-driven mirrored Player identity draft state without changing API/business behavior | none | final docs CI -> merge #64 -> production smoke; then continue only evidence-backed render/request/cache findings |
 | CR-06 Load / scalability | HARNESS_READY | P2 | P0.5 harness supports 50, 1,000 and 5,000-player scenarios plus 1,000 Player SSE + 20 Host SSE; no 10k evidence | isolated test infra | Ramp 100→500→1k→2k→5k→10k only where staging capacity permits; record latency/errors/CPU/memory/DB/SSE/recovery |
 | CR-07 Mobile / QR / PWA / notification | PARTIAL | P1 | Chromium/WebKit automated gates and prior Android Chrome native UAT PASS; physical iPhone remains UNVERIFIED_DEVICE | physical devices | Preserve iPhone features; real-device checklist for install, lock/background notification, routing, camera/torch/photo/manual/reconnect |
 | CR-08 Finance / data integrity | CR-08A + CR-08B MERGED / VERIFIED | P1 | V16–V18 integrity plus explicit regression for settlement preservation, DB overpayment, HALF_UP rounding, Session-row lock serialization and immutable shuttle snapshots | none | no further finance slice without a concrete evidence-backed gap |
@@ -66,6 +66,44 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 | CR-12 Pilot readiness | PREPARATION_ALLOWED | P2 | UAT/release evidence exists; real multi-host data isolation is not verified | `DEFERRED_EOP_INTEGRATION` for real multi-host pilot | Prepare guides/checklists/support/incident/retention/success metrics now; do not open real multi-host pilot until EOP + tenant boundary passes |
 | CR-13 Subscription / business model | DESIGN_ONLY | P3 | No billing implementation by design | pilot + CR-11; enforcement later may depend on EOP | Compare trial/pay-per-session/credits/monthly 99k/199k/299k; no gateway/enforcement yet |
 | EOP/IAM | DEFERRED_EOP_INTEGRATION | — | Architecture retained; no implementation in this stream | separate repository/workstream | Resume only when user declares EOP ready; then verify security/tenant boundaries |
+
+### CR-05B1 — Player Detail render-state cleanup
+
+Status: **PREVIEW_PASSED — exact code + one Preview PASS; final docs CI/merge pending**
+
+Why this slice exists:
+- CR-05A removed the large initial bundle problem;
+- existing PR #60 identified a concrete Player Detail render-state smell: authoritative query data was copied into local state from an effect;
+- PR #60 drifted behind later readiness work, so it was closed unmerged and replayed as replacement PR #64 on current main rather than creating a duplicate feature.
+
+Implementation:
+- remove effect-driven copying of Player identity data into three independent local state values;
+- derive the editable identity draft from the authoritative Player revision;
+- preserve unsaved edits while the same authoritative `updatedAt` revision is active;
+- when the identity mutation returns a newer authoritative Player, reset phone/clear controls and use the returned display name;
+- continue using the existing `usePlayerIdentityUpdate` cache update; no API/backend/schema/business-rule change;
+- no lint suppression and no EOP/IAM work.
+
+Evidence:
+- exact code head `5397b86664455130756f0522dee095dfebb15015`, based directly on canonical main `88c387ee3cf6cee4b1aa97e6591e1cdd9c4b9c85`;
+- Player PWA Compatibility `46914925107`: backend full regression PASS, frontend lint/full tests/build PASS, Chromium+WebKit PASS;
+- regression verifies exact identity update payload and authoritative draft reset after mutation response;
+- exactly one Preview `dpl_96jaEi336fZs8CGqy1U6xGebsNho`: READY;
+- Preview `/`, `/players`, `/player-app`, Player manifest: HTTP 200;
+- Player manifest keeps `start_url=/player-app`, standalone; security headers remain intact;
+- Preview lazy `PlayerDetailPage-ROLb25E4.js`: HTTP 200 and retains identity edit controls;
+- no second Preview is permitted.
+
+Measurement boundary:
+- this slice removes one effect-based synchronization path and mirrored state complexity;
+- no unsupported latency/FPS percentage is claimed because no reliable runtime benchmark was required or produced.
+
+Next gate:
+- final shared CI for the documentation head;
+- merge PR #64 if green;
+- verify one automatic Vercel production release, canonical routes/lazy asset and runtime-error scan;
+- Render should remain unchanged; Flyway remains V18;
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
 
 ### CR-09A — Session Setup reference-data recovery
 
