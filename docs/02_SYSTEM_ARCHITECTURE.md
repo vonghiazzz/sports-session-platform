@@ -1,8 +1,28 @@
 # Sports Session Platform — System Architecture
 
-Source baseline: [main 8a60dba](https://github.com/vonghiazzz/sports-session-platform/tree/8a60dba686377bd1fe4619048de51da367fba27a), CR-03B production deployed. Historical records below are dated snapshots; current task status belongs in [Master Plan](./01_MASTER_PLAN.md).
+Source baseline: [main be58adb](https://github.com/vonghiazzz/sports-session-platform/tree/be58adb109e7233c2fe68fd1d17107e9fafe64d4), CR-05A production verified. Historical records below are dated snapshots; current task status belongs in [Master Plan](./01_MASTER_PLAN.md).
 
 # Sports Session & Player Management Platform — Project State
+
+## CR-05A production evidence — 2026-12-02
+
+Production evidence:
+- PR #57 merged as `be58adb109e7233c2fe68fd1d17107e9fafe64d4`;
+- exact-code compatibility `46895875702` PASS: backend **763 tests**, frontend **537/537 tests across 68 files**, lint/build, Chromium and WebKit;
+- isolated DR `46895875809` PASS through Flyway V18;
+- same-code Preview concurrency race created two READY records for `f6e739ac0aa7766478470d7fa68c0be9e336fce2`: `dpl_8dSKoDKZLdq8sD5BaQzrBXNbuEe2` and `dpl_HrY16UMprhjMXx4EHhXGhif9LnN7`; both passed route/asset smoke and **no further Preview is permitted** for CR-05A;
+- Vercel production `dpl_4pLiNHmyCL9nwNTfUYHLLaaeYvML` is READY on the exact merge SHA;
+- canonical `/`, `/player-app` and Player manifest return HTTP 200; manifest keeps `start_url=/player-app` and standalone display;
+- production main `main-DVPhvgD1.js` is about **273.5 kB** and references lazy route assets; Live Session, Player Session, Player PWA and Session Setup chunks each return HTTP 200 JavaScript;
+- checked Vercel runtime errors: **0**;
+- Render correctly did **not** redeploy this frontend/docs-only release and remains LIVE on CR-04A `dep-dc81t967bikc73dcfcsg`;
+- Flyway remains **V18**.
+
+Runtime architecture result:
+- Home keeps the root discovery path eager;
+- route entry points are lazy chunks;
+- route/API/Player capability contracts are unchanged;
+- no route chunk exceeds 500 kB, so deeper subfeature splitting is not an architectural requirement at this checkpoint.
 
 ## CR-05A route-loading boundary — 2026-12-02
 

@@ -1,5 +1,27 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-05A production verification — 2026-12-02
+
+Production evidence:
+- PR #57 merged as `be58adb109e7233c2fe68fd1d17107e9fafe64d4`;
+- exact-code compatibility `46895875702` PASS: backend **763 tests**, frontend **537/537 tests across 68 files**, lint/build, Chromium and WebKit;
+- isolated DR `46895875809` PASS through Flyway V18;
+- same-code Preview concurrency race created two READY records for `f6e739ac0aa7766478470d7fa68c0be9e336fce2`: `dpl_8dSKoDKZLdq8sD5BaQzrBXNbuEe2` and `dpl_HrY16UMprhjMXx4EHhXGhif9LnN7`; both passed route/asset smoke and **no further Preview is permitted** for CR-05A;
+- Vercel production `dpl_4pLiNHmyCL9nwNTfUYHLLaaeYvML` is READY on the exact merge SHA;
+- canonical `/`, `/player-app` and Player manifest return HTTP 200; manifest keeps `start_url=/player-app` and standalone display;
+- production main `main-DVPhvgD1.js` is about **273.5 kB** and references lazy route assets; Live Session, Player Session, Player PWA and Session Setup chunks each return HTTP 200 JavaScript;
+- checked Vercel runtime errors: **0**;
+- Render correctly did **not** redeploy this frontend/docs-only release and remains LIVE on CR-04A `dep-dc81t967bikc73dcfcsg`;
+- Flyway remains **V18**.
+
+Measured CI output:
+- main: **273.84 / 87.50 kB gzip**;
+- Player Session: **161.02 / 58.09 kB gzip**;
+- Live Session: **144.92 / 33.50 kB gzip**;
+- no emitted JS chunk exceeds 500 kB and the Vite large-chunk warning is absent.
+
+The two same-code Preview records were a concurrency race between parallel evidence work. Both were READY; no replacement Preview is allowed or required.
+
 ## CR-05A performance verification plan — 2026-12-02
 
 Baseline: `main-BOwwt453.js` 656.08 kB minified / 195.86 kB gzip with Vite >500 kB warning.
