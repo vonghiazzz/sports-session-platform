@@ -1,5 +1,17 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-03D production deployment — 2026-12-02
+
+- Main: `63fea91044a0250cbc425315cb307cbfb5739b73`.
+- Render: `dep-dc813t3rjlhs73c2p4u0` LIVE; build SUCCESS; app started on port 10000; production PostgreSQL connection succeeded; 20 migrations validated; public schema V18 is up to date.
+- Vercel: backend-only merge record `dpl_1GzoeCVszU5d1HfofVkVya5vJWiU` CANCELED by the Ignored Build Step before frontend build.
+- First observability sample after startup: HTTP sample empty, DB pending 0, push failures 0, TurnCall overdue 0, Player/Host SSE rejected 0.
+- Do not generate abusive production requests merely to observe 429. Functional rejection semantics are covered by exact-head CI.
+- Current Render service is one instance. Before horizontal scale, replace/coordinate local limiter counters with a shared store.
+
+### CR-03E operational finding
+Render startup emitted explicit SpringDoc warnings that `/v3/api-docs` and `/swagger-ui.html` are enabled by default. Deployed runtime should disable both by default, with explicit opt-in only where API documentation is intentionally required.
+
 ## CR-03D Player capability rate-limit operations — 2026-12-02
 
 Current production topology:
