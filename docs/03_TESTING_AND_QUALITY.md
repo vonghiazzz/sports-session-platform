@@ -1,5 +1,16 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-03B release evidence — 2026-12-02
+
+- PR #44 merge: `8a60dba686377bd1fe4619048de51da367fba27a`.
+- Final head: `81e8b0256858d79358b57966a67bca8384ba446c`.
+- Player PWA Compatibility `46874552099`: backend **743 tests PASS**, frontend lint/full tests/build PASS, Chromium+WebKit PASS.
+- CR DR Restore Drill `46874551981`: PASS.
+- Security-header targeted contract covers baseline API headers, Player `no-store`, Player SSE `no-cache, no-store, no-transform`, and non-API exclusion.
+- Render `dep-dc80dhk0916s739r0j7g`: LIVE on exact merge; application startup and Flyway V18 validation PASS.
+- Direct production raw-header capture is **HEADER_PROBE_PENDING** because current connected tooling does not expose those headers and the local container cannot resolve the public Render host.
+- No production database mutation beyond normal application startup/migration validation; no migration was added.
+
 ## CR-03B security-header test plan — 2026-12-02
 
 Targeted test: `ApiSecurityHeadersFilterTest`.

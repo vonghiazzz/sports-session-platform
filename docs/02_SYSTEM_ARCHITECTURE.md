@@ -1,6 +1,6 @@
 # Sports Session Platform — System Architecture
 
-Source baseline: [main b2775cb](https://github.com/vonghiazzz/sports-session-platform/tree/b2775cbcc7c4731fe3310d6ccfcf74ec7a1c25ba), Sports Independent Readiness audit. Historical records below are dated snapshots; current task status belongs in [Master Plan](./01_MASTER_PLAN.md).
+Source baseline: [main 8a60dba](https://github.com/vonghiazzz/sports-session-platform/tree/8a60dba686377bd1fe4619048de51da367fba27a), CR-03B production deployed. Historical records below are dated snapshots; current task status belongs in [Master Plan](./01_MASTER_PLAN.md).
 
 # Sports Session & Player Management Platform — Project State
 
@@ -12,7 +12,7 @@ This section supersedes historical snapshots and old next-work descriptions belo
 - P0.1–P0.6, P1.1–P1.4 and P2.1–P2.4 have reached their recorded release gates.
 - P2.4 is a read-only frontend report assembled from existing authoritative APIs; it added no backend endpoint, database table or migration.
 - Frontend production: Vercel `dpl_HsNCqFZVyasSt9X3Kp6777V9Cr3q` READY for the exact P2.4 merge SHA.
-- Backend production: Render `dep-dc7ugp9srm7s73an27u0` remains LIVE because P2.3/P2.4 were frontend-only; current verified migration head is **V18**.
+- Backend production: Render `dep-dc80dhk0916s739r0j7g` is LIVE on CR-03B merge `8a60dba686377bd1fe4619048de51da367fba27a`; current verified migration head remains **V18**.
 - Player snapshot v2 remains authoritative for Player View; Player/Host SSE is post-commit invalidation with polling fallback.
 - P1.4 audit is append-only with credential redaction, but audit is **not** an authentication/authorization boundary.
 - EOP/IAM implementation is explicitly `DEFERRED_EOP_INTEGRATION` to a separate workstream. Keep the TO-BE design below unchanged; do not build replacement Sports identity/RBAC.
@@ -40,6 +40,13 @@ Deferred within CR-03:
 - rate limiting and abuse thresholds;
 - capability-token rotation/expiry policy changes;
 - Host authentication and tenant authorization.
+
+
+CR-03B release boundary:
+- exact code contract is covered by `ApiSecurityHeadersFilterTest` and full backend regression;
+- Render is LIVE on the exact merge SHA and the application completed startup against production PostgreSQL with Flyway V18;
+- current tooling did not expose raw HTTP response headers from the public Render URL, so runtime header-value capture is recorded as `HEADER_PROBE_PENDING`;
+- this does not weaken the code/CI result, but it prevents claiming a direct production header observation.
 
 ## CR-02 disaster-recovery boundary
 
