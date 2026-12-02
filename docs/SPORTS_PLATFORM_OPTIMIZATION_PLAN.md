@@ -112,7 +112,7 @@ Result:
 
 ## P0.2 Player Session Snapshot API
 
-Status: **IN_PROGRESS — Phase A + Phase B1 targeted lookups DONE; Phase B2 frontend migration next**
+Status: **TESTING — Phase A + B1 DONE; Phase B2a + B2b implementation complete in sandbox; hosted Preview pending**
 
 ### Problem
 
@@ -596,3 +596,68 @@ Export targets:
 - Final CI HEAD `630fdd853460a653d902f89334ea57af6b0a2b53` passed all gates.
 - Browser simulation stabilization worked: Chromium/WebKit passed without rerun.
 - P0.2 remains IN_PROGRESS; next phase is frontend snapshot migration with existing endpoints retained as fallback.
+
+
+## 2026-12-01 — P0.2 Phase B2a started
+
+Goal: make the snapshot self-sufficient for Player View rendering before frontend migration.
+
+Implemented on branch `feature/p0-2-snapshot-display-contract`:
+- snapshot assignments now include participant code + display name;
+- active match and queued plan now include resolved court name;
+- own participant identity/phone is resolved from the same batched display lookup;
+- snapshot no longer needs a separate `PlayerService.getPlayer` read;
+- participant/player display data is loaded in two batch queries, not per assignment;
+- selected session-court/court names are loaded in two batch queries;
+- added `PlayerSessionSnapshotDisplayLookupAdapterTest`;
+- snapshot CI gate now runs both service isolation and display batch tests.
+
+Expected outcome:
+- frontend can render participant, teammate, opponents and court from one snapshot payload;
+- no need to fetch the global player list or venue court list merely to render Player View.
+
+Phase B2a/B2b implementation and sandbox evidence — 2026-12-02:
+- snapshot contract schema advanced to **v2** only after display-ready fields were available;
+- token/PWA Player View now prefers one `GET /api/player-session-access/{token}/snapshot`;
+- snapshot mapper renders own identity, state, court, teammate, opponents, queue position, active Match and TurnCall without global player/venue/court lists;
+- schema `< 2` or a transient snapshot failure activates the existing legacy API flow as a rollout fallback;
+- invalid-token `404` remains terminal and does **not** bypass through legacy fallback;
+- internal UUID Player View remains on the legacy flow because it has no personal access token;
+- legacy `useLiveSessionData` queries are disabled while a v2 snapshot is healthy;
+- snapshot TurnCall data disables the separate 5-second TurnCall GET poll; ACK still POSTs normally and invalidates the snapshot query;
+- terminal snapshots stop polling;
+- Chromium/WebKit browser simulation now requires a v2 snapshot response and verifies the restored Player heading.
+
+Sandbox validation before any final branch push:
+- `npm ci`: PASS;
+- frontend lint: PASS with only pre-existing warnings outside this migration;
+- targeted snapshot/model/API/TurnCall/live-data tests: **33/33 PASS**;
+- legacy Player access + notification compatibility tests after harness migration: **32/32 PASS**;
+- full frontend Vitest: **54 files / 483 tests PASS**;
+- frontend production build (`tsc -b && vite build`): PASS;
+- backend Java 25 compile + testCompile + package (`-DskipTests`): PASS;
+- backend snapshot + Web Push + TurnCall regression: **21/21 PASS**;
+- local Player PWA browser simulation: **Chromium + WebKit PASS**;
+- `StartMatchApiIntegrationTest#hostCanReplaceMissingPlayerInPlayingMatchAndRotateTurnCall` could not run in the sandbox because Docker is not installed; this remains a required GitHub Actions gate on the final pushed commit.
+
+Deployment discipline for this batch:
+- B2a is intentionally **not** merged separately;
+- B2a + B2b will be pushed to PR #20 as one final branch update;
+- create/test exactly one hosted Vercel Preview from that final commit;
+- merge only after CI + Preview pass;
+- allow one Production deployment from the merge commit, then smoke production once.
+
+Phase B2a implementation: **DONE locally**.
+Phase B2b implementation: **DONE locally; hosted Preview/CI pending**.
+
+
+## 2026-12-02 — P0.2 Phase B2b frontend snapshot migration implemented in sandbox
+
+- Continued PR #20 instead of merging B2a separately to avoid an unnecessary Production deployment.
+- Added schema-v2 snapshot frontend contracts, API client, React Query hook and snapshot-to-Player-View mapper.
+- Token/PWA Player View now uses snapshot as primary source and keeps schema/error fallback to the previous API composition.
+- Removed normal snapshot-mode TurnCall GET polling; ACK invalidates the snapshot.
+- Added regression coverage proving legacy reads remain disabled while snapshot mode is active.
+- Full sandbox gate: frontend **483/483 PASS**, production build PASS, backend package PASS, backend targeted regression **21/21 PASS**, Chromium/WebKit PASS.
+- Hosted Preview: pending one final GitHub branch update.
+- Production: not attempted.

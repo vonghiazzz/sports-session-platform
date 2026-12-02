@@ -14,6 +14,10 @@ import {
 import { useNextMatchAlert } from './useNextMatchAlert'
 import { usePlayerTurnAlert } from './usePlayerTurnAlert'
 import { PlayerTurnCallCard } from './PlayerTurnCallCard'
+import {
+  usePlayerSessionSnapshot,
+  type PlayerSessionSnapshotState,
+} from './usePlayerSessionSnapshot'
 import './PlayerSessionPage.css'
 
 const DISPLAY_STATE_LABELS: Readonly<Record<PlayerSessionDisplayState, string>> = {
@@ -36,19 +40,18 @@ export function PlayerSessionScreen({
   phoneLast4,
   profileNotice,
 }: {
-  readonly state: LiveSessionDataState
+  readonly state: LiveSessionDataState | PlayerSessionSnapshotState
   readonly sessionParticipantId: string
   readonly personalAccessToken?: string
   readonly phoneLast4?: string | null
   readonly profileNotice?: ReactNode
 }) {
-  const model = useMemo(
-    () =>
-      state.status === 'ready'
-        ? composePlayerSessionViewModel(state.data, sessionParticipantId)
-        : null,
-    [sessionParticipantId, state],
-  )
+  const model = useMemo(() => {
+    if (state.status !== 'ready') return null
+    return 'model' in state
+      ? state.model
+      : composePlayerSessionViewModel(state.data, sessionParticipantId)
+  }, [sessionParticipantId, state])
   const observedModel = state.status === 'ready' && !state.isRuntimeHydrating ? model : null
   const { primeAudio, alertedMatchId } = usePlayerTurnAlert(
     observedModel?.displayState ?? null,
@@ -57,6 +60,9 @@ export function PlayerSessionScreen({
   const queuedMatch = state.status === 'ready' && !state.isQueueSnapshotUnavailable
     ? observedModel?.queuedMatch ?? null
     : null
+  const snapshotTurnCall = state.status === 'ready' && 'turnCall' in state
+    ? state.turnCall
+    : undefined
   const showNextMatch = useNextMatchAlert(
     observedModel?.sessionId,
     sessionParticipantId,
@@ -173,7 +179,12 @@ export function PlayerSessionScreen({
         )}
       </div>
 
-      {personalAccessToken && <PlayerTurnCallCard token={personalAccessToken} />}
+      {personalAccessToken && (
+        <PlayerTurnCallCard
+          token={personalAccessToken}
+          call={snapshotTurnCall}
+        />
+      )}
 
       {model.activity !== null && (
         <section className="player-session-activity" aria-labelledby="activity-heading">
@@ -267,7 +278,17 @@ export function PlayerSessionView({
   readonly phoneLast4?: string | null
   readonly profileNotice?: ReactNode
 }) {
-  const state = useLiveSessionData(sessionId)
+  const snapshotEnabled =
+    personalAccessToken !== undefined && personalAccessToken.length > 0
+  const snapshotState = usePlayerSessionSnapshot(
+    personalAccessToken ?? '',
+    snapshotEnabled,
+  )
+  const useLegacyData = !snapshotEnabled || snapshotState.status === 'fallback'
+  const legacyState = useLiveSessionData(sessionId, useLegacyData)
+  const state = snapshotEnabled && snapshotState.status !== 'fallback'
+    ? snapshotState
+    : legacyState
 
   return (
     <PlayerSessionScreen

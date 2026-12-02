@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { MatchPlanResponse } from '../../api/contracts'
+import type { MatchPlanResponse, PlayerSessionSnapshotResponse } from '../../api/contracts'
 import { createLiveSessionInput } from '../../test/liveSessionFixtures'
-import { composePlayerSessionViewModel } from './playerSessionModel'
+import {
+  composePlayerSessionSnapshotViewModel,
+  composePlayerSessionViewModel,
+} from './playerSessionModel'
 
 function queuedPlan(
   participants: MatchPlanResponse['participants'] = [
@@ -224,5 +227,89 @@ describe('composePlayerSessionViewModel', () => {
       },
     ])
     expect(model?.detailsIncomplete).toBe(true)
+  })
+})
+
+
+describe('composePlayerSessionSnapshotViewModel', () => {
+  function snapshot(): PlayerSessionSnapshotResponse {
+    return {
+      schemaVersion: 2,
+      snapshotAt: '2026-12-02T00:00:00Z',
+      session: {
+        id: 'session-1',
+        title: 'Wednesday Badminton',
+        status: 'IN_PROGRESS',
+        version: 4,
+        updatedAt: '2026-12-02T00:00:00Z',
+      },
+      participant: {
+        id: 'participant-1',
+        participantCode: 1,
+        status: 'WAITING',
+        playerDisplayName: 'An Nguyen',
+        phoneLast4: '5678',
+        version: 3,
+        updatedAt: '2026-12-02T00:00:00Z',
+      },
+      activeMatch: null,
+      queuedMatchPlan: {
+        id: 'plan-1',
+        sessionCourtId: 'session-court-2',
+        courtName: 'Court Two',
+        status: 'QUEUED',
+        queuePosition: 1,
+        participants: [
+          { sessionParticipantId: 'participant-1', participantCode: 1, displayName: 'An Nguyen', teamSide: 'A', teamSlot: 1 },
+          { sessionParticipantId: 'participant-2', participantCode: 2, displayName: 'Bao Tran', teamSide: 'A', teamSlot: 2 },
+          { sessionParticipantId: 'participant-3', participantCode: 3, displayName: 'Chi Le', teamSide: 'B', teamSlot: 1 },
+          { sessionParticipantId: 'participant-4', participantCode: 4, displayName: 'Dung Pham', teamSide: 'B', teamSlot: 2 },
+        ],
+        version: 2,
+        updatedAt: '2026-12-02T00:00:00Z',
+      },
+      turnCall: null,
+    }
+  }
+
+  it('renders a queued doubles assignment without global player or court lists', () => {
+    const model = composePlayerSessionSnapshotViewModel(snapshot())
+
+    expect(model.displayState).toBe('QUEUED')
+    expect(model.participant).toEqual({
+      sessionParticipantId: 'participant-1',
+      participantCode: 1,
+      displayName: 'An Nguyen',
+    })
+    expect(model.queuedMatch).toEqual({
+      planId: 'plan-1',
+      position: 1,
+      courtName: 'Court Two',
+    })
+    expect(model.activity?.teammate?.displayName).toBe('Bao Tran')
+    expect(model.activity?.opponents.map((opponent) => opponent.displayName))
+      .toEqual(['Chi Le', 'Dung Pham'])
+    expect(model.detailsIncomplete).toBe(false)
+  })
+
+  it('gives PLAYING precedence and keeps the active Match identity', () => {
+    const base = snapshot()
+    const model = composePlayerSessionSnapshotViewModel({
+      ...base,
+      participant: { ...base.participant, status: 'PLAYING' },
+      activeMatch: {
+        id: 'match-2',
+        sessionCourtId: 'session-court-1',
+        courtName: 'Court One',
+        status: 'PLAYING',
+        participants: base.queuedMatchPlan!.participants,
+        startedAt: '2026-12-02T00:01:00Z',
+        version: 1,
+      },
+    })
+
+    expect(model.displayState).toBe('PLAYING')
+    expect(model.playingMatchId).toBe('match-2')
+    expect(model.activity?.courtName).toBe('Court One')
   })
 })

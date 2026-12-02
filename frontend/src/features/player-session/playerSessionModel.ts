@@ -2,6 +2,8 @@ import type {
   MatchParticipantResponse,
   MatchPlanParticipantResponse,
   ParticipantStatus,
+  PlayerSessionSnapshotAssignmentResponse,
+  PlayerSessionSnapshotResponse,
   SessionParticipantResponse,
 } from '../../api/contracts'
 import type { LiveSessionData } from '../live-session/useLiveSessionData'
@@ -273,5 +275,162 @@ export function composePlayerSessionViewModel(
     displayState: participant.status,
     activity: null,
     detailsIncomplete: participant.status === 'PLAYING',
+  }
+}
+
+
+function snapshotPerson(
+  assignment: PlayerSessionSnapshotAssignmentResponse,
+): PlayerSessionPersonView {
+  return {
+    sessionParticipantId: assignment.sessionParticipantId,
+    participantCode: assignment.participantCode,
+    displayName: assignment.displayName,
+  }
+}
+
+function resolveSnapshotActivity(
+  assignments: readonly PlayerSessionSnapshotAssignmentResponse[],
+  sessionParticipantId: string,
+  courtName: string,
+): PlayerSessionActivityView {
+  const targets = assignments.filter(
+    (assignment) => assignment.sessionParticipantId === sessionParticipantId,
+  )
+  if (targets.length !== 1) {
+    return {
+      courtName,
+      teammate: null,
+      opponents: [],
+      detailsIncomplete: true,
+    }
+  }
+
+  const targetSide = targets[0].teamSide
+  const teammates = assignments
+    .filter(
+      (assignment) =>
+        assignment.teamSide === targetSide &&
+        assignment.sessionParticipantId !== sessionParticipantId,
+    )
+    .toSorted((left, right) => left.teamSlot - right.teamSlot)
+  const opponents = assignments
+    .filter((assignment) => assignment.teamSide !== targetSide)
+    .toSorted((left, right) => left.teamSlot - right.teamSlot)
+    .map(snapshotPerson)
+  const uniqueIds = new Set(
+    assignments.map((assignment) => assignment.sessionParticipantId),
+  )
+  const slots = new Set(
+    assignments.map(
+      (assignment) => `${assignment.teamSide}${assignment.teamSlot}`,
+    ),
+  )
+  const teammate = teammates.length === 1 ? snapshotPerson(teammates[0]) : null
+  const completeDoubles =
+    assignments.length === 4 &&
+    uniqueIds.size === 4 &&
+    slots.size === 4 &&
+    ['A1', 'A2', 'B1', 'B2'].every((slot) => slots.has(slot)) &&
+    teammate !== null &&
+    opponents.length === 2
+
+  return {
+    courtName: courtName.trim().length > 0 ? courtName : 'Không có dữ liệu sân',
+    teammate,
+    opponents,
+    detailsIncomplete: courtName.trim().length === 0 || !completeDoubles,
+  }
+}
+
+export function composePlayerSessionSnapshotViewModel(
+  snapshot: PlayerSessionSnapshotResponse,
+): PlayerSessionViewModel {
+  const participant: PlayerSessionPersonView = {
+    sessionParticipantId: snapshot.participant.id,
+    participantCode: snapshot.participant.participantCode,
+    displayName: snapshot.participant.playerDisplayName,
+  }
+  const base = {
+    sessionId: snapshot.session.id,
+    sessionTitle: snapshot.session.title,
+    sessionStatus: snapshot.session.status,
+    participant,
+    playingMatchId: null,
+    queuedMatch: null,
+  }
+
+  if (
+    snapshot.participant.status === 'LEFT' ||
+    snapshot.participant.status === 'PAUSED'
+  ) {
+    return {
+      ...base,
+      displayState: snapshot.participant.status,
+      activity: null,
+      detailsIncomplete: false,
+    }
+  }
+
+  const activeMatch = snapshot.activeMatch
+  if (activeMatch !== null && activeMatch.status === 'PLAYING') {
+    const activity = resolveSnapshotActivity(
+      activeMatch.participants,
+      snapshot.participant.id,
+      activeMatch.courtName,
+    )
+    const playingMatchId = activeMatch.id.trim().length > 0
+      ? activeMatch.id
+      : null
+    return {
+      ...base,
+      displayState: 'PLAYING',
+      playingMatchId,
+      activity,
+      detailsIncomplete: playingMatchId === null || activity.detailsIncomplete,
+    }
+  }
+
+  const queuedPlan = snapshot.queuedMatchPlan
+  if (queuedPlan !== null && queuedPlan.status === 'QUEUED') {
+    const activity = resolveSnapshotActivity(
+      queuedPlan.participants,
+      snapshot.participant.id,
+      queuedPlan.courtName,
+    )
+    const queuePosition = queuedPlan.queuePosition
+    const targetAssignments = queuedPlan.participants.filter(
+      (assignment) =>
+        assignment.sessionParticipantId === snapshot.participant.id,
+    )
+    const queuedMatch =
+      snapshot.session.status === 'IN_PROGRESS' &&
+      snapshot.participant.status === 'WAITING' &&
+      targetAssignments.length === 1 &&
+      queuedPlan.id.trim().length > 0 &&
+      typeof queuePosition === 'number' &&
+      Number.isSafeInteger(queuePosition) &&
+      queuePosition > 0 &&
+      queuedPlan.courtName.trim().length > 0
+        ? {
+            planId: queuedPlan.id,
+            position: queuePosition,
+            courtName: queuedPlan.courtName,
+          }
+        : null
+    return {
+      ...base,
+      displayState: 'QUEUED',
+      queuedMatch,
+      activity,
+      detailsIncomplete: queuedMatch === null || activity.detailsIncomplete,
+    }
+  }
+
+  return {
+    ...base,
+    displayState: snapshot.participant.status,
+    activity: null,
+    detailsIncomplete: snapshot.participant.status === 'PLAYING',
   }
 }

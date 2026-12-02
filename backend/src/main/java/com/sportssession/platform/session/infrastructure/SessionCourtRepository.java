@@ -33,4 +33,9 @@ public interface SessionCourtRepository extends JpaRepository<SessionCourtEntity
     );
 
     List<SessionCourtEntity> findAllBySessionIdOrderByAddedAtAscIdAsc(UUID sessionId);
+
+    List<SessionCourtEntity> findAllBySessionIdAndIdIn(
+            UUID sessionId,
+            List<UUID> ids
+    );
 }

@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { resolvePlayerSessionAccess, savePlayerPushSubscription } from './playerSessionAccessApi'
+import {
+  getPlayerSessionSnapshot,
+  resolvePlayerSessionAccess,
+  savePlayerPushSubscription,
+} from './playerSessionAccessApi'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -24,6 +28,51 @@ describe('Player Session access API', () => {
     ).resolves.toEqual(response)
     expect(fetchMock).toHaveBeenCalledWith(
       '/api/player-session-access/token%2Fwith-reserved-character',
+      {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        signal: undefined,
+      },
+    )
+  })
+
+  it('reads the versioned Player snapshot from the encoded token path', async () => {
+    const response = {
+      schemaVersion: 2,
+      snapshotAt: '2026-12-02T00:00:00Z',
+      session: {
+        id: 'session-1',
+        title: 'Session',
+        status: 'IN_PROGRESS',
+        version: 1,
+        updatedAt: '2026-12-02T00:00:00Z',
+      },
+      participant: {
+        id: 'participant-1',
+        participantCode: 1,
+        status: 'WAITING',
+        playerDisplayName: 'Player',
+        phoneLast4: null,
+        version: 1,
+        updatedAt: '2026-12-02T00:00:00Z',
+      },
+      activeMatch: null,
+      queuedMatchPlan: null,
+      turnCall: null,
+    }
+    const fetchMock = vi.fn(async () =>
+      new Response(JSON.stringify(response), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(
+      getPlayerSessionSnapshot('token/with-reserved-character'),
+    ).resolves.toEqual(response)
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/player-session-access/token%2Fwith-reserved-character/snapshot',
       {
         method: 'GET',
         headers: { Accept: 'application/json' },
