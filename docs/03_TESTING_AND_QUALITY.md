@@ -1,5 +1,19 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-03E exact-head candidate evidence — 2026-12-02
+
+- Head: `57fc5d8127a75bf0a651b705506db13309b26846`.
+- Player PWA Compatibility `46884967771`:
+  - backend **758/758 PASS**;
+  - `SpringDocDeploymentPolicyTest` **2/2 PASS**;
+  - existing deployment/security/rate-limit regressions PASS;
+  - frontend **525/525 PASS across 67 files**;
+  - lint + production build PASS;
+  - Chromium + WebKit Player PWA simulation PASS.
+- Vercel: 0 deployments for exact head; no manual Preview.
+- No migration or DR tooling changed, so the CR DR workflow did not trigger for the code head; latest CR-03D DR gate remains PASS through V18.
+- Production acceptance after merge is log-based and configuration-based: Render must reach LIVE and the two SpringDoc default-enabled warnings must be absent. No fabricated public-HTTP probe is required if current tooling cannot safely capture it.
+
 ## CR-03D production verification + DR readiness-race regression — 2026-12-02
 
 - Release head `32e6df4785efe175e3297013f3cbd0fff2ec536a`.
