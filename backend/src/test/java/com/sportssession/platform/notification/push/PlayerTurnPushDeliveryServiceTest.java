@@ -3,6 +3,7 @@ package com.sportssession.platform.notification.push;
 import com.sportssession.platform.notification.turncall.TurnCall;
 import com.sportssession.platform.notification.turncall.TurnCallService;
 import com.sportssession.platform.session.infrastructure.PlayerPushSubscriptionEntity;
+import com.sportssession.platform.shared.observability.SportsPlatformMetrics;
 import com.sportssession.platform.session.infrastructure.PlayerPushSubscriptionRepository;
 import com.sportssession.platform.venue.infrastructure.CourtRepository;
 import org.junit.jupiter.api.Test;
@@ -29,8 +30,10 @@ class PlayerTurnPushDeliveryServiceTest {
     private final CourtRepository courts = mock(CourtRepository.class);
     private final WebPushGateway gateway = mock(WebPushGateway.class);
     private final TurnCallService turnCalls = mock(TurnCallService.class);
+    private final SportsPlatformMetrics metrics = mock(SportsPlatformMetrics.class);
     private final PlayerTurnPushDeliveryService service = new PlayerTurnPushDeliveryService(
-            subscriptions, courts, gateway, turnCalls, Clock.fixed(NOW, ZoneOffset.UTC));
+            subscriptions, courts, gateway, turnCalls,
+            Clock.fixed(NOW, ZoneOffset.UTC), metrics);
     private final UUID participantId = UUID.randomUUID();
     private final TurnCall call = call(NOW.plusSeconds(30));
 

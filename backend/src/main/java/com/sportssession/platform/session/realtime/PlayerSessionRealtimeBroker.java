@@ -25,6 +25,8 @@ public class PlayerSessionRealtimeBroker {
     private final ConcurrentMap<UUID, Subscription> subscriptions =
             new ConcurrentHashMap<>();
     private final AtomicLong eventSequence = new AtomicLong();
+    private final AtomicLong acceptedConnections = new AtomicLong();
+    private final AtomicLong rejectedConnections = new AtomicLong();
     private final Clock clock;
     private final LongFunction<SseEmitter> emitterFactory;
 
@@ -52,6 +54,7 @@ public class PlayerSessionRealtimeBroker {
                     .count();
             if (subscriptions.size() >= MAX_CONNECTIONS
                     || participantConnections >= MAX_CONNECTIONS_PER_PARTICIPANT) {
+                rejectedConnections.incrementAndGet();
                 throw new PlayerSessionRealtimeConnectionLimitException();
             }
             subscriptions.put(
@@ -84,6 +87,7 @@ public class PlayerSessionRealtimeBroker {
                                     clock.instant()
                             ))
             );
+            acceptedConnections.incrementAndGet();
         } catch (IOException exception) {
             cleanup.run();
             emitter.completeWithError(exception);
@@ -126,7 +130,7 @@ public class PlayerSessionRealtimeBroker {
         }
     }
 
-    int connectionCount() {
+    public int connectionCount() {
         return subscriptions.size();
     }
 
@@ -159,6 +163,14 @@ public class PlayerSessionRealtimeBroker {
 
     private String nextEventId() {
         return Long.toString(eventSequence.incrementAndGet());
+    }
+
+    public long acceptedConnectionCount() {
+        return acceptedConnections.get();
+    }
+
+    public long rejectedConnectionCount() {
+        return rejectedConnections.get();
     }
 
     private record Subscription(

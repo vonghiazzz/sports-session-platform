@@ -113,6 +113,8 @@ class PlayerSessionRealtimeBrokerTest {
         assertThatThrownBy(() -> broker.subscribe(sessionId, participantId))
                 .isInstanceOf(PlayerSessionRealtimeConnectionLimitException.class);
         assertThat(broker.connectionCount()).isEqualTo(3);
+        assertThat(broker.acceptedConnectionCount()).isEqualTo(3);
+        assertThat(broker.rejectedConnectionCount()).isEqualTo(1);
     }
 
     private static final class CapturingEmitter extends SseEmitter {

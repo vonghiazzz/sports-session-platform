@@ -3,6 +3,7 @@ package com.sportssession.platform.notification.turncall;
 import com.sportssession.platform.match.application.MatchParticipantReplaced;
 import com.sportssession.platform.session.realtime.PlayerSessionRealtimeReason;
 import com.sportssession.platform.session.realtime.PlayerSessionSnapshotChanged;
+import com.sportssession.platform.shared.observability.SportsPlatformMetrics;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 
@@ -74,7 +75,8 @@ class TurnCallServiceTest {
         TurnCallService service = new TurnCallService(
                 repository,
                 Clock.fixed(START, ZoneOffset.UTC),
-                publisher
+                publisher,
+                mock(SportsPlatformMetrics.class)
         );
 
         service.acknowledge(token, callId);
@@ -155,7 +157,8 @@ class TurnCallServiceTest {
         return new TurnCallService(
                 repository,
                 Clock.fixed(now, ZoneOffset.UTC),
-                mock(ApplicationEventPublisher.class)
+                mock(ApplicationEventPublisher.class),
+                mock(SportsPlatformMetrics.class)
         );
     }
 
