@@ -34,6 +34,18 @@ Acceptance:
 - after merge, the docs-only merge SHA must not create a Vercel production build;
 - any future change under `frontend/` must still build normally.
 
+### Ignored Build Step safety correction during CR-03A
+
+The earlier first-branch fallback compared only the current commit with its parent. That is unsafe for a branch whose frontend change is followed by a docs-only commit before the first Preview, because the frontend delta can be missed.
+
+The configured command now:
+- uses `VERCEL_GIT_PREVIOUS_SHA` after a successful branch deployment;
+- otherwise fetches `origin/main` and compares the full branch from `merge-base(current, origin/main)`;
+- scopes the pathspec explicitly to repository-root `frontend/`;
+- fails safe to **build** if the base cannot be resolved.
+
+This preserves docs/backend-only skipping without allowing multi-commit frontend changes to be skipped accidentally.
+
 ## Current release, deployment-noise and quota checkpoint — 2026-12-02
 
 - Current main: `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4` (P2.4 / PR #39).

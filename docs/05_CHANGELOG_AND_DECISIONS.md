@@ -1,5 +1,12 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — Vercel first-Preview multi-commit safety correction
+
+- CR-03A exposed an edge case in the previous Ignored Build Step: first branch deployment fallback to `HEAD^` could miss an earlier frontend commit when the latest commit was docs-only.
+- Decision: first branch deployment now compares the full branch against the merge-base with `origin/main`; later deployments use `VERCEL_GIT_PREVIOUS_SHA`.
+- The pathspec is explicitly repository-root `frontend/`; base-resolution failure causes a build rather than an unsafe skip.
+- No manual Preview is created. The next natural CR-03A branch update is used to verify the corrected behavior.
+
 ## 2026-12-02 — Sports Independent Readiness roadmap; EOP deferred
 
 - EOP/IAM is handled in a separate workstream. Sports does not inspect/change EOP, create replacement Authentication/User/Role/Permission, or stop independent development.
