@@ -1,5 +1,14 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-05B1 rebased release candidate
+
+- Existing PR #60 was closed unmerged after it drifted behind CR-08B/CR-09A; replacement PR #64 replays only the same two Player Detail files on canonical main.
+- Removed effect-driven authoritative-to-local identity draft hydration and replaced it with revision-keyed render state.
+- Preserves unsaved edits for the current authoritative revision and resets from the authoritative mutation response.
+- Exact code head `5397b86664455130756f0522dee095dfebb15015`, Actions `46914925107`: backend/frontend/browser gates PASS.
+- One Preview `dpl_96jaEi336fZs8CGqy1U6xGebsNho` READY; Host/Player/Player Detail asset smoke PASS.
+- No backend/API/schema/business/EOP/IAM change. Final docs CI and merge remain.
+
 ## 2026-12-02 — CR-09A production verified
 
 - PR #62 merged as `a3785f2525d1d93c44d55f085fd58491c69aff46`.

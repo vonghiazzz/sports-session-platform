@@ -1,5 +1,14 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-05B1 frontend release policy — 2026-12-02
+
+- Frontend-only Player Detail state-management cleanup; no backend, Flyway, DB or EOP/IAM change.
+- Exact code head `5397b86664455130756f0522dee095dfebb15015`; shared compatibility `46914925107` PASS.
+- One Preview only: `dpl_96jaEi336fZs8CGqy1U6xGebsNho` READY; route/manifest/lazy Player Detail asset smoke PASS.
+- Do not create another Preview for this batch.
+- After final docs CI, merge once; observe automatic Vercel production deployment and do not manually redeploy Render.
+- Production acceptance: `/`, `/players`, `/player-app`, Player manifest and Player Detail lazy asset HTTP 200; checked runtime errors 0; Render unchanged/LIVE.
+
 ## CR-09A production release evidence — 2026-12-02
 
 - Main/merge: `a3785f2525d1d93c44d55f085fd58491c69aff46`.

@@ -1,5 +1,17 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-05B1 Player Detail render-state verification — 2026-12-02
+
+- Replacement PR #64 replays the original PR #60 two-file scope on canonical main; PR #60 is closed unmerged.
+- Exact code head `5397b86664455130756f0522dee095dfebb15015`.
+- Player PWA Compatibility `46914925107`: backend full regression PASS, frontend lint/full tests/build PASS, Chromium + WebKit PASS.
+- Regression verifies identity mutation payload and reset from the authoritative mutation response.
+- Exactly one Preview `dpl_96jaEi336fZs8CGqy1U6xGebsNho`: READY.
+- Preview `/`, `/players`, `/player-app`, Player manifest: HTTP 200.
+- Lazy `PlayerDetailPage-ROLb25E4.js`: HTTP 200; Player identity edit controls retained.
+- No backend/API/schema/business/EOP/IAM change and no production database use.
+- No latency percentage is claimed; evidence is code-path simplification plus full regression/Preview compatibility.
+
 ## CR-09A production verification — 2026-12-02
 
 - PR #62 merged as `a3785f2525d1d93c44d55f085fd58491c69aff46`.
