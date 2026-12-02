@@ -1,5 +1,14 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-03C production verified; CR-03D next
+
+- Canonical PR #48 merged as `21fe60ef59e13f4e6b5e50b004d13e6da2a53f86`; duplicate PR #47 and earlier unsafe candidate #45 remained closed/unmerged.
+- Exact head `23d14b694e81ae422a4d07eb528855e21743da2d`: Actions `46877827893` PASS with backend 747 tests + frontend + Chromium/WebKit; DR `46877827993` PASS.
+- Single Preview `dpl_GSusJ3tGvuMHZ7BVaL7hrfy7DDRk` READY and routing/header smoke PASS; test bypass revoked afterward.
+- Vercel production `dpl_CcjSdpvaydnr8EzFcScYEDfRdWdB` READY; canonical Host/Player/token routing and security headers verified.
+- Render `dep-dc80lttg1s2s738lscug` LIVE; production Flyway remained V18.
+- Decision: CR-03C is PRODUCTION_VERIFIED. Rate limiting and abuse protection remain CR-03D so proxy/client identity, false-positive tolerance and future multi-instance behavior are designed explicitly.
+- EOP/IAM remains a separate deferred workstream.
 ## 2026-12-02 — CR-03C capability/QR hardening started
 
 - CR-03B production evidence is recorded separately; exact raw-header production capture remains pending tooling support.

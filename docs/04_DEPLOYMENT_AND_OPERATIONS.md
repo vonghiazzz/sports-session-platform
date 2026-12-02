@@ -1,5 +1,13 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-03C production release — 2026-12-02
+
+- Frontend production: Vercel `dpl_CcjSdpvaydnr8EzFcScYEDfRdWdB` READY on merge `21fe60ef59e13f4e6b5e50b004d13e6da2a53f86`.
+- Canonical production smoke: `/`, `/player-app`, `/player-session/<UUID>` and `/player-manifest.webmanifest` returned 200.
+- Observed document headers: CSP `frame-ancestors 'none'; object-src 'none'; base-uri 'self'`, `X-Content-Type-Options=nosniff`, `X-Frame-Options=DENY`, `Referrer-Policy=no-referrer`, and `Permissions-Policy` with `camera=(self)`.
+- Backend production: Render `dep-dc80lttg1s2s738lscug` LIVE on the same merge; build succeeded, app startup reached provider health gate, production PostgreSQL connected, Flyway validated 20 migrations and stayed at V18.
+- No manual production redeploy. Exactly one useful Preview was created for the frontend-changing batch.
+- Temporary Preview protection bypass used for smoke was revoked.
 ## CR-03C Vercel document-header policy — 2026-12-02
 
 `frontend/vercel.json` must keep all existing rewrites:

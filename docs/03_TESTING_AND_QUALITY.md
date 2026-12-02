@@ -1,5 +1,15 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-03C final release evidence — 2026-12-02
+
+- PR #48 merge: `21fe60ef59e13f4e6b5e50b004d13e6da2a53f86`.
+- Final head: `23d14b694e81ae422a4d07eb528855e21743da2d`.
+- Player PWA Compatibility `46877827893`: backend **747 tests PASS**, frontend lint/full tests/build PASS, Chromium+WebKit PASS.
+- CR DR Restore Drill `46877827993`: PASS.
+- Preview `dpl_GSusJ3tGvuMHZ7BVaL7hrfy7DDRk`: READY; Host/Player/token routes and both manifests HTTP 200; expected Vercel security headers present; Player route rewrite preserved.
+- Production `dpl_CcjSdpvaydnr8EzFcScYEDfRdWdB`: READY; canonical Host/Player/token routes + Player manifest HTTP 200 with expected document headers.
+- Render `dep-dc80lttg1s2s738lscug`: LIVE; Flyway 20 migrations validated, current schema V18, no migration necessary.
+- Duplicate PR #47 was closed without merge because PR #48 was current-main/mergeable canonical candidate.
 ## CR-03C test plan — 2026-12-02
 
 Targeted coverage:

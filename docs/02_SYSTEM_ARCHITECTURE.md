@@ -1,6 +1,6 @@
 # Sports Session Platform — System Architecture
 
-Source baseline: [main 8a60dba](https://github.com/vonghiazzz/sports-session-platform/tree/8a60dba686377bd1fe4619048de51da367fba27a), CR-03B production deployed. Historical records below are dated snapshots; current task status belongs in [Master Plan](./01_MASTER_PLAN.md).
+Source baseline: [main 21fe60e](https://github.com/vonghiazzz/sports-session-platform/tree/21fe60ef59e13f4e6b5e50b004d13e6da2a53f86), CR-03C production verified. Historical records below are dated snapshots; current task status belongs in [Master Plan](./01_MASTER_PLAN.md).
 
 # Sports Session & Player Management Platform — Project State
 
@@ -12,12 +12,21 @@ This section supersedes historical snapshots and old next-work descriptions belo
 - P0.1–P0.6, P1.1–P1.4 and P2.1–P2.4 have reached their recorded release gates.
 - P2.4 is a read-only frontend report assembled from existing authoritative APIs; it added no backend endpoint, database table or migration.
 - Frontend production: Vercel `dpl_HsNCqFZVyasSt9X3Kp6777V9Cr3q` READY for the exact P2.4 merge SHA.
-- Backend production: Render `dep-dc80dhk0916s739r0j7g` is LIVE on CR-03B merge `8a60dba686377bd1fe4619048de51da367fba27a`; current verified migration head remains **V18**.
+- Backend production: Render `dep-dc80lttg1s2s738lscug` is LIVE on CR-03C merge `21fe60ef59e13f4e6b5e50b004d13e6da2a53f86`; current verified migration head remains **V18**.
 - Player snapshot v2 remains authoritative for Player View; Player/Host SSE is post-commit invalidation with polling fallback.
 - P1.4 audit is append-only with credential redaction, but audit is **not** an authentication/authorization boundary.
 - EOP/IAM implementation is explicitly `DEFERRED_EOP_INTEGRATION` to a separate workstream. Keep the TO-BE design below unchanged; do not build replacement Sports identity/RBAC.
 - Independent Sports hardening continues: backup/restore, non-IAM security, monitoring, performance, load, device UAT, finance integrity, UX, feedback, costs and pilot preparation.
 - Real multi-host tenant isolation remains deferred until EOP integration is available and verified.
+
+## CR-03C production boundary — 2026-12-02
+
+- Player capability navigation is UUID-shaped at the browser boundary and UUID-bound again by backend routing.
+- Serialized API error paths redact the capability segment to `{token}`.
+- Vercel document security headers were observed on Preview and canonical production while all Host/Player rewrites remained intact.
+- `camera=(self)` is explicitly retained, so the security policy does not disable QR camera access.
+- Render is LIVE on the exact merge SHA; Flyway remains V18.
+- Authentication/tenant authorization is still `DEFERRED_EOP_INTEGRATION` and is not approximated by this capability hardening.
 
 ## CR-03C capability-input and error-path boundary
 

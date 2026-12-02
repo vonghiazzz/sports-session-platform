@@ -1,6 +1,6 @@
 # Sports Session Platform — Master Plan
 
-Source baseline: main 8a60dba686377bd1fe4619048de51da367fba27a after CR-03B production deployment. Historical records below are dated snapshots; current task status belongs in this Master Plan.
+Source baseline: main 21fe60ef59e13f4e6b5e50b004d13e6da2a53f86 after CR-03C production verification. Historical records below are dated snapshots; current task status belongs in this Master Plan.
 
 
 Last updated: 2026-12-02
@@ -8,7 +8,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 
 ## Current checkpoint — 2026-12-02 (P0–P2 production verified; Sports Independent Readiness active)
 
-- Current production main: `8a60dba686377bd1fe4619048de51da367fba27a` after CR-03B merge / Render production deployment.
+- Current production main: `21fe60ef59e13f4e6b5e50b004d13e6da2a53f86` after CR-03C production verification.
 - P0.6 remains **PRODUCTION_VERIFIED** from PR #37 / merge `6aad85ac529973db44558818400464e8d31fd9ab`.
 - P2.3 remains **PRODUCTION_VERIFIED** from PR #38 / merge `75f8b1f25bdf3fe98853d81422660322e3ba68b5`; physical iPhone camera/torch/photo-library acceptance remains **UNVERIFIED-DEVICE**.
 - P2.4 PR #39 merged as `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`.
@@ -54,7 +54,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 |---|---|---:|---|---|---|
 | CR-01 | DONE | P0 | P0–P2 verified; GitHub/Vercel/Render/Flyway/source audited | none | Keep this matrix current after every CR batch |
 | CR-02 Backup / Restore / DR | FOUNDATION_VERIFIED / BLOCKED_PROVIDER_ACCESS | P0 | Isolated logical backup/restore drill PASS through V18; Sports Supabase managed-backup/live-backup evidence remains unavailable | Sports DB provider access for live-backup evidence, not IAM | Keep DR tooling/runbook; capture one real Sports backup + isolated restore when provider access is available; meanwhile continue independent Sports work |
-| CR-03 Security hardening | IN_PROGRESS — CR-03A PROD_VERIFIED; CR-03B PROD_DEPLOYED; CR-03C IMPLEMENTING | P0 | CR-03C rejects malformed Player capability QR/manual/photo input, redacts capability tokens from API error paths, adds API CSP and additive Vercel document headers while preserving rewrites/camera | Host auth deferred to EOP; independent hardening proceeds | CR-03C exact-head CI + one Preview + production verification; then CR-03D rate/abuse controls |
+| CR-03 Security hardening | IN_PROGRESS — CR-03A/03B/03C PRODUCTION_VERIFIED | P0 | CSV injection, public-capability cache/security headers, UUID QR validation, token-error redaction, API CSP and Vercel document headers verified | Host auth deferred to EOP; independent hardening proceeds | CR-03D rate/abuse controls next; design trusted-proxy/client-key and multi-instance semantics before enforcing limits |
 | CR-04 Monitoring / alerting | PARTIAL | P1 | P0.4 exposes HTTP p50/p95/p99, 4xx/5xx, Hikari, SSE, Push, TurnCall; alerts currently surface through logs | none | Add frontend runtime-error visibility, alert delivery/threshold runbook and incident troubleshooting without duplicating metrics |
 | CR-05 Performance | PARTIAL | P1 | Latest Vite build: JS **655.25 kB minified / 195.47 kB gzip**, >500 kB warning; routes are statically imported | none | Measure baseline; route/lazy split Finance/Report/QR and other heavy paths; verify mobile/slow-network and request/render regressions |
 | CR-06 Load / scalability | HARNESS_READY | P2 | P0.5 harness supports 50, 1,000 and 5,000-player scenarios plus 1,000 Player SSE + 20 Host SSE; no 10k evidence | isolated test infra | Ramp 100→500→1k→2k→5k→10k only where staging capacity permits; record latency/errors/CPU/memory/DB/SSE/recovery |
@@ -175,11 +175,11 @@ Release evidence:
 - direct raw HTTP response-header capture is unavailable through the current connected tooling and container network, so the exact production header values remain **HEADER_PROBE_PENDING** rather than being inferred from deployment state;
 - no Flyway migration, EOP/IAM implementation or frontend behavior change.
 
-Next: **CR-03C abuse/rate-control policy and bounded implementation**, still independent of EOP. CR-03B raw-header probe may be closed later when a safe HTTP-capable probe is available.
+Next: CR-03C capability hardening is now production verified; **CR-03D rate/abuse controls** is the next independent security slice. CR-03B backend raw-header probe remains a separate tooling limitation and is not inferred.
 
 ### CR-03C — Capability token, QR input and deployment-header hardening
 
-Status: **IN_PROGRESS — no IAM dependency**
+Status: **PRODUCTION_VERIFIED — no IAM dependency**
 
 Audit:
 - backend Player capability path variables are UUIDs, but the frontend QR/manual/photo parser still accepted any non-empty same-origin segment;
@@ -204,6 +204,19 @@ Acceptance:
 - Chromium/WebKit Player PWA routing remains PASS;
 - exactly one useful Preview for this frontend-changing batch and one production deployment;
 - CR-03D owns rate limiting/abuse policy, including trusted-proxy and multi-instance semantics.
+
+#### CR-03C release evidence
+
+- PR #48 merged as `21fe60ef59e13f4e6b5e50b004d13e6da2a53f86`.
+- Final head `23d14b694e81ae422a4d07eb528855e21743da2d`; Player PWA Compatibility run `46877827893`: backend **747/747 PASS**, frontend lint/full tests/build PASS, Chromium+WebKit PASS.
+- CR DR Restore Drill run `46877827993`: PASS.
+- Exactly one Preview `dpl_GSusJ3tGvuMHZ7BVaL7hrfy7DDRk` READY. Protected Preview smoke: `/`, `/player-app`, `/player-session/<UUID>`, Host manifest and Player manifest HTTP 200; Player rewrite stayed on `player.html`; security headers appeared; `Permissions-Policy` preserved `camera=(self)`. Temporary bypass was revoked after smoke.
+- Vercel production `dpl_CcjSdpvaydnr8EzFcScYEDfRdWdB`: READY on exact merge SHA. Canonical `/`, `/player-app`, `/player-session/<UUID>` and Player manifest HTTP 200 with CSP, `nosniff`, `DENY`, `no-referrer` and camera-preserving Permissions-Policy.
+- Render production `dep-dc80lttg1s2s738lscug`: LIVE on exact merge SHA. Build succeeded; production PostgreSQL connection succeeded; Flyway validated 20 migrations; schema remained V18 with no migration necessary.
+- Public Render URL could not be fetched by the available generic web probe, so no fabricated direct HTTP-body/header claim is added for the backend. Exact deployed code, CI, Render health gating/startup and Flyway evidence remain authoritative.
+- Closed duplicate PR #47 stayed unmerged; PR #45 also stayed closed/unmerged.
+
+Next: **CR-03D — rate limiting and abuse protection**. No Host auth/RBAC/tenant implementation is introduced; EOP remains `DEFERRED_EOP_INTEGRATION`.
 
 ## 2. Product Goal
 
