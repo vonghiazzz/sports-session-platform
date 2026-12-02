@@ -1,6 +1,6 @@
 # Sports Session Platform — Master Plan
 
-Source baseline: main a3a2aec7abb3d31efa57119ed1f5656800cfa8bb after CR-03C production-evidence sync. Historical records below are dated snapshots; current task status belongs in this Master Plan.
+Source baseline: main 63fea91044a0250cbc425315cb307cbfb5739b73 after CR-03D production verification. Historical records below are dated snapshots; current task status belongs in this Master Plan.
 
 
 Last updated: 2026-12-02
@@ -8,7 +8,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 
 ## Current checkpoint — 2026-12-02 (P0–P2 production verified; Sports Independent Readiness active)
 
-- Current repository main: `a3a2aec7abb3d31efa57119ed1f5656800cfa8bb`; CR-03C application release remains `21fe60ef59e13f4e6b5e50b004d13e6da2a53f86` on Vercel + Render. CR-03D is under test from this baseline.
+- Current repository main: `63fea91044a0250cbc425315cb307cbfb5739b73`; CR-03D is **PRODUCTION_VERIFIED** on Render `dep-dc813t3rjlhs73c2p4u0`; Vercel merge record was canceled before frontend build; Flyway remains V18.
 - P0.6 remains **PRODUCTION_VERIFIED** from PR #37 / merge `6aad85ac529973db44558818400464e8d31fd9ab`.
 - P2.3 remains **PRODUCTION_VERIFIED** from PR #38 / merge `75f8b1f25bdf3fe98853d81422660322e3ba68b5`; physical iPhone camera/torch/photo-library acceptance remains **UNVERIFIED-DEVICE**.
 - P2.4 PR #39 merged as `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`.
@@ -54,7 +54,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 |---|---|---:|---|---|---|
 | CR-01 | DONE | P0 | P0–P2 verified; GitHub/Vercel/Render/Flyway/source audited | none | Keep this matrix current after every CR batch |
 | CR-02 Backup / Restore / DR | FOUNDATION_VERIFIED / BLOCKED_PROVIDER_ACCESS | P0 | Isolated logical backup/restore drill PASS through V18; Sports Supabase managed-backup/live-backup evidence remains unavailable | Sports DB provider access for live-backup evidence, not IAM | Keep DR tooling/runbook; capture one real Sports backup + isolated restore when provider access is available; meanwhile continue independent Sports work |
-| CR-03 Security hardening | RELEASE_CANDIDATE — CR-03A/CR-03B/CR-03C PROD_VERIFIED; CR-03D exact-head CI PASS | P0 | CR-03D bounds only Player capability traffic with client ceiling + per-token READ/MUTATION/SSE buckets, bounded memory, sanitized 429 and rejection metrics | Host auth deferred to EOP; current Render is 1 instance; cluster-wide limiting requires a shared store before horizontal scale | Final-head docs CI -> merge -> one automatic Render deploy -> production verification |
+| CR-03 Security hardening | IN_PROGRESS — CR-03A/CR-03B/CR-03C/CR-03D PROD_VERIFIED; CR-03E NEXT | P0 | CR-03D limiter is live; production startup exposed public SpringDoc `/v3/api-docs` + `/swagger-ui.html` enabled by default | Host auth deferred to EOP; multi-instance limiter still needs shared store before horizontal scale | CR-03E: disable public API docs/UI by default in deployed runtime with explicit opt-in for local/dev; test public endpoint inventory |
 | CR-04 Monitoring / alerting | PARTIAL | P1 | P0.4 exposes HTTP p50/p95/p99, 4xx/5xx, Hikari, SSE, Push, TurnCall; alerts currently surface through logs | none | Add frontend runtime-error visibility, alert delivery/threshold runbook and incident troubleshooting without duplicating metrics |
 | CR-05 Performance | PARTIAL | P1 | Latest Vite build: JS **655.25 kB minified / 195.47 kB gzip**, >500 kB warning; routes are statically imported | none | Measure baseline; route/lazy split Finance/Report/QR and other heavy paths; verify mobile/slow-network and request/render regressions |
 | CR-06 Load / scalability | HARNESS_READY | P2 | P0.5 harness supports 50, 1,000 and 5,000-player scenarios plus 1,000 Player SSE + 20 Host SSE; no 10k evidence | isolated test infra | Ramp 100→500→1k→2k→5k→10k only where staging capacity permits; record latency/errors/CPU/memory/DB/SSE/recovery |
@@ -218,7 +218,7 @@ Next: **CR-03D bounded rate/abuse controls**. Host authentication/RBAC/tenant en
 
 ### CR-03D — Bounded Player capability rate limiting and abuse protection
 
-Status: **RELEASE_CANDIDATE — exact-head CI PASS; Sports-only, no IAM dependency**
+Status: **PRODUCTION_VERIFIED — PR #51 merged as `63fea91044a0250cbc425315cb307cbfb5739b73`; Sports-only, no IAM dependency**
 
 Scope and design:
 - applies only to `/api/player-session-access/**`; Host/operator APIs are not given substitute auth semantics;
@@ -290,6 +290,22 @@ Cung cấp một luồng vận hành phiên cầu lông đôi hoàn chỉnh: Hos
 - Session finance with per-tube and partial-tube shuttle costing.
 - React Query-based polling for live session state.
 - Spring Boot backend + PostgreSQL + Flyway.
+
+Production evidence:
+- final release head `32e6df4785efe175e3297013f3cbd0fff2ec536a`; Player PWA Compatibility `46883071104`: backend full regression PASS, frontend PASS, Chromium+WebKit PASS;
+- DR `46883071164`: PASS after harness correction; source and target both logged `PostgreSQL final server ready`, restore/schema/row/Flyway-head checks PASS through V18;
+- PR #51 merged as `63fea91044a0250cbc425315cb307cbfb5739b73`;
+- Vercel merge `dpl_1GzoeCVszU5d1HfofVkVya5vJWiU` was CANCELED by the Ignored Build Step before a frontend build, as expected for backend-only CR-03D;
+- Render `dep-dc813t3rjlhs73c2p4u0` is LIVE on exact merge SHA; Docker build SUCCESS; PostgreSQL connection succeeded; 20 migrations validated; schema public V18 up to date; application started successfully;
+- first post-start observability sample showed db_pending=0, push_failure=0, turn_call_overdue=0, Player/Host SSE rejected=0;
+- no abusive production traffic was generated to force a 429.
+
+DR harness correction:
+- the postgres official image can expose a temporary bootstrap postmaster to `pg_isready`;
+- the isolated drill now waits for the official init-complete marker and only then waits for the final postmaster before applying V1..V18;
+- this removes the repeated `database system is shutting down` race without touching production data.
+
+Next P0 independent gap: **CR-03E production API-documentation exposure**. Render startup explicitly warned that SpringDoc `/v3/api-docs` and `/swagger-ui.html` are enabled by default. Disable them by default for deployed runtime with explicit opt-in where needed. EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
 
 ---
 
