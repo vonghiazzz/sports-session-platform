@@ -1,5 +1,16 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — Sports Independent Readiness roadmap; EOP deferred
+
+- EOP/IAM is handled in a separate workstream. Sports does not inspect/change EOP, create replacement Authentication/User/Role/Permission, or stop independent development.
+- Existing IAM architecture is retained as `DEFERRED_EOP_INTEGRATION`.
+- CR-01 audited GitHub, source/config, Flyway V18, Vercel, Render, independent security, observability, performance, load, mobile, finance, UX/product and operational debt.
+- CR-03 and CR-02 are P0. CR-03A is first because both production CSV exporters accepted user-controlled formula prefixes.
+- CR-05 evidence: Vite bundle 655.25 kB minified / 195.47 kB gzip with >500 kB warning; do not hide the warning.
+- CR-06 evidence: isolated harness reaches 5,000 Players and 1,000 Player SSE + 20 Host SSE; 10k remains unverified.
+- Pilot preparation may continue; real multi-host pilot remains gated by future EOP/tenant-isolation verification.
+- CR-13 remains design-only; no billing gateway/subscription enforcement before pilot and cost evidence.
+
 ## 2026-12-02 — Vercel docs-only main build noise root-cause mitigation
 
 - PR #40 proved affected-project skipping alone was insufficient for production `main`: docs-only merge `37b963d5d3d68f8ef6db03fc47aed99115527449` still created READY Vercel production deployment `dpl_71X6jvfbtBJYhTDRETWnKivoc7FF`.

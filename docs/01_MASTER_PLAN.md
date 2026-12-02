@@ -1,6 +1,6 @@
 # Sports Session Platform — Master Plan
 
-Source baseline: main 4f257a835d64eeb55e0f565ddde39dbf3c9f85c4 after P2.4 production verification. Historical records below are dated snapshots; current task status belongs in this Master Plan.
+Source baseline: main b2775cbcc7c4731fe3310d6ccfcf74ec7a1c25ba after PR #41 deployment-noise mitigation. Historical records below are dated snapshots; current task status belongs in this Master Plan.
 
 
 Last updated: 2026-12-02
@@ -8,7 +8,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 
 ## Current checkpoint — 2026-12-02 (P0–P2 production verified; commercial-readiness gate active)
 
-- Audited current main: `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`.
+- Audited current main before CR execution: `b2775cbcc7c4731fe3310d6ccfcf74ec7a1c25ba`.
 - P0.6 remains **PRODUCTION_VERIFIED** from PR #37 / merge `6aad85ac529973db44558818400464e8d31fd9ab`.
 - P2.3 remains **PRODUCTION_VERIFIED** from PR #38 / merge `75f8b1f25bdf3fe98853d81422660322e3ba68b5`; physical iPhone camera/torch/photo-library acceptance remains **UNVERIFIED-DEVICE**.
 - P2.4 PR #39 merged as `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`.
@@ -18,8 +18,8 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 - Vercel production `dpl_HsNCqFZVyasSt9X3Kp6777V9Cr3q` is READY for the exact merge SHA; the checked production runtime-error window contained no errors.
 - P2.4 is frontend/docs-only. Render correctly remained on LIVE `dep-dc7ugp9srm7s73an27u0`; Flyway remains **V18**.
 - The P0–P2 release roadmap is complete. Do **not** invent a P2.5 item.
-- Next gate: **commercial readiness**, led by Host authentication/authorization, persisted resource ownership and tenant isolation.
-- IAM remains **DESIGN / UNVERIFIED**. Existing dependency order is retained: EOP external runtime-context contract + `SPORTS_WEB`/Sports authorization catalog before Sports authentication foundation and tenant enforcement.
+- Next gate: **Sports Independent Readiness**. EOP/IAM integration is explicitly deferred to a separate workstream and does not block independent Sports hardening.
+- IAM architecture remains **DESIGN / UNVERIFIED** and is marked `DEFERRED_EOP_INTEGRATION`. Do not build replacement Authentication/User/Role/Permission in Sports.
 - Vercel affected-project deployment skipping was enabled after P2.4 to reduce non-frontend deployment noise; verify it on the next natural docs/backend-only change rather than creating a synthetic deployment.
 
 ## Current status matrix
@@ -42,18 +42,65 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 | P2.4 | Session report/export | PRODUCTION_VERIFIED | merged #39 | code CI 46857530354 PASS; final-head CI 46858401930 PASS; Vercel dpl_HsNCqFZVyasSt9X3Kp6777V9Cr3q READY on merge 4f257a8; Render unchanged/LIVE; Flyway V18 |
 | IAM | EOP integration and tenant boundaries | DESIGN / UNVERIFIED — COMMERCIAL BLOCKER | — | EOP Slice 1 runtime-context contract + Slice 2 SPORTS_WEB/catalog before Sports auth/tenant enforcement |
 
-## Commercial-readiness gate — 2026-12-02
+## Sports Independent Readiness roadmap — 2026-12-02
 
-This is a readiness gate, **not** a new P2.x feature.
+EOP/IAM work is outside this execution stream. Any item whose acceptance requires EOP is marked `DEFERRED_EOP_INTEGRATION`; all other Sports work continues.
 
-1. **P0 blocker for paid/multi-host rollout:** Sports still has no deployed Host authentication/authorization boundary.
-2. **Tenant isolation blocker:** resource scope must derive from persisted ownership; browser-supplied IDs/scopes are never authorization evidence.
-3. **IAM prerequisite:** EOP Slice 1 external runtime token/context contract and Slice 2 `SPORTS_WEB` + Sports permission/role catalog must exist before Sports Slice 3 can be accepted.
-4. **Player boundary:** opaque personal-token access remains accountless/read-only and isolated from Host permissions.
-5. **UAT:** real-device acceptance remains separate wherever marked; WebKit simulation is not physical-iPhone evidence.
-6. **Business:** continue free-pilot feedback and real infrastructure-cost measurement; do not implement billing before auth/tenant boundaries and pilot evidence.
+### CR-01 Commercial Readiness Audit
 
-Next executable implementation after prerequisites: **IAM Slice 3 — Sports Authentication Foundation**, then ownership/tenant slices in the already-defined order.
+Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
+
+| ID | Status | Priority | Current evidence / gap | Dependency | Acceptance / execution plan |
+|---|---|---:|---|---|---|
+| CR-01 | DONE | P0 | P0–P2 verified; GitHub/Vercel/Render/Flyway/source audited | none | Keep this matrix current after every CR batch |
+| CR-02 Backup / Restore / DR | MISSING | P0 | No backup/restore scripts or verified restore drill in repo; Operations already states a drill is required | Supabase access, not IAM | Logical backup + checksum + isolated restore + Flyway/data validation + RPO/RTO + canonical runbook; never restore to prod |
+| CR-03 Security hardening | IN_PROGRESS | P0 | Exact-origin CORS and validation exist; no rate limiter/security-header layer; personal token is a public capability; CSV exports allowed formula prefixes | Host auth deferred to EOP; independent hardening proceeds | CR-03A neutralizes CSV formula injection; next inventory public endpoints, headers, abuse/rate controls, token/QR/error/secret review |
+| CR-04 Monitoring / alerting | PARTIAL | P1 | P0.4 exposes HTTP p50/p95/p99, 4xx/5xx, Hikari, SSE, Push, TurnCall; alerts currently surface through logs | none | Add frontend runtime-error visibility, alert delivery/threshold runbook and incident troubleshooting without duplicating metrics |
+| CR-05 Performance | PARTIAL | P1 | Latest Vite build: JS **655.25 kB minified / 195.47 kB gzip**, >500 kB warning; routes are statically imported | none | Measure baseline; route/lazy split Finance/Report/QR and other heavy paths; verify mobile/slow-network and request/render regressions |
+| CR-06 Load / scalability | HARNESS_READY | P2 | P0.5 harness supports 50, 1,000 and 5,000-player scenarios plus 1,000 Player SSE + 20 Host SSE; no 10k evidence | isolated test infra | Ramp 100→500→1k→2k→5k→10k only where staging capacity permits; record latency/errors/CPU/memory/DB/SSE/recovery |
+| CR-07 Mobile / QR / PWA / notification | PARTIAL | P1 | Chromium/WebKit automated gates and prior Android Chrome native UAT PASS; physical iPhone remains UNVERIFIED_DEVICE | physical devices | Preserve iPhone features; real-device checklist for install, lock/background notification, routing, camera/torch/photo/manual/reconnect |
+| CR-08 Finance / data integrity | HIGH_COVERAGE | P1 | V16–V18, same-session FK, closeout, row locking, inventory constraints and finance tests exist | none | Audit rounding/concurrent saves/history/CSV/report edge cases; add only missing regression tests |
+| CR-09 Host / Player UX | PARTIAL | P2 | Main workflows exist through report/finance/QR/reconnect | none | Journey audit for loading/empty/error/validation/responsive/a11y/onboarding and operation count; no Host account management |
+| CR-10 Feedback / product analytics | MISSING | P2 | No product analytics dependency or pilot telemetry in frontend runtime | none | Privacy-minimized aggregate pilot metrics + feedback workflow; avoid unnecessary PII |
+| CR-11 Infrastructure cost | PARTIAL | P2 | Vercel Hobby and Render production Free verified; Supabase/domain/backup storage cost not independently verified | provider/account facts | Separate actuals vs assumptions; model cost per Host/Session/Player and 5/10/50/100/500/1000 Host break-even |
+| CR-12 Pilot readiness | PREPARATION_ALLOWED | P2 | UAT/release evidence exists; real multi-host data isolation is not verified | `DEFERRED_EOP_INTEGRATION` for real multi-host pilot | Prepare guides/checklists/support/incident/retention/success metrics now; do not open real multi-host pilot until EOP + tenant boundary passes |
+| CR-13 Subscription / business model | DESIGN_ONLY | P3 | No billing implementation by design | pilot + CR-11; enforcement later may depend on EOP | Compare trial/pay-per-session/credits/monthly 99k/199k/299k; no gateway/enforcement yet |
+| EOP/IAM | DEFERRED_EOP_INTEGRATION | — | Architecture retained; no implementation in this stream | separate repository/workstream | Resume only when user declares EOP ready; then verify security/tenant boundaries |
+
+### CR-01 audit highlights
+
+- GitHub: no open PR at audit start; P0–P2 release PRs remain closed/merged; historical feature branches remain cleanup debt, not active work.
+- Flyway source head: **V18**.
+- Vercel frontend: Hobby; rolling 24-hour check observed **62 deployment records = 57 READY + 2 ERROR + 3 CANCELED**, 0 QUEUED/BUILDING. This is not an authoritative quota-remaining counter.
+- Vercel runtime errors: none in the checked 1-hour window.
+- Render production backend: `dep-dc7ugp9srm7s73an27u0` remains LIVE on backend-changing merge `6aad85a`.
+- Independent-security positives: Bean Validation, centralized error mapping, exact-origin CORS, Flyway clean disabled, health details hidden, push validation avoids rejected secret values, audit token redaction.
+- Independent-security gaps: no rate limiter/abuse layer, no dedicated response-security-header configuration, no repository backup/restore automation, public capability endpoints need explicit abuse inventory, and CSV exports require formula neutralization.
+- Performance gap: one 655.25 kB minified JS chunk and static route imports; do not hide this by raising the chunk warning.
+- Monitoring gap: backend metrics/log alerts exist, but frontend runtime-error monitoring and external alert delivery/runbook remain incomplete.
+- Load gap: harness exists and blocks production by default; 10k capacity is not proven.
+- Physical iPhone acceptance remains separate from WebKit simulation.
+
+### CR-03A — CSV export formula-injection hardening
+
+Status: **IMPLEMENTED / TESTING — candidate commit `af480c1849a2751001d5fee8239fd9636dd211fb`**
+
+Implementation:
+- centralized CSV cell/row escaping for Finance and Session Report;
+- only string values are formula-neutralized, so legitimate negative numeric finance values remain numeric;
+- strings beginning, optionally after whitespace, with `=`, `+`, `-`, or `@` are prefixed with an apostrophe;
+- existing CSV quote/comma/newline escaping and UTF-8 BOM are preserved;
+- dedicated tests cover malicious prefixes, leading whitespace and negative numeric amounts.
+
+Acceptance:
+- formula-like user-controlled strings are exported as text;
+- numeric `-30000` remains numeric;
+- existing Finance/Report structure remains backward-compatible;
+- frontend targeted/full tests, lint, build and Chromium/WebKit PASS;
+- backend full regression PASS through shared CI;
+- one automatic useful Preview; no manual duplicate Preview.
+
+Next after CR-03A: **CR-02 Backup/Restore/DR**, then remaining CR-03 hardening slices.
 
 ## 2. Product Goal
 

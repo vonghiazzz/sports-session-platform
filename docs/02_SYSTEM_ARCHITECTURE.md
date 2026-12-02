@@ -1,6 +1,6 @@
 # Sports Session Platform — System Architecture
 
-Source baseline: [main 4f257a8](https://github.com/vonghiazzz/sports-session-platform/tree/4f257a835d64eeb55e0f565ddde39dbf3c9f85c4), P2.4 production verified. Historical records below are dated snapshots; current task status belongs in [Master Plan](./01_MASTER_PLAN.md).
+Source baseline: [main b2775cb](https://github.com/vonghiazzz/sports-session-platform/tree/b2775cbcc7c4731fe3310d6ccfcf74ec7a1c25ba), Sports Independent Readiness audit. Historical records below are dated snapshots; current task status belongs in [Master Plan](./01_MASTER_PLAN.md).
 
 # Sports Session & Player Management Platform — Project State
 
@@ -8,15 +8,22 @@ Source baseline: [main 4f257a8](https://github.com/vonghiazzz/sports-session-pla
 
 This section supersedes historical snapshots and old next-work descriptions below.
 
-- Audited main: `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4` (PR #39, P2.4).
+- Audited main before CR execution: `b2775cbcc7c4731fe3310d6ccfcf74ec7a1c25ba` (PR #41 merged).
 - P0.1–P0.6, P1.1–P1.4 and P2.1–P2.4 have reached their recorded release gates.
 - P2.4 is a read-only frontend report assembled from existing authoritative APIs; it added no backend endpoint, database table or migration.
 - Frontend production: Vercel `dpl_HsNCqFZVyasSt9X3Kp6777V9Cr3q` READY for the exact P2.4 merge SHA.
 - Backend production: Render `dep-dc7ugp9srm7s73an27u0` remains LIVE because P2.3/P2.4 were frontend-only; current verified migration head is **V18**.
 - Player snapshot v2 remains authoritative for Player View; Player/Host SSE is post-commit invalidation with polling fallback.
 - P1.4 audit is append-only with credential redaction, but audit is **not** an authentication/authorization boundary.
-- Commercial-readiness blocker: Sports still has no deployed Host authentication/authorization or tenant isolation. The EOP IAM section remains a TO-BE design until code, authorization tests and release evidence prove enforcement.
-- Existing IAM order remains: EOP runtime context -> `SPORTS_WEB`/Sports catalog -> Sports authentication foundation -> ownership/tenant enforcement -> delegated Host administration -> role-aware frontend.
+- EOP/IAM implementation is explicitly `DEFERRED_EOP_INTEGRATION` to a separate workstream. Keep the TO-BE design below unchanged; do not build replacement Sports identity/RBAC.
+- Independent Sports hardening continues: backup/restore, non-IAM security, monitoring, performance, load, device UAT, finance integrity, UX, feedback, costs and pilot preparation.
+- Real multi-host tenant isolation remains deferred until EOP integration is available and verified.
+
+## Independent security boundary — CR roadmap
+
+Independent hardening is allowed before EOP integration: CSV/export safety, response headers, rate/abuse controls, QR/personal-token review, secret/error leakage review, dependency gates and public endpoint inventory. Host authentication itself remains deferred to EOP.
+
+CR-03A centralizes Finance and Session Report CSV escaping. Only string cells are formula-neutralized with a leading apostrophe when they begin, optionally after whitespace, with spreadsheet formula operators. Numeric values remain numeric, including negative finance amounts.
 
 ---
 
