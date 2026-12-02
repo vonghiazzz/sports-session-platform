@@ -1,5 +1,16 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-09A production release evidence — 2026-12-02
+
+- Main/merge: `a3785f2525d1d93c44d55f085fd58491c69aff46`.
+- Vercel production: `dpl_58DU5cuczFcwhEdnwXfxG4k6Tg66` READY; no manual production redeploy.
+- Canonical Host root, Player app, Session Setup route and Player manifest: HTTP 200.
+- Session Setup lazy asset `SessionSetupPage-DncAHLN-.js`: HTTP 200 and exact retry/pending markers present.
+- Runtime-error scan: clean.
+- Render: unchanged/LIVE on `dep-dc82r4sipgvc73e890bg`; this was a frontend/docs-only release.
+- Flyway: V18.
+- EOP/IAM: `DEFERRED_EOP_INTEGRATION`.
+
 ## CR-09A frontend release policy — 2026-12-02
 
 - Frontend-only Host UX slice; no backend, Flyway, production DB or EOP/IAM change.
