@@ -1,6 +1,6 @@
 # Sports Session Platform — Master Plan
 
-Source baseline: main 21fe60ef59e13f4e6b5e50b004d13e6da2a53f86 after CR-03C production verification. Historical records below are dated snapshots; current task status belongs in this Master Plan.
+Source baseline: main a3a2aec7abb3d31efa57119ed1f5656800cfa8bb after CR-03C production-evidence sync. Historical records below are dated snapshots; current task status belongs in this Master Plan.
 
 
 Last updated: 2026-12-02
@@ -8,7 +8,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 
 ## Current checkpoint — 2026-12-02 (P0–P2 production verified; Sports Independent Readiness active)
 
-- Current production main: `21fe60ef59e13f4e6b5e50b004d13e6da2a53f86` after CR-03C merge / Vercel + Render production verification.
+- Current repository main: `a3a2aec7abb3d31efa57119ed1f5656800cfa8bb`; CR-03C application release remains `21fe60ef59e13f4e6b5e50b004d13e6da2a53f86` on Vercel + Render. CR-03D is under test from this baseline.
 - P0.6 remains **PRODUCTION_VERIFIED** from PR #37 / merge `6aad85ac529973db44558818400464e8d31fd9ab`.
 - P2.3 remains **PRODUCTION_VERIFIED** from PR #38 / merge `75f8b1f25bdf3fe98853d81422660322e3ba68b5`; physical iPhone camera/torch/photo-library acceptance remains **UNVERIFIED-DEVICE**.
 - P2.4 PR #39 merged as `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`.
@@ -54,7 +54,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 |---|---|---:|---|---|---|
 | CR-01 | DONE | P0 | P0–P2 verified; GitHub/Vercel/Render/Flyway/source audited | none | Keep this matrix current after every CR batch |
 | CR-02 Backup / Restore / DR | FOUNDATION_VERIFIED / BLOCKED_PROVIDER_ACCESS | P0 | Isolated logical backup/restore drill PASS through V18; Sports Supabase managed-backup/live-backup evidence remains unavailable | Sports DB provider access for live-backup evidence, not IAM | Keep DR tooling/runbook; capture one real Sports backup + isolated restore when provider access is available; meanwhile continue independent Sports work |
-| CR-03 Security hardening | IN_PROGRESS — CR-03A/CR-03B/CR-03C PROD_VERIFIED; CR-03D NEXT | P0 | CR-03C capability/QR/header hardening is live on Vercel + Render; next independent gap is bounded rate/abuse control | Host auth deferred to EOP; independent hardening proceeds | CR-03D: define trusted-proxy/client identity + multi-instance semantics, then implement bounded public-capability abuse controls |
+| CR-03 Security hardening | TESTING — CR-03A/CR-03B/CR-03C PROD_VERIFIED; CR-03D CANDIDATE | P0 | CR-03D bounds only Player capability traffic with client ceiling + per-token READ/MUTATION/SSE buckets, bounded memory, sanitized 429 and rejection metrics | Host auth deferred to EOP; current Render is 1 instance; cluster-wide limiting requires a shared store before horizontal scale | Exact-head CI, no frontend Preview, merge, Render production verification; then reassess remaining CR-03 gaps |
 | CR-04 Monitoring / alerting | PARTIAL | P1 | P0.4 exposes HTTP p50/p95/p99, 4xx/5xx, Hikari, SSE, Push, TurnCall; alerts currently surface through logs | none | Add frontend runtime-error visibility, alert delivery/threshold runbook and incident troubleshooting without duplicating metrics |
 | CR-05 Performance | PARTIAL | P1 | Latest Vite build: JS **655.25 kB minified / 195.47 kB gzip**, >500 kB warning; routes are statically imported | none | Measure baseline; route/lazy split Finance/Report/QR and other heavy paths; verify mobile/slow-network and request/render regressions |
 | CR-06 Load / scalability | HARNESS_READY | P2 | P0.5 harness supports 50, 1,000 and 5,000-player scenarios plus 1,000 Player SSE + 20 Host SSE; no 10k evidence | isolated test infra | Ramp 100→500→1k→2k→5k→10k only where staging capacity permits; record latency/errors/CPU/memory/DB/SSE/recovery |
@@ -215,6 +215,41 @@ Production evidence:
 - no token lifetime/rotation change and no EOP/IAM implementation.
 
 Next: **CR-03D bounded rate/abuse controls**. Host authentication/RBAC/tenant enforcement stays `DEFERRED_EOP_INTEGRATION`.
+
+### CR-03D — Bounded Player capability rate limiting and abuse protection
+
+Status: **TESTING — Sports-only, no IAM dependency**
+
+Scope and design:
+- applies only to `/api/player-session-access/**`; Host/operator APIs are not given substitute auth semantics;
+- fixed one-minute windows with a coarse per-client ceiling plus independent per-token `READ`, `MUTATION` and `SSE` buckets;
+- current defaults: client 6000/min, read 240/min/token, mutation 60/min/token, SSE connect 30/min/token;
+- client identity uses the first `X-Forwarded-For` address only when forwarded headers are explicitly trusted; otherwise it falls back to the socket remote address;
+- current production Render service is verified as **1 instance**, so in-memory counts are exact for the current tier;
+- horizontal scale to multiple instances requires a shared/distributed counter store before claiming cluster-wide enforcement;
+- no paid Redis/Key Value service or infrastructure upgrade is introduced by this slice;
+- raw Player capability tokens and client IPs are never stored as limiter keys; SHA-256 fingerprints are used;
+- limiter state is bounded to 20,000 keys; new keys fail closed at capacity and expired capacity is released at the next minute window;
+- cleanup runs once per time window, not on every request at capacity, preventing O(maxKeys) synchronized scans under abuse;
+- CORS preflight is excluded;
+- 429 responses include `Retry-After`, a sanitized capability path, and no raw token;
+- rejection metrics use a bounded `sports.security.rate_limit.rejected` counter with coarse bucket tags only.
+
+Acceptance:
+- read, mutation and SSE buckets are isolated;
+- malformed-token traffic remains subject to the client ceiling;
+- limiter cannot oversubscribe under concurrent acquisition;
+- capacity recovers after window rollover;
+- non-Player APIs and disabled mode remain untouched;
+- no frontend behavior, Flyway migration or EOP/IAM change;
+- full backend regression, frontend regression/build and Chromium/WebKit gates PASS;
+- backend-only batch must not create a useful Vercel Preview;
+- after merge, verify exactly the automatic Render deployment and record production evidence.
+
+Known boundary:
+- this is an application-layer abuse guard, **not authentication or tenant authorization**;
+- per-instance in-memory counters reset on process restart/deploy and are not a distributed quota;
+- before scaling Render above one instance, replace or coordinate counters through a shared store.
 
 ## 2. Product Goal
 
