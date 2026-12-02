@@ -72,6 +72,8 @@ export type LiveSessionDataState =
       readonly isRuntimeHydrating?: boolean
       readonly isQueueSnapshotUnavailable?: boolean
       readonly queueSnapshotUpdatedAt?: number
+      readonly lastUpdatedAt?: number
+      readonly realtimeConnected?: boolean
     })
 
 export function retryLiveSessionRead(
@@ -285,6 +287,14 @@ export function useLiveSessionData(
       || !matchPlansQuery.isFetchedAfterMount || !matchPlansQuery.isSuccess
       || matchPlansQuery.fetchStatus === 'paused',
     queueSnapshotUpdatedAt: matchPlansQuery.dataUpdatedAt,
+    lastUpdatedAt: Math.max(
+      sessionQuery.dataUpdatedAt,
+      participantsQuery.dataUpdatedAt,
+      sessionCourtsQuery.dataUpdatedAt,
+      matchesQuery.dataUpdatedAt,
+      matchPlansQuery.dataUpdatedAt,
+    ),
+    realtimeConnected,
     data: {
       session: sessionQuery.data,
       venue: venueQuery.data,
