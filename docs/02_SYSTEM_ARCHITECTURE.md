@@ -1,8 +1,17 @@
 # Sports Session Platform — System Architecture
 
-Source baseline: [main be58adb](https://github.com/vonghiazzz/sports-session-platform/tree/be58adb109e7233c2fe68fd1d17107e9fafe64d4), CR-05A production verified. Historical records below are dated snapshots; current task status belongs in [Master Plan](./01_MASTER_PLAN.md).
+Source baseline: [main b8e9b0d](https://github.com/vonghiazzz/sports-session-platform/tree/b8e9b0dc9521485d1e28db05350ae4278a130848), CR-08A merged and Render-verified. Historical records below are dated snapshots; current task status belongs in [Master Plan](./01_MASTER_PLAN.md).
 
 # Sports Session & Player Management Platform — Project State
+
+## CR-08B finance determinism verification — 2026-12-02
+
+- No runtime architecture, API contract, database schema or Flyway change.
+- Existing Session-row `FOR UPDATE` serialization is now exercised by a real two-transaction PostgreSQL regression.
+- Existing HALF_UP whole-VND rounding is pinned for court and partial-shuttle costs.
+- Mutable global shuttle presets are explicitly verified not to mutate historical Session Finance snapshots.
+- Code gate `46902763911`: backend 769 PASS, frontend/browser PASS.
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
 
 ## CR-08A finance integrity verification — 2026-12-02
 
@@ -10,7 +19,7 @@ Source baseline: [main be58adb](https://github.com/vonghiazzz/sports-session-pla
 - Existing serialization remains Session-row `FOR UPDATE`; CR-08A does not change its semantics.
 - Existing V16 compatibility contract is now regression-covered: omitted `participantPayments` leaves settlement rows intact.
 - Existing V16 database invariant `amount_paid <= amount_owed` is now verified by direct PostgreSQL integration assertion.
-- Pre-rebase canonical gate: backend 765 PASS, frontend/browser PASS, DR V18 PASS.
+- Final rebased gate `46900882600`: backend 765 PASS, frontend/browser PASS; DR `46900882800` PASS. PR #58 merged as `b8e9b0dc9521485d1e28db05350ae4278a130848`; Render `dep-dc82ig0u01pc73b2hdqg` reached LIVE with normal startup and Flyway remained V18.
 - EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
 
 ## CR-05A production evidence — 2026-12-02
