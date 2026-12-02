@@ -56,7 +56,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 | CR-02 Backup / Restore / DR | FOUNDATION_VERIFIED / BLOCKED_PROVIDER_ACCESS | P0 | Isolated logical backup/restore drill PASS through V18; Sports Supabase managed-backup/live-backup evidence remains unavailable | Sports DB provider access for live-backup evidence, not IAM | Keep DR tooling/runbook; capture one real Sports backup + isolated restore when provider access is available; meanwhile continue independent Sports work |
 | CR-03 Security hardening | PRODUCTION_VERIFIED — CR-03A/CR-03B/CR-03C/CR-03D/CR-03E verified | P0 | Independent security hardening is live: capability validation/redaction, headers/no-store, bounded rate limits, SpringDoc default-off | Host auth/RBAC/tenant isolation deferred to EOP; multi-instance limiter needs shared store before horizontal scale | Re-audit residual independent security gaps; if none P0, advance to CR-04 Monitoring & Alerting |
 | CR-04 Monitoring / alerting | INDEPENDENT_BASELINE_COMPLETE | P1 | P0.4 + CR-04A cover backend/app/frontend signals, thresholds and incident triage; Render provides CPU/memory/limit time series; Prometheus/JVM/Hikari are opt-in | none | no CR-04B: external alert transport is provider/operations configuration, not a missing Sports subsystem; revisit only with a concrete alert destination/SLA |
-| CR-05 Performance | IN_PROGRESS — CR-05A | P1 | latest measured monolithic JS **656.08 kB minified / 195.86 kB gzip**, >500 kB; App statically imports every route | none | CR-05A lazy-load route entry points and measure chunks; only open CR-05B for Finance/Report/QR if the live-session chunk still exceeds target |
+| CR-05 Performance | CR-05A PREVIEW_PASSED | P1 | main JS 656.08→273.84 kB (-58.3%); largest chunk 273.84 kB; no >500 kB warning; exact CI/DR + one Preview PASS | none | final-head CI -> production; then audit existing render/query warnings before selecting next CR-05 slice |
 | CR-06 Load / scalability | HARNESS_READY | P2 | P0.5 harness supports 50, 1,000 and 5,000-player scenarios plus 1,000 Player SSE + 20 Host SSE; no 10k evidence | isolated test infra | Ramp 100→500→1k→2k→5k→10k only where staging capacity permits; record latency/errors/CPU/memory/DB/SSE/recovery |
 | CR-07 Mobile / QR / PWA / notification | PARTIAL | P1 | Chromium/WebKit automated gates and prior Android Chrome native UAT PASS; physical iPhone remains UNVERIFIED_DEVICE | physical devices | Preserve iPhone features; real-device checklist for install, lock/background notification, routing, camera/torch/photo/manual/reconnect |
 | CR-08 Finance / data integrity | HIGH_COVERAGE | P1 | V16–V18, same-session FK, closeout, row locking, inventory constraints and finance tests exist | none | Audit rounding/concurrent saves/history/CSV/report edge cases; add only missing regression tests |
@@ -412,6 +412,20 @@ Acceptance:
 - if Live Session still exceeds 500 kB, stop CR-05A after recording evidence and open CR-05B specifically for Finance/Report/QR or other heavy subfeatures;
 - App routing tests, full frontend tests/lint/build, backend regression and Chromium/WebKit PASS;
 - one exact-code Preview, then one production deployment; no warning-limit increase.
+
+Exact-code evidence:
+- head `f6e739ac0aa7766478470d7fa68c0be9e336fce2`;
+- Player PWA Compatibility `46895875702`: frontend lint PASS with the existing 3 warnings / 0 errors, **537/537 tests PASS across 68 files**, production build PASS, Chromium+WebKit PASS, backend full regression PASS;
+- CR DR Restore Drill `46895875809`: PASS through V18;
+- baseline monolithic main JS: **656.08 kB minified / 195.86 kB gzip**;
+- after route split main JS: **273.84 kB / 87.50 kB**, reduction **58.3% minified / 55.3% gzip**;
+- emitted route chunks include Live Session **144.92 kB / 33.50 kB gzip** and Player Session **161.02 kB / 58.09 kB gzip**; no JS chunk exceeds 500 kB and the Vite chunk-size warning is gone;
+- exactly one Preview `dpl_HrY16UMprhjMXx4EHhXGhif9LnN7` READY;
+- Preview `/`, `/player-app` and Player manifest HTTP 200; preview main bundle references lazy route chunks and the Live Session, Player Session and Player PWA chunk assets each return HTTP 200 JavaScript.
+
+Decision: route splitting alone resolves the >500 kB bundle blocker, so **do not create CR-05B for Finance/Report/QR code splitting** without a new measured need. Residual CR-05 work moves to real render/request/query inefficiencies rather than more chunk fragmentation.
+
+Next gate: final-head CI after evidence update -> merge PR #57 -> one automatic Vercel production -> frontend production smoke; Render should remain unchanged because the diff is frontend/docs only.
 
 Evidence:
 - exact code head `f6e739ac0aa7766478470d7fa68c0be9e336fce2`, Actions `46895875702`: backend **763 tests PASS**, frontend lint/full tests/build PASS, Chromium + WebKit PASS;
