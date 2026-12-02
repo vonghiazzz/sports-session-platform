@@ -2,7 +2,7 @@ import type {
   SaveSessionFinanceRequest,
   SessionFinanceResponse,
 } from './contracts'
-import { getJson, putJsonWithBody } from './http'
+import { getJson, postJson, putJsonWithBody } from './http'
 
 function segment(value: string): string {
   return encodeURIComponent(value)
@@ -23,4 +23,10 @@ export function saveSessionFinance(
     `/api/sessions/${segment(sessionId)}/finance`,
     request,
   )
+}
+
+export function closeSessionFinance(
+  sessionId: string,
+): Promise<SessionFinanceResponse> {
+  return postJson(`/api/sessions/${segment(sessionId)}/finance/close`)
 }

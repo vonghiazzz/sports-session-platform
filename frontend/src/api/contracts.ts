@@ -540,6 +540,17 @@ export interface SessionAuditEventResponse {
   readonly occurredAt: ISOInstant
 }
 
+export type SessionFinancePaymentStatus = 'NOT_DUE' | 'UNPAID' | 'PARTIAL' | 'PAID'
+
+export interface SessionFinanceParticipantPaymentResponse {
+  readonly sessionParticipantId: UUID
+  readonly participantCode: number
+  readonly displayName: string
+  readonly amountOwed: number
+  readonly amountPaid: number
+  readonly status: SessionFinancePaymentStatus
+}
+
 export interface SessionFinanceResponse {
   readonly sessionId: UUID
   readonly maleCount: number
@@ -557,6 +568,12 @@ export interface SessionFinanceResponse {
   readonly shuttleCost: number
   readonly totalExpense: number
   readonly netAmount: number
+  readonly participantPayments?: readonly SessionFinanceParticipantPaymentResponse[]
+  readonly totalOwed?: number
+  readonly totalPaid?: number
+  readonly outstandingAmount?: number
+  readonly closed?: boolean
+  readonly closedAt?: ISOInstant | null
   readonly createdAt: ISOInstant | null
   readonly updatedAt: ISOInstant | null
 }
@@ -569,6 +586,12 @@ export interface SaveSessionFinanceShuttleItemRequest {
   readonly piecesPerTube: number | null
 }
 
+export interface SaveSessionFinanceParticipantPaymentRequest {
+  readonly sessionParticipantId: UUID
+  readonly amountOwed: number
+  readonly amountPaid: number
+}
+
 export interface SaveSessionFinanceRequest {
   readonly maleCount: number
   readonly maleFeePerPerson: number
@@ -578,6 +601,7 @@ export interface SaveSessionFinanceRequest {
   readonly courtHours: number
   readonly courtHourlyRate: number
   readonly shuttleItems: readonly SaveSessionFinanceShuttleItemRequest[]
+  readonly participantPayments?: readonly SaveSessionFinanceParticipantPaymentRequest[]
 }
 
 export interface CreateSessionRequest {

@@ -37,6 +37,9 @@ public record SaveSessionFinanceRequest(
 
         @NotNull(message = "shuttleItems is required")
         @Size(max = 50, message = "shuttleItems must not exceed 50 entries")
-        List<@Valid SessionFinanceShuttleItemRequest> shuttleItems
+        List<@Valid SessionFinanceShuttleItemRequest> shuttleItems,
+
+        @Size(max = 500, message = "participantPayments must not exceed 500 entries")
+        List<@Valid SessionFinanceParticipantPaymentRequest> participantPayments
 ) {
 }

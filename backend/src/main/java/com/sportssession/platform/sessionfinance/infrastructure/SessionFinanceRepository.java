@@ -2,6 +2,7 @@ package com.sportssession.platform.sessionfinance.infrastructure;
 
 import com.sportssession.platform.sessionfinance.application.SaveSessionFinanceCommand;
 import com.sportssession.platform.sessionfinance.domain.SessionFinance;
+import com.sportssession.platform.sessionfinance.domain.SessionFinanceParticipantPayment;
 import com.sportssession.platform.sessionfinance.domain.SessionFinanceShuttleItem;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -28,7 +29,7 @@ public class SessionFinanceRepository {
                 SELECT session_id, male_count, male_fee_per_person,
                        female_count, female_fee_per_person,
                        court_count, court_hours, court_hourly_rate,
-                       created_at, updated_at
+                       closed_at, created_at, updated_at
                 FROM session_finances
                 WHERE session_id = ?
                 """,
@@ -41,6 +42,9 @@ public class SessionFinanceRepository {
                         rs.getInt("court_count"),
                         rs.getBigDecimal("court_hours"),
                         rs.getLong("court_hourly_rate"),
+                        rs.getTimestamp("closed_at") == null
+                                ? null
+                                : rs.getTimestamp("closed_at").toInstant(),
                         rs.getTimestamp("created_at").toInstant(),
                         rs.getTimestamp("updated_at").toInstant()
                 ),
@@ -69,7 +73,48 @@ public class SessionFinanceRepository {
                 ),
                 sessionId
         );
-        return Optional.of(row.toDomain(shuttleItems));
+        List<SessionFinanceParticipantPayment> participantPayments = jdbc.query(
+                """
+                SELECT payment.session_participant_id,
+                       participant.participant_code,
+                       player.display_name,
+                       payment.amount_owed,
+                       payment.amount_paid
+                FROM session_finance_participant_payments payment
+                JOIN session_participants participant
+                  ON participant.id = payment.session_participant_id
+                JOIN players player
+                  ON player.id = participant.player_id
+                WHERE payment.session_id = ?
+                ORDER BY participant.participant_code ASC, participant.id ASC
+                """,
+                (rs, rowNum) -> new SessionFinanceParticipantPayment(
+                        rs.getObject("session_participant_id", UUID.class),
+                        rs.getInt("participant_code"),
+                        rs.getString("display_name"),
+                        rs.getLong("amount_owed"),
+                        rs.getLong("amount_paid")
+                ),
+                sessionId
+        );
+        return Optional.of(row.toDomain(shuttleItems, participantPayments));
+    }
+
+    public void lockSession(UUID sessionId) {
+        jdbc.queryForObject(
+                "SELECT id FROM sessions WHERE id = ? FOR UPDATE",
+                UUID.class,
+                sessionId
+        );
+    }
+
+    public boolean isClosed(UUID sessionId) {
+        List<Boolean> rows = jdbc.query(
+                "SELECT closed_at IS NOT NULL AS closed FROM session_finances WHERE session_id = ?",
+                (rs, rowNum) -> rs.getBoolean("closed"),
+                sessionId
+        );
+        return !rows.isEmpty() && rows.getFirst();
     }
 
     public void save(SaveSessionFinanceCommand command, Instant now) {
@@ -110,6 +155,29 @@ public class SessionFinanceRepository {
                 command.sessionId()
         );
 
+        if (command.participantPayments() != null) {
+            jdbc.update(
+                    "DELETE FROM session_finance_participant_payments WHERE session_id = ?",
+                    command.sessionId()
+            );
+            for (SaveSessionFinanceCommand.ParticipantPaymentInput payment
+                    : command.participantPayments()) {
+                jdbc.update(
+                        """
+                        INSERT INTO session_finance_participant_payments (
+                            session_id, session_participant_id,
+                            amount_owed, amount_paid, updated_at
+                        ) VALUES (?, ?, ?, ?, ?)
+                        """,
+                        command.sessionId(),
+                        payment.sessionParticipantId(),
+                        payment.amountOwed(),
+                        payment.amountPaid(),
+                        Timestamp.from(now)
+                );
+            }
+        }
+
         int sortOrder = 0;
         for (SaveSessionFinanceCommand.ShuttleItemInput item : command.shuttleItems()) {
             jdbc.update(
@@ -132,6 +200,36 @@ public class SessionFinanceRepository {
         }
     }
 
+    public void close(UUID sessionId, Instant now) {
+        int updated = jdbc.update(
+                """
+                UPDATE session_finances
+                SET closed_at = COALESCE(closed_at, ?), updated_at = ?
+                WHERE session_id = ?
+                """,
+                Timestamp.from(now),
+                Timestamp.from(now),
+                sessionId
+        );
+        if (updated == 0) {
+            jdbc.update(
+                    """
+                    INSERT INTO session_finances (
+                        session_id,
+                        male_count, male_fee_per_person,
+                        female_count, female_fee_per_person,
+                        court_count, court_hours, court_hourly_rate,
+                        closed_at, created_at, updated_at
+                    ) VALUES (?, 0, 0, 0, 0, 0, 0, 0, ?, ?, ?)
+                    """,
+                    sessionId,
+                    Timestamp.from(now),
+                    Timestamp.from(now),
+                    Timestamp.from(now)
+            );
+        }
+    }
+
     private record FinanceRow(
             UUID sessionId,
             int maleCount,
@@ -141,10 +239,14 @@ public class SessionFinanceRepository {
             int courtCount,
             BigDecimal courtHours,
             long courtHourlyRate,
+            Instant closedAt,
             Instant createdAt,
             Instant updatedAt
     ) {
-        SessionFinance toDomain(List<SessionFinanceShuttleItem> shuttleItems) {
+        SessionFinance toDomain(
+                List<SessionFinanceShuttleItem> shuttleItems,
+                List<SessionFinanceParticipantPayment> participantPayments
+        ) {
             return new SessionFinance(
                     sessionId,
                     maleCount,
@@ -155,6 +257,8 @@ public class SessionFinanceRepository {
                     courtHours,
                     courtHourlyRate,
                     shuttleItems,
+                    participantPayments,
+                    closedAt,
                     createdAt,
                     updatedAt
             );

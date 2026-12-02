@@ -428,3 +428,33 @@ Chỉ ghi vấn đề quan sát được trong lần UAT này.
 Kết luận lần UAT: **[ ] PASS  [ ] FAIL**
 
 Ghi chú cuối: ________________________________________________________________
+
+
+## P2.2A Finance settlement — test record (2026-12-02)
+
+Status: **TESTING**
+
+Candidate backend SHA `d2ae6b3729208d0f2ef0ef3641d4f89315605526`:
+- GitHub Actions run `46839776683`: **PASS**.
+- `backend-push`: PASS, including `SessionFinanceSettlementIntegrationTest,SessionFinanceTest`.
+- Existing `SessionAuditIntegrationTest`: PASS.
+- Explainable matchmaking integration/regression gate: PASS.
+- `frontend-unit`: PASS on the candidate branch state existing at that SHA.
+- Chromium/WebKit Player PWA simulation: PASS.
+
+Important evidence boundary:
+- Run `46839776683` is a backend candidate probe and predates the final Host settlement UI + V16 hardening tree.
+- The final PR head must run the full workflow again. Do not mark P2.2A `CI_PASSED` until that exact-head run succeeds.
+- Hosted Preview is pending and must be created at most once for the final PR head.
+- Production smoke is pending; no production finance data is to be created merely for testing.
+
+
+### P2.2A failed final gate and correction
+
+Run `46840520010`, SHA `0349bfd65d20be2bc118e5955d822b91c5fc80f4`: **FAIL**.
+- Lint: PASS.
+- Vitest: 505 PASS / 1 FAIL; the sole failure was an ambiguous assertion matching the same correct 180,000 VND value twice.
+- Browser simulation did not execute because TypeScript build correctly rejected older typed finance fixtures after new response fields were marked required.
+- Fix: assertion now expects both matching totals; settlement response fields are optional/capability-gated to model old-backend rollout compatibility.
+- Additional review fix: Session Finance save and close now take a PostgreSQL row lock on the parent Session inside the existing transaction to serialize concurrent closeout/save.
+- Required next evidence: a completely new workflow run on the corrected exact head. No failed/skipped result is waived.
