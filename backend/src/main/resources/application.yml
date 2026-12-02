@@ -36,6 +36,15 @@ app:
     public-key: ${APP_WEB_PUSH_PUBLIC_KEY:}
     private-key: ${APP_WEB_PUSH_PRIVATE_KEY:}
     subject: ${APP_WEB_PUSH_SUBJECT:}
+  security:
+    player-capability-rate-limit:
+      enabled: ${APP_PLAYER_CAPABILITY_RATE_LIMIT_ENABLED:true}
+      trust-forwarded-for: ${APP_PLAYER_CAPABILITY_TRUST_FORWARDED_FOR:true}
+      client-per-minute: ${APP_PLAYER_CAPABILITY_CLIENT_PER_MINUTE:6000}
+      read-per-minute: ${APP_PLAYER_CAPABILITY_READ_PER_MINUTE:240}
+      mutation-per-minute: ${APP_PLAYER_CAPABILITY_MUTATION_PER_MINUTE:60}
+      sse-per-minute: ${APP_PLAYER_CAPABILITY_SSE_PER_MINUTE:30}
+      max-keys: ${APP_PLAYER_CAPABILITY_RATE_LIMIT_MAX_KEYS:20000}
   observability:
     report-ms: ${APP_OBSERVABILITY_REPORT_MS:60000}
     alert:

@@ -40,23 +40,35 @@ docker run -d --rm \
 wait_for_postgres() {
   local container="$1"
   local database="$2"
+  local init_complete=false
 
-  for _ in $(seq 1 60); do
+  for _ in $(seq 1 90); do
     if [[ "$(docker inspect -f '{{.State.Running}}' "$container" 2>/dev/null || true)" != "true" ]]; then
       printf 'ERROR: PostgreSQL container exited early: %s\n' "$container" >&2
       docker logs "$container" >&2 || true
       return 1
     fi
 
-    if docker exec "$container" pg_isready -U postgres -d "$database" >/dev/null 2>&1; then
-      printf 'DR: PostgreSQL ready: %s/%s\n' "$container" "$database"
+    # The official postgres image briefly starts a temporary bootstrap server
+    # during first-time initialization. pg_isready can succeed against that
+    # temporary server immediately before the entrypoint shuts it down.
+    # Wait for the entrypoint's init-complete marker first, then require the
+    # final postmaster to accept connections.
+    if [[ "$init_complete" != "true" ]] && \
+       docker logs "$container" 2>&1 | grep -Fq 'PostgreSQL init process complete; ready for start up.'; then
+      init_complete=true
+    fi
+
+    if [[ "$init_complete" == "true" ]] && \
+       docker exec "$container" pg_isready -U postgres -d "$database" >/dev/null 2>&1; then
+      printf 'DR: PostgreSQL final server ready: %s/%s\n' "$container" "$database"
       return 0
     fi
 
     sleep 1
   done
 
-  printf 'ERROR: PostgreSQL readiness timeout: %s/%s\n' "$container" "$database" >&2
+  printf 'ERROR: PostgreSQL final-server readiness timeout: %s/%s\n' "$container" "$database" >&2
   docker logs "$container" >&2 || true
   return 1
 }

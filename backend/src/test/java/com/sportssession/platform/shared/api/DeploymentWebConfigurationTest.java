@@ -3,10 +3,14 @@ package com.sportssession.platform.shared.api;
 import com.sportssession.platform.shared.config.ApiCorsConfiguration;
 import com.sportssession.platform.shared.observability.PlatformHttpMetrics;
 import com.sportssession.platform.shared.security.ApiSecurityHeadersFilter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.MockMvc;
@@ -22,7 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         properties = "app.cors.allowed-origins="
                 + "http://localhost:5173,https://host.example"
 )
-@Import({ApiCorsConfiguration.class, ApiSecurityHeadersFilter.class})
+@Import({ApiCorsConfiguration.class, ApiSecurityHeadersFilter.class, DeploymentWebConfigurationTest.MeterRegistryTestConfiguration.class})
 class DeploymentWebConfigurationTest {
 
     @MockitoBean
@@ -30,6 +34,15 @@ class DeploymentWebConfigurationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @TestConfiguration
+    static class MeterRegistryTestConfiguration {
+        @Bean
+        MeterRegistry meterRegistry() {
+            return new SimpleMeterRegistry();
+        }
+    }
+
 
     @Test
     void healthEndpointIsSafeAndAvailable() throws Exception {

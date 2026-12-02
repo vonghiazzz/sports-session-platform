@@ -1,5 +1,40 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-03D Player capability rate-limit operations — 2026-12-02
+
+Current production topology:
+- Render service `sports-session-platform-api`: Free plan, **1 instance**;
+- therefore the in-memory limiter provides exact service-wide counts only for the current tier.
+
+Configuration:
+- `APP_PLAYER_CAPABILITY_RATE_LIMIT_ENABLED=true`
+- `APP_PLAYER_CAPABILITY_TRUST_FORWARDED_FOR=true` on Render
+- `APP_PLAYER_CAPABILITY_CLIENT_PER_MINUTE=6000`
+- `APP_PLAYER_CAPABILITY_READ_PER_MINUTE=240`
+- `APP_PLAYER_CAPABILITY_MUTATION_PER_MINUTE=60`
+- `APP_PLAYER_CAPABILITY_SSE_PER_MINUTE=30`
+- `APP_PLAYER_CAPABILITY_RATE_LIMIT_MAX_KEYS=20000`
+
+Operational rules:
+- use the first `X-Forwarded-For` address only behind the trusted Render ingress; disable forwarded-header trust in a deployment topology where callers can reach the app directly without a trusted proxy;
+- 429 responses carry `Retry-After` and a sanitized Player capability path;
+- monitor `sports.security.rate_limit.rejected{bucket=read|mutation|sse|client|capacity}`;
+- frequent `capacity` rejections indicate key-space pressure and require investigation, not an automatic increase;
+- restarts/deploys reset in-memory windows;
+- **before increasing Render to more than one instance**, replace/coordinate the limiter with a shared counter store; otherwise every instance enforces its own independent allowance;
+- do not purchase Redis/Key Value or upgrade infrastructure solely for this slice without explicit need/cost review.
+
+Deployment:
+- CR-03D is backend-only: do not manually create a Vercel Preview;
+- exact-head CI must pass before merge;
+- after merge, observe the single automatic Render deployment and verify startup/Flyway/health/rejection metrics without generating abusive production traffic.
+
+Pre-merge release gate:
+- exact head `202bf3be190cb6696fb8429ee159a50b524dd851`;
+- compatibility Actions `46881976457` PASS across backend 756, frontend 525, build and Chromium/WebKit;
+- DR Actions `46881976552` PASS through V18;
+- Vercel head has 0 deployments; keep it that way because this is backend-only.
+
 ## CR-03C production deployment — 2026-12-02
 
 - Application release SHA: `21fe60ef59e13f4e6b5e50b004d13e6da2a53f86` (PR #48).
