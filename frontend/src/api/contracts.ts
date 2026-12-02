@@ -500,6 +500,19 @@ export interface SessionFinanceShuttleItemResponse {
   readonly totalCost: number
 }
 
+export interface SessionAuditEventResponse {
+  readonly id: UUID
+  readonly sessionId: UUID
+  readonly action: string
+  readonly entityType: string
+  readonly entityId: UUID | null
+  readonly actorType: string
+  readonly actorRef: string | null
+  readonly beforeState: Readonly<Record<string, unknown>> | null
+  readonly afterState: Readonly<Record<string, unknown>> | null
+  readonly occurredAt: ISOInstant
+}
+
 export interface SessionFinanceResponse {
   readonly sessionId: UUID
   readonly maleCount: number
