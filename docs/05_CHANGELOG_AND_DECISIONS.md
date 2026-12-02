@@ -1,5 +1,14 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-03C production verified; CR-03D next
+
+- PR #48 merged as `21fe60ef59e13f4e6b5e50b004d13e6da2a53f86` after exact-head Actions `46877827893` PASS: backend 747, frontend 525/67, lint/build, Chromium+WebKit.
+- Exactly one useful Preview `dpl_GSusJ3tGvuMHZ7BVaL7hrfy7DDRk` passed Host/Player/manifests/security-header smoke.
+- Vercel production `dpl_CcjSdpvaydnr8EzFcScYEDfRdWdB` READY; canonical smoke PASS; runtime errors 0.
+- Render `dep-dc80lttg1s2s738lscug` LIVE on exact merge SHA; build/DB/Flyway startup PASS and schema remains V18.
+- Decision: CR-03D now owns rate limiting/abuse control, including trusted-proxy/client identity and multi-instance semantics.
+- Decision: do not create replacement Host authentication/RBAC/tenant enforcement; those stay `DEFERRED_EOP_INTEGRATION`.
+
 ## 2026-12-02 — CR-03C capability/QR hardening started
 
 - CR-03B production evidence is recorded separately; exact raw-header production capture remains pending tooling support.
