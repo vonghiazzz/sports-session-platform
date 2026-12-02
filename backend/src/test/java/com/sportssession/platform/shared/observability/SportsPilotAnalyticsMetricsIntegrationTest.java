@@ -25,6 +25,7 @@ class SportsPilotAnalyticsMetricsIntegrationTest extends PostgreSqlIntegrationTe
         UUID courtId = UUID.randomUUID();
         UUID playerId = UUID.randomUUID();
         UUID sessionId = UUID.randomUUID();
+        UUID emptySessionId = UUID.randomUUID();
         UUID participantId = UUID.randomUUID();
         UUID sessionCourtId = UUID.randomUUID();
         UUID matchId = UUID.randomUUID();
@@ -58,6 +59,20 @@ class SportsPilotAnalyticsMetricsIntegrationTest extends PostgreSqlIntegrationTe
                 Timestamp.from(completedAt),
                 Timestamp.from(startedAt),
                 Timestamp.from(completedAt));
+        jdbc.update("""
+                INSERT INTO sessions (
+                    id, venue_id, title, sport_code, match_format,
+                    planned_start_at, planned_end_at, status, started_at,
+                    completed_at, cancelled_at, version, created_at, updated_at
+                ) VALUES (?, ?, 'Empty Pilot Session', 'BADMINTON', 'DOUBLES',
+                          ?, ?, 'PLANNED', NULL, NULL, NULL, 0, ?, ?)
+                """,
+                emptySessionId,
+                venueId,
+                Timestamp.from(startedAt),
+                Timestamp.from(completedAt),
+                Timestamp.from(startedAt),
+                Timestamp.from(startedAt));
         jdbc.update("""
                 INSERT INTO session_participants (
                     id, session_id, player_id, status, joined_at,
@@ -126,11 +141,11 @@ class SportsPilotAnalyticsMetricsIntegrationTest extends PostgreSqlIntegrationTe
                 VALUES (?, ?)
                 """, sessionId, Timestamp.from(completedAt));
 
-        assertThat(gauge("sports.pilot.sessions.total")).isEqualTo(1.0);
+        assertThat(gauge("sports.pilot.sessions.total")).isEqualTo(2.0);
         assertThat(gauge("sports.pilot.sessions.completed")).isEqualTo(1.0);
         assertThat(gauge("sports.pilot.participant_entries.total")).isEqualTo(1.0);
         assertThat(gauge("sports.pilot.matches.completed")).isEqualTo(1.0);
-        assertThat(gauge("sports.pilot.players_per_session.avg")).isEqualTo(1.0);
+        assertThat(gauge("sports.pilot.players_per_session.avg")).isEqualTo(0.5);
         assertThat(gauge("sports.pilot.session_duration_seconds.avg")).isEqualTo(3600.0);
         assertThat(gauge("sports.pilot.turn_calls.total")).isEqualTo(1.0);
         assertThat(gauge("sports.pilot.turn_calls.acknowledged")).isEqualTo(1.0);
