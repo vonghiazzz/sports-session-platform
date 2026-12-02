@@ -258,6 +258,14 @@ public final class MatchmakingEngine {
                 evaluation.immediateQuartetRepeat(),
                 evaluation.teammateRepeatCount(),
                 evaluation.opponentRepeatCount(),
+                evaluation.levelSpread(),
+                sessionMatchCountSpread(
+                        evaluation.sessionMatchCountFairnessVector()
+                ),
+                selectedBuddyPairCount(
+                        evaluation.teamA(),
+                        evaluation.teamB()
+                ),
                 oldestWaitingSince
         );
     }
@@ -308,6 +316,27 @@ public final class MatchmakingEngine {
                 candidate.uncertainty(),
                 candidate.ratedMatches(),
                 candidate.ratingBasis()
+        );
+    }
+
+    private int sessionMatchCountSpread(List<Integer> fairnessVector) {
+        return fairnessVector.get(0)
+                - fairnessVector.get(fairnessVector.size() - 1);
+    }
+
+    private int selectedBuddyPairCount(
+            List<MatchmakingCandidate> teamA,
+            List<MatchmakingCandidate> teamB
+    ) {
+        return Math.toIntExact(
+                java.util.stream.Stream.concat(
+                                teamA.stream(),
+                                teamB.stream()
+                        )
+                        .map(MatchmakingCandidate::buddyPairId)
+                        .filter(buddyPairId -> buddyPairId != null)
+                        .distinct()
+                        .count()
         );
     }
 

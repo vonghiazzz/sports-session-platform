@@ -109,7 +109,31 @@ function recommendation(
     teamARatingTotal: 50,
     teamBRatingTotal: 50,
     ratingDifference: 0,
+    immediateQuartetRepeat: false,
+    teammateRepeatCount: 0,
+    opponentRepeatCount: 0,
     oldestWaitingSince: '2026-09-02T09:30:00Z',
+    explanation: {
+      explanationVersion: 1,
+      skillLevelSpread: 1,
+      sessionMatchCountSpread: 2,
+      selectedBuddyPairCount: 0,
+      immediateQuartetRepeat: false,
+      teammateRepeatCount: 0,
+      opponentRepeatCount: 0,
+      ratingDifference: 0,
+      oldestWaitingSeconds: 1800,
+      priorityOrder: [
+        'SKILL_LEVEL_SPREAD',
+        'SESSION_MATCH_COUNT_FAIRNESS',
+        'IMMEDIATE_QUARTET_REPEAT',
+        'TEAMMATE_REPEAT',
+        'OPPONENT_REPEAT',
+        'RATING_DIFFERENCE',
+        'WAITING_TIME',
+        'DETERMINISTIC_TIE_BREAK',
+      ],
+    },
   }
 }
 

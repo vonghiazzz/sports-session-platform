@@ -45,6 +45,7 @@ class MatchmakingBuddyPairTest {
                 participantId(1),
                 participantId(2)
         )).isTrue();
+        assertThat(recommendation.selectedBuddyPairCount()).isEqualTo(1);
     }
 
     @Test
