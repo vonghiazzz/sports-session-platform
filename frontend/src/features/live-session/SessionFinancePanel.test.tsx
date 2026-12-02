@@ -56,6 +56,7 @@ function participant(
 
 function renderPanel(
   participants: readonly ParticipantView[] = [],
+  completedMatchCount = 0,
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -65,6 +66,7 @@ function renderPanel(
       <SessionFinancePanel
         sessionId="session-1"
         participants={participants}
+        completedMatchCount={completedMatchCount}
         onClose={vi.fn()}
       />
     </QueryClientProvider>,
@@ -412,4 +414,63 @@ it('blocks finance save when closing inventory exceeds opening inventory', async
   expect(screen.getByRole('button', { name: 'Lưu tài chính' })).toBeDisabled()
   expect(screen.getByText('Tồn cuối không được lớn hơn tồn đầu.')).toBeVisible()
   expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+
+it('derives shuttle cost per completed match and real session participant', async () => {
+  const finance = {
+    ...emptyFinance,
+    shuttleItems: [
+      {
+        id: 'shuttle-1',
+        name: 'Yonex AS-30',
+        quantity: 0,
+        unitPrice: 270000,
+        usedPieces: 8,
+        piecesPerTube: 12,
+        openingPieces: null,
+        closingPieces: null,
+        totalCost: 180000,
+      },
+    ],
+    shuttleCost: 180000,
+    totalExpense: 180000,
+    netAmount: -180000,
+  }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(finance), { status: 200 }),
+    ),
+  )
+
+  renderPanel(
+    [
+      participant('participant-1', 1, 'An'),
+      participant('participant-2', 2, 'Bình'),
+    ],
+    3,
+  )
+
+  const analytics = await screen.findByLabelText('Phân tích chi phí cầu')
+  expect(within(analytics).getByText('3')).toBeVisible()
+  expect(within(analytics).getByText(/60\.000/)).toBeVisible()
+  expect(within(analytics).getByText('2')).toBeVisible()
+  expect(within(analytics).getByText(/90\.000/)).toBeVisible()
+})
+
+it('does not invent shuttle unit costs when denominator is zero', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(emptyFinance), { status: 200 }),
+    ),
+  )
+
+  renderPanel()
+
+  const analytics = await screen.findByLabelText('Phân tích chi phí cầu')
+  expect(within(analytics).getByText('Chưa có trận hoàn tất')).toBeVisible()
+  expect(within(analytics).getByText('Chưa có người chơi')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Xuất CSV đối soát' })).toBeVisible()
 })

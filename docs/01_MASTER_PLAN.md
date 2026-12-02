@@ -1,21 +1,24 @@
 # Sports Session Platform — Master Plan
 
-Source baseline: `main` `f6c013c40b53cccd479495aa729e692c0f31392e` after P2.2B1 PR #33. Historical records below are dated snapshots; current task status belongs in this Master Plan.
+Source baseline: main e668590140e33ef5e37ae2b506b6786a8cd6e7b9 after P2.2B2A PR #34 production verification. Historical records below are dated snapshots; current task status belongs in this Master Plan.
 
 
 Last updated: 2026-12-02
 Source of truth for optimization execution after Player PWA, TurnCall, finance, match planning, and QR rescan reached production.
 
-## Current checkpoint — 2026-12-02 (P2.2B1 production verified; P2.2B2A CI passed, Preview pending)
+## Current checkpoint — 2026-12-02 (P2.2B2A production verified; P2.2B2B Preview passed)
 
-- Audited current main: `f6c013c40b53cccd479495aa729e692c0f31392e`; P2.2B1 PR #33 is merged and production verified.
-- P2.1 remains **PRODUCTION_VERIFIED** via PR #30.
-- P2.2A is **PRODUCTION_VERIFIED** via PR #32 / merge `8bdcc47bfbdebfc345ea353cd07e68c4139e239f`, exact-head CI `46840805824`, Vercel/Render release and Flyway V16.
-- P2.2B1 is **PRODUCTION_VERIFIED** via PR #33 / merge `f6c013c40b53cccd479495aa729e692c0f31392e`; exact-head CI `46843248647` PASS; Preview `dpl_Gv9L1UFxJcf9mvPdjgVUazJDrZFp` READY; Vercel production `dpl_3cdyxjxPxfoLkzTxAkfEg5ecTCuS` READY; Render `dep-dc7tjvou01pc73aqr7n0` LIVE; Flyway V17 applied.
-- P2.2B2A PR #34 implements capability-gated beginning/ending shuttle inventory snapshots with Flyway V18 while preserving existing partial-tube pricing semantics.
-- PR #34 candidate head `6735525ae491342978ad4281ebe079f06e83c172` passed GitHub Actions run `46845259036`, including PostgreSQL/Testcontainers inventory coverage, frontend regression/build, and Chromium/WebKit Player PWA regression. This SHA is superseded only by the documentation correction in this same PR; the new exact-head CI remains mandatory.
-- Next actionable gate: exact-head CI on the corrected PR #34 head -> exactly one hosted Preview -> Preview smoke -> merge -> automatic Vercel/Render production -> verify Flyway V18/backend health/frontend inventory UI.
-- After B2A production verification, continue P2.2B2B: shuttle cost per match/player plus exportable settlement summary.
+- Audited current main: e668590140e33ef5e37ae2b506b6786a8cd6e7b9.
+- P2.2B2A is **PRODUCTION_VERIFIED** via PR #34. Code candidate 6735525ae491342978ad4281ebe079f06e83c172 passed GitHub Actions run 46845259036; final PR head 98e09e38827fcf1b14ab3875d1dded5640e832f3 differed only by docs/01_MASTER_PLAN.md.
+- Exactly one hosted Preview for B2A: dpl_2rYhe7WXEJqP6yRFrwWVso81uDy1 READY. Preview root returned HTTP 200 and verified capability-gated inventory UI while the production backend was still on the pre-V18 release.
+- PR #34 merged to main as e668590140e33ef5e37ae2b506b6786a8cd6e7b9.
+- Vercel production dpl_3vK3GkUCn92sYnG34KbnPPKPYVg7 is READY for the merge SHA.
+- Render production dep-dc7tu72jnfac73ar7so0 is LIVE for the merge SHA. Flyway validated 20 migrations and applied V18 - add shuttle inventory snapshot; backend /api/health returned HTTP 200 with status UP. Vercel runtime errors and Render error-level logs were 0 in the release smoke window.
+- P2.2B2B is **TESTING** on base e6685901: Host Finance derives shuttle cost per COMPLETED match and per real SessionParticipant, exposes zero-denominator states instead of synthetic values, and exports the current settlement as UTF-8 BOM CSV without adding backend state or schema.
+- B2B sandbox evidence: targeted Finance + CSV tests **10/10 PASS**; full frontend **63 files / 513 tests PASS**; lint PASS with pre-existing warnings only; production build PASS; git diff --check PASS.
+- P2.2B2B release candidate PR #36 code head 05cacbae109fb6b3c6337e2248f2e78ffe37ba33 passed exact-head GitHub Actions run 46849966642, including frontend, backend compatibility/PostgreSQL and Chromium+WebKit. Exactly one hosted Preview dpl_43vYEYawp6kpo25Q2QYeLs4Xw6qJ is READY; root HTTP 200 and bundle smoke confirms cost/match, cost/player, zero-denominator messaging and CSV export markers.
+- Next actionable gate: merge PR #36 -> observe automatic Vercel/Render production deploys -> production smoke.
+- After B2B production verification, next Master Plan item is **P2.3 QR scanner improvements**.
 
 ## Current status matrix
 
@@ -31,7 +34,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 | P1.3 | Reconnect/offline | DONE | merged | PR #28 production release recorded |
 | P1.4 | Audit log | DONE | merged | PR #29 production READY/LIVE, V15; physical UAT separate |
 | P2.1 | Explainable matchmaking | PRODUCTION_VERIFIED — non-destructive frontend/backend smoke | merged #30 | exact merge SHA live on Vercel + Render; destructive production fixture intentionally not created |
-| P2.2 | Finance settlement and inventory | CI_PASSED candidate — A + B1 PRODUCTION_VERIFIED; B2A PR #34 | PRs #32–33 merged; PR #34 open | corrected exact-head CI -> one Preview -> merge/production verification |
+| P2.2 | Finance settlement and inventory | PREVIEW_PASSED — B2A PRODUCTION_VERIFIED; B2B PR #36 | PR #34 merged; PR #36 open | CI run 46849966642 PASS; Preview dpl_43vYEYawp6kpo25Q2QYeLs4Xw6qJ READY -> merge/production verification |
 | P2.3 | QR scanner improvements | PLANNED | — | after dependencies |
 | P2.4 | Session report/export | PLANNED | — | after dependencies |
 | IAM | EOP integration and tenant boundaries | DESIGN / UNVERIFIED | — | security/tenant acceptance before commercial expansion |
@@ -836,16 +839,19 @@ Phase B1: **PRODUCTION_VERIFIED**
 - production error/fatal scan: 0;
 - direct read-only catalog GET from the assistant tool network was UNVERIFIED because the tool could not resolve/access onrender.com; CI Testcontainers + MockMvc contract remained PASS.
 
-Phase B2A in progress:
+Phase B2A: **PRODUCTION_VERIFIED**
 - optional opening/closing shuttle inventory snapshot per Finance shuttle row;
 - usage is derived as opening minus closing pieces;
 - existing manual used-pieces flow remains backward-compatible;
 - V18 additive migration + PostgreSQL/UI gates.
 
-Phase B2B remains:
-- shuttle cost per match;
-- shuttle cost per player;
-- exportable settlement summary.
+Phase B2B: **TESTING**
+- shuttle cost per match uses only MatchResponse.status = COMPLETED as the denominator;
+- shuttle cost per player uses the real session participant set already loaded by Live Session, not manually entered male/female counts;
+- zero-match and zero-participant cases render explicit unavailable states instead of dividing by zero;
+- exportable settlement summary is generated client-side as UTF-8 BOM CSV from the current Finance draft/snapshot;
+- CSV contains finance summary, derived unit costs, shuttle detail including inventory evidence when present, and participant payment detail;
+- no database migration or backend API contract is added for these derived/export-only concerns.
 
 Already completed in Phase A and must not be reimplemented:
 - participant payment status;

@@ -1107,6 +1107,9 @@ export function LiveSessionScreen({
         <SessionFinancePanel
           sessionId={state.data.session.id}
           participants={allParticipants}
+          completedMatchCount={state.data.matches.filter(
+            (match) => match.status === 'COMPLETED',
+          ).length}
           onClose={() => setShowSessionFinance(false)}
         />
       )}
