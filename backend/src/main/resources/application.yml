@@ -46,12 +46,19 @@ app:
       sse-per-minute: ${APP_PLAYER_CAPABILITY_SSE_PER_MINUTE:30}
       max-keys: ${APP_PLAYER_CAPABILITY_RATE_LIMIT_MAX_KEYS:20000}
   observability:
+    frontend-errors:
+      enabled: ${APP_FRONTEND_RUNTIME_ERROR_REPORTING_ENABLED:true}
+      rate-limit:
+        trust-forwarded-for: ${APP_FRONTEND_RUNTIME_ERROR_TRUST_FORWARDED_FOR:true}
+        client-per-minute: ${APP_FRONTEND_RUNTIME_ERROR_CLIENT_PER_MINUTE:30}
+        max-keys: ${APP_FRONTEND_RUNTIME_ERROR_RATE_LIMIT_MAX_KEYS:10000}
     report-ms: ${APP_OBSERVABILITY_REPORT_MS:60000}
     alert:
       min-requests: ${APP_OBSERVABILITY_ALERT_MIN_REQUESTS:20}
       max-5xx-rate: ${APP_OBSERVABILITY_ALERT_MAX_5XX_RATE:0.05}
       max-p95-ms: ${APP_OBSERVABILITY_ALERT_MAX_P95_MS:1500}
       max-push-failures: ${APP_OBSERVABILITY_ALERT_MAX_PUSH_FAILURES:3}
+      max-frontend-runtime-errors: ${APP_OBSERVABILITY_ALERT_MAX_FRONTEND_RUNTIME_ERRORS:5}
 
 rating:
   reconciliation:
