@@ -11,10 +11,34 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 - Audited current main: `4ada3f26a2b585a4ac25a41e24c93786a1c0b747`; PR #31 documentation gate is merged. P0.1–P0.5 and P1.1–P1.4 remain merged.
 - P2.1 PR #30 merged at `a56e3bd89dbc7d1f4bf5a4364efc270ff2aa369a`. CI `46834272434` PASS; Vercel Preview `dpl_G2gxTzANXPYzm2is8JgbmTyJFY8p` READY; Vercel production `dpl_EpnsKrb7NCjBaFaGzhcjvnFwJGVV` READY; Render deploy `dep-dc7t35k0916s739m94e0` is LIVE for the exact merge SHA. Production root/UI and backend startup/observability were verified non-destructively. No production matchmaking fixture was created.
 - P2.2A is active on PR #32 (`feature/p2-2-finance-settlement-core`). Backend candidate commit `d2ae6b3729208d0f2ef0ef3641d4f89315605526` passed GitHub Actions run `46839776683`, including the PostgreSQL settlement gate. That run is a candidate probe only; the final code+UI SHA still requires a new exact-head CI pass.
-- Next actionable task: finish P2.2A final SHA, run exact-head CI + one hosted Preview compatibility smoke, merge only after gates pass, then verify Render V16 migration/backend health and production Finance UI before starting P2.2B.
+- Next actionable task: Complete P0.6 CI, Preview and release verification; verify PR #32/#33 deployment evidence; continue remaining P2.2 scope.
 - Historical execution log entries are snapshots of their dates; this checkpoint supersedes old next-action/status statements.
 - Documentation ownership: Master Plan = task status and next action; System Architecture = technical contracts; Testing and Quality = test evidence; Deployment and Operations = infrastructure/runbooks; Changelog and Decisions = history.
 - Documentation sync itself changes no business logic; P2.1 merge triggered normal Git integration. Preserve historical evidence and verify actual provider state.
+
+## P0.6 current checkpoint - 2026-12-02
+
+Status: **TESTING - full local regression PASS**
+
+- Baseline main: `f6c013c40b53cccd479495aa729e692c0f31392e`.
+- P2.2A Finance Settlement: PR #32 merged.
+- P2.2B1 Shuttle Catalog Presets: PR #33 merged.
+- Migration head: V17.
+- Branch: `fix/p0-6-full-regression-baseline`.
+- Initial baseline regression: 731 tests, 4 failures, 3 errors.
+- Four Java test files corrected without changing production Java.
+- Full backend regression after V17 integration: 736/736 PASS.
+- Frontend regression: 507/507 PASS across 62 files.
+- Frontend lint and production build: PASS.
+- Earlier dependency audit: 7 vulnerabilities reduced to 0.
+- Earlier production dependency audit: 2 reduced to 0.
+- Package lock upgraded without changing package.json.
+- Full backend CI configured; remote execution pending.
+- Preview, merge and production verification pending.
+- Preserve all Finance functionality from PRs #32 and #33.
+- Next action: finish P0.6 release gates, verify Finance
+  deployment evidence and continue remaining P2.2 scope.
+
 
 ## Current status matrix
 
@@ -25,6 +49,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 | P0.3 | Player/Host SSE | DONE | merged | PRs #21–23; isolated network test |
 | P0.4 / P0.4.1 | Observability / overdue metric | DONE | merged | PRs #23–24 |
 | P0.5 | Isolated load harness | DONE | merged | PR #25; 5,000-player scenario deferred |
+| P0.6 | Regression and dependency security | TESTING; 736 backend + 507 frontend PASS | not merged | CI and release pending |
 | P1.1 | Control Center | DONE | merged | PR #26 production release recorded |
 | P1.2 | Fair-play analytics | DONE | merged | PR #27; see release evidence |
 | P1.3 | Reconnect/offline | DONE | merged | PR #28 production release recorded |
@@ -469,6 +494,37 @@ Finding:
 Next roadmap item: **P1.1 Host Control Center**.
 
 ---
+
+## P0.6 Full regression and dependency security
+
+| Subtask | Status |
+|---|---|
+| Flyway V17 schema contract | PASS locally |
+| Historical V9.1 to V10.1 upgrade | PASS locally |
+| Upgrade through V17 | PASS locally |
+| TurnCall 10-second contract | PASS locally |
+| MVC metrics test dependency | PASS locally |
+| Backend full regression | 736 PASS |
+| Frontend full regression | 507 PASS |
+| Dependency remediation | implemented |
+| Full CI gate | implemented; execution pending |
+| Documentation | updated locally |
+| Preview and production | pending |
+
+Acceptance criteria:
+
+- No backend or frontend test failures.
+- Zero reported npm vulnerabilities.
+- Preserve historical migrations and runtime behavior.
+- Preserve Finance settlement and catalog presets.
+- Required remote CI and release verification PASS.
+
+Deferred:
+
+- Existing frontend lint warnings.
+- JavaScript bundle above 500 kB.
+- Physical-device PWA acceptance where required.
+
 
 # P1 — Host operations and fairness
 

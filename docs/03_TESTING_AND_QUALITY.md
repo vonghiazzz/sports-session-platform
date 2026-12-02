@@ -2,6 +2,37 @@
 
 Source baseline: [main dea4306](https://github.com/vonghiazzz/sports-session-platform/tree/dea4306ac6f50659f5321b6d3dcedba78ca72721), docs sync 520578b. Historical records below are dated snapshots; current task status belongs in [Master Plan](./01_MASTER_PLAN.md).
 
+## P0.6 local regression evidence - 2026-12-02
+
+Baseline: `f6c013c40b53cccd479495aa729e692c0f31392e`.
+
+| Check | Initial | Current |
+|---|---|---|
+| Backend tests | 724/731 | 736/736 PASS |
+| Frontend tests | 504/504 | 507/507 PASS |
+| Frontend test files | 62 | 62 |
+| Flyway migration head | V15 | V17 |
+| Production build | PASS | PASS |
+| JavaScript bundle | 621.45 kB | 626.30 kB |
+| Gzip JavaScript | 188.42 kB | 189.20 kB |
+| Previous full npm audit | 7 | 0 after remediation |
+| Previous production audit | 2 | 0 after remediation |
+
+Resolved package versions:
+
+- `react-router`: 7.18.7
+- `react-router-dom`: 7.18.7
+- `vitest`: 4.1.12
+- `@vitest/mocker`: 4.1.12
+- `vite`: 8.4.1
+- `undici`: 7.30.3
+- `source-map-js`: 1.3.0
+
+Evidence from local execution reported by the developer.
+Final remote CI and hosted release verification remain pending.
+No production database was used for regression tests.
+
+
 ## Test strategy and current gates
 
 Run targeted tests, full applicable regression, lint/build, API/DB contracts and Chromium/WebKit. Real iOS/Android acceptance and production smoke are distinct; never substitute sandbox load for production capacity.

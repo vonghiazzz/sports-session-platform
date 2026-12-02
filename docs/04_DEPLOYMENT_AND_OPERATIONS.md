@@ -4,6 +4,24 @@ Source baseline: [main dea4306](https://github.com/vonghiazzz/sports-session-pla
 
 ---
 
+## P0.6 full regression CI policy
+
+Workflow: `.github/workflows/pwa-player-compat.yml`.
+
+- Expand backend trigger coverage to `backend/**`.
+- Preserve backend-push job ID.
+- Replace selected backend suites with `mvn -B -ntp clean verify`.
+- Include Finance settlement and Shuttle Catalog regression.
+- Preserve Java 25, Maven cache, frontend lint/build/test
+  and Chromium/WebKit simulation.
+- Require successful CI before merge.
+- Use one final Preview and one production release.
+- Avoid redundant manual redeployment.
+- Migration head on baseline main: V17.
+
+Status: local configuration complete; remote CI pending.
+
+
 ## Deployment runbook and current operational checkpoint
 
 # Deployment — Render + Vercel + Supabase

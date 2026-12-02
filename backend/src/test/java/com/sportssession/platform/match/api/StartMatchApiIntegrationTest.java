@@ -340,7 +340,7 @@ class StartMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
                 WHERE match_id = ?
                   AND reminder_count = 1
                   AND last_reminder_at IS NOT NULL
-                  AND next_reminder_at = last_reminder_at + INTERVAL '5 seconds'
+                  AND next_reminder_at = last_reminder_at + INTERVAL '10 seconds'
                 """, Integer.class, matchId)).isEqualTo(4);
     }
 

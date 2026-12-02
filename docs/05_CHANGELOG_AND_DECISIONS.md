@@ -2,6 +2,31 @@
 
 Source baseline: [main dea4306](https://github.com/vonghiazzz/sports-session-platform/tree/dea4306ac6f50659f5321b6d3dcedba78ca72721), docs sync 520578b. Historical records below are dated snapshots; current task status belongs in [Master Plan](./01_MASTER_PLAN.md).
 
+## 2026-12-02 - P0.6 regression stabilization
+
+- Initial full backend regression found four failures
+  and three ApplicationContext errors.
+- Corrected outdated Flyway version assertions.
+- Preserved historical migration upgrade boundaries.
+- Aligned persisted TurnCall reminder test with
+  existing ten-second business rule.
+- Added missing PlatformHttpMetrics MVC test mock.
+- Remediated frontend dependencies without force upgrade.
+- Replaced selected backend CI suites with full regression.
+- Reconciled local work with PRs #32 and #33.
+- Updated migration verification through V17.
+
+Local verification:
+
+- Backend: 736/736 PASS.
+- Frontend: 507/507 PASS.
+- Frontend production build: PASS.
+- No production Java or SQL migration modifications
+  within the P0.6 patch.
+
+Release: pending CI, Preview, merge and production smoke.
+
+
 ## Source provenance and migration map
 
 All eight source documents were read at the docs-sync commit. The original versions remain accessible in Git history at [520578b](https://github.com/vonghiazzz/sports-session-platform/tree/520578ba440ff54ce0c6c30c1d984bc5ba7a6da9/docs). Do not use historic next actions or test counts as current status.
