@@ -8,6 +8,17 @@
 - No backend delta; Render remained LIVE on `dep-dc7ugp9srm7s73an27u0`; no manual redeploy.
 - Physical iPhone camera/torch/photo acceptance remains UNVERIFIED-DEVICE.
 
+## P2.4 exact-head release-gate evidence — 2026-12-02
+
+- Code head: `189c822791fa823dece2c8d4aebd10877ebecf53`.
+- GitHub Actions run `46857530354`: frontend lint/full Vitest/production build PASS; Chromium+WebKit Player PWA simulation PASS; backend full `mvn clean verify` PASS.
+- First CI attempt `46857270909` failed only one component-test text matcher; implementation rendered the expected venue text. The matcher was corrected and exact-head run passed.
+- Exactly one hosted Preview `dpl_AKV2HNZa4jvtV1dHRwkFwA5eNURd`: READY.
+- Preview `/` and `/player-app`: HTTP 200; Player manifest retained.
+- Preview bundle `main-UNVAuqMy.js`: report button/title, CSV, print, rating-change and finance markers present.
+- No destructive data creation or production DB test was used.
+- Production smoke remains pending merge.
+
 ## P2.4 Session report candidate test plan
 
 Required before merge:
