@@ -301,6 +301,17 @@ describe('SessionSetupPage', () => {
     ).toBeDisabled()
   })
 
+  it('disables Court retry while Court data is being refetched', async () => {
+    arrangeHooks(players, { courts: true, courtsRetrying: true })
+    const { user } = renderPage()
+
+    await user.selectOptions(screen.getByLabelText('Chọn địa điểm'), 'venue-1')
+
+    expect(
+      screen.getByRole('button', { name: 'Đang thử lại sân…' }),
+    ).toBeDisabled()
+  })
+
   it('offers direct Court retry after a Venue has been selected', async () => {
     arrangeHooks(players, { courts: true })
     const { user } = renderPage()
