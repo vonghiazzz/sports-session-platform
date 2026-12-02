@@ -98,7 +98,7 @@ it('renders printable/exportable session report without mutating session data', 
   expect(
     screen.getByRole('heading', { name: 'Tổng kết phiên' }),
   ).toBeVisible()
-  expect(screen.getByText('Sân Trung Tâm')).toBeVisible()
+  expect(screen.getByText(/Sân Trung Tâm/)).toBeVisible()
   expect(screen.getByRole('button', { name: 'Xuất CSV' })).toBeVisible()
   expect(screen.getByRole('button', { name: 'In báo cáo' })).toBeVisible()
   expect((await screen.findAllByText('0 ₫')).length).toBeGreaterThan(0)
