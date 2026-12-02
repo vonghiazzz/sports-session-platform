@@ -1,5 +1,21 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-03C Vercel document-header policy — 2026-12-02
+
+`frontend/vercel.json` must keep all existing rewrites:
+- `/player-app -> /player.html`;
+- `/player-session/:token -> /player.html`;
+- fallback Host SPA `/(.*) -> /index.html`.
+
+Document headers are additive:
+- `X-Content-Type-Options: nosniff`;
+- `Referrer-Policy: no-referrer`;
+- `X-Frame-Options: DENY`;
+- `Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=()`;
+- `Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'self'`.
+
+Do not set `camera=()`: physical iPhone/Android QR scanning remains an explicit product requirement. Preview routing/PWA smoke is mandatory before merge because this batch changes Vercel response configuration.
+
 ## CR-03B production deployment — 2026-12-02
 
 - Main: `8a60dba686377bd1fe4619048de51da367fba27a`.
