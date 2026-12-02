@@ -1,5 +1,13 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-03E production deployment — 2026-12-02
+
+- Main: `fd26439108de99b5db01aa1d36c9d04650a9d2bd`.
+- Render: `dep-dc81asajnfac73b0a0kg` LIVE; build SUCCESS; PostgreSQL/Supabase connection PASS; 20 migrations validated; schema V18 up to date; Tomcat started on port 10000.
+- Vercel: `dpl_4K9o8bpvvMYutNMzexf96joAohF2` CANCELED before frontend build.
+- Production startup log window contains no `springdoc`, `swagger`, or `api-docs` lines. The prior default-enabled documentation warnings are absent.
+- Keep `APP_SPRINGDOC_API_DOCS_ENABLED` and `APP_SPRINGDOC_SWAGGER_UI_ENABLED` unset/false in deployed runtime unless documentation exposure is intentionally approved.
+
 ## CR-03E SpringDoc deployment policy — 2026-12-02
 
 Default deployed-runtime policy:
