@@ -1106,6 +1106,7 @@ export function LiveSessionScreen({
       {showSessionFinance && (
         <SessionFinancePanel
           sessionId={state.data.session.id}
+          participants={allParticipants}
           onClose={() => setShowSessionFinance(false)}
         />
       )}

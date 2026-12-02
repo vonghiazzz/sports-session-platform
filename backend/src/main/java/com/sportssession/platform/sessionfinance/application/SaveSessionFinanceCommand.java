@@ -13,14 +13,47 @@ public record SaveSessionFinanceCommand(
         int courtCount,
         BigDecimal courtHours,
         long courtHourlyRate,
-        List<ShuttleItemInput> shuttleItems
+        List<ShuttleItemInput> shuttleItems,
+        List<ParticipantPaymentInput> participantPayments
 ) {
+    public SaveSessionFinanceCommand(
+            UUID sessionId,
+            int maleCount,
+            long maleFeePerPerson,
+            int femaleCount,
+            long femaleFeePerPerson,
+            int courtCount,
+            BigDecimal courtHours,
+            long courtHourlyRate,
+            List<ShuttleItemInput> shuttleItems
+    ) {
+        this(
+                sessionId,
+                maleCount,
+                maleFeePerPerson,
+                femaleCount,
+                femaleFeePerPerson,
+                courtCount,
+                courtHours,
+                courtHourlyRate,
+                shuttleItems,
+                null
+        );
+    }
+
     public record ShuttleItemInput(
             String name,
             int quantity,
             long unitPrice,
             Integer usedPieces,
             Integer piecesPerTube
+    ) {
+    }
+
+    public record ParticipantPaymentInput(
+            UUID sessionParticipantId,
+            long amountOwed,
+            long amountPaid
     ) {
     }
 }

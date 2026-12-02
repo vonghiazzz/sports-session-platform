@@ -17,6 +17,8 @@ public record SessionFinance(
         BigDecimal courtHours,
         long courtHourlyRate,
         List<SessionFinanceShuttleItem> shuttleItems,
+        List<SessionFinanceParticipantPayment> participantPayments,
+        Instant closedAt,
         Instant createdAt,
         Instant updatedAt
 ) {
@@ -24,6 +26,7 @@ public record SessionFinance(
         Objects.requireNonNull(sessionId, "sessionId is required");
         Objects.requireNonNull(courtHours, "courtHours is required");
         Objects.requireNonNull(shuttleItems, "shuttleItems is required");
+        Objects.requireNonNull(participantPayments, "participantPayments is required");
         if (maleCount < 0 || femaleCount < 0 || courtCount < 0) {
             throw new IllegalArgumentException("counts must not be negative");
         }
@@ -36,6 +39,37 @@ public record SessionFinance(
         }
         courtHours = courtHours.setScale(2, RoundingMode.HALF_UP);
         shuttleItems = List.copyOf(shuttleItems);
+        participantPayments = List.copyOf(participantPayments);
+    }
+
+    public SessionFinance(
+            UUID sessionId,
+            int maleCount,
+            long maleFeePerPerson,
+            int femaleCount,
+            long femaleFeePerPerson,
+            int courtCount,
+            BigDecimal courtHours,
+            long courtHourlyRate,
+            List<SessionFinanceShuttleItem> shuttleItems,
+            Instant createdAt,
+            Instant updatedAt
+    ) {
+        this(
+                sessionId,
+                maleCount,
+                maleFeePerPerson,
+                femaleCount,
+                femaleFeePerPerson,
+                courtCount,
+                courtHours,
+                courtHourlyRate,
+                shuttleItems,
+                List.of(),
+                null,
+                createdAt,
+                updatedAt
+        );
     }
 
     public long maleRevenue() {
@@ -72,5 +106,29 @@ public record SessionFinance(
 
     public long netAmount() {
         return Math.subtractExact(participantRevenue(), totalExpense());
+    }
+
+    public long totalOwed() {
+        long total = 0;
+        for (SessionFinanceParticipantPayment payment : participantPayments) {
+            total = Math.addExact(total, payment.amountOwed());
+        }
+        return total;
+    }
+
+    public long totalPaid() {
+        long total = 0;
+        for (SessionFinanceParticipantPayment payment : participantPayments) {
+            total = Math.addExact(total, payment.amountPaid());
+        }
+        return total;
+    }
+
+    public long outstandingAmount() {
+        return Math.subtractExact(totalOwed(), totalPaid());
+    }
+
+    public boolean closed() {
+        return closedAt != null;
     }
 }

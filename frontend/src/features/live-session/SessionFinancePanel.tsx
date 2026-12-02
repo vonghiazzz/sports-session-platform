@@ -3,9 +3,11 @@ import { useEffect, useMemo, useState } from 'react'
 import type { SaveSessionFinanceRequest } from '../../api/contracts'
 import { HttpError } from '../../api/http'
 import {
+  closeSessionFinance,
   getSessionFinance,
   saveSessionFinance,
 } from '../../api/sessionFinanceApi'
+import type { ParticipantView } from './liveSessionModel'
 
 type ShuttlePricingMode = 'TUBE' | 'PIECE'
 
@@ -17,6 +19,14 @@ interface ShuttleDraft {
   readonly unitPrice: number
   readonly usedPieces: number
   readonly piecesPerTube: number
+}
+
+interface PaymentDraft {
+  readonly sessionParticipantId: string
+  readonly participantCode: number
+  readonly displayName: string
+  readonly amountOwed: number
+  readonly amountPaid: number
 }
 
 function nonNegativeNumber(value: string): number {
@@ -44,11 +54,20 @@ function shuttleItemCost(item: ShuttleDraft): number {
   return item.quantity * item.unitPrice
 }
 
+function paymentStatus(item: PaymentDraft): string {
+  if (item.amountOwed === 0) return 'Không phải thu'
+  if (item.amountPaid === 0) return 'Chưa thu'
+  if (item.amountPaid < item.amountOwed) return 'Thu một phần'
+  return 'Đã thu'
+}
+
 export function SessionFinancePanel({
   sessionId,
+  participants,
   onClose,
 }: {
   readonly sessionId: string
+  readonly participants: readonly ParticipantView[]
   readonly onClose: () => void
 }) {
   const queryClient = useQueryClient()
@@ -66,11 +85,13 @@ export function SessionFinancePanel({
   const [courtHours, setCourtHours] = useState(0)
   const [courtHourlyRate, setCourtHourlyRate] = useState(0)
   const [shuttles, setShuttles] = useState<readonly ShuttleDraft[]>([])
+  const [payments, setPayments] = useState<readonly PaymentDraft[]>([])
   const [initialized, setInitialized] = useState(false)
 
   useEffect(() => {
     const finance = financeQuery.data
     if (finance === undefined || initialized) return
+
     setMaleCount(finance.maleCount)
     setMaleFee(finance.maleFeePerPerson)
     setFemaleCount(finance.femaleCount)
@@ -93,8 +114,29 @@ export function SessionFinancePanel({
         piecesPerTube: item.piecesPerTube ?? 12,
       })),
     )
+
+    const savedPayments = new Map(
+      (finance.participantPayments ?? []).map((payment) => [
+        payment.sessionParticipantId,
+        payment,
+      ]),
+    )
+    setPayments(
+      [...participants]
+        .sort((left, right) => left.participantCode - right.participantCode)
+        .map((participant) => {
+          const saved = savedPayments.get(participant.sessionParticipantId)
+          return {
+            sessionParticipantId: participant.sessionParticipantId,
+            participantCode: participant.participantCode,
+            displayName: participant.displayName,
+            amountOwed: saved?.amountOwed ?? 0,
+            amountPaid: saved?.amountPaid ?? 0,
+          }
+        }),
+    )
     setInitialized(true)
-  }, [financeQuery.data, initialized])
+  }, [financeQuery.data, initialized, participants])
 
   const totals = useMemo(() => {
     const maleRevenue = maleCount * maleFee
@@ -126,9 +168,61 @@ export function SessionFinancePanel({
     shuttles,
   ])
 
+  const paymentTotals = useMemo(() => {
+    const totalOwed = payments.reduce((sum, item) => sum + item.amountOwed, 0)
+    const totalPaid = payments.reduce((sum, item) => sum + item.amountPaid, 0)
+    return {
+      totalOwed,
+      totalPaid,
+      outstandingAmount: totalOwed - totalPaid,
+    }
+  }, [payments])
+
+  const settlementSupported = Array.isArray(
+    financeQuery.data?.participantPayments,
+  )
+
+  const buildRequest = (): SaveSessionFinanceRequest => ({
+    maleCount,
+    maleFeePerPerson: maleFee,
+    femaleCount,
+    femaleFeePerPerson: femaleFee,
+    courtCount,
+    courtHours,
+    courtHourlyRate,
+    shuttleItems: shuttles
+      .filter((item) => item.name.trim().length > 0)
+      .map((item) => ({
+        name: item.name.trim(),
+        quantity: item.mode === 'TUBE' ? item.quantity : 0,
+        unitPrice: item.unitPrice,
+        usedPieces: item.mode === 'PIECE' ? item.usedPieces : null,
+        piecesPerTube: item.mode === 'PIECE' ? item.piecesPerTube : null,
+      })),
+    ...(settlementSupported
+      ? {
+          participantPayments: payments.map((item) => ({
+            sessionParticipantId: item.sessionParticipantId,
+            amountOwed: item.amountOwed,
+            amountPaid: item.amountPaid,
+          })),
+        }
+      : {}),
+  })
+
   const mutation = useMutation({
     mutationFn: (request: SaveSessionFinanceRequest) =>
       saveSessionFinance(sessionId, request),
+    onSuccess: (finance) => {
+      queryClient.setQueryData(queryKey, finance)
+    },
+  })
+
+  const closeMutation = useMutation({
+    mutationFn: async (request: SaveSessionFinanceRequest) => {
+      await saveSessionFinance(sessionId, request)
+      return closeSessionFinance(sessionId)
+    },
     onSuccess: (finance) => {
       queryClient.setQueryData(queryKey, finance)
     },
@@ -145,27 +239,22 @@ export function SessionFinancePanel({
     )
   }
 
-  const save = () => {
-    const request: SaveSessionFinanceRequest = {
-      maleCount,
-      maleFeePerPerson: maleFee,
-      femaleCount,
-      femaleFeePerPerson: femaleFee,
-      courtCount,
-      courtHours,
-      courtHourlyRate,
-      shuttleItems: shuttles
-        .filter((item) => item.name.trim().length > 0)
-        .map((item) => ({
-          name: item.name.trim(),
-          quantity: item.mode === 'TUBE' ? item.quantity : 0,
-          unitPrice: item.unitPrice,
-          usedPieces: item.mode === 'PIECE' ? item.usedPieces : null,
-          piecesPerTube: item.mode === 'PIECE' ? item.piecesPerTube : null,
-        })),
-    }
-    mutation.mutate(request)
+  const updatePayment = (
+    sessionParticipantId: string,
+    patch: Partial<Pick<PaymentDraft, 'amountOwed' | 'amountPaid'>>,
+  ) => {
+    setPayments((current) =>
+      current.map((item) =>
+        item.sessionParticipantId === sessionParticipantId
+          ? { ...item, ...patch }
+          : item,
+      ),
+    )
   }
+
+  const closed = financeQuery.data?.closed ?? false
+  const busy = mutation.isPending || closeMutation.isPending
+  const actionError = mutation.error ?? closeMutation.error
 
   return (
     <div className="session-finance-backdrop" role="presentation">
@@ -201,259 +290,335 @@ export function SessionFinancePanel({
           </p>
         ) : (
           <>
-            <section className="finance-section">
-              <div className="section-title">
-                <div>
-                  <p className="eyebrow">Tiền người chơi</p>
-                  <h3>Nam / Nữ</h3>
-                </div>
-              </div>
-              <div className="finance-grid finance-player-grid">
-                <label>
-                  <span>Số người nam</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={maleCount}
-                    onChange={(event) => setMaleCount(integer(event.target.value))}
-                  />
-                </label>
-                <label>
-                  <span>Giá / nam</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="1000"
-                    value={maleFee}
-                    onChange={(event) => setMaleFee(integer(event.target.value))}
-                  />
-                </label>
-                <div className="finance-formula">
-                  Nam: <strong>{money(totals.maleRevenue)}</strong>
-                </div>
-
-                <label>
-                  <span>Số người nữ</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={femaleCount}
-                    onChange={(event) => setFemaleCount(integer(event.target.value))}
-                  />
-                </label>
-                <label>
-                  <span>Giá / nữ</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="1000"
-                    value={femaleFee}
-                    onChange={(event) => setFemaleFee(integer(event.target.value))}
-                  />
-                </label>
-                <div className="finance-formula">
-                  Nữ: <strong>{money(totals.femaleRevenue)}</strong>
-                </div>
-              </div>
-            </section>
-
-            <section className="finance-section">
-              <p className="eyebrow">Chi phí sân</p>
-              <h3>Tiền giờ của các sân</h3>
-              <div className="finance-grid finance-court-grid">
-                <label>
-                  <span>Số sân</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={courtCount}
-                    onChange={(event) => setCourtCount(integer(event.target.value))}
-                  />
-                </label>
-                <label>
-                  <span>Số giờ / sân</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.25"
-                    value={courtHours}
-                    onChange={(event) =>
-                      setCourtHours(nonNegativeNumber(event.target.value))
-                    }
-                  />
-                </label>
-                <label>
-                  <span>Giá / giờ / sân</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="1000"
-                    value={courtHourlyRate}
-                    onChange={(event) =>
-                      setCourtHourlyRate(integer(event.target.value))
-                    }
-                  />
-                </label>
-              </div>
-              <p className="finance-formula">
-                {courtCount} sân × {courtHours} giờ × {money(courtHourlyRate)}
-                {' = '}
-                <strong>{money(totals.courtCost)}</strong>
+            {closed && (
+              <p className="action-feedback" role="status">
+                Sổ tài chính đã chốt. Dữ liệu hiện ở chế độ chỉ đọc.
               </p>
-            </section>
+            )}
 
-            <section className="finance-section">
-              <div className="finance-shuttle-heading">
-                <div>
-                  <p className="eyebrow">Chi phí cầu</p>
-                  <h3>Từng loại cầu sử dụng</h3>
+            <fieldset className="finance-fields" disabled={closed || busy}>
+              <section className="finance-section">
+                <div className="section-title">
+                  <div>
+                    <p className="eyebrow">Tiền người chơi</p>
+                    <h3>Nam / Nữ</h3>
+                  </div>
                 </div>
-                <button
-                  className="secondary-action-button"
-                  type="button"
-                  onClick={() =>
-                    setShuttles((current) => [
-                      ...current,
-                      {
-                        key: `draft-${Date.now()}-${current.length}`,
-                        name: '',
-                        mode: 'PIECE',
-                        quantity: 0,
-                        unitPrice: 0,
-                        usedPieces: 0,
-                        piecesPerTube: 12,
-                      },
-                    ])
-                  }
-                >
-                  + Thêm loại cầu
-                </button>
-              </div>
+                <div className="finance-grid finance-player-grid">
+                  <label>
+                    <span>Số người nam</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={maleCount}
+                      onChange={(event) => setMaleCount(integer(event.target.value))}
+                    />
+                  </label>
+                  <label>
+                    <span>Giá / nam</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1000"
+                      value={maleFee}
+                      onChange={(event) => setMaleFee(integer(event.target.value))}
+                    />
+                  </label>
+                  <div className="finance-formula">
+                    Nam: <strong>{money(totals.maleRevenue)}</strong>
+                  </div>
 
-              {shuttles.length === 0 ? (
-                <p className="empty-panel">Chưa nhập chi phí cầu.</p>
-              ) : (
-                <div className="finance-shuttle-list">
-                  {shuttles.map((item) => (
-                    <div className="finance-shuttle-row" key={item.key}>
-                      <label>
-                        <span>Loại cầu</span>
-                        <input
-                          type="text"
-                          maxLength={120}
-                          placeholder="Ví dụ: Yonex AS-30"
-                          value={item.name}
-                          onChange={(event) =>
-                            updateShuttle(item.key, { name: event.target.value })
-                          }
-                        />
-                      </label>
-                      <label>
-                        <span>Cách tính</span>
-                        <select
-                          value={item.mode}
-                          onChange={(event) =>
-                            updateShuttle(item.key, {
-                              mode: event.target.value as ShuttlePricingMode,
-                            })
-                          }
-                        >
-                          <option value="PIECE">Theo trái</option>
-                          <option value="TUBE">Theo ống</option>
-                        </select>
-                      </label>
-                      {item.mode === 'TUBE' ? (
+                  <label>
+                    <span>Số người nữ</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={femaleCount}
+                      onChange={(event) => setFemaleCount(integer(event.target.value))}
+                    />
+                  </label>
+                  <label>
+                    <span>Giá / nữ</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1000"
+                      value={femaleFee}
+                      onChange={(event) => setFemaleFee(integer(event.target.value))}
+                    />
+                  </label>
+                  <div className="finance-formula">
+                    Nữ: <strong>{money(totals.femaleRevenue)}</strong>
+                  </div>
+                </div>
+              </section>
+
+              {settlementSupported && (
+                <section className="finance-section">
+                  <div className="section-title">
+                    <div>
+                      <p className="eyebrow">Đối soát người chơi</p>
+                      <h3>Phải thu / đã thu</h3>
+                    </div>
+                  </div>
+                  {payments.length === 0 ? (
+                    <p className="empty-panel">Phiên chưa có người chơi để đối soát.</p>
+                  ) : (
+                    <div className="finance-payment-list">
+                    {payments.map((payment) => (
+                      <div
+                        className="finance-payment-row"
+                        key={payment.sessionParticipantId}
+                      >
+                        <div className="finance-payment-player">
+                          <strong>#{payment.participantCode} {payment.displayName}</strong>
+                          <span>{paymentStatus(payment)}</span>
+                        </div>
                         <label>
-                          <span>Số ống</span>
+                          <span>Phải thu</span>
                           <input
+                            aria-label={`Phải thu ${payment.displayName}`}
                             type="number"
                             min="0"
-                            step="1"
-                            value={item.quantity}
+                            step="1000"
+                            value={payment.amountOwed}
                             onChange={(event) =>
-                              updateShuttle(item.key, {
-                                quantity: integer(event.target.value),
+                              updatePayment(payment.sessionParticipantId, {
+                                amountOwed: integer(event.target.value),
                               })
                             }
                           />
                         </label>
-                      ) : (
-                        <>
+                        <label>
+                          <span>Đã thu</span>
+                          <input
+                            aria-label={`Đã thu ${payment.displayName}`}
+                            type="number"
+                            min="0"
+                            step="1000"
+                            value={payment.amountPaid}
+                            onChange={(event) =>
+                              updatePayment(payment.sessionParticipantId, {
+                                amountPaid: integer(event.target.value),
+                              })
+                            }
+                          />
+                        </label>
+                        <div className="finance-payment-remaining">
+                          Còn <strong>{money(
+                            Math.max(0, payment.amountOwed - payment.amountPaid),
+                          )}</strong>
+                        </div>
+                      </div>
+                    ))}
+                    </div>
+                  )}
+                  <div className="finance-payment-summary" aria-label="Tổng đối soát">
+                    <span>Phải thu: <strong>{money(paymentTotals.totalOwed)}</strong></span>
+                    <span>Đã thu: <strong>{money(paymentTotals.totalPaid)}</strong></span>
+                    <span>Còn thiếu: <strong>{money(paymentTotals.outstandingAmount)}</strong></span>
+                  </div>
+                </section>
+              )}
+
+              <section className="finance-section">
+                <p className="eyebrow">Chi phí sân</p>
+                <h3>Tiền giờ của các sân</h3>
+                <div className="finance-grid finance-court-grid">
+                  <label>
+                    <span>Số sân</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={courtCount}
+                      onChange={(event) => setCourtCount(integer(event.target.value))}
+                    />
+                  </label>
+                  <label>
+                    <span>Số giờ / sân</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.25"
+                      value={courtHours}
+                      onChange={(event) =>
+                        setCourtHours(nonNegativeNumber(event.target.value))
+                      }
+                    />
+                  </label>
+                  <label>
+                    <span>Giá / giờ / sân</span>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1000"
+                      value={courtHourlyRate}
+                      onChange={(event) =>
+                        setCourtHourlyRate(integer(event.target.value))
+                      }
+                    />
+                  </label>
+                </div>
+                <p className="finance-formula">
+                  {courtCount} sân × {courtHours} giờ × {money(courtHourlyRate)}
+                  {' = '}
+                  <strong>{money(totals.courtCost)}</strong>
+                </p>
+              </section>
+
+              <section className="finance-section">
+                <div className="finance-shuttle-heading">
+                  <div>
+                    <p className="eyebrow">Chi phí cầu</p>
+                    <h3>Từng loại cầu sử dụng</h3>
+                  </div>
+                  <button
+                    className="secondary-action-button"
+                    type="button"
+                    onClick={() =>
+                      setShuttles((current) => [
+                        ...current,
+                        {
+                          key: `draft-${Date.now()}-${current.length}`,
+                          name: '',
+                          mode: 'PIECE',
+                          quantity: 0,
+                          unitPrice: 0,
+                          usedPieces: 0,
+                          piecesPerTube: 12,
+                        },
+                      ])
+                    }
+                  >
+                    + Thêm loại cầu
+                  </button>
+                </div>
+
+                {shuttles.length === 0 ? (
+                  <p className="empty-panel">Chưa nhập chi phí cầu.</p>
+                ) : (
+                  <div className="finance-shuttle-list">
+                    {shuttles.map((item) => (
+                      <div className="finance-shuttle-row" key={item.key}>
+                        <label>
+                          <span>Loại cầu</span>
+                          <input
+                            type="text"
+                            maxLength={120}
+                            placeholder="Ví dụ: Yonex AS-30"
+                            value={item.name}
+                            onChange={(event) =>
+                              updateShuttle(item.key, { name: event.target.value })
+                            }
+                          />
+                        </label>
+                        <label>
+                          <span>Cách tính</span>
+                          <select
+                            value={item.mode}
+                            onChange={(event) =>
+                              updateShuttle(item.key, {
+                                mode: event.target.value as ShuttlePricingMode,
+                              })
+                            }
+                          >
+                            <option value="PIECE">Theo trái</option>
+                            <option value="TUBE">Theo ống</option>
+                          </select>
+                        </label>
+                        {item.mode === 'TUBE' ? (
                           <label>
-                            <span>Đã dùng (trái)</span>
+                            <span>Số ống</span>
                             <input
                               type="number"
                               min="0"
                               step="1"
-                              value={item.usedPieces}
+                              value={item.quantity}
                               onChange={(event) =>
                                 updateShuttle(item.key, {
-                                  usedPieces: integer(event.target.value),
+                                  quantity: integer(event.target.value),
                                 })
                               }
                             />
                           </label>
-                          <label>
-                            <span>Trái / ống</span>
-                            <input
-                              type="number"
-                              min="1"
-                              step="1"
-                              value={item.piecesPerTube}
-                              onChange={(event) =>
-                                updateShuttle(item.key, {
-                                  piecesPerTube: integer(event.target.value),
-                                })
-                              }
-                            />
-                          </label>
-                        </>
-                      )}
-                      <label>
-                        <span>Giá / ống</span>
-                        <input
-                          type="number"
-                          min="0"
-                          step="1000"
-                          value={item.unitPrice}
-                          onChange={(event) =>
-                            updateShuttle(item.key, {
-                              unitPrice: integer(event.target.value),
-                            })
-                          }
-                        />
-                      </label>
-                      <div className="finance-shuttle-total">
-                        {item.mode === 'PIECE' && (
-                          <small>
-                            {item.usedPieces}/{item.piecesPerTube} × {money(item.unitPrice)}
-                          </small>
+                        ) : (
+                          <>
+                            <label>
+                              <span>Đã dùng (trái)</span>
+                              <input
+                                type="number"
+                                min="0"
+                                step="1"
+                                value={item.usedPieces}
+                                onChange={(event) =>
+                                  updateShuttle(item.key, {
+                                    usedPieces: integer(event.target.value),
+                                  })
+                                }
+                              />
+                            </label>
+                            <label>
+                              <span>Trái / ống</span>
+                              <input
+                                type="number"
+                                min="1"
+                                step="1"
+                                value={item.piecesPerTube}
+                                onChange={(event) =>
+                                  updateShuttle(item.key, {
+                                    piecesPerTube: integer(event.target.value),
+                                  })
+                                }
+                              />
+                            </label>
+                          </>
                         )}
-                        <strong>{money(shuttleItemCost(item))}</strong>
+                        <label>
+                          <span>Giá / ống</span>
+                          <input
+                            type="number"
+                            min="0"
+                            step="1000"
+                            value={item.unitPrice}
+                            onChange={(event) =>
+                              updateShuttle(item.key, {
+                                unitPrice: integer(event.target.value),
+                              })
+                            }
+                          />
+                        </label>
+                        <div className="finance-shuttle-total">
+                          {item.mode === 'PIECE' && (
+                            <small>
+                              {item.usedPieces}/{item.piecesPerTube} × {money(item.unitPrice)}
+                            </small>
+                          )}
+                          <strong>{money(shuttleItemCost(item))}</strong>
+                        </div>
+                        <button
+                          className="danger-action-button"
+                          type="button"
+                          onClick={() =>
+                            setShuttles((current) =>
+                              current.filter((candidate) => candidate.key !== item.key),
+                            )
+                          }
+                        >
+                          Xóa
+                        </button>
                       </div>
-                      <button
-                        className="danger-action-button"
-                        type="button"
-                        onClick={() =>
-                          setShuttles((current) =>
-                            current.filter((candidate) => candidate.key !== item.key),
-                          )
-                        }
-                      >
-                        Xóa
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </fieldset>
 
             <section className="finance-summary" aria-label="Tổng kết tài chính">
               <div>
-                <span>Tổng thu</span>
+                <span>Tổng thu dự kiến</span>
                 <strong>{money(totals.participantRevenue)}</strong>
               </div>
               <div>
@@ -472,25 +637,49 @@ export function SessionFinancePanel({
 
             <div className="finance-actions">
               <p>
-                {mutation.isSuccess
-                  ? 'Đã lưu tài chính buổi chơi.'
-                  : 'Số tiền được lưu theo từng session.'}
+                {closeMutation.isSuccess
+                  ? 'Đã chốt sổ tài chính.'
+                  : mutation.isSuccess
+                    ? 'Đã lưu tài chính buổi chơi.'
+                    : 'Số tiền được lưu theo từng session.'}
               </p>
+              {settlementSupported && (
+                <button
+                  className="secondary-action-button"
+                  type="button"
+                  disabled={
+                    closed ||
+                    busy ||
+                    paymentTotals.outstandingAmount !== 0
+                  }
+                  onClick={() => closeMutation.mutate(buildRequest())}
+                >
+                  {closeMutation.isPending ? 'Đang chốt…' : 'Chốt sổ'}
+                </button>
+              )}
               <button
                 className="primary-action-button"
                 type="button"
-                disabled={mutation.isPending}
-                onClick={save}
+                disabled={closed || busy}
+                onClick={() => mutation.mutate(buildRequest())}
               >
                 {mutation.isPending ? 'Đang lưu…' : 'Lưu tài chính'}
               </button>
             </div>
 
-            {mutation.isError && (
+            {settlementSupported &&
+              paymentTotals.outstandingAmount > 0 &&
+              !closed && (
+              <p className="action-feedback" role="status">
+                Cần thu đủ {money(paymentTotals.outstandingAmount)} trước khi chốt sổ.
+              </p>
+            )}
+
+            {actionError && (
               <p className="action-feedback" role="alert">
-                {mutation.error instanceof HttpError
-                  ? mutation.error.message
-                  : 'Không thể lưu tài chính buổi chơi.'}
+                {actionError instanceof HttpError
+                  ? actionError.message
+                  : 'Không thể cập nhật tài chính buổi chơi.'}
               </p>
             )}
           </>

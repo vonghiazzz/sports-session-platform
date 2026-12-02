@@ -2243,3 +2243,56 @@
   .session-audit-event-heading { flex-direction: column; }
   .session-audit-diffs > div { grid-template-columns: 1fr; gap: 0.15rem; }
 }
+
+
+.finance-fields {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.finance-payment-list {
+  display: grid;
+  gap: 0.65rem;
+  margin-top: 0.75rem;
+}
+
+.finance-payment-row {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1.5fr) repeat(2, minmax(8rem, 1fr)) minmax(8rem, 0.8fr);
+  gap: 0.75rem;
+  align-items: end;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+
+.finance-payment-player {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.finance-payment-player span,
+.finance-payment-remaining {
+  color: var(--muted-text);
+  font-size: 0.78rem;
+}
+
+.finance-payment-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  margin-top: 0.85rem;
+}
+
+@media (max-width: 760px) {
+  .finance-payment-row {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .finance-payment-player,
+  .finance-payment-remaining {
+    grid-column: 1 / -1;
+  }
+}

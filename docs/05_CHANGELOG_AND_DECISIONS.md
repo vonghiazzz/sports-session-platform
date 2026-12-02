@@ -1232,3 +1232,32 @@ Detailed evidence and PWA-01..PWA-20 mapping: docs/02_SYSTEM_ARCHITECTURE.md.
 - Physical iPhone Home Screen / native Web Push acceptance remains `BLOCKED-DEVICE` until tested on an actual iPhone; WebKit simulation must not be reported as a physical-device PASS.
 
 This documentation-only follow-up PR intentionally triggers the Player PWA compatibility workflow so Java 25 backend tests, player-replacement regression, frontend regression, and Chromium/WebKit simulation can be attached as hosted CI evidence after the production routing fix is already live.
+
+
+## 2026-12-02 — P2.2A participant settlement architecture
+
+Status: **TESTING on PR #32**
+
+Decision:
+- Extend the existing Session Finance aggregate instead of creating a parallel finance subsystem.
+- Split P2.2 into Phase A settlement/closeout and Phase B inventory/presets/export to reduce migration and rollback risk.
+- Store participant settlement by SessionParticipant identity, not Player identity, so historical Session membership remains authoritative.
+- Derive payment status from owed/paid amounts rather than persisting redundant status.
+- Enforce same-session ownership in PostgreSQL with a composite FK and again in the service boundary.
+- Make closeout irreversible through the current API; editing a closed ledger is rejected.
+- Keep old save callers compatible by treating omitted `participantPayments` as “do not replace settlement rows”.
+- Add capability-gated frontend behavior to tolerate independent Vercel/Render deployment timing.
+- Preserve P1.4 audit guarantees by adding audit events for participant-payment mutations.
+
+Evidence so far:
+- Candidate backend commit `d2ae6b3729208d0f2ef0ef3641d4f89315605526`.
+- Candidate CI run `46839776683` PASS.
+- Final code+UI exact-head CI, Preview, merge and production verification are pending.
+
+
+### P2.2A CI correction decision
+
+- CI run `46840520010` failed before release; no merge or deployment occurred.
+- The failure exposed a useful compatibility issue: new finance response fields must remain optional to the frontend while Vercel and Render can roll independently.
+- The implementation therefore uses response-shape capability detection rather than changing hosting configuration.
+- Code review also identified a save/close race; Finance mutations are serialized with a parent Session row lock before close-state evaluation.

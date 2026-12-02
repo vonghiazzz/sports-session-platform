@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { SessionFinancePanel } from './SessionFinancePanel'
+import type { ParticipantView } from './liveSessionModel'
 
 const emptyFinance = {
   sessionId: 'session-1',
@@ -21,15 +22,60 @@ const emptyFinance = {
   shuttleCost: 0,
   totalExpense: 0,
   netAmount: 0,
+  participantPayments: [],
+  totalOwed: 0,
+  totalPaid: 0,
+  outstandingAmount: 0,
+  closed: false,
+  closedAt: null,
   createdAt: null,
   updatedAt: null,
+}
+
+function participant(
+  id: string,
+  code: number,
+  displayName: string,
+): ParticipantView {
+  return {
+    sessionParticipantId: id,
+    participantCode: code,
+    buddyPairId: null,
+    displayName,
+    status: 'WAITING',
+    skillLevel: 'INTERMEDIATE',
+    skillLabel: 'Trung bình',
+    waitingSince: '2026-12-02T08:00:00Z',
+    waitingDuration: '10 phút',
+    dataUnavailable: false,
+    completedMatchCount: 0,
+    plannedMatchCount: 0,
+    planningLabel: null,
+  }
+}
+
+function renderPanel(
+  participants: readonly ParticipantView[] = [],
+) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <SessionFinancePanel
+        sessionId="session-1"
+        participants={participants}
+        onClose={vi.fn()}
+      />
+    </QueryClientProvider>,
+  )
 }
 
 afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('calculates partial shuttle tube cost and saves host-entered finance data', async () => {
+it('calculates partial shuttle tube cost and preserves legacy finance flow', async () => {
   const user = userEvent.setup()
   const fetch = vi.fn()
     .mockResolvedValueOnce(
@@ -65,15 +111,7 @@ it('calculates partial shuttle tube cost and saves host-entered finance data', a
     )
   vi.stubGlobal('fetch', fetch)
 
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  })
-
-  render(
-    <QueryClientProvider client={client}>
-      <SessionFinancePanel sessionId="session-1" onClose={vi.fn()} />
-    </QueryClientProvider>,
-  )
+  renderPanel()
 
   expect(
     await screen.findByRole('heading', { name: 'Tài chính buổi chơi' }),
@@ -132,6 +170,114 @@ it('calculates partial shuttle tube cost and saves host-entered finance data', a
         usedPieces: 8,
         piecesPerTube: 12,
       }],
+      participantPayments: [],
     }),
   })
+})
+
+it('saves participant settlement before closing the finance ledger', async () => {
+  const user = userEvent.setup()
+  const participants = [
+    participant('participant-1', 1, 'An'),
+    participant('participant-2', 2, 'Bình'),
+  ]
+  const settled = {
+    ...emptyFinance,
+    participantPayments: [
+      {
+        sessionParticipantId: 'participant-1',
+        participantCode: 1,
+        displayName: 'An',
+        amountOwed: 100000,
+        amountPaid: 100000,
+        status: 'PAID',
+      },
+      {
+        sessionParticipantId: 'participant-2',
+        participantCode: 2,
+        displayName: 'Bình',
+        amountOwed: 80000,
+        amountPaid: 80000,
+        status: 'PAID',
+      },
+    ],
+    totalOwed: 180000,
+    totalPaid: 180000,
+    outstandingAmount: 0,
+  }
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify(emptyFinance), { status: 200 }),
+    )
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify(settled), { status: 200 }),
+    )
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify({
+        ...settled,
+        closed: true,
+        closedAt: '2026-12-02T09:00:00Z',
+      }), { status: 200 }),
+    )
+  vi.stubGlobal('fetch', fetch)
+
+  renderPanel(participants)
+
+  await screen.findByText('#1 An')
+  await user.clear(screen.getByLabelText('Phải thu An'))
+  await user.type(screen.getByLabelText('Phải thu An'), '100000')
+  await user.clear(screen.getByLabelText('Đã thu An'))
+  await user.type(screen.getByLabelText('Đã thu An'), '100000')
+  await user.clear(screen.getByLabelText('Phải thu Bình'))
+  await user.type(screen.getByLabelText('Phải thu Bình'), '80000')
+  await user.clear(screen.getByLabelText('Đã thu Bình'))
+  await user.type(screen.getByLabelText('Đã thu Bình'), '80000')
+
+  const reconciliation = screen.getByLabelText('Tổng đối soát')
+  expect(within(reconciliation).getAllByText(/180\.000/)).toHaveLength(2)
+  expect(screen.getByRole('button', { name: 'Chốt sổ' })).toBeEnabled()
+
+  await user.click(screen.getByRole('button', { name: 'Chốt sổ' }))
+
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3))
+  expect(fetch.mock.calls[1][0]).toBe('/api/sessions/session-1/finance')
+  expect(fetch.mock.calls[1][1]).toMatchObject({ method: 'PUT' })
+  expect(JSON.parse(fetch.mock.calls[1][1].body)).toMatchObject({
+    participantPayments: [
+      {
+        sessionParticipantId: 'participant-1',
+        amountOwed: 100000,
+        amountPaid: 100000,
+      },
+      {
+        sessionParticipantId: 'participant-2',
+        amountOwed: 80000,
+        amountPaid: 80000,
+      },
+    ],
+  })
+  expect(fetch.mock.calls[2][0]).toBe('/api/sessions/session-1/finance/close')
+  expect(fetch.mock.calls[2][1]).toMatchObject({ method: 'POST' })
+  expect(
+    await screen.findByText('Sổ tài chính đã chốt. Dữ liệu hiện ở chế độ chỉ đọc.'),
+  ).toBeVisible()
+})
+
+it('blocks closeout while participant money is still outstanding', async () => {
+  const user = userEvent.setup()
+  const fetch = vi.fn().mockResolvedValueOnce(
+    new Response(JSON.stringify(emptyFinance), { status: 200 }),
+  )
+  vi.stubGlobal('fetch', fetch)
+
+  renderPanel([participant('participant-1', 1, 'An')])
+
+  await screen.findByText('#1 An')
+  await user.clear(screen.getByLabelText('Phải thu An'))
+  await user.type(screen.getByLabelText('Phải thu An'), '100000')
+
+  expect(screen.getByRole('button', { name: 'Chốt sổ' })).toBeDisabled()
+  expect(
+    screen.getByText(/Cần thu đủ .*100\.000.* trước khi chốt sổ/),
+  ).toBeVisible()
 })

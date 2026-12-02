@@ -1,6 +1,8 @@
 package com.sportssession.platform.sessionfinance.application;
 
 import com.sportssession.platform.session.domain.SessionNotFoundException;
+import com.sportssession.platform.session.domain.SessionResourceConflictException;
+import com.sportssession.platform.session.infrastructure.SessionParticipantRepository;
 import com.sportssession.platform.session.infrastructure.SessionRepository;
 import com.sportssession.platform.sessionfinance.domain.SessionFinance;
 import com.sportssession.platform.sessionfinance.domain.SessionFinanceShuttleItem;
@@ -19,15 +21,18 @@ public class SessionFinanceService {
 
     private final SessionFinanceRepository financeRepository;
     private final SessionRepository sessionRepository;
+    private final SessionParticipantRepository participantRepository;
     private final Clock clock;
 
     public SessionFinanceService(
             SessionFinanceRepository financeRepository,
             SessionRepository sessionRepository,
+            SessionParticipantRepository participantRepository,
             Clock clock
     ) {
         this.financeRepository = financeRepository;
         this.sessionRepository = sessionRepository;
+        this.participantRepository = participantRepository;
         this.clock = clock;
     }
 
@@ -41,12 +46,59 @@ public class SessionFinanceService {
     @Transactional
     public SessionFinance save(SaveSessionFinanceCommand command) {
         requireSession(command.sessionId());
+        financeRepository.lockSession(command.sessionId());
         validate(command);
+        if (financeRepository.isClosed(command.sessionId())) {
+            throw new SessionResourceConflictException(
+                    "Session finance is already closed: " + command.sessionId()
+            );
+        }
+        validateParticipantPayments(command);
         financeRepository.save(command, clock.instant());
         return financeRepository.findBySessionId(command.sessionId())
                 .orElseThrow(() -> new IllegalStateException(
                         "Session finance was not persisted"
                 ));
+    }
+
+    @Transactional
+    public SessionFinance close(UUID sessionId) {
+        requireSession(sessionId);
+        financeRepository.lockSession(sessionId);
+        SessionFinance finance = financeRepository.findBySessionId(sessionId)
+                .orElseGet(() -> empty(sessionId));
+        if (finance.outstandingAmount() != 0) {
+            throw new SessionResourceConflictException(
+                    "Session finance cannot close with outstanding participant payments"
+            );
+        }
+        financeRepository.close(sessionId, clock.instant());
+        return financeRepository.findBySessionId(sessionId)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Session finance was not persisted"
+                ));
+    }
+
+    private void validateParticipantPayments(SaveSessionFinanceCommand command) {
+        if (command.participantPayments() == null) {
+            return;
+        }
+        var ids = command.participantPayments().stream()
+                .map(SaveSessionFinanceCommand.ParticipantPaymentInput::sessionParticipantId)
+                .distinct()
+                .toList();
+        if (ids.size() != command.participantPayments().size()) {
+            throw new IllegalArgumentException("participantPayments contains duplicate participants");
+        }
+        if (ids.isEmpty()) {
+            return;
+        }
+        if (participantRepository.findAllBySessionIdAndIdIn(command.sessionId(), ids).size()
+                != ids.size()) {
+            throw new IllegalArgumentException(
+                    "participantPayments contains a participant outside the session"
+            );
+        }
     }
 
     private void requireSession(UUID sessionId) {
@@ -85,6 +137,31 @@ public class SessionFinanceService {
             throw new IllegalArgumentException(
                     "shuttleItems must not exceed 50 entries"
             );
+        }
+        if (command.participantPayments() != null) {
+            if (command.participantPayments().size() > 500) {
+                throw new IllegalArgumentException(
+                        "participantPayments must not exceed 500 entries"
+                );
+            }
+            for (SaveSessionFinanceCommand.ParticipantPaymentInput payment
+                    : command.participantPayments()) {
+                if (payment.sessionParticipantId() == null) {
+                    throw new IllegalArgumentException(
+                            "sessionParticipantId is required"
+                    );
+                }
+                if (payment.amountOwed() < 0 || payment.amountPaid() < 0) {
+                    throw new IllegalArgumentException(
+                            "participant payment amounts must not be negative"
+                    );
+                }
+                if (payment.amountPaid() > payment.amountOwed()) {
+                    throw new IllegalArgumentException(
+                            "amountPaid must not exceed amountOwed"
+                    );
+                }
+            }
         }
         for (SaveSessionFinanceCommand.ShuttleItemInput item
                 : command.shuttleItems()) {
@@ -132,6 +209,8 @@ public class SessionFinanceService {
                 BigDecimal.ZERO,
                 0,
                 List.<SessionFinanceShuttleItem>of(),
+                List.of(),
+                null,
                 null,
                 null
         );

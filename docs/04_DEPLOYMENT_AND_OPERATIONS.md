@@ -270,3 +270,14 @@ Before PUSH-08:
 ## Operational readiness gaps
 
 Backup/restore drill, production-like 5,000-player capacity and horizontal scaling are not established by existing evidence. Preserve one final tested commit/Preview where needed; one production release after merge; no deliberate docs-only deployment. Automatic Git integration can still build. Do not modify credentials or production data for smoke tests without authorization.
+
+
+## P2.2A deployment and migration notes (TESTING)
+
+- V16 is additive: `session_finances.closed_at`, one participant-payment table, supporting uniqueness/FK/index, and an audit trigger/function.
+- V1–V15 must remain checksum-stable. Do not edit historical migrations.
+- Render applies V16 through normal Flyway startup after merge. Verify exact merge SHA, migration success, application startup, and health before treating backend release as verified.
+- Vercel and Render deploy independently. The frontend therefore capability-gates P2.2A on the finance response containing `participantPayments`; this preserves Finance V1 if the frontend becomes visible before the V16 backend.
+- Do not manually redeploy while an automatic deployment for the same merge is queued/building.
+- Rollback is application-first; Flyway V16 is not automatically reversed. The prior application ignores the additive `closed_at` column/table. If rollback is needed after new settlement data exists, preserve the V16 schema/data and verify old-app compatibility before alias rollback.
+- Do not use production participant/session records for destructive closeout testing. Production verification should use deployment SHA, migration/startup logs, read-only health, and normal operator smoke on existing non-destructive UI paths.

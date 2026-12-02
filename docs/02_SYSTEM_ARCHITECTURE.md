@@ -1381,3 +1381,24 @@ EOP V019 and Sports V10, but neither file is created by this design task.
 - Multi-key JWKS rotation overlap.
 - Any IAM scope type beyond existing COMPANY/BRANCH; `VENUE` is not proposed.
 - Player account authentication; the V1 QR read-only flow remains accountless.
+
+
+## P2.2A — Finance settlement core (TESTING on PR #32)
+
+### AS-IS production before P2.2A
+- Session Finance V1 persists aggregate male/female revenue, court cost, and shuttle items.
+- V14 supports partial-tube shuttle pricing through `used_pieces / pieces_per_tube * unit_price`.
+- There is no participant-level owed/paid ledger or closeout state in production yet.
+
+### TO-BE contract under test
+- Flyway V16 adds nullable `session_finances.closed_at`.
+- V16 creates `session_finance_participant_payments` keyed by `(session_id, session_participant_id)`.
+- A composite FK to `session_participants(session_id, id)` enforces that a payment row cannot reference a participant from another Session.
+- Amounts are non-negative and `amount_paid <= amount_owed` is enforced in both application validation and PostgreSQL.
+- Payment status is derived, not persisted: `NOT_DUE | UNPAID | PARTIAL | PAID`.
+- Existing `PUT /api/sessions/{sessionId}/finance` remains backward-compatible: omitting `participantPayments` preserves existing payment rows.
+- New `POST /api/sessions/{sessionId}/finance/close` closes only when outstanding participant balance is zero. A closed ledger rejects later save attempts with conflict semantics.
+- Payment insert/update/delete mutations emit Session Audit events through a V16 trigger. Existing V15 finance/shuttle audit remains unchanged.
+- Host UI receives participants from the existing Live Session read model; opening Finance does not add a new polling source.
+- Frontend settlement controls are capability-gated on the presence of `participantPayments` in the finance response. During a Vercel-before-Render rollout window, Finance V1 remains usable and the new controls stay hidden.
+- P2.2A does not yet implement shuttle presets, beginning/ending inventory, cost-per-match/player, or export. Those remain P2.2B.

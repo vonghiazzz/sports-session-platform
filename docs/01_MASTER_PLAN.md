@@ -1,16 +1,17 @@
 # Sports Session Platform — Master Plan
 
-Source baseline: [main dea4306](https://github.com/vonghiazzz/sports-session-platform/tree/dea4306ac6f50659f5321b6d3dcedba78ca72721), docs sync 520578b. Historical records below are dated snapshots; current task status belongs in [Master Plan](./01_MASTER_PLAN.md).
+Source baseline: `main` `4ada3f26a2b585a4ac25a41e24c93786a1c0b747` after documentation PR #31. Historical records below are dated snapshots; current task status belongs in this Master Plan. Historical records below are dated snapshots; current task status belongs in [Master Plan](./01_MASTER_PLAN.md).
 
 
 Last updated: 2026-12-02
 Source of truth for optimization execution after Player PWA, TurnCall, finance, match planning, and QR rescan reached production.
 
-## Current checkpoint — 2026-12-02 (P2.1 merged; docs reconciliation)
+## Current checkpoint — 2026-12-02 (P2.1 production verified; P2.2A testing)
 
-- Audited application main: `a56e3bd89dbc7d1f4bf5a4364efc270ff2aa369a`; P0.1–P0.5 and P1.1–P1.4 merged, P1.4 production evidence in PR #29 (V15).
-- PR #30 merged into main at `a56e3bd89dbc7d1f4bf5a4364efc270ff2aa369a`. Exact-head CI [46834272434](https://github.com/vonghiazzz/sports-session-platform/actions/runs/46834272434) PASS; Vercel Preview `dpl_G2gxTzANXPYzm2is8JgbmTyJFY8p` READY, `/` and `/player-app` returned HTTP 200. Vercel production `dpl_EpnsKrb7NCjBaFaGzhcjvnFwJGVV` READY for merge SHA; canonical `/` and `/player-app` returned HTTP 200. Render deployment and production functional matchmaking acceptance remain UNVERIFIED; Render connector requires workspace confirmation. No production data was changed by these smoke checks.
-- Next actionable task: Verify Render backend deployment SHA/health and a permitted matchmaking functional smoke; update P2.1 evidence; then implement P2.2 Finance settlement and inventory.
+- Audited current main: `4ada3f26a2b585a4ac25a41e24c93786a1c0b747`; PR #31 documentation gate is merged. P0.1–P0.5 and P1.1–P1.4 remain merged.
+- P2.1 PR #30 merged at `a56e3bd89dbc7d1f4bf5a4364efc270ff2aa369a`. CI `46834272434` PASS; Vercel Preview `dpl_G2gxTzANXPYzm2is8JgbmTyJFY8p` READY; Vercel production `dpl_EpnsKrb7NCjBaFaGzhcjvnFwJGVV` READY; Render deploy `dep-dc7t35k0916s739m94e0` is LIVE for the exact merge SHA. Production root/UI and backend startup/observability were verified non-destructively. No production matchmaking fixture was created.
+- P2.2A is active on PR #32 (`feature/p2-2-finance-settlement-core`). Backend candidate commit `d2ae6b3729208d0f2ef0ef3641d4f89315605526` passed GitHub Actions run `46839776683`, including the PostgreSQL settlement gate. That run is a candidate probe only; the final code+UI SHA still requires a new exact-head CI pass.
+- Next actionable task: finish P2.2A final SHA, run exact-head CI + one hosted Preview compatibility smoke, merge only after gates pass, then verify Render V16 migration/backend health and production Finance UI before starting P2.2B.
 - Historical execution log entries are snapshots of their dates; this checkpoint supersedes old next-action/status statements.
 - Documentation ownership: Master Plan = task status and next action; System Architecture = technical contracts; Testing and Quality = test evidence; Deployment and Operations = infrastructure/runbooks; Changelog and Decisions = history.
 - Documentation sync itself changes no business logic; P2.1 merge triggered normal Git integration. Preserve historical evidence and verify actual provider state.
@@ -28,8 +29,8 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 | P1.2 | Fair-play analytics | DONE | merged | PR #27; see release evidence |
 | P1.3 | Reconnect/offline | DONE | merged | PR #28 production release recorded |
 | P1.4 | Audit log | DONE | merged | PR #29 production READY/LIVE, V15; physical UAT separate |
-| P2.1 | Explainable matchmaking | MERGED; CI and frontend smoke PASS | merged #30 | Render and production functional acceptance pending |
-| P2.2 | Finance settlement and inventory | PLANNED | — | after P2.1 |
+| P2.1 | Explainable matchmaking | PRODUCTION_VERIFIED — non-destructive frontend/backend smoke | merged #30 | exact merge SHA live on Vercel + Render; destructive production fixture intentionally not created |
+| P2.2 | Finance settlement and inventory | TESTING — Phase A settlement core + Host UI | PR #32 open | candidate backend CI PASS; final exact-head CI/Preview pending |
 | P2.3 | QR scanner improvements | PLANNED | — | after dependencies |
 | P2.4 | Session report/export | PLANNED | — | after dependencies |
 | IAM | EOP integration and tenant boundaries | DESIGN / UNVERIFIED | — | security/tenant acceptance before commercial expansion |
@@ -803,8 +804,18 @@ PR #30 merged into main at `a56e3bd89dbc7d1f4bf5a4364efc270ff2aa369a`. Exact-hea
 
 ## P2.2 Finance settlement and inventory
 
-Status: **PLANNED**
+Status: **IN_PROGRESS — Phase A settlement core**
 
+Phase A scope:
+- participant-level amount owed / amount paid;
+- derived payment status;
+- total collected / outstanding amount;
+- finance closeout with outstanding-balance guard;
+- closed finance becomes immutable;
+- PostgreSQL migration + integration gate;
+- backward-compatible save contract when participant payments are omitted.
+
+Phase B remains:
 - shuttle catalog presets
 - default tube price
 - default pieces/tube
@@ -1436,3 +1447,25 @@ IAM integration design and eight implementation slices are in [System Architectu
 ## Session handoff
 
 Read this checkpoint; verify actual GitHub HEAD/PR/CI and provider deployment SHA; implement next task; run targeted/regression tests; update this plan and evidence; release only when applicable; record blockers and next action. Keep requirements here and link historical evidence rather than duplicating new execution logs.
+
+
+## P2.2A execution evidence — 2026-12-02
+
+- Branch: `feature/p2-2-finance-settlement-core`.
+- PR: #32.
+- Candidate backend commit: `d2ae6b3729208d0f2ef0ef3641d4f89315605526`.
+- Candidate CI: run `46839776683` — all three jobs PASS, including `SessionFinanceSettlementIntegrationTest`, existing audit integration, explainable matchmaking regression, frontend regression/build, Chromium and WebKit Player PWA simulation.
+- Final candidate adds capability-gated Host settlement UI, V16 composite participant/session FK, payment audit trigger, and backward-compatible constructor/API behavior. Final exact-head CI is still required after the final commit is pushed.
+- Preview policy: exactly one hosted Preview for the final SHA. Until the backend advertises `participantPayments`, the frontend intentionally keeps Finance V1 behavior and hides settlement/closeout controls to tolerate Vercel/Render rollout skew.
+- Production: not attempted for P2.2A.
+
+
+### P2.2A final-gate correction — CI run 46840520010
+
+- Exact-head run `46840520010` on SHA `0349bfd65d20be2bc118e5955d822b91c5fc80f4` was **FAIL** and is retained as evidence.
+- Frontend lint passed.
+- Component suite: 505 PASS / 1 FAIL. Failure was test-only ambiguity because both “Phải thu” and “Đã thu” legitimately rendered 180,000 VND; matcher was narrowed.
+- Browser job stopped at TypeScript build because legacy Host Control Center finance fixtures did not include the new response fields.
+- Contract correction: settlement response fields are optional capability fields so a frontend can safely run against the previous backend during independent Vercel/Render rollout.
+- Concurrency review additionally serializes Finance save/close on the parent Session row before checking/setting closeout state.
+- A new exact-head CI run is required; run `46840520010` must not be treated as a passing release gate.

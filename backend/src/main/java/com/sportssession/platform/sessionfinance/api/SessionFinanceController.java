@@ -5,6 +5,7 @@ import com.sportssession.platform.sessionfinance.application.SessionFinanceServi
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -52,8 +53,24 @@ public class SessionFinanceController {
                                                 item.piecesPerTube()
                                         )
                                 )
+                                .toList(),
+                        request.participantPayments() == null
+                                ? null
+                                : request.participantPayments().stream()
+                                .map(payment ->
+                                        new SaveSessionFinanceCommand.ParticipantPaymentInput(
+                                                payment.sessionParticipantId(),
+                                                payment.amountOwed(),
+                                                payment.amountPaid()
+                                        )
+                                )
                                 .toList()
                 )
         ));
+    }
+
+    @PostMapping("/close")
+    public SessionFinanceResponse close(@PathVariable UUID sessionId) {
+        return SessionFinanceResponse.from(service.close(sessionId));
     }
 }

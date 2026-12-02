@@ -1,6 +1,7 @@
 package com.sportssession.platform.sessionfinance.api;
 
 import com.sportssession.platform.sessionfinance.domain.SessionFinance;
+import com.sportssession.platform.sessionfinance.domain.SessionFinanceParticipantPayment;
 import com.sportssession.platform.sessionfinance.domain.SessionFinanceShuttleItem;
 
 import java.math.BigDecimal;
@@ -25,6 +26,12 @@ public record SessionFinanceResponse(
         long shuttleCost,
         long totalExpense,
         long netAmount,
+        List<ParticipantPaymentResponse> participantPayments,
+        long totalOwed,
+        long totalPaid,
+        long outstandingAmount,
+        boolean closed,
+        Instant closedAt,
         Instant createdAt,
         Instant updatedAt
 ) {
@@ -48,9 +55,39 @@ public record SessionFinanceResponse(
                 finance.shuttleCost(),
                 finance.totalExpense(),
                 finance.netAmount(),
+                finance.participantPayments().stream()
+                        .map(ParticipantPaymentResponse::from)
+                        .toList(),
+                finance.totalOwed(),
+                finance.totalPaid(),
+                finance.outstandingAmount(),
+                finance.closed(),
+                finance.closedAt(),
                 finance.createdAt(),
                 finance.updatedAt()
         );
+    }
+
+    public record ParticipantPaymentResponse(
+            UUID sessionParticipantId,
+            int participantCode,
+            String displayName,
+            long amountOwed,
+            long amountPaid,
+            String status
+    ) {
+        static ParticipantPaymentResponse from(
+                SessionFinanceParticipantPayment payment
+        ) {
+            return new ParticipantPaymentResponse(
+                    payment.sessionParticipantId(),
+                    payment.participantCode(),
+                    payment.displayName(),
+                    payment.amountOwed(),
+                    payment.amountPaid(),
+                    payment.status().name()
+            );
+        }
     }
 
     public record ShuttleItemResponse(
