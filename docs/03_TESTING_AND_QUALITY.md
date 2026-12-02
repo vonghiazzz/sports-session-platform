@@ -5,7 +5,7 @@
 Planned verification:
 - unit registry test verifies every `sports.pilot.*` gauge is registered without identifier tags;
 - PostgreSQL integration fixture verifies one completed Session with one participant, one completed Match, one acknowledged TurnCall and one closed Finance ledger produces the expected aggregate values;
-- completed-Session duration fixture = 3600 seconds and average players/Session = 1.0;
+- fixture includes one completed Session with one participant plus one empty planned Session; completed-Session duration = 3600 seconds and average players/Session = 0.5, proving zero-participant Sessions remain in the denominator;
 - aggregate outstanding Finance amount remains 0 for the settled fixture;
 - no new HTTP endpoint or Flyway migration;
 - existing frontend dependency audits/lint/full tests/build, Chromium+WebKit, backend full regression and isolated DR remain release gates.
