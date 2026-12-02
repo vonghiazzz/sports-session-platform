@@ -29,6 +29,12 @@ Deployment:
 - exact-head CI must pass before merge;
 - after merge, observe the single automatic Render deployment and verify startup/Flyway/health/rejection metrics without generating abusive production traffic.
 
+Pre-merge release gate:
+- exact head `202bf3be190cb6696fb8429ee159a50b524dd851`;
+- compatibility Actions `46881976457` PASS across backend 756, frontend 525, build and Chromium/WebKit;
+- DR Actions `46881976552` PASS through V18;
+- Vercel head has 0 deployments; keep it that way because this is backend-only.
+
 ## CR-03C production deployment — 2026-12-02
 
 - Application release SHA: `21fe60ef59e13f4e6b5e50b004d13e6da2a53f86` (PR #48).
