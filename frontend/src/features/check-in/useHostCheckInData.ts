@@ -11,8 +11,10 @@ import {
   getSession,
   getSessionParticipants,
 } from '../../api/liveSessionApi'
+import { PLAYERS_STALE_TIME_MS } from '../../lib/queryPolicy'
 import {
   LIVE_SESSION_POLL_INTERVAL_MS,
+  activeSessionPollInterval,
   retryLiveSessionRead,
 } from '../live-session/useLiveSessionData'
 
@@ -47,20 +49,29 @@ export function useHostCheckInData(sessionId: string): HostCheckInDataState {
     queryFn: ({ signal }) => getSession(sessionId, signal),
     enabled,
     retry: retryLiveSessionRead,
-    refetchInterval: LIVE_SESSION_POLL_INTERVAL_MS,
+    refetchInterval: (query) =>
+      activeSessionPollInterval(
+        (query.state.data as SessionResponse | undefined)?.status,
+        LIVE_SESSION_POLL_INTERVAL_MS,
+      ),
   })
   const participantsQuery = useQuery({
     queryKey: ['sessionParticipants', sessionId],
     queryFn: ({ signal }) => getSessionParticipants(sessionId, signal),
     enabled,
     retry: retryLiveSessionRead,
-    refetchInterval: LIVE_SESSION_POLL_INTERVAL_MS,
+    refetchInterval: () =>
+      activeSessionPollInterval(
+        sessionQuery.data?.status,
+        LIVE_SESSION_POLL_INTERVAL_MS,
+      ),
   })
   const playersQuery = useQuery({
     queryKey: ['players'],
     queryFn: ({ signal }) => getPlayers(signal),
     enabled,
     retry: retryLiveSessionRead,
+    staleTime: PLAYERS_STALE_TIME_MS,
   })
 
   const refresh = useCallback(async () => {

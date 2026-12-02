@@ -30,6 +30,12 @@ jobs:
       - name: Install frontend
         working-directory: frontend
         run: npm ci
+      - name: Audit frontend dependencies
+        working-directory: frontend
+        run: npm audit
+      - name: Audit frontend production dependencies
+        working-directory: frontend
+        run: npm audit --omit=dev
       - name: Lint
         working-directory: frontend
         run: npm run lint

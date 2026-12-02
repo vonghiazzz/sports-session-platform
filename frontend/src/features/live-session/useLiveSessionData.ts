@@ -26,6 +26,15 @@ import {
   getVenueCourts,
 } from '../../api/liveSessionApi'
 import { getSessionMatchPlans } from '../../api/matchPlanApi'
+import {
+  PLAYERS_STALE_TIME_MS,
+  VENUE_STALE_TIME_MS,
+} from '../../lib/queryPolicy'
+
+export {
+  PLAYERS_STALE_TIME_MS,
+  VENUE_STALE_TIME_MS,
+} from '../../lib/queryPolicy'
 
 export interface LiveSessionData {
   readonly session: SessionResponse
@@ -46,8 +55,6 @@ interface LiveSessionQueryState {
 
 export const LIVE_SESSION_POLL_INTERVAL_MS = 5_000
 export const LIVE_SESSION_METADATA_POLL_INTERVAL_MS = 10_000
-export const PLAYERS_STALE_TIME_MS = 60_000
-export const VENUE_STALE_TIME_MS = 5 * 60_000
 
 export function isTerminalSessionStatus(
   status: SessionResponse['status'] | undefined,

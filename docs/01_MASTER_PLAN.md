@@ -56,7 +56,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 | CR-02 Backup / Restore / DR | FOUNDATION_VERIFIED / BLOCKED_PROVIDER_ACCESS | P0 | Isolated logical backup/restore drill PASS through V18; Sports Supabase managed-backup/live-backup evidence remains unavailable | Sports DB provider access for live-backup evidence, not IAM | Keep DR tooling/runbook; capture one real Sports backup + isolated restore when provider access is available; meanwhile continue independent Sports work |
 | CR-03 Security hardening | PRODUCTION_VERIFIED — CR-03A/CR-03B/CR-03C/CR-03D/CR-03E verified | P0 | Independent security hardening is live: capability validation/redaction, headers/no-store, bounded rate limits, SpringDoc default-off | Host auth/RBAC/tenant isolation deferred to EOP; multi-instance limiter needs shared store before horizontal scale | Re-audit residual independent security gaps; if none P0, advance to CR-04 Monitoring & Alerting |
 | CR-04 Monitoring / alerting | INDEPENDENT_BASELINE_COMPLETE | P1 | P0.4 + CR-04A cover backend/app/frontend signals, thresholds and incident triage; Render provides CPU/memory/limit time series; Prometheus/JVM/Hikari are opt-in | none | no CR-04B: external alert transport is provider/operations configuration, not a missing Sports subsystem; revisit only with a concrete alert destination/SLA |
-| CR-05 Performance | CR-05A + CR-05B1 PRODUCTION_VERIFIED | P1 | route split solved >500 kB; Player Detail no longer mirrors authoritative identity state through an effect | none | continue only evidence-backed render/request/cache findings; no speculative micro-optimization |
+| CR-05 Performance | CR-05A + CR-05B1 PRODUCTION_VERIFIED / CR-05B2 IN_PROGRESS | P1 | route split solved >500 kB; audit found shared Player/Court query keys use inconsistent stale policy and Check-In keeps 5s polling after terminal status | none | align shared reference caching + terminal Check-In polling; prove request suppression with hook regressions; keep behavior/API unchanged |
 | CR-06 Load / scalability | HARNESS_READY | P2 | P0.5 harness supports 50, 1,000 and 5,000-player scenarios plus 1,000 Player SSE + 20 Host SSE; no 10k evidence | isolated test infra | Ramp 100→500→1k→2k→5k→10k only where staging capacity permits; record latency/errors/CPU/memory/DB/SSE/recovery |
 | CR-07 Mobile / QR / PWA / notification | PARTIAL | P1 | Chromium/WebKit automated gates and prior Android Chrome native UAT PASS; physical iPhone remains UNVERIFIED_DEVICE | physical devices | Preserve iPhone features; real-device checklist for install, lock/background notification, routing, camera/torch/photo/manual/reconnect |
 | CR-08 Finance / data integrity | CR-08A + CR-08B MERGED / VERIFIED | P1 | V16–V18 integrity plus explicit regression for settlement preservation, DB overpayment, HALF_UP rounding, Session-row lock serialization and immutable shuttle snapshots | none | no further finance slice without a concrete evidence-backed gap |
@@ -110,6 +110,39 @@ Production evidence:
 - Flyway remains V18; EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
 
 Next: re-audit remaining CR-05/CR-09/CR-10 independent gaps and select the highest evidence-backed priority.
+
+### CR-05B2 — Reference-query cache alignment
+
+Status: **IN_PROGRESS — Sports-only performance/reliability slice; no IAM dependency**
+
+Audit evidence:
+- the global QueryClient disables window-focus refetch but defines no default `staleTime`;
+- Live Session treats `['players']` as fresh for 60 seconds and `['venueCourts', venueId]` as fresh for 5 minutes;
+- Host Check-In and Session Setup reuse those logical keys but currently omit stale policy, so a route mount can immediately refetch otherwise-fresh reference data;
+- Host Check-In also uses unconditional 5-second polling for Session/Participants, including terminal Sessions.
+
+Implementation plan:
+- move Player/Venue reference stale times into a neutral shared query-policy module while preserving existing Live Session exports;
+- apply 60-second Player freshness to Check-In and Session Setup;
+- apply 5-minute Venue/Court reference freshness to Session Setup;
+- reuse the existing terminal-session poll helper so Check-In polling stops after COMPLETED/CANCELLED;
+- add regressions proving fresh shared caches suppress Player/Venue/Court reads while empty caches still fetch;
+- strengthen shared frontend CI with required `npm audit` and `npm audit --omit=dev`;
+- no API/backend/schema/business/EOP/IAM change.
+
+Acceptance:
+- cached Check-In mount performs 0 Player list reads while runtime Session/Participant reads still refresh;
+- cached Session Setup mount performs 0 Venue/Player/Court reference reads;
+- cache-miss behavior remains one read per required reference source;
+- Check-In polling stops when authoritative Session is terminal;
+- manual Refresh remains explicit and authoritative;
+- targeted hook tests + full frontend lint/tests/build + Chromium/WebKit + backend full regression PASS;
+- both npm audit commands PASS on exact-head CI;
+- one useful Preview and one production deployment only;
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+
+Measurement boundary:
+- claim only avoided logical API reads for fresh-cache mounts; do not invent a latency/FPS percentage.
 
 ### CR-09A — Session Setup reference-data recovery
 
