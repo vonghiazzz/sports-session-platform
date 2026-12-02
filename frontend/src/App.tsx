@@ -1,14 +1,48 @@
+import { lazy, Suspense } from 'react'
 import { Link, Route, Routes } from 'react-router-dom'
 import './App.css'
-import { LiveSessionPage } from './features/live-session/LiveSessionPage'
-import { HostCheckInPage } from './features/check-in/HostCheckInPage'
-import { PlayerDetailPage } from './features/player-management/PlayerDetailPage'
-import { PlayerListPage } from './features/player-management/PlayerListPage'
-import { PlayerSessionAccessPage } from './features/player-session/PlayerSessionAccessPage'
-import { PlayerPwaLaunchPage } from './features/player-session/PlayerPwaLaunchPage'
-import { PlayerSessionPage } from './features/player-session/PlayerSessionPage'
 import { SessionDiscoveryList } from './features/session-discovery/SessionDiscoveryList'
-import { SessionSetupPage } from './features/session-setup/SessionSetupPage'
+
+const LiveSessionPage = lazy(() =>
+  import('./features/live-session/LiveSessionPage').then((module) => ({
+    default: module.LiveSessionPage,
+  })),
+)
+const HostCheckInPage = lazy(() =>
+  import('./features/check-in/HostCheckInPage').then((module) => ({
+    default: module.HostCheckInPage,
+  })),
+)
+const PlayerDetailPage = lazy(() =>
+  import('./features/player-management/PlayerDetailPage').then((module) => ({
+    default: module.PlayerDetailPage,
+  })),
+)
+const PlayerListPage = lazy(() =>
+  import('./features/player-management/PlayerListPage').then((module) => ({
+    default: module.PlayerListPage,
+  })),
+)
+const PlayerSessionAccessPage = lazy(() =>
+  import('./features/player-session/PlayerSessionAccessPage').then((module) => ({
+    default: module.PlayerSessionAccessPage,
+  })),
+)
+const PlayerPwaLaunchPage = lazy(() =>
+  import('./features/player-session/PlayerPwaLaunchPage').then((module) => ({
+    default: module.PlayerPwaLaunchPage,
+  })),
+)
+const PlayerSessionPage = lazy(() =>
+  import('./features/player-session/PlayerSessionPage').then((module) => ({
+    default: module.PlayerSessionPage,
+  })),
+)
+const SessionSetupPage = lazy(() =>
+  import('./features/session-setup/SessionSetupPage').then((module) => ({
+    default: module.SessionSetupPage,
+  })),
+)
 
 export function HomePage() {
   return (
@@ -30,6 +64,15 @@ export function HomePage() {
   )
 }
 
+function RouteLoadingFallback() {
+  return (
+    <main className="route-message" aria-live="polite" aria-busy="true">
+      <p className="eyebrow">Nền tảng Phiên thể thao</p>
+      <p>Đang tải giao diện…</p>
+    </main>
+  )
+}
+
 function NotFoundPage() {
   return (
     <main className="route-message">
@@ -43,21 +86,23 @@ function NotFoundPage() {
 
 function App() {
   return (
-    <Routes>
-      <Route path="/" element={<HomePage />} />
-      <Route path="/sessions/new" element={<SessionSetupPage />} />
-      <Route path="/player-session/:token" element={<PlayerSessionAccessPage />} />
-      <Route path="/player-app" element={<PlayerPwaLaunchPage />} />
-      <Route
-        path="/sessions/:sessionId/player/:sessionParticipantId"
-        element={<PlayerSessionPage />}
-      />
-      <Route path="/sessions/:sessionId/check-in" element={<HostCheckInPage />} />
-      <Route path="/sessions/:sessionId" element={<LiveSessionPage />} />
-      <Route path="/players" element={<PlayerListPage />} />
-      <Route path="/players/:playerId" element={<PlayerDetailPage />} />
-      <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+    <Suspense fallback={<RouteLoadingFallback />}>
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/sessions/new" element={<SessionSetupPage />} />
+        <Route path="/player-session/:token" element={<PlayerSessionAccessPage />} />
+        <Route path="/player-app" element={<PlayerPwaLaunchPage />} />
+        <Route
+          path="/sessions/:sessionId/player/:sessionParticipantId"
+          element={<PlayerSessionPage />}
+        />
+        <Route path="/sessions/:sessionId/check-in" element={<HostCheckInPage />} />
+        <Route path="/sessions/:sessionId" element={<LiveSessionPage />} />
+        <Route path="/players" element={<PlayerListPage />} />
+        <Route path="/players/:playerId" element={<PlayerDetailPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </Suspense>
   )
 }
 

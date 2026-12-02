@@ -4,6 +4,15 @@ Source baseline: [main 8a60dba](https://github.com/vonghiazzz/sports-session-pla
 
 # Sports Session & Player Management Platform — Project State
 
+## CR-05A route-loading boundary — 2026-12-02
+
+- Root Home + Session discovery stay eager.
+- Feature route pages become dynamic-import boundaries through `React.lazy`.
+- Route URLs, API contracts, Player capability semantics and EOP/IAM boundaries do not change.
+- One shared `Suspense` fallback is an accessibility/loading affordance only; server-state authority remains React Query/backend.
+- Baseline before splitting is 656.08 kB minified / 195.86 kB gzip for the monolithic main JS chunk.
+- CR-05A is measurement-driven: if route splitting leaves a >500 kB Live Session chunk, Finance/Report/QR subfeature splitting becomes CR-05B rather than hiding the warning.
+
 ## CR-04A production evidence — 2026-12-02
 
 Production evidence:

@@ -1,6 +1,6 @@
 # Sports Session Platform — Master Plan
 
-Source baseline: main 0caaa987e982ed74e5a77a0cd8b69cee9b958383 after CR-04A production verification. Historical records below are dated snapshots; current task status belongs in this Master Plan.
+Source baseline: main 057a5fcb3788348cd50e2a98aef751e3241b95fe after CR-04A production evidence sync. Historical records below are dated snapshots; current task status belongs in this Master Plan.
 
 
 Last updated: 2026-12-02
@@ -8,7 +8,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 
 ## Current checkpoint — 2026-12-02 (P0–P2 production verified; Sports Independent Readiness active)
 
-- Current repository main: `0eb38f9a6695ab541d5bef4af39fe69ac7a310b4`; CR-03E is **PRODUCTION_VERIFIED** on Render `dep-dc81asajnfac73b0a0kg`; docs evidence PR #54 is merged; Flyway remains V18.
+- Current repository main: `057a5fcb3788348cd50e2a98aef751e3241b95fe`; CR-04A is **PRODUCTION_VERIFIED** (PR #55, Vercel `dpl_6e5iXPdWXJc1R3KU8HkasjvWPsFM`, Render `dep-dc81t967bikc73dcfcsg`); production-evidence PR #56 is merged; Flyway remains V18.
 - P0.6 remains **PRODUCTION_VERIFIED** from PR #37 / merge `6aad85ac529973db44558818400464e8d31fd9ab`.
 - P2.3 remains **PRODUCTION_VERIFIED** from PR #38 / merge `75f8b1f25bdf3fe98853d81422660322e3ba68b5`; physical iPhone camera/torch/photo-library acceptance remains **UNVERIFIED-DEVICE**.
 - P2.4 PR #39 merged as `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`.
@@ -55,8 +55,8 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 | CR-01 | DONE | P0 | P0–P2 verified; GitHub/Vercel/Render/Flyway/source audited | none | Keep this matrix current after every CR batch |
 | CR-02 Backup / Restore / DR | FOUNDATION_VERIFIED / BLOCKED_PROVIDER_ACCESS | P0 | Isolated logical backup/restore drill PASS through V18; Sports Supabase managed-backup/live-backup evidence remains unavailable | Sports DB provider access for live-backup evidence, not IAM | Keep DR tooling/runbook; capture one real Sports backup + isolated restore when provider access is available; meanwhile continue independent Sports work |
 | CR-03 Security hardening | PRODUCTION_VERIFIED — CR-03A/CR-03B/CR-03C/CR-03D/CR-03E verified | P0 | Independent security hardening is live: capability validation/redaction, headers/no-store, bounded rate limits, SpringDoc default-off | Host auth/RBAC/tenant isolation deferred to EOP; multi-instance limiter needs shared store before horizontal scale | Re-audit residual independent security gaps; if none P0, advance to CR-04 Monitoring & Alerting |
-| CR-04 Monitoring / alerting | CR-04A PRODUCTION_VERIFIED | P1 | privacy-minimized runtime-error telemetry, bounded intake and alert threshold live; full CI/DR + Preview + Vercel/Render production evidence PASS | none | audit remaining CR-04 alert-delivery/incident gaps before selecting CR-04B; do not duplicate existing metrics |
-| CR-05 Performance | PARTIAL | P1 | Latest Vite build: JS **655.25 kB minified / 195.47 kB gzip**, >500 kB warning; routes are statically imported | none | Measure baseline; route/lazy split Finance/Report/QR and other heavy paths; verify mobile/slow-network and request/render regressions |
+| CR-04 Monitoring / alerting | INDEPENDENT_BASELINE_COMPLETE | P1 | P0.4 + CR-04A cover backend/app/frontend signals, thresholds and incident triage; Render provides CPU/memory/limit time series; Prometheus/JVM/Hikari are opt-in | none | no CR-04B: external alert transport is provider/operations configuration, not a missing Sports subsystem; revisit only with a concrete alert destination/SLA |
+| CR-05 Performance | IN_PROGRESS — CR-05A | P1 | latest measured monolithic JS **656.08 kB minified / 195.86 kB gzip**, >500 kB; App statically imports every route | none | CR-05A lazy-load route entry points and measure chunks; only open CR-05B for Finance/Report/QR if the live-session chunk still exceeds target |
 | CR-06 Load / scalability | HARNESS_READY | P2 | P0.5 harness supports 50, 1,000 and 5,000-player scenarios plus 1,000 Player SSE + 20 Host SSE; no 10k evidence | isolated test infra | Ramp 100→500→1k→2k→5k→10k only where staging capacity permits; record latency/errors/CPU/memory/DB/SSE/recovery |
 | CR-07 Mobile / QR / PWA / notification | PARTIAL | P1 | Chromium/WebKit automated gates and prior Android Chrome native UAT PASS; physical iPhone remains UNVERIFIED_DEVICE | physical devices | Preserve iPhone features; real-device checklist for install, lock/background notification, routing, camera/torch/photo/manual/reconnect |
 | CR-08 Finance / data integrity | HIGH_COVERAGE | P1 | V16–V18, same-session FK, closeout, row locking, inventory constraints and finance tests exist | none | Audit rounding/concurrent saves/history/CSV/report edge cases; add only missing regression tests |
@@ -388,6 +388,41 @@ Production evidence:
 - production startup validated 20 Flyway migrations and confirmed current schema version **V18**, no migration required.
 
 Next action: audit the remaining CR-04 gap (external alert delivery/operational incident path) against existing logs/metrics; only create CR-04B if a concrete Sports-independent gap remains.
+
+
+### CR-05A — Route-based frontend code splitting
+
+Status: **PREVIEW_PASSED — implementation + full CI + exactly one exact-code Preview PASS; merge/production verification next**
+
+Baseline:
+- latest measured production build before this slice: `main-BOwwt453.js` **656.08 kB minified / 195.86 kB gzip**;
+- Vite emits the >500 kB chunk warning;
+- `App.tsx` statically imports every route page, so Home/Player entry points pay for unrelated Host/management code.
+
+Implementation:
+- keep Home + Session discovery eager because they are the root route;
+- load Session setup, Live Session, Host check-in, Player management and Player routes with `React.lazy` dynamic imports;
+- use one accessible `Suspense` loading fallback;
+- keep route URLs/contracts unchanged;
+- update routing tests to await lazy route resolution rather than weakening assertions.
+
+Acceptance:
+- initial/main JS chunk must materially decrease from 656.08 kB;
+- route chunks are emitted and no single chunk should exceed 500 kB if route splitting alone is sufficient;
+- if Live Session still exceeds 500 kB, stop CR-05A after recording evidence and open CR-05B specifically for Finance/Report/QR or other heavy subfeatures;
+- App routing tests, full frontend tests/lint/build, backend regression and Chromium/WebKit PASS;
+- one exact-code Preview, then one production deployment; no warning-limit increase.
+
+Evidence:
+- exact code head `f6e739ac0aa7766478470d7fa68c0be9e336fce2`, Actions `46895875702`: backend **763 tests PASS**, frontend lint/full tests/build PASS, Chromium + WebKit PASS;
+- DR restore workflow `46895875809`: PASS;
+- CI build emitted main `273.84 kB / 87.50 kB gzip`, Live Session `144.92 / 33.50`, Player Session `161.02 / 58.09`; no JS chunk exceeds 500 kB;
+- main chunk reduction: **656.08 -> 273.84 kB = 58.26% smaller**;
+- exactly one Vercel Preview `dpl_8dSKoDKZLdq8sD5BaQzrBXNbuEe2`: READY;
+- Preview Vercel build independently measured main `273.89 kB / 87.53 gzip`, Live Session `144.92 / 33.50`, Player Session `161.02 / 58.09`;
+- Preview smoke: `/`, `/player-app`, `/sessions/new` HTTP 200; Player manifest boundary retained; generated main/Live Session/Player Session assets returned HTTP 200 JavaScript;
+- route splitting alone satisfies the <500 kB target, so **CR-05B is not opened** at this checkpoint.
+
 
 
 ---

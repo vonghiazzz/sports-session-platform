@@ -1,5 +1,28 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-05A performance verification plan — 2026-12-02
+
+Baseline: `main-BOwwt453.js` 656.08 kB minified / 195.86 kB gzip with Vite >500 kB warning.
+
+Verification result: **PASS for code + Preview**.
+
+- exact code head `f6e739ac0aa7766478470d7fa68c0be9e336fce2`;
+- Actions `46895875702`: backend 763 PASS, frontend lint/full tests/build PASS, Chromium + WebKit PASS;
+- DR workflow `46895875809`: PASS;
+- CI build: main 273.84 kB / 87.50 gzip; largest route chunk Player Session 161.02 / 58.09 gzip; Live Session 144.92 / 33.50 gzip;
+- 58.26% main-chunk reduction from 656.08 kB; no JS chunk exceeds 500 kB;
+- exactly one Preview `dpl_8dSKoDKZLdq8sD5BaQzrBXNbuEe2`: READY; root, Player PWA and Session Setup routes HTTP 200; lazy assets HTTP 200 JavaScript;
+- no CR-05B is required from current measurements.
+
+Required evidence:
+- `App.test.tsx` routing remains correct under lazy imports;
+- full frontend Vitest + lint + production build;
+- record every emitted JS chunk and before/after main/largest-chunk size;
+- Chromium + WebKit Player PWA compatibility;
+- backend full regression through shared release gate;
+- no change to chunk warning threshold;
+- one exact-code Preview only after CI is green.
+
 ## CR-04A production verification — 2026-12-02
 
 Production evidence:

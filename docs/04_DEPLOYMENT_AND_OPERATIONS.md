@@ -1,5 +1,23 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-05A frontend performance release policy — 2026-12-02
+
+- Baseline monolithic JS: 656.08 kB minified / 195.86 kB gzip.
+- Measure output from the actual Vite production build; do not raise `chunkSizeWarningLimit`.
+- Create at most one exact-code Preview after CI passes.
+- Production release is frontend-only unless source diff proves otherwise; Render must not be manually redeployed for frontend-only CR-05A.
+- Smoke root, Player PWA route/manifest and lazy route asset availability on Preview/production.
+- Slow-network behavior must show the shared accessible loading fallback rather than a blank route.
+
+CR-05A release gate:
+- exact code CI `46895875702` PASS;
+- exactly one Preview `dpl_8dSKoDKZLdq8sD5BaQzrBXNbuEe2` READY;
+- Preview routes `/`, `/player-app`, `/sessions/new` HTTP 200;
+- Player PWA manifest remains `/player-manifest.webmanifest`;
+- generated main + Live Session + Player Session JS assets return HTTP 200 JavaScript;
+- Preview chunk sizes independently confirm no JS chunk >500 kB.
+
+
 ## CR-04A production release evidence — 2026-12-02
 
 Production evidence:

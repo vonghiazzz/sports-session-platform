@@ -48,66 +48,74 @@ describe('Player management routing', () => {
     const link = screen.getByRole('link', { name: 'Quản lý người chơi' })
     expect(link).toHaveAttribute('href', '/players')
     await user.click(link)
-    expect(screen.getByRole('heading', { name: 'Danh sách quản lý người chơi' }))
-      .toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Danh sách quản lý người chơi',
+      }),
+    ).toBeInTheDocument()
   })
 
-  it('routes the stable Player PWA launch URL away from Host Home', () => {
+  it('routes the stable Player PWA launch URL away from Host Home', async () => {
     render(
       <MemoryRouter initialEntries={['/player-app']}>
         <App />
       </MemoryRouter>,
     )
     expect(
-      screen.getByRole('heading', { name: 'Player PWA launch' }),
+      await screen.findByRole('heading', { name: 'Player PWA launch' }),
     ).toBeVisible()
     expect(
       screen.queryByRole('heading', { name: 'Vận hành phiên chơi' }),
     ).not.toBeInTheDocument()
   })
 
-  it('registers the Player detail route without changing Session routes', () => {
+  it('registers the Player detail route without changing Session routes', async () => {
     render(
       <MemoryRouter initialEntries={['/players/player-1']}>
         <App />
       </MemoryRouter>,
     )
-    expect(screen.getByRole('heading', { name: 'Chi tiết quản lý người chơi' }))
-      .toBeInTheDocument()
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Chi tiết quản lý người chơi',
+      }),
+    ).toBeInTheDocument()
   })
 
-  it('registers the Session Participant UUID route for the read-only Player view', () => {
+  it('registers the Session Participant UUID route for the read-only Player view', async () => {
     render(
       <MemoryRouter initialEntries={['/sessions/session-1/player/participant-12']}>
         <App />
       </MemoryRouter>,
     )
     expect(
-      screen.getByRole('heading', {
+      await screen.findByRole('heading', {
         name: 'Trạng thái người chơi trong phiên',
       }),
     ).toBeInTheDocument()
   })
 
-  it('registers the opaque token route as the preferred Player view route', () => {
+  it('registers the opaque token route as the preferred Player view route', async () => {
     render(
       <MemoryRouter initialEntries={['/player-session/opaque-token']}>
         <App />
       </MemoryRouter>,
     )
     expect(
-      screen.getByRole('heading', {
+      await screen.findByRole('heading', {
         name: 'Trạng thái người chơi qua liên kết',
       }),
     ).toBeInTheDocument()
   })
 
-  it('registers the Host Check-In Desk route without changing Player routes', () => {
+  it('registers the Host Check-In Desk route without changing Player routes', async () => {
     render(
       <MemoryRouter initialEntries={['/sessions/session-1/check-in']}>
         <App />
       </MemoryRouter>,
     )
-    expect(screen.getByRole('heading', { name: 'Bàn điểm danh phiên' })).toBeVisible()
+    expect(
+      await screen.findByRole('heading', { name: 'Bàn điểm danh phiên' }),
+    ).toBeVisible()
   })
 })
