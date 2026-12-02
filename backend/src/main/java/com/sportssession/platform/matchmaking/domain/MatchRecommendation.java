@@ -27,6 +27,9 @@ public record MatchRecommendation(
         boolean immediateQuartetRepeat,
         int teammateRepeatCount,
         int opponentRepeatCount,
+        int skillLevelSpread,
+        int sessionMatchCountSpread,
+        int selectedBuddyPairCount,
         Instant oldestWaitingSince
 ) implements MatchmakingResult {
     public MatchRecommendation {
@@ -58,6 +61,13 @@ public record MatchRecommendation(
         if (teammateRepeatCount < 0 || opponentRepeatCount < 0) {
             throw new IllegalArgumentException(
                     "Pairing repeat counts must not be negative"
+            );
+        }
+        if (skillLevelSpread < 0
+                || sessionMatchCountSpread < 0
+                || selectedBuddyPairCount < 0) {
+            throw new IllegalArgumentException(
+                    "Explanation evidence counts must not be negative"
             );
         }
         if (teamA.teamSide() != TeamSide.A || teamB.teamSide() != TeamSide.B) {

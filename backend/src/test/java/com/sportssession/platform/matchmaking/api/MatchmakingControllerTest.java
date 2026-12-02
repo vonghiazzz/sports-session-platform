@@ -148,6 +148,20 @@ class MatchmakingControllerTest {
                 .andExpect(jsonPath("$.opponentRepeatCount").value(3))
                 .andExpect(jsonPath("$.oldestWaitingSince")
                         .value("2026-08-28T09:00:00Z"))
+                .andExpect(jsonPath("$.explanation.explanationVersion")
+                        .value(1))
+                .andExpect(jsonPath("$.explanation.skillLevelSpread")
+                        .value(1))
+                .andExpect(jsonPath("$.explanation.sessionMatchCountSpread")
+                        .value(2))
+                .andExpect(jsonPath("$.explanation.selectedBuddyPairCount")
+                        .value(0))
+                .andExpect(jsonPath("$.explanation.oldestWaitingSeconds")
+                        .value(3600))
+                .andExpect(jsonPath("$.explanation.priorityOrder[0]")
+                        .value("SKILL_LEVEL_SPREAD"))
+                .andExpect(jsonPath("$.explanation.priorityOrder[7]")
+                        .value("DETERMINISTIC_TIE_BREAK"))
                 .andReturn();
 
         JsonNode json = objectMapper.readTree(
@@ -441,6 +455,9 @@ class MatchmakingControllerTest {
                 true,
                 2,
                 3,
+                1,
+                2,
+                0,
                 teamASlot1.waitingSince()
         );
     }

@@ -707,7 +707,7 @@ Release discipline:
 
 ## P2.1 Explainable smart matchmaking
 
-Status: **PLANNED**
+Status: **TESTING — explainability-first implementation complete in sandbox; final CI/Preview pending**
 
 Candidate scoring inputs:
 - rating balance
@@ -727,6 +727,40 @@ Every recommendation should expose a human-readable reason, for example:
 ### Safety
 
 Host remains final decision-maker.
+
+### Explainability-first implementation — 2026-12-02
+
+The existing v6 engine already uses the intended fairness signals as a deterministic lexicographic decision sequence. P2.1 therefore does **not** introduce a synthetic weighted score or change selection behavior in the first release.
+
+Added evidence to each recommendation:
+- skill-level spread of the selected quartet;
+- spread in completed match counts inside the session;
+- selected buddy-pair count;
+- immediate-quartet-repeat flag;
+- teammate repeat count;
+- opponent repeat count;
+- team rating difference;
+- oldest selected waiting duration;
+- explicit versioned criterion priority order.
+
+Host UI now renders a `Vì sao đề xuất này?` section using those exact engine facts. The engine version remains `fairness-anchor-buddy-level-session-count-diversity-rating-sum-v6`; its comparator and hard buddy/oldest-waiting constraints remain unchanged.
+
+Sandbox evidence before final push:
+- frontend targeted recommendation/global/queue tests: **28/28 PASS**;
+- full frontend: **62 files / 504 tests PASS**;
+- frontend lint: PASS with pre-existing warnings only;
+- frontend production build: PASS;
+- backend Java 25 package/testCompile: PASS;
+- core engine/controller/buddy/acceptance suite: **65/65 PASS**;
+- all non-Docker matchmaking tests: **165 PASS**, zero assertion failures;
+- 5 PostgreSQL/Testcontainers integration tests are BLOCKED-SANDBOX because Docker is unavailable and are required in the final GitHub Actions gate;
+- `git diff --check`: PASS.
+
+Release discipline:
+- finish browser simulation and final CI before deployment;
+- one final hosted Preview only;
+- merge only after Preview + CI pass;
+- one automatic Vercel Production + one automatic Render deployment after merge.
 
 ---
 
@@ -1087,3 +1121,13 @@ Fix:
 - First GitHub audit gate on run `46828712434` reached Flyway V15 successfully but failed one **test fixture**: a replacement participant was inserted as `WAITING` without required `checked_in_at` / `waiting_since`; fixture corrected to respect the existing domain constraint.
 - GitHub Testcontainers audit integration: rerun pending on corrected fixture.
 - Hosted Preview / Production: not attempted.
+
+
+## 2026-12-02 — P2.1 explainable matchmaking implementation started
+
+- Kept matchmaking v6 selection semantics unchanged.
+- Added versioned explanation evidence derived from the actual lexicographic comparator.
+- Added Host-facing `Vì sao đề xuất này?` UI.
+- Added CI gate for unit + PostgreSQL integration coverage.
+- Hosted Preview: not created yet.
+- Production: not attempted.

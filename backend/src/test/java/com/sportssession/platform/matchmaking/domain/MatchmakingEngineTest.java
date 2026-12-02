@@ -75,6 +75,31 @@ class MatchmakingEngineTest {
     }
 
     @Test
+    void recommendationCarriesSelectionEvidenceForExplainability() {
+        MatchRecommendation recommendation = recommend(List.of(
+                candidate(
+                        1, 600, SkillLevel.INTERMEDIATE, 3, "30"
+                ),
+                candidate(
+                        2, 500, SkillLevel.INTERMEDIATE_PLUS, 2, "20"
+                ),
+                candidate(
+                        3, 400, SkillLevel.INTERMEDIATE, 1, "25"
+                ),
+                candidate(
+                        4, 300, SkillLevel.INTERMEDIATE_PLUS, 1, "25"
+                )
+        ));
+
+        assertThat(recommendation.skillLevelSpread()).isEqualTo(1);
+        assertThat(recommendation.sessionMatchCountSpread()).isEqualTo(2);
+        assertThat(recommendation.selectedBuddyPairCount()).isZero();
+        assertThat(recommendation.immediateQuartetRepeat()).isFalse();
+        assertThat(recommendation.teammateRepeatCount()).isZero();
+        assertThat(recommendation.opponentRepeatCount()).isZero();
+    }
+
+    @Test
     void oldestPlayerIsSelectedEvenWhenUnrestrictedBestGroupExcludesIt() {
         MatchRecommendation recommendation = recommend(List.of(
                 candidate(1, 600, "100"),
