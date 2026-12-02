@@ -19,6 +19,19 @@ This section supersedes historical snapshots and old next-work descriptions belo
 - Independent Sports hardening continues: backup/restore, non-IAM security, monitoring, performance, load, device UAT, finance integrity, UX, feedback, costs and pilot preparation.
 - Real multi-host tenant isolation remains deferred until EOP integration is available and verified.
 
+## CR-02 disaster-recovery boundary
+
+Sports application state is Flyway-owned PostgreSQL `public`. CR-02 therefore backs up the application-owned `public` schema, including `flyway_schema_history`, while excluding Supabase-managed Auth/Storage schemas that Sports does not currently use.
+
+The restore path fails closed:
+- production may be a backup source, never a drill target;
+- restore tooling accepts only explicitly acknowledged isolated hosts/database names;
+- target `public` must be empty;
+- SHA-256 is checked before restore;
+- schema signature, every public-table row count, and Flyway head must match after restore.
+
+If Sports later adopts Supabase Auth, Storage or other managed-schema state, this backup boundary must be revised before claiming complete DR coverage.
+
 ## Independent security boundary — CR roadmap
 
 Independent hardening is allowed before EOP integration: CSV/export safety, response headers, rate/abuse controls, QR/personal-token review, secret/error leakage review, dependency gates and public endpoint inventory. Host authentication itself remains deferred to EOP.

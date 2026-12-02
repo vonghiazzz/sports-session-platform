@@ -1,5 +1,27 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-03A production evidence — 2026-12-02
+
+- Final head `8124b8546225f19b13b72db896fbb69d1de626a6`, Actions `46870521127`: backend full regression, frontend lint/full tests/build and Chromium+WebKit PASS.
+- Single Preview `dpl_BUk6qRCnQm97xiTgPgMw5d2e2vwX`: READY; Host/Player/manifest smoke 200.
+- PR #42 merged as `89c89a3f89395c605adbd73a994fb8ecdda5b58c`.
+- Production `dpl_8Fa7w8Eja2zwTCuzd6TgYNhSG1qj`: READY; canonical Host/Player/manifest 200; checked Vercel runtime errors 0.
+- Render remained LIVE on `dep-dc7ugp9srm7s73an27u0` because the batch was frontend/docs-only.
+- No dependency lockfile change and no production database mutation.
+
+## CR-02 isolated backup/restore drill candidate — 2026-12-02
+
+The CR-02 self-test uses two disposable PostgreSQL 18 containers only. It applies repository migrations V1→V18 to the source, seeds representative Player/Venue/Session data, records a Flyway V18 history marker, creates a logical public-schema archive, restores to a separate drill database, then validates:
+
+- `pg_restore --list` accepts the archive;
+- SHA-256 manifest matches;
+- every public table row count matches;
+- deterministic columns/constraints/indexes/sequences/functions/triggers signature matches;
+- Flyway head matches source and expected V18;
+- representative Player data survives restore.
+
+No production credentials enter the workflow and no dump is uploaded as an artifact. Sports provider-level backup status remains `UNVERIFIED_PROVIDER_ACCESS`.
+
 ## Sports Independent Readiness / CR-03A candidate — 2026-12-02
 
 - CR-01 audit does not reopen P0–P2; EOP/IAM is `DEFERRED_EOP_INTEGRATION`.

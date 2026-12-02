@@ -1,5 +1,16 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-03A production verified; CR-02 DR foundation started
+
+- CR-03A PR #42 merged as `89c89a3f89395c605adbd73a994fb8ecdda5b58c`.
+- Final-head Actions `46870521127` PASS; single Preview `dpl_BUk6qRCnQm97xiTgPgMw5d2e2vwX` READY and smoke PASS.
+- Production `dpl_8Fa7w8Eja2zwTCuzd6TgYNhSG1qj` READY; canonical Host/Player/manifest 200; checked runtime errors 0; Render unchanged.
+- CR-02 is the next P0 independent-readiness task.
+- Supabase connector audit exposes WordSky, not Sports; Sports provider-managed backup status is `UNVERIFIED_PROVIDER_ACCESS` and the unrelated project is not touched.
+- Decision: first DR slice proves public-schema logical backup/restore mechanics on disposable PostgreSQL 18 using checksums, schema/data comparison and Flyway V18 verification.
+- Decision: initial pilot objectives are RPO 24h / RTO 4h; revise from real pilot and cost evidence.
+- No production restore, paid Supabase branch, PITR purchase or database dump in Git is permitted.
+
 ## 2026-12-02 — CR-03A exact-head CI passed
 
 - Implementation commit `af480c1849a2751001d5fee8239fd9636dd211fb` centralizes CSV safety for Finance and Session Report.

@@ -1,0 +1,26 @@
+name: CR DR Restore Drill
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'scripts/dr/**'
+      - 'backend/src/main/resources/db/migration/**'
+      - '.github/workflows/cr-dr-restore-drill.yml'
+      - 'docs/03_TESTING_AND_QUALITY.md'
+      - 'docs/04_DEPLOYMENT_AND_OPERATIONS.md'
+      - 'docs/05_CHANGELOG_AND_DECISIONS.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-restore-drill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run isolated PostgreSQL backup/restore drill
+        run: bash scripts/dr/test-local-drill.sh

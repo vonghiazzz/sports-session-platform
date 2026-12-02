@@ -1,5 +1,72 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-02 Backup / Restore / Disaster Recovery runbook — 2026-12-02
+
+### Provider status
+
+The Supabase connector available in this session exposes WordSky data, not the Sports production database. Sports managed backup/PITR status is `UNVERIFIED_PROVIDER_ACCESS`. No unrelated project is used as a substitute.
+
+Current Supabase guidance distinguishes provider backups from independent logical backups: paid projects receive scheduled provider backups, while Free-tier projects should regularly export their data and retain copies off-site. This CR slice does not purchase or enable PITR.
+
+Sports currently does not depend on Supabase Auth/Storage. Its independent logical DR artifact is deliberately scoped to PostgreSQL `public`, the Flyway-owned application schema.
+
+### Pilot DR objectives
+
+- RPO: **24 hours**.
+- RTO: **4 hours**.
+- Intended independent-backup cadence once Sports provider access/storage are configured: at least daily.
+- Initial retention target: 7 verified daily logical copies outside the production database account where practical.
+- Reassess from real pilot volume, outage tolerance and CR-11 cost evidence.
+
+### Logical backup
+
+Run only on a trusted workstation/runner with PostgreSQL client tools compatible with the server. Provide credentials through environment variables and never commit them.
+
+```bash
+export PGHOST='<sports database host>'
+export PGPORT='5432'
+export PGDATABASE='postgres'
+export PGUSER='<database user>'
+export PGPASSWORD='<secret>'
+export PGSSLMODE='require'
+
+bash scripts/dr/backup-logical.sh /secure/offsite/path
+```
+
+Each private backup directory contains `sports-public.dump`, source row counts, a schema signature, metadata and `manifest.sha256`.
+
+### Isolated restore drill
+
+The restore script rejects non-local/non-`sports-dr-*` hosts and requires a database name containing `drill`, `restore`, `sandbox` or `test`.
+
+```bash
+export DRILL_ACK='RESTORE_TO_ISOLATED_DATABASE_ONLY'
+export DRILL_PGHOST='127.0.0.1'
+export DRILL_PGPORT='5432'
+export DRILL_PGDATABASE='sports_restore_drill'
+export DRILL_PGUSER='postgres'
+export DRILL_PGPASSWORD='<local password>'
+export DRILL_PGSSLMODE='disable'
+
+bash scripts/dr/restore-isolated.sh /secure/offsite/path/sports-<timestamp>
+EXPECTED_FLYWAY_VERSION=18 \
+  bash scripts/dr/verify-restore.sh /secure/offsite/path/sports-<timestamp>
+```
+
+### Recovery sequence
+
+1. Stop writes and preserve incident evidence.
+2. Determine incident time and acceptable RPO loss.
+3. Choose the latest checksum-verified backup before corruption/loss.
+4. Restore to isolated replacement infrastructure first.
+5. Validate checksum, schema signature, row counts, Flyway and application smoke.
+6. Review the replacement before any traffic cutover. Never overwrite production as a drill.
+7. Record observed RPO/RTO and update the runbook.
+
+### Automation status
+
+The backup command is automation-ready, but no production schedule or storage credential is committed. Scheduling remains `BLOCKED_PROVIDER_ACCESS` until the Sports database and approved off-site destination are available. The GitHub Actions DR workflow uses disposable PostgreSQL only and publishes no backup artifact.
+
 ## Sports Independent Readiness operational audit — 2026-12-02
 
 - Baseline main: `b2775cbcc7c4731fe3310d6ccfcf74ec7a1c25ba`.
