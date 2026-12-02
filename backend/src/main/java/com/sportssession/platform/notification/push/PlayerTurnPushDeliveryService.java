@@ -3,6 +3,7 @@ package com.sportssession.platform.notification.push;
 import com.sportssession.platform.notification.turncall.TurnCall;
 import com.sportssession.platform.notification.turncall.TurnCallService;
 import com.sportssession.platform.session.infrastructure.PlayerPushSubscriptionEntity;
+import com.sportssession.platform.shared.observability.SportsPlatformMetrics;
 import com.sportssession.platform.session.infrastructure.PlayerPushSubscriptionRepository;
 import com.sportssession.platform.venue.infrastructure.CourtEntity;
 import com.sportssession.platform.venue.infrastructure.CourtRepository;
@@ -26,17 +27,22 @@ public class PlayerTurnPushDeliveryService {
     private final WebPushGateway gateway;
     private final TurnCallService turnCalls;
     private final Clock clock;
+    private final SportsPlatformMetrics metrics;
 
     public PlayerTurnPushDeliveryService(
             PlayerPushSubscriptionRepository subscriptions,
             CourtRepository courts,
-            WebPushGateway gateway, TurnCallService turnCalls, Clock clock
+            WebPushGateway gateway,
+            TurnCallService turnCalls,
+            Clock clock,
+            SportsPlatformMetrics metrics
     ) {
         this.subscriptions = subscriptions;
         this.courts = courts;
         this.gateway = gateway;
         this.turnCalls = turnCalls;
         this.clock = clock;
+        this.metrics = metrics;
     }
 
     // Worker thread. Repository calls finish their individual transactions before sending.
@@ -64,13 +70,16 @@ public class PlayerTurnPushDeliveryService {
                         subscription.getEndpoint(), subscription.getP256dh(), subscription.getAuth()
                 ), message, ttl);
                 if (status == 404 || status == 410) {
+                    metrics.recordPushFailure();
                     subscriptions.deleteIfUnchanged(subscription.getId(), subscription.getUpdatedAt());
                     log.debug("Player turn endpoint expired: matchId={}, subscriptionId={}, status={}",
                             call.matchId(), subscription.getId(), status);
                 } else if (status < 200 || status >= 300) {
+                    metrics.recordPushFailure();
                     log.warn("Player turn push rejected: matchId={}, subscriptionId={}, status={}",
                             call.matchId(), subscription.getId(), status);
                 } else {
+                    metrics.recordPushSuccess();
                     log.debug("Player turn push accepted: matchId={}, subscriptionId={}, status={}",
                             call.matchId(), subscription.getId(), status);
                 }
@@ -78,6 +87,7 @@ public class PlayerTurnPushDeliveryService {
                 Thread.currentThread().interrupt();
                 return;
             } catch (Exception exception) {
+                metrics.recordPushFailure();
                 log.warn("Player turn push failed: matchId={}, subscriptionId={}, category={}",
                         call.matchId(), subscription.getId(), exception.getClass().getSimpleName());
             }

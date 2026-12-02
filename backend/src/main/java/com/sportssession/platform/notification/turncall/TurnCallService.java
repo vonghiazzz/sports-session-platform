@@ -5,6 +5,7 @@ import com.sportssession.platform.match.application.MatchParticipantReplaced;
 import com.sportssession.platform.match.application.MatchStarted;
 import com.sportssession.platform.session.realtime.PlayerSessionRealtimeReason;
 import com.sportssession.platform.session.realtime.PlayerSessionSnapshotChanged;
+import com.sportssession.platform.shared.observability.SportsPlatformMetrics;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -23,15 +24,18 @@ public class TurnCallService {
     private final TurnCallRepository repository;
     private final Clock clock;
     private final ApplicationEventPublisher events;
+    private final SportsPlatformMetrics metrics;
 
     public TurnCallService(
             TurnCallRepository repository,
             Clock clock,
-            ApplicationEventPublisher events
+            ApplicationEventPublisher events,
+            SportsPlatformMetrics metrics
     ) {
         this.repository = repository;
         this.clock = clock;
         this.events = events;
+        this.metrics = metrics;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -39,6 +43,7 @@ public class TurnCallService {
         event.participantIds().forEach(id ->
                 repository.insertForParticipant(event, id)
         );
+        metrics.recordTurnCallsCreated(event.participantIds().size());
         events.publishEvent(PlayerSessionSnapshotChanged.participants(
                 event.sessionId(),
                 Set.copyOf(event.participantIds()),
@@ -99,6 +104,7 @@ public class TurnCallService {
             throw new TurnCallNotFoundException();
         }
         TurnCall call = repository.findForToken(token, callId);
+        metrics.recordTurnCallAcknowledged(call.createdAt(), now);
         publishForCalls(
                 List.of(call),
                 PlayerSessionRealtimeReason.TURN_CALL_ACKNOWLEDGED,

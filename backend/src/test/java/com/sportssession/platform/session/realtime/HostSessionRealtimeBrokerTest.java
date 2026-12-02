@@ -56,6 +56,8 @@ class HostSessionRealtimeBrokerTest {
 
         assertThatThrownBy(() -> broker.subscribe(sessionId))
                 .isInstanceOf(HostSessionRealtimeConnectionLimitException.class);
+        assertThat(broker.acceptedConnectionCount()).isEqualTo(5);
+        assertThat(broker.rejectedConnectionCount()).isEqualTo(1);
     }
 
     @Test

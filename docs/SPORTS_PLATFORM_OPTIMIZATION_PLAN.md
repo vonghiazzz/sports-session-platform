@@ -236,7 +236,7 @@ CI reliability adjustment included in this batch:
 
 ## P0.3 Server-Sent Events (SSE) for realtime session updates
 
-Status: **TESTING — Player SSE A-C is live; P0.3D Host LiveSession SSE implemented and sandbox-verified; network load phase remains**
+Status: **DONE — Player + Host SSE are live; isolated real-network capacity test passed**
 
 ### Goal
 
@@ -328,7 +328,7 @@ Remaining P0.3 work after the Player slice:
 
 ## P0.4 Production observability
 
-Status: **PLANNED**
+Status: **DONE — backend/platform observability implemented and sandbox-verified; metrics export is opt-in, health is public by default**
 
 ### Metrics
 
@@ -752,3 +752,72 @@ Release discipline:
 - merge once;
 - one Vercel + one Render production release;
 - production smoke only, no synthetic high-load test on production.
+
+
+## 2026-12-02 — P0.3E isolated real-network SSE load test completed
+
+Environment:
+- disposable sandbox from production main `76705f8a289e068de06905792b301e848c8e52be`;
+- local PostgreSQL 18, fresh `sports_session_load` database, Flyway through v14;
+- real Spring Boot backend on localhost:8080;
+- no production DB/users or production traffic used.
+
+Results:
+- **200/200** Host SSE HTTP connections opened across 40 sessions (5/session);
+- all 200 received `connected`; aggregate connect completion **521 ms**;
+- handshake p50 **426.1 ms**, p95 **521.9 ms**, p99 **528.4 ms**, max **529.3 ms**;
+- sixth connection for one session returned **503**, confirming cap enforcement;
+- JVM RSS ~380 MB -> ~411 MB (about +30 MB); thread count 38 -> 228 under servlet/SSE load;
+- with all 200 streams open, one real sandbox session mutation reached **5/5** target Host streams in ~**160.7 ms**.
+
+Interpretation:
+- current single-instance Host design is stable at the explicit 200-process cap in this isolated test;
+- thread growth is the primary scaling concern before raising that cap;
+- horizontal scaling still requires shared pub/sub because brokers are process-local.
+
+P0.3 result: **DONE**.
+
+
+## 2026-12-02 — P0.4 production observability completed
+
+Implementation:
+- Actuator health with liveness/readiness probes;
+- production default exposes only `health`; `/actuator/metrics` and `/actuator/prometheus` remain **404** unless `APP_OBSERVABILITY_ENDPOINTS` explicitly enables them;
+- controlled Prometheus registry for intentional/private scraping;
+- HTTP request/route timing, p50/p95/p99 and 4xx/5xx metrics;
+- Hikari active/idle/pending/acquire/usage/timeout metrics;
+- domain gauges: active sessions/participants/matches, queued match plans, push subscriptions, overdue TurnCalls;
+- counters/timer: Push success/failure, TurnCall created/acknowledged, TurnCall ack latency;
+- SSE current/accepted/rejected metrics by `scope=player|host`;
+- scheduled `OBSERVABILITY` summary logs and threshold-based `OBSERVABILITY_ALERT` warnings.
+
+Default alert candidates:
+- at least 20 requests/window and 5xx rate >= 5%;
+- HTTP p95 >= 1500 ms;
+- any Hikari pending connection;
+- Push failures >= 3/window;
+- any rejected SSE connection;
+- any overdue TurnCall.
+Thresholds are environment-overridable through `APP_OBSERVABILITY_*`.
+
+Sandbox validation:
+- default health: **200 / UP**;
+- default metrics/prometheus: **404 / 404**;
+- opt-in metrics mode exposes native HTTP/Hikari plus domain metrics;
+- domain gauges numeric with no `NaN`;
+- healthy `OBSERVABILITY` reporter lines observed with no unexpected alert;
+- clean rebuild observability + Push/TurnCall + SSE suite: **22/22 PASS**;
+- broad backend package + snapshot/Web Push/TurnCall/SSE/observability suite: **32/32 PASS**;
+- frontend regression from the same P0.4 batch: **55 files / 490 tests PASS**, production build PASS.
+
+Production baseline before release:
+- Render steady memory ~293 MB against ~537 MB limit;
+- steady CPU roughly 0.004–0.007 CPU; startup can reach 0.15 CPU limit;
+- Render HTTP request-count/latency series were empty in the queried window, so app-level HTTP metrics cover that gap.
+
+Privacy:
+- no Player identifiers, phone numbers, QR tokens, Push endpoints or notification permission state are metric labels;
+- no privacy-sensitive frontend telemetry added;
+- Prometheus is not public by default.
+
+P0.4 result: **DONE**. Next: **P0.5 Realistic load testing**.
