@@ -1,5 +1,16 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-05B1 production verification — 2026-12-02
+
+- PR #64 merged as `2abc6549a71251374ae8e0956ee0019b1bc168ac`.
+- Final docs head `bcdf49974aa82a1823a4e3b1673def92e26f911c`: compatibility `46915913267` PASS; isolated DR `46915913254` PASS.
+- Vercel production `dpl_Ej3acx4N7LY9ryQ8zCH2UWvAFvRv`: READY on exact merge SHA.
+- Canonical `/`, `/players`, `/player-app`, Player manifest: HTTP 200.
+- Production lazy `PlayerDetailPage-HOSNqPqt.js`: HTTP 200; Player identity edit controls present.
+- Security headers and Player PWA manifest remained correct; runtime-error scan returned 0.
+- Render unchanged/LIVE on `dep-dc82r4sipgvc73e890bg`; Flyway V18.
+- No backend/API/schema/business/EOP/IAM change.
+
 ## CR-05B1 Player Detail render-state verification — 2026-12-02
 
 - Replacement PR #64 replays the original PR #60 two-file scope on canonical main; PR #60 is closed unmerged.
