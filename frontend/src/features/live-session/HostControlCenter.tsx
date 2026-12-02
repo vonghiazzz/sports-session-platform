@@ -172,6 +172,7 @@ export function HostControlCenter({
         <button type="button" onClick={() => jumpTo('court-board')}>Bảng sân</button>
         <button type="button" onClick={() => jumpTo('participants-panel')}>Người chơi</button>
         <button type="button" onClick={onOpenHistory}>Xem kế hoạch</button>
+        <button type="button" onClick={() => jumpTo('fair-play-panel')}>Công bằng</button>
         <button type="button" onClick={onOpenFinance}>Tài chính</button>
       </div>
     </section>
