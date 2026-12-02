@@ -283,6 +283,8 @@ class SessionAuditIntegrationTest extends PostgreSqlIntegrationTest {
             String status,
             Instant now
     ) {
+        Timestamp activeTimestamp =
+                "WAITING".equals(status) ? Timestamp.from(now) : null;
         jdbc.update(
                 """
                 INSERT INTO session_participants (
@@ -291,7 +293,7 @@ class SessionAuditIntegrationTest extends PostgreSqlIntegrationTest {
                     total_paused_seconds, left_at, version,
                     created_at, updated_at, buddy_pair_id,
                     participant_code, personal_access_token
-                ) VALUES (?, ?, ?, ?, ?, NULL, NULL, NULL, 0, NULL, 0,
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, 0, NULL, 0,
                           ?, ?, NULL, ?, ?)
                 """,
                 participantId,
@@ -299,6 +301,8 @@ class SessionAuditIntegrationTest extends PostgreSqlIntegrationTest {
                 playerId,
                 status,
                 Timestamp.from(now),
+                activeTimestamp,
+                activeTimestamp,
                 Timestamp.from(now),
                 Timestamp.from(now),
                 participantCode,
