@@ -1,5 +1,22 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-03C test plan — 2026-12-02
+
+Targeted coverage:
+- UUID-only same-origin Player QR parser;
+- manual-link rejection of malformed Player token;
+- uploaded-photo QR uses the same parser;
+- capability-token error-path redaction, including malformed segments;
+- backend MockMvc security-header integration including API CSP;
+- preserve existing Vercel rewrites while adding document headers.
+
+Release gate:
+- backend full `clean verify`;
+- frontend lint/full Vitest/build;
+- Chromium + WebKit Player PWA simulation;
+- exactly one Vercel Preview because this batch changes frontend runtime/config;
+- non-destructive Preview smoke for Host route, Player route, manifests and security headers.
+
 ## CR-03B release evidence — 2026-12-02
 
 - PR #44 merge: `8a60dba686377bd1fe4619048de51da367fba27a`.

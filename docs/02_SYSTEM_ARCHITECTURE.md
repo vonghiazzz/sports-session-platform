@@ -19,6 +19,21 @@ This section supersedes historical snapshots and old next-work descriptions belo
 - Independent Sports hardening continues: backup/restore, non-IAM security, monitoring, performance, load, device UAT, finance integrity, UX, feedback, costs and pilot preparation.
 - Real multi-host tenant isolation remains deferred until EOP integration is available and verified.
 
+## CR-03C capability-input and error-path boundary
+
+The Player personal token remains an opaque UUID capability, not an IAM identity.
+
+Defense-in-depth added by CR-03C:
+- browser QR, manual-link and photo-library paths must be same-origin and UUID-shaped before navigation;
+- backend UUID binding remains authoritative;
+- API error serialization redacts the first `/api/player-session-access/{token}` segment even when the supplied token itself is malformed;
+- API responses add a restrictive non-document CSP;
+- Vercel document responses add anti-sniff/frame/referrer headers and a narrow CSP;
+- all existing SPA rewrites remain intact;
+- `Permissions-Policy` explicitly allows camera for self while disabling microphone/geolocation/payment/USB.
+
+This slice intentionally does not change token expiry/rotation and does not introduce a local-only rate limiter. Rate/abuse control remains CR-03D.
+
 ## CR-03B public HTTP boundary — 2026-12-02
 
 Authentication is intentionally **not** added in this slice. Until EOP integration is resumed, the server has two distinct unauthenticated surfaces:

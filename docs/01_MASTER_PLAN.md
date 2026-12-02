@@ -54,7 +54,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 |---|---|---:|---|---|---|
 | CR-01 | DONE | P0 | P0–P2 verified; GitHub/Vercel/Render/Flyway/source audited | none | Keep this matrix current after every CR batch |
 | CR-02 Backup / Restore / DR | FOUNDATION_VERIFIED / BLOCKED_PROVIDER_ACCESS | P0 | Isolated logical backup/restore drill PASS through V18; Sports Supabase managed-backup/live-backup evidence remains unavailable | Sports DB provider access for live-backup evidence, not IAM | Keep DR tooling/runbook; capture one real Sports backup + isolated restore when provider access is available; meanwhile continue independent Sports work |
-| CR-03 Security hardening | IN_PROGRESS — CR-03A PROD_VERIFIED; CR-03B PROD_DEPLOYED / HEADER_PROBE_PENDING | P0 | CSV export fixed; CR-03B headers/no-store deployed on Render exact merge SHA; direct raw-header production probe unavailable in current tool path | Host auth deferred to EOP; independent hardening proceeds | CR-03C abuse/rate-control design next; keep CR-03B header runtime probe explicitly pending, do not infer it |
+| CR-03 Security hardening | IN_PROGRESS — CR-03A PROD_VERIFIED; CR-03B PROD_DEPLOYED; CR-03C IMPLEMENTING | P0 | CR-03C rejects malformed Player capability QR/manual/photo input, redacts capability tokens from API error paths, adds API CSP and additive Vercel document headers while preserving rewrites/camera | Host auth deferred to EOP; independent hardening proceeds | CR-03C exact-head CI + one Preview + production verification; then CR-03D rate/abuse controls |
 | CR-04 Monitoring / alerting | PARTIAL | P1 | P0.4 exposes HTTP p50/p95/p99, 4xx/5xx, Hikari, SSE, Push, TurnCall; alerts currently surface through logs | none | Add frontend runtime-error visibility, alert delivery/threshold runbook and incident troubleshooting without duplicating metrics |
 | CR-05 Performance | PARTIAL | P1 | Latest Vite build: JS **655.25 kB minified / 195.47 kB gzip**, >500 kB warning; routes are statically imported | none | Measure baseline; route/lazy split Finance/Report/QR and other heavy paths; verify mobile/slow-network and request/render regressions |
 | CR-06 Load / scalability | HARNESS_READY | P2 | P0.5 harness supports 50, 1,000 and 5,000-player scenarios plus 1,000 Player SSE + 20 Host SSE; no 10k evidence | isolated test infra | Ramp 100→500→1k→2k→5k→10k only where staging capacity permits; record latency/errors/CPU/memory/DB/SSE/recovery |
@@ -176,6 +176,34 @@ Release evidence:
 - no Flyway migration, EOP/IAM implementation or frontend behavior change.
 
 Next: **CR-03C abuse/rate-control policy and bounded implementation**, still independent of EOP. CR-03B raw-header probe may be closed later when a safe HTTP-capable probe is available.
+
+### CR-03C — Capability token, QR input and deployment-header hardening
+
+Status: **IN_PROGRESS — no IAM dependency**
+
+Audit:
+- backend Player capability path variables are UUIDs, but the frontend QR/manual/photo parser still accepted any non-empty same-origin segment;
+- serialized `ApiError.path` could echo the raw personal capability token;
+- backend API baseline lacked an explicit CSP;
+- Vercel SPA responses had no explicit document security headers;
+- closed PR #45 contained useful candidate ideas but also replaced `rewrites`, which would risk Player/Host routing. CR-03C reimplements only the safe parts while preserving all rewrites.
+
+Implementation:
+- accept only same-origin `/player-session/<UUID>` QR/manual/photo paths;
+- redact the capability segment to `{token}` before serializing API error paths, including malformed token attempts;
+- add restrictive CSP to the existing backend API security filter;
+- add Vercel document anti-sniff/referrer/frame/Permissions-Policy/CSP headers **without changing rewrites**;
+- explicitly keep `camera=(self)` so QR scanning remains available on iPhone/Android;
+- no token lifetime/rotation business-rule change.
+
+Acceptance:
+- valid UUID Player links still work; malformed token strings are rejected before navigation/API lookup;
+- raw capability tokens do not appear in API error `path`;
+- backend security-header integration test PASS;
+- `frontend/vercel.json` retains `/player-app`, `/player-session/:token` and Host SPA rewrites;
+- Chromium/WebKit Player PWA routing remains PASS;
+- exactly one useful Preview for this frontend-changing batch and one production deployment;
+- CR-03D owns rate limiting/abuse policy, including trusted-proxy and multi-instance semantics.
 
 ## 2. Product Goal
 

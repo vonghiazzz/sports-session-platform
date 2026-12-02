@@ -1,5 +1,14 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-03C capability/QR hardening started
+
+- CR-03B production evidence is recorded separately; exact raw-header production capture remains pending tooling support.
+- Closed PR #45 was audited rather than reused blindly. Its Vercel config would have replaced existing rewrites, so it remains closed/unmerged.
+- CR-03C reuses only safe ideas: UUID QR validation, API capability-token error-path redaction, backend API CSP and additive Vercel document headers.
+- Decision: preserve all Player/Host rewrites and explicitly allow same-origin camera.
+- Decision: token expiration/rotation semantics are unchanged without a product requirement.
+- Decision: rate limiting becomes CR-03D so trusted proxy/client-IP and future multi-instance behavior can be designed explicitly.
+
 ## 2026-12-02 — CR-03B merged and deployed; raw-header probe remains explicit
 
 - PR #44 merged as `8a60dba686377bd1fe4619048de51da367fba27a`.
