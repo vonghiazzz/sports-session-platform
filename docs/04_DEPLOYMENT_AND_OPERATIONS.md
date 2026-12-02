@@ -334,3 +334,21 @@ Backup/restore drill, production-like 5,000-player capacity and horizontal scali
 - P2.3 is frontend-only. Rebase it onto the P0.6 main and preserve one final feature commit; no Render/Vercel configuration, secret or deployment-protection change is required.
 - After exact-head CI, allow only one hosted Preview for the rebased P2.3 head. Do not reuse an old-base Preview as final evidence.
 - Torch, camera enumeration, haptics and photo-library behavior are progressive enhancements. Unsupported browser/device capabilities must fall back to camera scan, photo scan or manual link without blocking Player View.
+
+
+## P2.3 release / P2.4 rollout checkpoint — 2026-12-02
+
+P2.3:
+- Vercel production `dpl_29QissAsT2Ggju2L15RZUfPFVpUn` is READY for `75f8b1f25bdf3fe98853d81422660322e3ba68b5`; runtime smoke and error scan passed.
+- Backend was unchanged; Render remained LIVE and was not manually redeployed.
+
+P2.4:
+- frontend-only read/report feature; no secret, environment variable, hosting setting, database or migration change is required.
+- rating-history reads occur only while the report panel is mounted, limiting extra API traffic to explicit Host use.
+- CSV is local/browser-generated; print output is browser-native. No file storage or server-side PDF worker is required.
+- release discipline remains exact-head CI -> exactly one Preview -> merge -> observe automatic production deploys -> smoke. Do not redeploy Render solely for a frontend-only main commit if Render does not auto-trigger.
+
+P2.4 Preview quota incident:
+- A manual Preview request and the Git-linked automatic Preview fired nearly simultaneously for code SHA `189c822791fa823dece2c8d4aebd10877ebecf53`, producing `dpl_AKV2HNZa4jvtV1dHRwkFwA5eNURd` and `dpl_5TLsKexRAZTUhbuK8jpxgfFjrfs6`.
+- Both artifacts are READY and reference the same code SHA. Do not create another Preview for this batch.
+- Future Git-linked branches should first observe whether the branch push already produced a Vercel Preview before invoking a manual deployment.

@@ -1,21 +1,26 @@
 # Sports Session Platform — Master Plan
 
-Source baseline: main 6aad85ac529973db44558818400464e8d31fd9ab after P0.6 PR #37 production verification. Historical records below are dated snapshots; current task status belongs in this Master Plan.
+Source baseline: main 75f8b1f25bdf3fe98853d81422660322e3ba68b5 after P2.3 production verification. Historical records below are dated snapshots; current task status belongs in this Master Plan.
 
 
 Last updated: 2026-12-02
 Source of truth for optimization execution after Player PWA, TurnCall, finance, match planning, and QR rescan reached production.
 
-## Current checkpoint — 2026-12-02 (P0.6 production verified; P2.3 testing)
+## Current checkpoint — 2026-12-02 (P2.3 production verified; P2.4 Session report/export TESTING)
 
-- Audited current main: 6aad85ac529973db44558818400464e8d31fd9ab.
-- P0.6 replacement PR #37 is PRODUCTION_VERIFIED. Exact-head CI run 46853252047 PASS; exactly one Preview dpl_eKWgsP4VU4XZqT8s2uCJZbsVDVj9 READY and smoke PASS; merge SHA 6aad85ac529973db44558818400464e8d31fd9ab.
-- P0.6 Vercel production dpl_5TkPDcpTmsLmRKNNWPJGrZtn7yiA is READY. Render deploy dep-dc7ugp9srm7s73an27u0 is LIVE. Stable frontend root returned HTTP 200; backend /api/health returned HTTP 200 with status UP; Vercel runtime errors and Render error-level logs were 0 in the smoke window.
-- P2.2B2B PR #36 remains production verified for its changed frontend surface: merge 0c9bf691d0a61c0a8409ed8565edc9af491a511e, exact-head CI 46849966642 PASS, one Preview dpl_43vYEYawp6kpo25Q2QYeLs4Xw6qJ PASS, Vercel production dpl_HTMxqVKAtxbfrtbaoNgn3ejfQCFX READY. The later P0.6 baseline release revalidated frontend/backend compatibility through V18.
-- P2.3 QR scanner improvements are TESTING on top of P0.6 main. Scope: 100 ms decode throttle (~10 FPS), torch where supported, camera selector with rear/environment fallback, photo-library scan with createImageBitmap plus Image/object-URL fallback, manual same-origin Player View link/path paste, haptic success feedback, 1.5 s duplicate debounce, and clearer iPhone/Android permission recovery.
-- P2.3 sandbox evidence on the pre-rebase code: targeted QR scanner 7/7 PASS; full frontend 63 files / 518 tests PASS; production build PASS; lint PASS with only pre-existing warnings; git diff --check PASS. Rebase onto P0.6 changes docs/base only; the QR code/test blobs are preserved unchanged.
-- Next actionable gate: rebuild PR #38 as one commit on main 6aad85ac -> exact-head CI -> exactly one hosted Preview for the rebased head -> Preview smoke -> merge -> automatic production smoke.
-- Physical iPhone camera/torch/photo-library acceptance remains UNVERIFIED-DEVICE and must not be equated with WebKit simulation.
+- Audited current main: `75f8b1f25bdf3fe98853d81422660322e3ba68b5`.
+- P0.6 remains **PRODUCTION_VERIFIED** from PR #37 / merge `6aad85ac529973db44558818400464e8d31fd9ab`.
+- P2.3 PR #38 merged as `75f8b1f25bdf3fe98853d81422660322e3ba68b5`. Exact-head code `1781477db347d1de9ad3efefe295e752fce5bc5e` passed Actions run `46855183040`: backend full regression PASS, frontend lint/full tests/build PASS, Chromium+WebKit PASS.
+- Exactly one P2.3 Preview `dpl_CCFx8ySXsnMSGUuTu5QTpZ4AJ6jt` was READY and passed Host/Player/bundle smoke.
+- P2.3 Vercel production `dpl_29QissAsT2Ggju2L15RZUfPFVpUn` is READY for merge SHA; canonical `/` and `/player-app` returned HTTP 200, Player manifest remained correct, QR recovery markers were present in production bundle `main-BfazWtJp.js`, and Vercel runtime errors were 0.
+- P2.3 changed frontend/docs only. Render did not create a new backend deploy and existing `dep-dc7ugp9srm7s73an27u0` remained LIVE; no manual redeploy was triggered.
+- Physical iPhone camera selector/torch/photo-library acceptance remains **UNVERIFIED-DEVICE** and is not inferred from WebKit.
+- P2.4 is **TESTING** as a read-only client report over authoritative existing APIs. It aggregates attendance, completed-match results, rating history filtered by Session Match IDs, Fair-play Analytics, Finance and shuttle usage; adds a broad CSV and browser print view; and persists no duplicate report state.
+- P2.4 first release intentionally does not generate PDF. Printable browser output + CSV satisfy the current roadmap target; PDF remains a later enhancement.
+- P2.4 exact-head code `189c822791fa823dece2c8d4aebd10877ebecf53` passed GitHub Actions run `46857530354`: frontend lint/full tests/build PASS, Chromium+WebKit PASS, backend full `mvn clean verify` PASS.
+- Two P2.4 Preview records were created for the same exact code SHA because the manual Preview request overlapped Vercel Git auto-deploy: `dpl_AKV2HNZa4jvtV1dHRwkFwA5eNURd` and `dpl_5TLsKexRAZTUhbuK8jpxgfFjrfs6`; both are READY; `/` and `/player-app` returned HTTP 200, Player manifest remained correct, and bundle `main-UNVAuqMy.js` contains report entry/title, CSV, print, rating and finance markers.
+- Release gate now unlocked: merge PR #39 -> observe automatic production deployment -> production smoke. No backend/schema migration is planned for P2.4.
+- After P2.4 production verification, re-read the ordered roadmap/status matrix before selecting another historical backlog item; do not invent a P2.5 task.
 
 ## Current status matrix
 
@@ -33,8 +38,8 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 | P1.4 | Audit log | DONE | merged | PR #29 production READY/LIVE, V15; physical UAT separate |
 | P2.1 | Explainable matchmaking | PRODUCTION_VERIFIED — non-destructive frontend/backend smoke | merged #30 | exact merge SHA live on Vercel + Render; destructive production fixture intentionally not created |
 | P2.2 | Finance settlement and inventory | PRODUCTION_VERIFIED — B2A + B2B | PR #34 + PR #36 merged | finance frontend/backend compatibility revalidated by P0.6 through V18 |
-| P2.3 | QR scanner improvements | TESTING | PR #38 rebasing onto P0.6 main | sandbox 7/7 + 63 files / 518 tests + build/lint PASS; exact-head CI pending |
-| P2.4 | Session report/export | PLANNED | — | after dependencies |
+| P2.3 | QR scanner improvements | PRODUCTION_VERIFIED | merged #38 | CI 46855183040 PASS; Preview dpl_CCFx8ySXsnMSGUuTu5QTpZ4AJ6jt PASS; Vercel dpl_29QissAsT2Ggju2L15RZUfPFVpUn READY; Render unchanged/LIVE |
+| P2.4 | Session report/export | PREVIEW_PASSED | PR #39 | exact-head CI 46857530354 PASS; duplicate same-SHA Previews dpl_AKV2HNZa4jvtV1dHRwkFwA5eNURd + dpl_5TLsKexRAZTUhbuK8jpxgfFjrfs6 READY; no further Preview; Host/Player/bundle smoke PASS -> merge/production verification |
 | IAM | EOP integration and tenant boundaries | DESIGN / UNVERIFIED | — | security/tenant acceptance before commercial expansion |
 
 ## 2. Product Goal
@@ -860,56 +865,61 @@ Already completed in Phase A and must not be reimplemented:
 
 ## P2.3 QR scanner improvements
 
-Status: **TESTING**
+Status: **PRODUCTION_VERIFIED**
 
-- throttle QR decoding to ~8–12 FPS to reduce phone CPU/battery
-- flashlight/torch where supported
-- camera selector/front-back fallback
-- scan from photo library
-- manual link paste
-- vibration/success feedback
-- duplicate-scan debounce
-- clearer permission recovery instructions
+Release evidence:
+- PR #38 merged as `75f8b1f25bdf3fe98853d81422660322e3ba68b5`;
+- code head `1781477db347d1de9ad3efefe295e752fce5bc5e`, Actions `46855183040`: backend full regression, frontend lint/tests/build and Chromium+WebKit all PASS;
+- exactly one Preview `dpl_CCFx8ySXsnMSGUuTu5QTpZ4AJ6jt`: READY; Host/Player/bundle smoke PASS;
+- production `dpl_29QissAsT2Ggju2L15RZUfPFVpUn`: READY; Host/Player HTTP 200, Player manifest correct, QR feature markers present, runtime errors 0;
+- Render backend remained LIVE on `dep-dc7ugp9srm7s73an27u0` because P2.3 had no backend delta;
+- physical iPhone camera/torch/photo-library acceptance remains **UNVERIFIED-DEVICE**.
 
-Implementation under test — 2026-12-02:
-- decoder is throttled to 100 ms (~10 FPS), within the planned 8–12 FPS range;
-- camera startup still prefers the rear/environment camera; a selected device uses exact deviceId and falls back to the environment camera if that device fails;
-- available video inputs are enumerated after permission and a selector is shown when more than one camera exists;
-- torch control is progressive enhancement based on MediaTrackCapabilities.torch; unsupported devices keep normal scanning;
-- image scanning accepts image/*, prefers createImageBitmap, and falls back to Image + object URL;
-- manual same-origin Player View link/path paste uses the same validator as QR input;
-- accepted scans call navigator.vibrate(80) when available;
-- duplicate same-path acceptance is suppressed for 1.5 seconds;
-- permission recovery text includes concrete iPhone/iPad and Android settings guidance;
-- existing Quét lại QR entry point, Player PWA routing, notifications and Player View semantics remain unchanged.
-
-Sandbox evidence before rebase:
-- targeted PlayerQrScanner.test.tsx: **7/7 PASS**;
-- full frontend regression: **63 files / 518 tests PASS**;
-- production build: PASS;
-- lint: PASS with pre-existing warnings only and no new P2.3 warning;
-- git diff --check: PASS;
-- no backend/schema/API/service-worker/push change.
+Implemented:
+- decode throttle 100 ms (~10 FPS);
+- camera selector + rear-camera fallback;
+- progressive torch support;
+- photo-library scan;
+- manual same-origin Player View link/path;
+- haptic success and 1.5-second duplicate debounce;
+- explicit iPhone/iPad and Android permission recovery;
+- no QR auto check-in or backend mutation.
 
 ---
 
 ## P2.4 Session report/export
 
-Status: **PLANNED**
+Status: **PREVIEW_PASSED — exact-head CI and exactly one hosted Preview PASS; merge/production verification pending**
 
-End-of-session summary:
-- attendance
-- matches
-- results
-- rating changes
-- fairness statistics
-- finance
-- shuttle usage
+First-release scope:
+- read-only end-of-session summary over authoritative Session data;
+- attendance and participant state;
+- completed Match results with teams, winner and optional scores;
+- rating changes from existing Player rating history, filtered strictly by completed Match IDs belonging to the Session;
+- Fair-play Analytics reuse for workload, wait and diversity metrics;
+- Session Finance summary and shuttle usage from the existing Finance endpoint;
+- broad CSV export for operational analysis;
+- browser print view suitable for save/print workflows;
+- explicit unavailable/partial-data states instead of fabricated values.
 
-Export targets:
-- printable view
-- CSV where appropriate
-- later PDF if needed
+Architecture boundary:
+- no new backend endpoint, database table or persisted report snapshot;
+- no change to rating, matchmaking, fairness or finance calculation semantics;
+- report is assembled only while Host opens it, so rating-history reads are on-demand rather than part of the normal Live Session polling loop;
+- existing P2.2 finance CSV remains the finance-reconciliation export; P2.4 adds a broader cross-domain Session report CSV;
+- PDF generation remains deferred; the first release target is print + CSV.
+
+Implementation candidate:
+- `SessionReportPanel.tsx`;
+- `sessionReportModel.ts`;
+- `sessionReportExport.ts`;
+- model/export/component tests;
+- Host Live Session entry button and print/report CSS.
+
+Release evidence:
+- exact-head code `189c822791fa823dece2c8d4aebd10877ebecf53`, Actions `46857530354`: frontend lint/full tests/build PASS, Chromium+WebKit PASS, backend full regression PASS;
+- two same-SHA Preview records (`dpl_AKV2HNZa4jvtV1dHRwkFwA5eNURd`, `dpl_5TLsKexRAZTUhbuK8jpxgfFjrfs6`) were created by a manual/automatic deployment race; both READY; smoke used `dpl_AKV2HNZa4jvtV1dHRwkFwA5eNURd` and Host/Player routes HTTP 200, Player manifest correct, report bundle markers PASS; no further Preview is permitted for this batch;
+- production verification pending merge.
 
 ---
 

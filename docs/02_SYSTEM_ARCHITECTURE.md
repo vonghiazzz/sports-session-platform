@@ -1448,3 +1448,16 @@ EOP V019 and Sports V10, but neither file is created by this design task.
 - Photo-library decode is entirely client-side. createImageBitmap is preferred; an Image/object-URL fallback supports browsers that lack that API.
 - Manual link paste, photo decode and camera decode all pass through one acceptance path with same-origin validation, 1.5-second duplicate suppression and optional haptic success feedback.
 - P2.3 does not change backend APIs, authentication, Player PWA routing, service worker, Web Push or TurnCall semantics.
+
+
+## P2.4 Session report architecture — 2026-12-02
+
+AS-IS release candidate:
+- Session report is a frontend read model; it does not persist a second copy of Session truth.
+- Attendance/results come from existing SessionParticipant and Match reads already present in Live Session.
+- Rating deltas use the existing Player rating-history API and are filtered by the Session's completed Match IDs before aggregation. Current rating alone is never used to invent a session delta.
+- Fairness data reuses `composeFairPlayAnalytics` without changing score semantics.
+- Finance/shuttle data uses the existing Session Finance read endpoint; unavailable finance remains explicit rather than defaulting to fabricated zero evidence.
+- Rating-history queries are lazy because `SessionReportPanel` mounts only when Host opens the report.
+- CSV is generated client-side; print uses browser print CSS. No backend report/PDF service is introduced in this phase.
+- P2.4 changes no auth, SSE, Snapshot v2, PWA, Web Push, TurnCall, matchmaking, audit, finance persistence, database schema or migration.
