@@ -347,3 +347,8 @@ P2.4:
 - rating-history reads occur only while the report panel is mounted, limiting extra API traffic to explicit Host use.
 - CSV is local/browser-generated; print output is browser-native. No file storage or server-side PDF worker is required.
 - release discipline remains exact-head CI -> exactly one Preview -> merge -> observe automatic production deploys -> smoke. Do not redeploy Render solely for a frontend-only main commit if Render does not auto-trigger.
+
+P2.4 Preview quota incident:
+- A manual Preview request and the Git-linked automatic Preview fired nearly simultaneously for code SHA `189c822791fa823dece2c8d4aebd10877ebecf53`, producing `dpl_AKV2HNZa4jvtV1dHRwkFwA5eNURd` and `dpl_5TLsKexRAZTUhbuK8jpxgfFjrfs6`.
+- Both artifacts are READY and reference the same code SHA. Do not create another Preview for this batch.
+- Future Git-linked branches should first observe whether the branch push already produced a Vercel Preview before invoking a manual deployment.
