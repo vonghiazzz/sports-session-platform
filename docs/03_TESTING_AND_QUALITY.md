@@ -13,7 +13,7 @@
 - Code head: `189c822791fa823dece2c8d4aebd10877ebecf53`.
 - GitHub Actions run `46857530354`: frontend lint/full Vitest/production build PASS; Chromium+WebKit Player PWA simulation PASS; backend full `mvn clean verify` PASS.
 - First CI attempt `46857270909` failed only one component-test text matcher; implementation rendered the expected venue text. The matcher was corrected and exact-head run passed.
-- Exactly one hosted Preview `dpl_AKV2HNZa4jvtV1dHRwkFwA5eNURd`: READY.
+- Preview exception: the manual Preview request overlapped Vercel Git auto-deploy, creating two READY deployments for the same exact code SHA: `dpl_AKV2HNZa4jvtV1dHRwkFwA5eNURd` and `dpl_5TLsKexRAZTUhbuK8jpxgfFjrfs6`. Smoke used `dpl_AKV2HNZa4jvtV1dHRwkFwA5eNURd`; no further Preview may be created for P2.4.
 - Preview `/` and `/player-app`: HTTP 200; Player manifest retained.
 - Preview bundle `main-UNVAuqMy.js`: report button/title, CSV, print, rating-change and finance markers present.
 - No destructive data creation or production DB test was used.
