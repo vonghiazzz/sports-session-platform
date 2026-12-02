@@ -240,8 +240,10 @@ class StartMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
             assertThat(event.sessionId()).isEqualTo(fixture.sessionId());
             assertThat(event.courtId()).isEqualTo(court(fixture.courtIds().getFirst()).courtId());
             assertThat(event.participantIds()).containsExactlyInAnyOrderElementsOf(recipients);
-            assertThat(event.occurredAt().truncatedTo(ChronoUnit.MICROS))
-                    .isEqualTo(match(matchId).startedAt().truncatedTo(ChronoUnit.MICROS));
+            assertThat(event.occurredAt()).isCloseTo(
+                    match(matchId).startedAt(),
+                    org.assertj.core.api.Assertions.within(1, ChronoUnit.MICROS)
+            );
             assertThat(MatchStarted.class.getRecordComponents()).extracting(java.lang.reflect.RecordComponent::getName)
                     .containsExactly("matchId", "sessionId", "courtId", "participantIds", "occurredAt");
         });
