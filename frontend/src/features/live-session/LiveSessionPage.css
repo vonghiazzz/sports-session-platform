@@ -2296,3 +2296,32 @@
     grid-column: 1 / -1;
   }
 }
+
+
+.finance-shuttle-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.finance-shuttle-presets {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0.75rem 0 1rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+
+.finance-preset-create {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1.5fr) repeat(2, minmax(8rem, 1fr)) auto;
+  gap: 0.65rem;
+  align-items: end;
+}
+
+@media (max-width: 760px) {
+  .finance-preset-create {
+    grid-template-columns: 1fr;
+  }
+}

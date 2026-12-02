@@ -1,12 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
-import type { SaveSessionFinanceRequest } from '../../api/contracts'
+import type {
+  SaveSessionFinanceRequest,
+  ShuttleCatalogPresetResponse,
+} from '../../api/contracts'
 import { HttpError } from '../../api/http'
 import {
   closeSessionFinance,
   getSessionFinance,
   saveSessionFinance,
 } from '../../api/sessionFinanceApi'
+import {
+  createShuttleCatalogPreset,
+  listShuttleCatalogPresets,
+} from '../../api/shuttleCatalogApi'
 import type { ParticipantView } from './liveSessionModel'
 
 type ShuttlePricingMode = 'TUBE' | 'PIECE'
@@ -87,6 +94,10 @@ export function SessionFinancePanel({
   const [shuttles, setShuttles] = useState<readonly ShuttleDraft[]>([])
   const [payments, setPayments] = useState<readonly PaymentDraft[]>([])
   const [initialized, setInitialized] = useState(false)
+  const [showPresetCatalog, setShowPresetCatalog] = useState(false)
+  const [presetName, setPresetName] = useState('')
+  const [presetTubePrice, setPresetTubePrice] = useState(0)
+  const [presetPiecesPerTube, setPresetPiecesPerTube] = useState(12)
 
   useEffect(() => {
     const finance = financeQuery.data
@@ -181,6 +192,12 @@ export function SessionFinancePanel({
   const settlementSupported = Array.isArray(
     financeQuery.data?.participantPayments,
   )
+  const presetQuery = useQuery({
+    queryKey: ['shuttleCatalogPresets'],
+    queryFn: ({ signal }) => listShuttleCatalogPresets(signal),
+    enabled: showPresetCatalog,
+    retry: false,
+  })
 
   const buildRequest = (): SaveSessionFinanceRequest => ({
     maleCount,
@@ -210,6 +227,20 @@ export function SessionFinancePanel({
       : {}),
   })
 
+  const presetMutation = useMutation({
+    mutationFn: createShuttleCatalogPreset,
+    onSuccess: (created) => {
+      queryClient.setQueryData<readonly ShuttleCatalogPresetResponse[]>(
+        ['shuttleCatalogPresets'],
+        (current = []) => [...current, created]
+          .sort((left, right) => left.name.localeCompare(right.name, 'vi')),
+      )
+      setPresetName('')
+      setPresetTubePrice(0)
+      setPresetPiecesPerTube(12)
+    },
+  })
+
   const mutation = useMutation({
     mutationFn: (request: SaveSessionFinanceRequest) =>
       saveSessionFinance(sessionId, request),
@@ -227,6 +258,23 @@ export function SessionFinancePanel({
       queryClient.setQueryData(queryKey, finance)
     },
   })
+
+  const addShuttleFromPreset = (presetId: string) => {
+    const preset = presetQuery.data?.find((candidate) => candidate.id === presetId)
+    if (preset === undefined) return
+    setShuttles((current) => [
+      ...current,
+      {
+        key: `preset-${preset.id}-${Date.now()}-${current.length}`,
+        name: preset.name,
+        mode: 'PIECE',
+        quantity: 0,
+        unitPrice: preset.defaultTubePrice,
+        usedPieces: 0,
+        piecesPerTube: preset.defaultPiecesPerTube,
+      },
+    ])
+  }
 
   const updateShuttle = (
     key: string,
@@ -475,11 +523,19 @@ export function SessionFinancePanel({
                     <p className="eyebrow">Chi phí cầu</p>
                     <h3>Từng loại cầu sử dụng</h3>
                   </div>
-                  <button
-                    className="secondary-action-button"
-                    type="button"
-                    onClick={() =>
-                      setShuttles((current) => [
+                  <div className="finance-shuttle-heading-actions">
+                    <button
+                      className="secondary-action-button"
+                      type="button"
+                      onClick={() => setShowPresetCatalog((current) => !current)}
+                    >
+                      {showPresetCatalog ? 'Ẩn mẫu cầu' : 'Mẫu cầu'}
+                    </button>
+                    <button
+                      className="secondary-action-button"
+                      type="button"
+                      onClick={() =>
+                        setShuttles((current) => [
                         ...current,
                         {
                           key: `draft-${Date.now()}-${current.length}`,
@@ -491,11 +547,109 @@ export function SessionFinancePanel({
                           piecesPerTube: 12,
                         },
                       ])
-                    }
-                  >
-                    + Thêm loại cầu
-                  </button>
+                      }
+                    >
+                      + Thêm loại cầu
+                    </button>
+                  </div>
                 </div>
+
+                {showPresetCatalog && (
+                  <div className="finance-shuttle-presets">
+                    <label>
+                      <span>Thêm từ mẫu</span>
+                      <select
+                        aria-label="Thêm từ mẫu cầu"
+                        defaultValue=""
+                        onChange={(event) => {
+                          addShuttleFromPreset(event.target.value)
+                          event.currentTarget.value = ''
+                        }}
+                      >
+                        <option value="">Chọn loại cầu…</option>
+                        {(presetQuery.data ?? [])
+                          .filter((preset) => preset.active)
+                          .map((preset) => (
+                            <option key={preset.id} value={preset.id}>
+                              {preset.name} · {money(preset.defaultTubePrice)} / ống ·{' '}
+                              {preset.defaultPiecesPerTube} trái
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+
+                    <div className="finance-preset-create" aria-label="Tạo mẫu cầu">
+                      <label>
+                        <span>Tên mẫu</span>
+                        <input
+                          type="text"
+                          maxLength={120}
+                          value={presetName}
+                          onChange={(event) => setPresetName(event.target.value)}
+                          placeholder="Ví dụ: Yonex AS-30"
+                        />
+                      </label>
+                      <label>
+                        <span>Giá mặc định / ống</span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1000"
+                          value={presetTubePrice}
+                          onChange={(event) =>
+                            setPresetTubePrice(integer(event.target.value))
+                          }
+                        />
+                      </label>
+                      <label>
+                        <span>Trái mặc định / ống</span>
+                        <input
+                          type="number"
+                          min="1"
+                          step="1"
+                          value={presetPiecesPerTube}
+                          onChange={(event) =>
+                            setPresetPiecesPerTube(
+                              Math.max(1, integer(event.target.value)),
+                            )
+                          }
+                        />
+                      </label>
+                      <button
+                        className="secondary-action-button"
+                        type="button"
+                        disabled={
+                          presetMutation.isPending ||
+                          presetName.trim().length === 0
+                        }
+                        onClick={() =>
+                          presetMutation.mutate({
+                            name: presetName.trim(),
+                            defaultTubePrice: presetTubePrice,
+                            defaultPiecesPerTube: presetPiecesPerTube,
+                            active: true,
+                          })
+                        }
+                      >
+                        {presetMutation.isPending ? 'Đang lưu mẫu…' : 'Lưu mẫu cầu'}
+                      </button>
+                    </div>
+
+                    {presetQuery.isPending && <p>Đang tải mẫu cầu…</p>}
+                    {presetQuery.isError && (
+                      <p className="action-feedback" role="alert">
+                        Không thể tải danh sách mẫu cầu.
+                      </p>
+                    )}
+                    {presetMutation.isError && (
+                      <p className="action-feedback" role="alert">
+                        {presetMutation.error instanceof HttpError
+                          ? presetMutation.error.message
+                          : 'Không thể lưu mẫu cầu.'}
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 {shuttles.length === 0 ? (
                   <p className="empty-panel">Chưa nhập chi phí cầu.</p>

@@ -620,3 +620,21 @@ export interface AddSessionCourtRequest {
 export interface AddSessionParticipantRequest {
   readonly playerId: UUID
 }
+
+
+export interface ShuttleCatalogPresetResponse {
+  readonly id: UUID
+  readonly name: string
+  readonly defaultTubePrice: number
+  readonly defaultPiecesPerTube: number
+  readonly active: boolean
+  readonly createdAt: ISOInstant
+  readonly updatedAt: ISOInstant
+}
+
+export interface SaveShuttleCatalogPresetRequest {
+  readonly name: string
+  readonly defaultTubePrice: number
+  readonly defaultPiecesPerTube: number
+  readonly active?: boolean
+}

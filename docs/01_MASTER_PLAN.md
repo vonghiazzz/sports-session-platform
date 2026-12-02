@@ -30,7 +30,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 | P1.3 | Reconnect/offline | DONE | merged | PR #28 production release recorded |
 | P1.4 | Audit log | DONE | merged | PR #29 production READY/LIVE, V15; physical UAT separate |
 | P2.1 | Explainable matchmaking | PRODUCTION_VERIFIED — non-destructive frontend/backend smoke | merged #30 | exact merge SHA live on Vercel + Render; destructive production fixture intentionally not created |
-| P2.2 | Finance settlement and inventory | TESTING — Phase A settlement core + Host UI | PR #32 open | candidate backend CI PASS; final exact-head CI/Preview pending |
+| P2.2 | Finance settlement and inventory | IN_PROGRESS — Phase A PRODUCTION_VERIFIED; B1 presets implementation | PR #32 merged; B1 feature branch | V17 + preset API/UI + exact-head CI pending |
 | P2.3 | QR scanner improvements | PLANNED | — | after dependencies |
 | P2.4 | Session report/export | PLANNED | — | after dependencies |
 | IAM | EOP integration and tenant boundaries | DESIGN / UNVERIFIED | — | security/tenant acceptance before commercial expansion |
@@ -804,7 +804,7 @@ PR #30 merged into main at `a56e3bd89dbc7d1f4bf5a4364efc270ff2aa369a`. Exact-hea
 
 ## P2.2 Finance settlement and inventory
 
-Status: **IN_PROGRESS — Phase A settlement core**
+Status: **IN_PROGRESS — Phase B1 shuttle catalog presets**
 
 Phase A scope:
 - participant-level amount owed / amount paid;
@@ -815,10 +815,22 @@ Phase A scope:
 - PostgreSQL migration + integration gate;
 - backward-compatible save contract when participant payments are omitted.
 
-Phase B remains:
-- shuttle catalog presets
-- default tube price
-- default pieces/tube
+Phase A: **PRODUCTION_VERIFIED**
+- merged PR #32 at `8bdcc47bfbdebfc345ea353cd07e68c4139e239f`;
+- exact-head CI run `46840805824` PASS;
+- Preview `dpl_GKzRCG7tAHcPAQy8xj1fAmQoiaBg` READY;
+- Vercel production `dpl_9vKAXvVDenJRgfNf8ZWPSoMHMpyH` READY;
+- Render `dep-dc7tc8rbc2fs738ca2gg` LIVE;
+- Flyway V16 applied successfully from V15;
+- production error/fatal scan: 0.
+
+Phase B1 in progress:
+- shuttle catalog presets;
+- default tube price;
+- default pieces/tube;
+- catalog changes never rewrite historical Session Finance snapshots.
+
+Phase B2 remains:
 - beginning/ending shuttle inventory
 - shuttle cost per match
 - shuttle cost per player
@@ -1469,3 +1481,39 @@ Read this checkpoint; verify actual GitHub HEAD/PR/CI and provider deployment SH
 - Contract correction: settlement response fields are optional capability fields so a frontend can safely run against the previous backend during independent Vercel/Render rollout.
 - Concurrency review additionally serializes Finance save/close on the parent Session row before checking/setting closeout state.
 - A new exact-head CI run is required; run `46840520010` must not be treated as a passing release gate.
+
+
+## P2.2B1 execution checkpoint — 2026-12-02
+
+- P2.2A is **PRODUCTION_VERIFIED** on merge SHA `8bdcc47bfbdebfc345ea353cd07e68c4139e239f`.
+- New branch: `feature/p2-2b1-shuttle-catalog-presets`.
+- B1 acceptance:
+  - global shuttle preset catalog with active/inactive state;
+  - default tube price and pieces/tube;
+  - list/create/update API;
+  - Finance UI loads presets lazily and copies defaults into a new shuttle expense row;
+  - Finance keeps a value snapshot rather than a preset foreign key;
+  - V17 additive migration and PostgreSQL integration gate.
+- Production for B1: not attempted.
+- Next after B1: B2 beginning/ending inventory, cost-per-match/player, and exportable settlement summary.
+
+
+### P2.2B1 CI correction — run 46842376504
+
+- Exact-head run `46842376504` on `1ac2f568124b6b4d098cb48abadf411f0cd82513` is retained as **FAIL** evidence.
+- Browser production build and Chromium/WebKit PWA simulation passed.
+- Frontend lint passed; suite result was 506 PASS / 1 FAIL.
+- The failing preset test waited for the Finance heading, which is already present during the loading state, then attempted to click `Mẫu cầu` before the Finance GET resolved.
+- Correction: the test now waits for the `Mẫu cầu` button itself before asserting lazy catalog behavior.
+- No Preview, merge, migration, or production deployment occurred from the failed head.
+- A new exact-head CI run is required; run 46842376504 must not be treated as a release pass.
+
+
+### P2.2B1 backend contract correction — CI run 46842680915
+
+- Corrected exact-head run `46842680915` on `4c710d7c466c090c8408d91f67bc463818b4ead2` is retained as **FAIL** evidence.
+- Frontend: 507/507 tests PASS, lint PASS, production build PASS, Chromium/WebKit PASS.
+- Backend regressions through Audit + Explainable Matchmaking PASS; Flyway V17 applied successfully in Testcontainers.
+- The only failing assertion exposed a repository exception-boundary bug: a duplicate preset DB constraint was translated by Spring `@Repository` after the repository wrapped it in `IllegalArgumentException`.
+- Correction: repository leaves DB integrity exceptions untouched; service maps duplicate-name races to a dedicated conflict exception, and missing preset IDs to a dedicated not-found exception. Global API mapping is 409 / 404 respectively.
+- No Preview, merge, or production deployment occurred from this failed head.

@@ -1402,3 +1402,13 @@ EOP V019 and Sports V10, but neither file is created by this design task.
 - Host UI receives participants from the existing Live Session read model; opening Finance does not add a new polling source.
 - Frontend settlement controls are capability-gated on the presence of `participantPayments` in the finance response. During a Vercel-before-Render rollout window, Finance V1 remains usable and the new controls stay hidden.
 - P2.2A does not yet implement shuttle presets, beginning/ending inventory, cost-per-match/player, or export. Those remain P2.2B.
+
+
+## P2.2B1 — Shuttle catalog presets (IN_PROGRESS)
+
+- Presets are global configuration, not historical Finance entities.
+- A preset contains: `name`, `defaultTubePrice`, `defaultPiecesPerTube`, `active`.
+- Session Finance shuttle items continue to persist value snapshots (`name`, price, pieces/tube, usage). They deliberately do **not** hold a foreign key to the preset.
+- Changing or deactivating a preset therefore cannot rewrite a closed or historical Session ledger.
+- Host Finance loads presets lazily only when the “Mẫu cầu” control is opened; normal Finance V1/P2.2A rendering adds no extra catalog request.
+- B1 provides list/create/update. Deactivation is an update, preserving stable preset IDs and avoiding destructive deletion.
