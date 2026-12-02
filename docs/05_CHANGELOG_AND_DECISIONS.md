@@ -1,5 +1,13 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-03E production verified
+
+- PR #53 merged as `fd26439108de99b5db01aa1d36c9d04650a9d2bd` after final-head compatibility + DR gates passed.
+- Vercel backend-only merge was canceled before frontend build.
+- Render `dep-dc81asajnfac73b0a0kg` reached LIVE with PostgreSQL/Flyway V18/application startup PASS.
+- Deployment-window search returned 0 `springdoc` / `swagger` / `api-docs` log matches, confirming public documentation is no longer enabled by default.
+- Decision: re-audit residual CR-03 independent security items, then advance to CR-04 if no new P0 gap remains. EOP/IAM stays `DEFERRED_EOP_INTEGRATION`.
+
 ## 2026-12-02 — CR-03E SpringDoc default-off release candidate
 
 - Production CR-03D startup exposed that SpringDoc API docs and Swagger UI were enabled by default.
