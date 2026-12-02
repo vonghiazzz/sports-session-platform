@@ -1,6 +1,6 @@
 # Sports Session Platform — Master Plan
 
-Source baseline: main b2775cbcc7c4731fe3310d6ccfcf74ec7a1c25ba after PR #41 deployment-noise mitigation. Historical records below are dated snapshots; current task status belongs in this Master Plan.
+Source baseline: main 8a60dba686377bd1fe4619048de51da367fba27a after CR-03B production deployment. Historical records below are dated snapshots; current task status belongs in this Master Plan.
 
 
 Last updated: 2026-12-02
@@ -8,7 +8,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 
 ## Current checkpoint — 2026-12-02 (P0–P2 production verified; Sports Independent Readiness active)
 
-- Current production main: `64a3ac8fd3198762241bcc1f9daf4d05662ec2f2` after CR-02 foundation merge; CR-03B implementation branch is based on this SHA.
+- Current production main: `8a60dba686377bd1fe4619048de51da367fba27a` after CR-03B merge / Render production deployment.
 - P0.6 remains **PRODUCTION_VERIFIED** from PR #37 / merge `6aad85ac529973db44558818400464e8d31fd9ab`.
 - P2.3 remains **PRODUCTION_VERIFIED** from PR #38 / merge `75f8b1f25bdf3fe98853d81422660322e3ba68b5`; physical iPhone camera/torch/photo-library acceptance remains **UNVERIFIED-DEVICE**.
 - P2.4 PR #39 merged as `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`.
@@ -54,7 +54,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 |---|---|---:|---|---|---|
 | CR-01 | DONE | P0 | P0–P2 verified; GitHub/Vercel/Render/Flyway/source audited | none | Keep this matrix current after every CR batch |
 | CR-02 Backup / Restore / DR | FOUNDATION_VERIFIED / BLOCKED_PROVIDER_ACCESS | P0 | Isolated logical backup/restore drill PASS through V18; Sports Supabase managed-backup/live-backup evidence remains unavailable | Sports DB provider access for live-backup evidence, not IAM | Keep DR tooling/runbook; capture one real Sports backup + isolated restore when provider access is available; meanwhile continue independent Sports work |
-| CR-03 Security hardening | IN_PROGRESS — CR-03A PROD_VERIFIED; CR-03B IMPLEMENTING | P0 | CSV export fixed; API security headers/no-store and public-capability inventory are the current slice; rate limiting/abuse policy remains next | Host auth deferred to EOP; independent hardening proceeds | CR-03B targeted/full regression -> PR/CI -> backend production verification; then CR-03C abuse/rate controls |
+| CR-03 Security hardening | IN_PROGRESS — CR-03A PROD_VERIFIED; CR-03B PROD_DEPLOYED / HEADER_PROBE_PENDING | P0 | CSV export fixed; CR-03B headers/no-store deployed on Render exact merge SHA; direct raw-header production probe unavailable in current tool path | Host auth deferred to EOP; independent hardening proceeds | CR-03C abuse/rate-control design next; keep CR-03B header runtime probe explicitly pending, do not infer it |
 | CR-04 Monitoring / alerting | PARTIAL | P1 | P0.4 exposes HTTP p50/p95/p99, 4xx/5xx, Hikari, SSE, Push, TurnCall; alerts currently surface through logs | none | Add frontend runtime-error visibility, alert delivery/threshold runbook and incident troubleshooting without duplicating metrics |
 | CR-05 Performance | PARTIAL | P1 | Latest Vite build: JS **655.25 kB minified / 195.47 kB gzip**, >500 kB warning; routes are statically imported | none | Measure baseline; route/lazy split Finance/Report/QR and other heavy paths; verify mobile/slow-network and request/render regressions |
 | CR-06 Load / scalability | HARNESS_READY | P2 | P0.5 harness supports 50, 1,000 and 5,000-player scenarios plus 1,000 Player SSE + 20 Host SSE; no 10k evidence | isolated test infra | Ramp 100→500→1k→2k→5k→10k only where staging capacity permits; record latency/errors/CPU/memory/DB/SSE/recovery |
@@ -147,7 +147,7 @@ Next independent task: **CR-03B public-capability security hardening** (public e
 
 ### CR-03B — Public-capability security headers and cache protection
 
-Status: **IN_PROGRESS — Sports-only, no IAM dependency**
+Status: **PRODUCTION_DEPLOYED / HEADER_PROBE_PENDING — Sports-only, no IAM dependency**
 
 Scope:
 - inventory the current unauthenticated/public HTTP surface instead of pretending Host endpoints are authenticated;
@@ -164,6 +164,18 @@ Acceptance:
 - targeted security tests + full backend regression PASS;
 - existing frontend and Chromium/WebKit compatibility gates PASS;
 - no Flyway change.
+
+
+Release evidence:
+- PR #44 merged as `8a60dba686377bd1fe4619048de51da367fba27a`;
+- final head `81e8b0256858d79358b57966a67bca8384ba446c`, Actions `46874552099`: backend **743/743 PASS**, frontend lint/full tests/build PASS, Chromium+WebKit PASS;
+- CR DR Restore Drill `46874551981`: PASS;
+- Vercel branch head: 0 Preview deployments; merge record `dpl_CVfP6p3CJjC7vXG2RKw9upU3Nu72` was CANCELED by the frontend-only Ignored Build Step, so no frontend build was required;
+- Render production `dep-dc80dhk0916s739r0j7g`: LIVE for exact merge SHA; image build succeeded, application started, production DB connection succeeded, 20 Flyway migrations validated and schema remained V18;
+- direct raw HTTP response-header capture is unavailable through the current connected tooling and container network, so the exact production header values remain **HEADER_PROBE_PENDING** rather than being inferred from deployment state;
+- no Flyway migration, EOP/IAM implementation or frontend behavior change.
+
+Next: **CR-03C abuse/rate-control policy and bounded implementation**, still independent of EOP. CR-03B raw-header probe may be closed later when a safe HTTP-capable probe is available.
 
 ## 2. Product Goal
 

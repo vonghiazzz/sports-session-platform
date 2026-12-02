@@ -1,5 +1,14 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-03B merged and deployed; raw-header probe remains explicit
+
+- PR #44 merged as `8a60dba686377bd1fe4619048de51da367fba27a`.
+- Final head `81e8b0256858d79358b57966a67bca8384ba446c`: Actions `46874552099` PASS with backend 743 tests, frontend gate and Chromium/WebKit; DR run `46874551981` PASS.
+- Render `dep-dc80dhk0916s739r0j7g` reached LIVE and validated production Flyway V18.
+- Vercel correctly avoided a frontend build; the main merge record was canceled by the Ignored Build Step.
+- Decision: release status is `PRODUCTION_DEPLOYED / HEADER_PROBE_PENDING`, not a fabricated runtime-header PASS. Exact header behavior is proven by deployed code + CI but not directly observed over public HTTP by current tooling.
+- Decision: continue with CR-03C abuse/rate controls rather than stopping independent Sports work. EOP/IAM remains deferred.
+
 ## 2026-12-02 — CR-03B public-capability hardening started
 
 - CR-02 PR #43 merged as `64a3ac8fd3198762241bcc1f9daf4d05662ec2f2`; isolated DR foundation is verified while live Sports provider backup remains `BLOCKED_PROVIDER_ACCESS`.

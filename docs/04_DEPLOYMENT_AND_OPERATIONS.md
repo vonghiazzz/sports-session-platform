@@ -1,5 +1,15 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-03B production deployment — 2026-12-02
+
+- Main: `8a60dba686377bd1fe4619048de51da367fba27a`.
+- Render deploy: `dep-dc80dhk0916s739r0j7g` — LIVE / deploy succeeded.
+- Render image build: SUCCESS; application started successfully.
+- Production PostgreSQL connection: PASS; Flyway validated 20 migrations and reported current schema V18 / no migration necessary.
+- Vercel merge record `dpl_CVfP6p3CJjC7vXG2RKw9upU3Nu72` was CANCELED by Ignored Build Step because the batch contained no frontend changes.
+- Production raw response-header inspection is not available through the current connector path. Do not label the exact header values runtime-smoked until an HTTP-capable probe observes them.
+- No manual Render redeploy and no manual Vercel deployment were triggered.
+
 ## CR-03B operational security headers — 2026-12-02
 
 The backend adds headers at the application layer for `/api/**`, so behavior is consistent behind Render and does not depend on proxy defaults.
