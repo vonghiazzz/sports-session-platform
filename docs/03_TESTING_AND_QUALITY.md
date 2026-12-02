@@ -21,6 +21,14 @@ Full release gate remains unchanged:
 
 No production load test is part of this slice. The configured defaults are guardrails, not proven capacity limits; CR-06 remains responsible for isolated load/capacity evidence.
 
+## CR-03D exact-head candidate evidence — 2026-12-02
+
+- Head `202bf3be190cb6696fb8429ee159a50b524dd851`.
+- Player PWA Compatibility `46881976457`: backend **756/756 PASS**, `PlayerCapabilityRateLimitFilterTest` 7 PASS, `FixedWindowRateLimiterTest` 2 PASS, `DeploymentWebConfigurationTest` 4 PASS; frontend **525/525 PASS across 67 files**; lint/build PASS; Chromium+WebKit PASS.
+- CR DR Restore Drill `46881976552`: PASS through Flyway V18.
+- Vercel: 0 deployments for exact head; no manual Preview.
+- Initial candidate failures were fixed rather than bypassed: Spring constructor selection, missing WebMvc slice MeterRegistry, CORS preflight accounting, and Render first-XFF semantics.
+
 ## CR-03C production verification — 2026-12-02
 
 - PR #48 merge: `21fe60ef59e13f4e6b5e50b004d13e6da2a53f86`.
