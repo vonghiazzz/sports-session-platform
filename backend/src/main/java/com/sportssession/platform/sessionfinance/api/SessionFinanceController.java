@@ -50,7 +50,9 @@ public class SessionFinanceController {
                                                 item.quantity(),
                                                 item.unitPrice(),
                                                 item.usedPieces(),
-                                                item.piecesPerTube()
+                                                item.piecesPerTube(),
+                                                item.openingPieces(),
+                                                item.closingPieces()
                                         )
                                 )
                                 .toList(),

@@ -180,7 +180,12 @@ public class SessionFinanceService {
                         "shuttle item quantity and price must not be negative"
                 );
             }
-            if ((item.usedPieces() == null) != (item.piecesPerTube() == null)) {
+            boolean inventoryProvided =
+                    item.openingPieces() != null
+                            || item.closingPieces() != null;
+            if (!inventoryProvided
+                    && ((item.usedPieces() == null)
+                    != (item.piecesPerTube() == null))) {
                 throw new IllegalArgumentException(
                         "usedPieces and piecesPerTube must be provided together"
                 );
@@ -194,6 +199,36 @@ public class SessionFinanceService {
                 throw new IllegalArgumentException(
                         "piecesPerTube must be positive"
                 );
+            }
+            if ((item.openingPieces() == null)
+                    != (item.closingPieces() == null)) {
+                throw new IllegalArgumentException(
+                        "openingPieces and closingPieces must be provided together"
+                );
+            }
+            if (item.openingPieces() != null) {
+                if (item.openingPieces() < 0 || item.closingPieces() < 0) {
+                    throw new IllegalArgumentException(
+                            "inventory pieces must not be negative"
+                    );
+                }
+                if (item.closingPieces() > item.openingPieces()) {
+                    throw new IllegalArgumentException(
+                            "closingPieces must not exceed openingPieces"
+                    );
+                }
+                if (item.piecesPerTube() == null) {
+                    throw new IllegalArgumentException(
+                            "piecesPerTube is required when inventory is tracked"
+                    );
+                }
+                int inventoryUsed = item.openingPieces() - item.closingPieces();
+                if (item.usedPieces() != null
+                        && item.usedPieces() != inventoryUsed) {
+                    throw new IllegalArgumentException(
+                            "usedPieces must equal openingPieces - closingPieces"
+                    );
+                }
             }
         }
     }

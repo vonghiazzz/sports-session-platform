@@ -46,8 +46,34 @@ public record SaveSessionFinanceCommand(
             int quantity,
             long unitPrice,
             Integer usedPieces,
-            Integer piecesPerTube
+            Integer piecesPerTube,
+            Integer openingPieces,
+            Integer closingPieces
     ) {
+        public ShuttleItemInput(
+                String name,
+                int quantity,
+                long unitPrice,
+                Integer usedPieces,
+                Integer piecesPerTube
+        ) {
+            this(
+                    name,
+                    quantity,
+                    unitPrice,
+                    usedPieces,
+                    piecesPerTube,
+                    null,
+                    null
+            );
+        }
+
+        public Integer effectiveUsedPieces() {
+            if (openingPieces == null) {
+                return usedPieces;
+            }
+            return openingPieces - closingPieces;
+        }
     }
 
     public record ParticipantPaymentInput(

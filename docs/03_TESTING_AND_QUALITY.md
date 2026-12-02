@@ -493,3 +493,17 @@ The corrected final candidate also adds standalone MockMvc coverage for:
 - invalid pieces-per-tube -> HTTP 400 validation.
 
 This is included in the Finance settlement PostgreSQL workflow command so the final exact-head gate covers both persistence and API mapping.
+
+
+## P2.2B2A Shuttle inventory — required gate
+
+Status: **IN_PROGRESS**
+
+Required exact-head evidence:
+- PostgreSQL V18 migration on a fresh Testcontainers database;
+- `SessionFinanceInventoryIntegrationTest` for inventory persistence/cost/invariants;
+- existing Finance settlement/domain + preset regressions;
+- frontend inventory derive/save and invalid-closing component tests;
+- full frontend lint/unit/build;
+- Chromium/WebKit Player PWA regression;
+- one hosted Preview only after CI PASS.

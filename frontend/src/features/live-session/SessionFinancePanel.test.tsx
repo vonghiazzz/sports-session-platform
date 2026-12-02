@@ -323,3 +323,93 @@ it('loads shuttle presets lazily and applies default price and pieces per tube',
   expect(screen.getByLabelText('Giá / ống')).toHaveValue(270000)
   expect(screen.getByLabelText('Trái / ống')).toHaveValue(12)
 })
+
+
+it('derives used shuttle pieces from opening and closing inventory', async () => {
+  const user = userEvent.setup()
+  const inventoryFinance = {
+    ...emptyFinance,
+    inventoryTrackingSupported: true,
+  }
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify(inventoryFinance), { status: 200 }),
+    )
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify({
+        ...inventoryFinance,
+        shuttleItems: [{
+          id: 'inventory-item-1',
+          name: 'Yonex AS-30',
+          quantity: 0,
+          unitPrice: 270000,
+          usedPieces: 8,
+          piecesPerTube: 12,
+          openingPieces: 20,
+          closingPieces: 12,
+          totalCost: 180000,
+        }],
+        shuttleCost: 180000,
+        totalExpense: 180000,
+        netAmount: -180000,
+      }), { status: 200 }),
+    )
+  vi.stubGlobal('fetch', fetch)
+
+  renderPanel()
+
+  await screen.findByRole('button', { name: '+ Thêm loại cầu' })
+  await user.click(screen.getByRole('button', { name: '+ Thêm loại cầu' }))
+  await user.type(screen.getByLabelText('Loại cầu'), 'Yonex AS-30')
+  await user.clear(screen.getByLabelText('Giá / ống'))
+  await user.type(screen.getByLabelText('Giá / ống'), '270000')
+  await user.click(screen.getByLabelText('Tính từ tồn đầu/cuối'))
+  await user.clear(screen.getByLabelText('Tồn đầu (trái)'))
+  await user.type(screen.getByLabelText('Tồn đầu (trái)'), '20')
+  await user.clear(screen.getByLabelText('Tồn cuối (trái)'))
+  await user.type(screen.getByLabelText('Tồn cuối (trái)'), '12')
+
+  expect(screen.getByText(/Đã dùng từ tồn:/)).toHaveTextContent('8 trái')
+  expect(screen.getByText(/8\/12 ×/)).toBeVisible()
+
+  await user.click(screen.getByRole('button', { name: 'Lưu tài chính' }))
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+
+  expect(JSON.parse(fetch.mock.calls[1][1].body)).toMatchObject({
+    shuttleItems: [{
+      name: 'Yonex AS-30',
+      quantity: 0,
+      unitPrice: 270000,
+      usedPieces: 8,
+      piecesPerTube: 12,
+      openingPieces: 20,
+      closingPieces: 12,
+    }],
+  })
+})
+
+it('blocks finance save when closing inventory exceeds opening inventory', async () => {
+  const user = userEvent.setup()
+  const fetch = vi.fn().mockResolvedValueOnce(
+    new Response(JSON.stringify({
+      ...emptyFinance,
+      inventoryTrackingSupported: true,
+    }), { status: 200 }),
+  )
+  vi.stubGlobal('fetch', fetch)
+
+  renderPanel()
+
+  await screen.findByRole('button', { name: '+ Thêm loại cầu' })
+  await user.click(screen.getByRole('button', { name: '+ Thêm loại cầu' }))
+  await user.type(screen.getByLabelText('Loại cầu'), 'Victor')
+  await user.click(screen.getByLabelText('Tính từ tồn đầu/cuối'))
+  await user.clear(screen.getByLabelText('Tồn đầu (trái)'))
+  await user.type(screen.getByLabelText('Tồn đầu (trái)'), '5')
+  await user.clear(screen.getByLabelText('Tồn cuối (trái)'))
+  await user.type(screen.getByLabelText('Tồn cuối (trái)'), '6')
+
+  expect(screen.getByRole('button', { name: 'Lưu tài chính' })).toBeDisabled()
+  expect(screen.getByText('Tồn cuối không được lớn hơn tồn đầu.')).toBeVisible()
+  expect(fetch).toHaveBeenCalledTimes(1)
+})

@@ -20,6 +20,12 @@ public record SessionFinanceShuttleItemRequest(
         Integer usedPieces,
 
         @Positive(message = "piecesPerTube must be positive")
-        Integer piecesPerTube
+        Integer piecesPerTube,
+
+        @PositiveOrZero(message = "openingPieces must not be negative")
+        Integer openingPieces,
+
+        @PositiveOrZero(message = "closingPieces must not be negative")
+        Integer closingPieces
 ) {
 }

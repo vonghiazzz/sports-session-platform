@@ -11,7 +11,9 @@ public record SessionFinanceShuttleItem(
         int quantity,
         long unitPrice,
         Integer usedPieces,
-        Integer piecesPerTube
+        Integer piecesPerTube,
+        Integer openingPieces,
+        Integer closingPieces
 ) {
     public SessionFinanceShuttleItem {
         Objects.requireNonNull(id, "id is required");
@@ -40,6 +42,58 @@ public record SessionFinanceShuttleItem(
         if (piecesPerTube != null && piecesPerTube <= 0) {
             throw new IllegalArgumentException("piecesPerTube must be positive");
         }
+        if ((openingPieces == null) != (closingPieces == null)) {
+            throw new IllegalArgumentException(
+                    "openingPieces and closingPieces must be provided together"
+            );
+        }
+        if (openingPieces != null) {
+            if (openingPieces < 0 || closingPieces < 0) {
+                throw new IllegalArgumentException(
+                        "inventory pieces must not be negative"
+                );
+            }
+            if (closingPieces > openingPieces) {
+                throw new IllegalArgumentException(
+                        "closingPieces must not exceed openingPieces"
+                );
+            }
+            if (piecesPerTube == null) {
+                throw new IllegalArgumentException(
+                        "piecesPerTube is required when inventory is tracked"
+                );
+            }
+            int inventoryUsed = openingPieces - closingPieces;
+            if (usedPieces == null || usedPieces != inventoryUsed) {
+                throw new IllegalArgumentException(
+                        "usedPieces must equal openingPieces - closingPieces"
+                );
+            }
+        }
+    }
+
+    public SessionFinanceShuttleItem(
+            UUID id,
+            String name,
+            int quantity,
+            long unitPrice,
+            Integer usedPieces,
+            Integer piecesPerTube
+    ) {
+        this(
+                id,
+                name,
+                quantity,
+                unitPrice,
+                usedPieces,
+                piecesPerTube,
+                null,
+                null
+        );
+    }
+
+    public boolean inventoryTracked() {
+        return openingPieces != null;
     }
 
     public boolean usesPartialTubePricing() {

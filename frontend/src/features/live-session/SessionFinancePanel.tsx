@@ -26,6 +26,9 @@ interface ShuttleDraft {
   readonly unitPrice: number
   readonly usedPieces: number
   readonly piecesPerTube: number
+  readonly inventoryTracked: boolean
+  readonly openingPieces: number
+  readonly closingPieces: number
 }
 
 interface PaymentDraft {
@@ -53,10 +56,17 @@ function money(value: number): string {
   }).format(value)
 }
 
+function effectiveUsedPieces(item: ShuttleDraft): number {
+  if (!item.inventoryTracked) return item.usedPieces
+  return Math.max(0, item.openingPieces - item.closingPieces)
+}
+
 function shuttleItemCost(item: ShuttleDraft): number {
   if (item.mode === 'PIECE') {
     if (item.piecesPerTube <= 0) return 0
-    return Math.round(item.usedPieces * item.unitPrice / item.piecesPerTube)
+    return Math.round(
+      effectiveUsedPieces(item) * item.unitPrice / item.piecesPerTube,
+    )
   }
   return item.quantity * item.unitPrice
 }
@@ -123,6 +133,11 @@ export function SessionFinancePanel({
         unitPrice: item.unitPrice,
         usedPieces: item.usedPieces ?? 0,
         piecesPerTube: item.piecesPerTube ?? 12,
+        inventoryTracked:
+          typeof item.openingPieces === 'number' &&
+          typeof item.closingPieces === 'number',
+        openingPieces: item.openingPieces ?? 0,
+        closingPieces: item.closingPieces ?? 0,
       })),
     )
 
@@ -192,6 +207,17 @@ export function SessionFinancePanel({
   const settlementSupported = Array.isArray(
     financeQuery.data?.participantPayments,
   )
+  const inventorySupported =
+    financeQuery.data?.inventoryTrackingSupported === true
+  const inventoryInvalid =
+    inventorySupported &&
+    shuttles.some(
+      (item) =>
+        item.mode === 'PIECE' &&
+        item.inventoryTracked &&
+        item.closingPieces > item.openingPieces,
+    )
+
   const presetQuery = useQuery({
     queryKey: ['shuttleCatalogPresets'],
     queryFn: ({ signal }) => listShuttleCatalogPresets(signal),
@@ -213,8 +239,21 @@ export function SessionFinancePanel({
         name: item.name.trim(),
         quantity: item.mode === 'TUBE' ? item.quantity : 0,
         unitPrice: item.unitPrice,
-        usedPieces: item.mode === 'PIECE' ? item.usedPieces : null,
+        usedPieces:
+          item.mode === 'PIECE' ? effectiveUsedPieces(item) : null,
         piecesPerTube: item.mode === 'PIECE' ? item.piecesPerTube : null,
+        ...(inventorySupported
+          ? {
+              openingPieces:
+                item.mode === 'PIECE' && item.inventoryTracked
+                  ? item.openingPieces
+                  : null,
+              closingPieces:
+                item.mode === 'PIECE' && item.inventoryTracked
+                  ? item.closingPieces
+                  : null,
+            }
+          : {}),
       })),
     ...(settlementSupported
       ? {
@@ -272,6 +311,9 @@ export function SessionFinancePanel({
         unitPrice: preset.defaultTubePrice,
         usedPieces: 0,
         piecesPerTube: preset.defaultPiecesPerTube,
+        inventoryTracked: false,
+        openingPieces: 0,
+        closingPieces: 0,
       },
     ])
   }
@@ -545,6 +587,9 @@ export function SessionFinancePanel({
                           unitPrice: 0,
                           usedPieces: 0,
                           piecesPerTube: 12,
+                          inventoryTracked: false,
+                          openingPieces: 0,
+                          closingPieces: 0,
                         },
                       ])
                       }
@@ -700,20 +745,71 @@ export function SessionFinancePanel({
                           </label>
                         ) : (
                           <>
-                            <label>
-                              <span>Đã dùng (trái)</span>
-                              <input
-                                type="number"
-                                min="0"
-                                step="1"
-                                value={item.usedPieces}
-                                onChange={(event) =>
-                                  updateShuttle(item.key, {
-                                    usedPieces: integer(event.target.value),
-                                  })
-                                }
-                              />
-                            </label>
+                            {inventorySupported && (
+                              <label className="finance-inventory-toggle">
+                                <input
+                                  type="checkbox"
+                                  checked={item.inventoryTracked}
+                                  onChange={(event) =>
+                                    updateShuttle(item.key, {
+                                      inventoryTracked: event.target.checked,
+                                    })
+                                  }
+                                />
+                                <span>Tính từ tồn đầu/cuối</span>
+                              </label>
+                            )}
+                            {item.inventoryTracked ? (
+                              <>
+                                <label>
+                                  <span>Tồn đầu (trái)</span>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                    value={item.openingPieces}
+                                    onChange={(event) =>
+                                      updateShuttle(item.key, {
+                                        openingPieces: integer(event.target.value),
+                                      })
+                                    }
+                                  />
+                                </label>
+                                <label>
+                                  <span>Tồn cuối (trái)</span>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                    value={item.closingPieces}
+                                    onChange={(event) =>
+                                      updateShuttle(item.key, {
+                                        closingPieces: integer(event.target.value),
+                                      })
+                                    }
+                                  />
+                                </label>
+                                <div className="finance-inventory-used">
+                                  Đã dùng từ tồn:{' '}
+                                  <strong>{effectiveUsedPieces(item)} trái</strong>
+                                </div>
+                              </>
+                            ) : (
+                              <label>
+                                <span>Đã dùng (trái)</span>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="1"
+                                  value={item.usedPieces}
+                                  onChange={(event) =>
+                                    updateShuttle(item.key, {
+                                      usedPieces: integer(event.target.value),
+                                    })
+                                  }
+                                />
+                              </label>
+                            )}
                             <label>
                               <span>Trái / ống</span>
                               <input
@@ -747,7 +843,7 @@ export function SessionFinancePanel({
                         <div className="finance-shuttle-total">
                           {item.mode === 'PIECE' && (
                             <small>
-                              {item.usedPieces}/{item.piecesPerTube} × {money(item.unitPrice)}
+                              {effectiveUsedPieces(item)}/{item.piecesPerTube} × {money(item.unitPrice)}
                             </small>
                           )}
                           <strong>{money(shuttleItemCost(item))}</strong>
@@ -804,6 +900,7 @@ export function SessionFinancePanel({
                   disabled={
                     closed ||
                     busy ||
+                    inventoryInvalid ||
                     paymentTotals.outstandingAmount !== 0
                   }
                   onClick={() => closeMutation.mutate(buildRequest())}
@@ -814,12 +911,18 @@ export function SessionFinancePanel({
               <button
                 className="primary-action-button"
                 type="button"
-                disabled={closed || busy}
+                disabled={closed || busy || inventoryInvalid}
                 onClick={() => mutation.mutate(buildRequest())}
               >
                 {mutation.isPending ? 'Đang lưu…' : 'Lưu tài chính'}
               </button>
             </div>
+
+            {inventoryInvalid && !closed && (
+              <p className="action-feedback" role="status">
+                Tồn cuối không được lớn hơn tồn đầu.
+              </p>
+            )}
 
             {settlementSupported &&
               paymentTotals.outstandingAmount > 0 &&

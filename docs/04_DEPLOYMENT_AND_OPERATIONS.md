@@ -289,3 +289,12 @@ Backup/restore drill, production-like 5,000-player capacity and horizontal scali
 - No existing Finance row is rewritten or backfilled.
 - No default catalog rows are seeded automatically; Host-created presets remain explicit product data.
 - Historical Session Finance is snapshot-based, so application rollback can ignore V17 without changing existing finance semantics.
+
+
+## P2.2B2A V18 deployment note
+
+- V18 is additive: two nullable integer columns plus a consistency CHECK constraint on `session_finance_shuttle_items`.
+- Historical rows require no backfill and remain valid with both inventory columns null.
+- New application writes derived `used_pieces` when inventory is enabled, preserving the existing cost formula and rollback readability.
+- The frontend inventory UI is capability-gated, so a Vercel-before-Render rollout does not send V18 fields to an older backend.
+- Do not reverse V18 automatically during rollback; the prior application ignores the additive columns.

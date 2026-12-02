@@ -1412,3 +1412,16 @@ EOP V019 and Sports V10, but neither file is created by this design task.
 - Changing or deactivating a preset therefore cannot rewrite a closed or historical Session ledger.
 - Host Finance loads presets lazily only when the “Mẫu cầu” control is opened; normal Finance V1/P2.2A rendering adds no extra catalog request.
 - B1 provides list/create/update. Deactivation is an update, preserving stable preset IDs and avoiding destructive deletion.
+
+
+## P2.2B2A — Shuttle inventory snapshot (IN_PROGRESS)
+
+- Inventory is stored on `session_finance_shuttle_items`, not on the global preset catalog.
+- V18 adds optional `opening_pieces` and `closing_pieces`.
+- When both are present, the authoritative usage invariant is:
+  `used_pieces = opening_pieces - closing_pieces`.
+- PostgreSQL rejects partial inventory pairs, negative inventory, closing > opening, missing pieces/tube, or a used-pieces mismatch.
+- Existing manual usage rows remain valid because both inventory columns are nullable.
+- Session Finance continues to store copied shuttle name/price/pieces-per-tube values; preset edits never rewrite historical inventory.
+- Response capability `inventoryTrackingSupported=true` lets the frontend hide the new controls while an older backend is still serving during independent Vercel/Render rollout.
+- Existing V15 shuttle audit trigger serializes the full row with `to_jsonb`, so V18 inventory columns are automatically included in audit before/after state without a new trigger.
