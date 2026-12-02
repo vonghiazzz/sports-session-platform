@@ -51,7 +51,7 @@ This section supersedes historical snapshots and old next-work descriptions belo
 - Backend production service is directly verified through the Render connector as LIVE on deployment `dep-dc7ugp9srm7s73an27u0`; free-tier cold start can still make the first request slower.
 - Frontend production project is directly verified through the Vercel connector; P2.4 production `dpl_HsNCqFZVyasSt9X3Kp6777V9Cr3q` is READY and aliases the canonical production domain. API base URL remains public configuration via `VITE_API_BASE_URL`.
 - Production database target là Supabase PostgreSQL qua Session Pooler, SSL bắt buộc; chỉ backend nhận JDBC credentials. Health response hiện tại không tự chứng minh nhà cung cấp/kết nối database nên Supabase chưa được xác minh độc lập.
-- Flyway tiếp tục là schema owner và áp dụng V1–V10.1 trên database trống; Hibernate chỉ validate schema.
+- Flyway tiếp tục là schema owner và áp dụng đầy đủ immutable migration chain through **V18** trên database trống; Hibernate chỉ validate schema.
 - Hướng dẫn dashboard, biến môi trường, thứ tự triển khai và smoke test nằm tại [`docs/04_DEPLOYMENT_AND_OPERATIONS.md`](04_DEPLOYMENT_AND_OPERATIONS.md).
 - Checklist cho Host chạy một phiên cầu lông đôi production nằm tại [`docs/03_TESTING_AND_QUALITY.md`](03_TESTING_AND_QUALITY.md).
 
