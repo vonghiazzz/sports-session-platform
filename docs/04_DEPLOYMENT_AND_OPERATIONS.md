@@ -1,5 +1,16 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-05B2 production release evidence — 2026-12-02
+
+- Main/application merge: `80a3b569b4f481a43edba95bddff093b242889a6` (PR #66).
+- Exact-head CI `46919119000`: dependency audits, frontend lint/full tests/build, Chromium+WebKit and backend full regression PASS; DR `46919119145` PASS.
+- Exactly one Preview: `dpl_FB2Uf4Afxsr38RcJhKsxzG5TpQDe` READY.
+- Exactly one automatic production deployment: `dpl_BdEWm1sPV6t343eZiJR4X3TSGj8i` READY.
+- Canonical `/`, `/players`, `/player-app` and Player manifest returned HTTP 200; Player manifest remains `id=/player-app`, `start_url=/player-app`; production runtime-error scan returned 0.
+- Render correctly did not redeploy; backend remains LIVE on `dep-dc82r4sipgvc73e890bg`; Flyway remains V18.
+- Vercel quota discipline was preserved: no duplicate Preview and no manual production redeploy.
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+
 ## CR-05B1 production release evidence — 2026-12-02
 
 - Main/merge: `2abc6549a71251374ae8e0956ee0019b1bc168ac`.

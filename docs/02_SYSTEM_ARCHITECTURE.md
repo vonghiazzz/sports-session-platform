@@ -1,5 +1,14 @@
 # Sports Session Platform — System Architecture
 
+## CR-05B2 verified frontend query policy — 2026-12-02
+
+- Application release baseline: `80a3b569b4f481a43edba95bddff093b242889a6` (PR #66).
+- Shared reference freshness is explicit rather than global: Player lists 60 seconds; Venue/Court reference data 5 minutes.
+- Live Session, Host Check-In and Session Setup reuse the same logical query keys and freshness policy, allowing fresh cache reuse across route transitions without suppressing explicit manual refresh.
+- Host Check-In Session/Participant polling now uses the existing terminal-session policy and stops for `COMPLETED` / `CANCELLED`.
+- This is a frontend request/cache optimization only: no API, backend, schema, business-rule, EOP or IAM change.
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+
 Source baseline: [main b8e9b0d](https://github.com/vonghiazzz/sports-session-platform/tree/b8e9b0dc9521485d1e28db05350ae4278a130848), CR-08A merged and Render-verified. Historical records below are dated snapshots; current task status belongs in [Master Plan](./01_MASTER_PLAN.md).
 
 # Sports Session & Player Management Platform — Project State

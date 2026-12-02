@@ -1,16 +1,16 @@
 # Sports Session Platform — Testing and Quality
 
-## CR-05B2 reference-query cache gate — 2026-12-02
+## CR-05B2 production verification — 2026-12-02
 
-Planned exact-head verification:
-- cached Host Check-In: 0 Player list reads, Session/Participant reads preserved;
-- cached Session Setup: 0 Venue/Player/Court reads; empty-cache path still reads all three once;
-- shared Player freshness 60s; Venue/Court freshness 5m;
-- terminal Check-In polling stops through the existing terminal-session helper;
-- manual Refresh semantics remain unchanged;
-- frontend gate runs `npm ci`, `npm audit`, `npm audit --omit=dev`, lint, full tests and build;
-- backend full `mvn -B -ntp clean verify`, Chromium+WebKit and isolated DR remain required where triggered;
-- no production DB/load test/EOP/IAM work is part of this slice.
+- Final code head: `c72a6836ad3fa2db8f1f178a9c2f2c2650b92980`.
+- Player PWA Compatibility `46919119000`: backend full regression PASS; frontend `npm audit` PASS; `npm audit --omit=dev` PASS; lint/full tests/production build PASS; Chromium+WebKit PASS.
+- CR DR Restore Drill `46919119145`: PASS through Flyway V18.
+- Cache regressions: fresh Check-In Player cache => 0 Player-list reads while Session/Participant reads remain; fresh Session Setup Venue/Player/Court caches => 0 corresponding reference reads; empty-cache path reads required sources.
+- Exactly one Preview `dpl_FB2Uf4Afxsr38RcJhKsxzG5TpQDe`: READY; Host root, `/players`, `/player-app` and Player manifest HTTP 200; security headers retained.
+- PR #66 merged as `80a3b569b4f481a43edba95bddff093b242889a6`.
+- Production `dpl_BdEWm1sPV6t343eZiJR4X3TSGj8i`: READY; canonical routes/manifest 200; runtime-error scan returned 0.
+- Render unchanged/LIVE on `dep-dc82r4sipgvc73e890bg`; Flyway V18.
+- No production DB mutation, backend/API/schema/business-rule/EOP/IAM change.
 
 ## CR-05B1 production verification — 2026-12-02
 
