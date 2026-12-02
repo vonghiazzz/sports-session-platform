@@ -14,9 +14,35 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
+import org.mockito.ArgumentCaptor;
 
 class SportsPlatformMetricsTest {
     private static final Instant NOW = Instant.parse("2026-12-02T03:00:00Z");
+
+    @Test
+    void countsOnlyActionableOverdueTurnCalls() {
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        PlayerSessionRealtimeBroker playerSse = mock(PlayerSessionRealtimeBroker.class);
+        HostSessionRealtimeBroker hostSse = mock(HostSessionRealtimeBroker.class);
+        when(jdbc.queryForObject(anyString(), eq(Long.class))).thenReturn(0L);
+        new SportsPlatformMetrics(registry, jdbc, playerSse, hostSse);
+
+        assertThat(registry.get("sports.turn_call.overdue").gauge().value()).isZero();
+
+        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+        verify(jdbc, org.mockito.Mockito.atLeastOnce()).queryForObject(sql.capture(), eq(Long.class));
+        String overdueSql = sql.getAllValues().stream()
+                .filter(value -> value.contains("sports_private.turn_calls"))
+                .findFirst()
+                .orElseThrow();
+        assertThat(overdueSql)
+                .contains("JOIN matches m ON m.id = tc.match_id")
+                .contains("JOIN sessions s ON s.id = tc.session_id")
+                .contains("m.status = 'PLAYING'")
+                .contains("s.status = 'IN_PROGRESS'");
+    }
 
     @Test
     void registersDomainGaugesCountersAndAckTimer() {

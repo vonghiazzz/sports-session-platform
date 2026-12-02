@@ -148,11 +148,15 @@ public class SportsPlatformMetrics {
     private long countOverdueTurnCalls() {
         return count("""
                 SELECT count(*)
-                FROM sports_private.turn_calls
-                WHERE acknowledged_at IS NULL
-                  AND arrived_at IS NULL
-                  AND cancelled_at IS NULL
-                  AND expires_at <= CURRENT_TIMESTAMP
+                FROM sports_private.turn_calls tc
+                JOIN matches m ON m.id = tc.match_id
+                JOIN sessions s ON s.id = tc.session_id
+                WHERE tc.acknowledged_at IS NULL
+                  AND tc.arrived_at IS NULL
+                  AND tc.cancelled_at IS NULL
+                  AND tc.expires_at <= CURRENT_TIMESTAMP
+                  AND m.status = 'PLAYING'
+                  AND s.status = 'IN_PROGRESS'
                 """);
     }
 }

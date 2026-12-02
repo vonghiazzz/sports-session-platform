@@ -821,3 +821,14 @@ Privacy:
 - Prometheus is not public by default.
 
 P0.4 result: **DONE**. Next: **P0.5 Realistic load testing**.
+
+
+## 2026-12-02 — P0.4.1 actionable TurnCall overdue metric
+
+Production observability initially reported 3 overdue TurnCalls immediately after P0.4 release.
+Read-only production verification showed all 5 `IN_PROGRESS` sessions had 0 TurnCalls, so the 3 rows were historical/non-actionable records from sessions that were no longer active.
+
+Fix:
+- `sports.turn_call.overdue` now counts only unacknowledged/unarrived/uncancelled expired TurnCalls whose session is `IN_PROGRESS` and whose match is `PLAYING`;
+- no production TurnCall rows are deleted or mutated;
+- this preserves historical TurnCall records while preventing a permanent false-positive alert.
