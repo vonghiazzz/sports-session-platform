@@ -1,6 +1,6 @@
 # Sports Session Platform — Master Plan
 
-Source baseline: main 63fea91044a0250cbc425315cb307cbfb5739b73 after CR-03D production verification. Historical records below are dated snapshots; current task status belongs in this Master Plan.
+Source baseline: main 0eb38f9a6695ab541d5bef4af39fe69ac7a310b4 after CR-03E production verification. Historical records below are dated snapshots; current task status belongs in this Master Plan.
 
 
 Last updated: 2026-12-02
@@ -8,7 +8,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 
 ## Current checkpoint — 2026-12-02 (P0–P2 production verified; Sports Independent Readiness active)
 
-- Current repository main: `63fea91044a0250cbc425315cb307cbfb5739b73`; CR-03D is **PRODUCTION_VERIFIED** on Render `dep-dc813t3rjlhs73c2p4u0`; Vercel merge record was canceled before frontend build; Flyway remains V18.
+- Current repository main: `0eb38f9a6695ab541d5bef4af39fe69ac7a310b4`; CR-03E is **PRODUCTION_VERIFIED** on Render `dep-dc81asajnfac73b0a0kg`; docs evidence PR #54 is merged; Flyway remains V18.
 - P0.6 remains **PRODUCTION_VERIFIED** from PR #37 / merge `6aad85ac529973db44558818400464e8d31fd9ab`.
 - P2.3 remains **PRODUCTION_VERIFIED** from PR #38 / merge `75f8b1f25bdf3fe98853d81422660322e3ba68b5`; physical iPhone camera/torch/photo-library acceptance remains **UNVERIFIED-DEVICE**.
 - P2.4 PR #39 merged as `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`.
@@ -55,7 +55,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 | CR-01 | DONE | P0 | P0–P2 verified; GitHub/Vercel/Render/Flyway/source audited | none | Keep this matrix current after every CR batch |
 | CR-02 Backup / Restore / DR | FOUNDATION_VERIFIED / BLOCKED_PROVIDER_ACCESS | P0 | Isolated logical backup/restore drill PASS through V18; Sports Supabase managed-backup/live-backup evidence remains unavailable | Sports DB provider access for live-backup evidence, not IAM | Keep DR tooling/runbook; capture one real Sports backup + isolated restore when provider access is available; meanwhile continue independent Sports work |
 | CR-03 Security hardening | PRODUCTION_VERIFIED — CR-03A/CR-03B/CR-03C/CR-03D/CR-03E verified | P0 | Independent security hardening is live: capability validation/redaction, headers/no-store, bounded rate limits, SpringDoc default-off | Host auth/RBAC/tenant isolation deferred to EOP; multi-instance limiter needs shared store before horizontal scale | Re-audit residual independent security gaps; if none P0, advance to CR-04 Monitoring & Alerting |
-| CR-04 Monitoring / alerting | PARTIAL | P1 | P0.4 exposes HTTP p50/p95/p99, 4xx/5xx, Hikari, SSE, Push, TurnCall; alerts currently surface through logs | none | Add frontend runtime-error visibility, alert delivery/threshold runbook and incident troubleshooting without duplicating metrics |
+| CR-04 Monitoring / alerting | IN_PROGRESS — CR-04A | P1 | P0.4 backend metrics exist; CR-04A adds privacy-minimized frontend runtime-error telemetry, bounded intake and alert threshold logging | none | Exact-head tests -> one Preview -> merge -> production metric/log smoke; external alert delivery remains a later bounded slice |
 | CR-05 Performance | PARTIAL | P1 | Latest Vite build: JS **655.25 kB minified / 195.47 kB gzip**, >500 kB warning; routes are statically imported | none | Measure baseline; route/lazy split Finance/Report/QR and other heavy paths; verify mobile/slow-network and request/render regressions |
 | CR-06 Load / scalability | HARNESS_READY | P2 | P0.5 harness supports 50, 1,000 and 5,000-player scenarios plus 1,000 Player SSE + 20 Host SSE; no 10k evidence | isolated test infra | Ramp 100→500→1k→2k→5k→10k only where staging capacity permits; record latency/errors/CPU/memory/DB/SSE/recovery |
 | CR-07 Mobile / QR / PWA / notification | PARTIAL | P1 | Chromium/WebKit automated gates and prior Android Chrome native UAT PASS; physical iPhone remains UNVERIFIED_DEVICE | physical devices | Preserve iPhone features; real-device checklist for install, lock/background notification, routing, camera/torch/photo/manual/reconnect |
@@ -348,6 +348,27 @@ Production evidence:
 - first post-start observability sample remained clean: db_pending=0, push_failure=0, turn_call_overdue=0, Player/Host SSE rejected=0.
 
 Next: re-audit the remaining CR-03 checklist. Any Host authentication/RBAC/tenant-control item remains `DEFERRED_EOP_INTEGRATION`; do not rebuild IAM.
+
+### CR-04A — Privacy-minimized frontend runtime-error telemetry
+
+Status: **IN_PROGRESS — implementation on `feature/cr-04a-frontend-runtime-observability`; no IAM dependency**
+
+Scope:
+- report only `kind` + sanitized `routeGroup`; never raw message, stack, query string, UUID, phone or Player capability token;
+- global browser `error` and `unhandledrejection` signals post to `/api/observability/frontend-errors`;
+- public telemetry intake is bounded by a dedicated per-client fixed-window limiter;
+- Micrometer records low-cardinality `sports.frontend.runtime_errors` counters;
+- the existing once-per-minute evaluator raises `FRONTEND_RUNTIME_ERROR_SPIKE` at the configured interval threshold;
+- no Flyway, EOP/IAM, billing or paid monitoring changes.
+
+Acceptance:
+- sanitized route classification covers Host, Session, Player and capability routes;
+- payload cannot contain dynamic route identifiers or raw error data;
+- malformed payload -> 400; over-limit telemetry -> 429;
+- backend full regression, frontend lint/full tests/build and Chromium/WebKit PASS;
+- one useful Preview because frontend changes; no duplicate Preview;
+- production verification confirms Vercel READY, Render LIVE, Flyway V18 and observability startup/log health.
+
 
 ---
 
