@@ -16,6 +16,7 @@ import org.springframework.stereotype.Component;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.TimeUnit;
+import java.util.function.DoubleSupplier;
 import java.util.function.LongSupplier;
 
 @Component
@@ -72,6 +73,52 @@ public class SportsPlatformMetrics {
                 SELECT count(*) FROM sports_private.player_push_subscriptions
                 """));
         registerCountGauge(registry, "sports.turn_call.overdue", "Unacknowledged expired TurnCalls", this::countOverdueTurnCalls);
+
+        registerCountGauge(registry, "sports.pilot.sessions.total", "Total Sessions stored for pilot analytics", () -> count("""
+                SELECT count(*) FROM sessions
+                """));
+        registerCountGauge(registry, "sports.pilot.sessions.completed", "Completed Sessions stored for pilot analytics", () -> count("""
+                SELECT count(*) FROM sessions WHERE status = 'COMPLETED'
+                """));
+        registerCountGauge(registry, "sports.pilot.participant_entries.total", "Total Session participant entries", () -> count("""
+                SELECT count(*) FROM session_participants
+                """));
+        registerCountGauge(registry, "sports.pilot.matches.completed", "Completed Matches stored for pilot analytics", () -> count("""
+                SELECT count(*) FROM matches WHERE status = 'COMPLETED'
+                """));
+        registerNumberGauge(registry, "sports.pilot.players_per_session.avg", "Average participant entries per Session", () -> number("""
+                SELECT COALESCE(AVG(participant_count), 0)
+                FROM (
+                    SELECT session_id, count(*) AS participant_count
+                    FROM session_participants
+                    GROUP BY session_id
+                ) participant_counts
+                """));
+        registerNumberGauge(registry, "sports.pilot.session_duration_seconds.avg", "Average duration of completed Sessions in seconds", () -> number("""
+                SELECT COALESCE(
+                    AVG(EXTRACT(EPOCH FROM (completed_at - started_at))),
+                    0
+                )
+                FROM sessions
+                WHERE status = 'COMPLETED'
+                  AND started_at IS NOT NULL
+                  AND completed_at IS NOT NULL
+                """));
+        registerCountGauge(registry, "sports.pilot.turn_calls.total", "Total TurnCalls stored for pilot analytics", () -> count("""
+                SELECT count(*) FROM sports_private.turn_calls
+                """));
+        registerCountGauge(registry, "sports.pilot.turn_calls.acknowledged", "Acknowledged TurnCalls stored for pilot analytics", () -> count("""
+                SELECT count(*)
+                FROM sports_private.turn_calls
+                WHERE acknowledged_at IS NOT NULL
+                """));
+        registerCountGauge(registry, "sports.pilot.finance_ledgers.closed", "Closed Session finance ledgers", () -> count("""
+                SELECT count(*) FROM session_finances WHERE closed_at IS NOT NULL
+                """));
+        registerNumberGauge(registry, "sports.pilot.finance_outstanding_amount", "Aggregate outstanding participant settlement amount", () -> number("""
+                SELECT COALESCE(SUM(amount_owed - amount_paid), 0)
+                FROM session_finance_participant_payments
+                """));
 
         Gauge.builder("sports.sse.connected", playerSse, PlayerSessionRealtimeBroker::connectionCount)
                 .tag("scope", "player")
@@ -140,9 +187,35 @@ public class SportsPlatformMetrics {
         }
     }
 
+    private void registerNumberGauge(
+            MeterRegistry registry,
+            String name,
+            String description,
+            DoubleSupplier supplier
+    ) {
+        Gauge.builder(name, supplier, value -> safeValue(value))
+                .description(description)
+                .strongReference(true)
+                .register(registry);
+    }
+
+    private double safeValue(DoubleSupplier supplier) {
+        try {
+            return supplier.getAsDouble();
+        } catch (DataAccessException exception) {
+            log.warn("Observability gauge query failed: category={}", exception.getClass().getSimpleName());
+            return Double.NaN;
+        }
+    }
+
     private long count(String sql) {
         Long value = jdbc.queryForObject(sql, Long.class);
         return value == null ? 0L : value;
+    }
+
+    private double number(String sql) {
+        Number value = jdbc.queryForObject(sql, Number.class);
+        return value == null ? 0.0 : value.doubleValue();
     }
 
     private long countOverdueTurnCalls() {

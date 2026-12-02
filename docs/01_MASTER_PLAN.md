@@ -20,6 +20,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 - The P0–P2 release roadmap is complete. Do **not** invent a P2.5 item.
 - Next gate: **Sports Independent Readiness**. EOP/IAM integration is explicitly deferred to a separate workstream and does not block independent Sports hardening.
 - IAM architecture remains **DESIGN / UNVERIFIED** and is marked `DEFERRED_EOP_INTEGRATION`. Do not build replacement Authentication/User/Role/Permission in Sports.
+- Current independent execution: **CR-10A Pilot aggregate metrics foundation**. It adds privacy-minimized DB-backed aggregate gauges only; no public analytics API, no PII labels, no schema change, no EOP/IAM.
 - Vercel affected-project deployment skipping was enabled after P2.4 to reduce non-frontend deployment noise; verify it on the next natural docs/backend-only change rather than creating a synthetic deployment.
 
 ## Current status matrix
@@ -61,7 +62,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 | CR-07 Mobile / QR / PWA / notification | PARTIAL | P1 | Chromium/WebKit automated gates and prior Android Chrome native UAT PASS; physical iPhone remains UNVERIFIED_DEVICE | physical devices | Preserve iPhone features; real-device checklist for install, lock/background notification, routing, camera/torch/photo/manual/reconnect |
 | CR-08 Finance / data integrity | CR-08A + CR-08B MERGED / VERIFIED | P1 | V16–V18 integrity plus explicit regression for settlement preservation, DB overpayment, HALF_UP rounding, Session-row lock serialization and immutable shuttle snapshots | none | no further finance slice without a concrete evidence-backed gap |
 | CR-09 Host / Player UX | CR-09A PRODUCTION_VERIFIED | P2 | Session Setup direct retry/pending feedback is live; Live Session and Player routes already expose retry/error states | none | continue evidence-driven journey audit after existing CR-05B1 is reconciled; no Host account management |
-| CR-10 Feedback / product analytics | MISSING | P2 | No product analytics dependency or pilot telemetry in frontend runtime | none | Privacy-minimized aggregate pilot metrics + feedback workflow; avoid unnecessary PII |
+| CR-10 Feedback / product analytics | CR-10A IN_PROGRESS | P2 | existing observability already covers errors/push runtime signals, but durable pilot usage aggregates were missing | none | add DB-backed aggregate gauges without public endpoint/PII; keep QR attribution + qualitative Host feedback for a later explicit slice |
 | CR-11 Infrastructure cost | PARTIAL | P2 | Vercel Hobby and Render production Free verified; Supabase/domain/backup storage cost not independently verified | provider/account facts | Separate actuals vs assumptions; model cost per Host/Session/Player and 5/10/50/100/500/1000 Host break-even |
 | CR-12 Pilot readiness | PREPARATION_ALLOWED | P2 | UAT/release evidence exists; real multi-host data isolation is not verified | `DEFERRED_EOP_INTEGRATION` for real multi-host pilot | Prepare guides/checklists/support/incident/retention/success metrics now; do not open real multi-host pilot until EOP + tenant boundary passes |
 | CR-13 Subscription / business model | DESIGN_ONLY | P3 | No billing implementation by design | pilot + CR-11; enforcement later may depend on EOP | Compare trial/pay-per-session/credits/monthly 99k/199k/299k; no gateway/enforcement yet |
@@ -209,6 +210,40 @@ Production evidence:
 - EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
 
 Next independent execution: reconcile existing CR-05B1 PR #60 against current main before opening any new task.
+
+### CR-10A — Pilot aggregate metrics foundation
+
+Status: **IN_PROGRESS — Sports-only, privacy-minimized; no IAM dependency**
+
+Audit findings:
+- CR-04 already records HTTP errors/latency, frontend runtime errors, push success/failure, TurnCall creation/ACK latency and SSE health; CR-10 must reuse these signals rather than duplicate them;
+- existing production data can safely derive aggregate Session/participant/Match/finance/TurnCall usage without reading Player names, phone numbers, personal tokens or Session titles;
+- no current module exposes durable product-usage aggregates suitable for pilot decisions;
+- QR success cannot be identified reliably from current backend traffic because the same Player capability route can be reached by QR, manual link, notification or installed PWA;
+- Host satisfaction, feature requests and time-saved require an explicit feedback workflow and must not be inferred from operational telemetry.
+
+Implementation plan:
+- register DB-backed aggregate gauges under the `sports.pilot.*` namespace for total/completed Sessions, participant entries, completed Matches, average players per Session, average completed-Session duration, TurnCall totals/ACKs, closed Finance ledgers and aggregate outstanding settlement;
+- reuse existing push/error metrics for notification/error reliability instead of adding duplicate counters;
+- expose nothing new publicly: gauges remain behind the existing opt-in Spring Actuator metrics/Prometheus configuration; default production exposure remains health-only;
+- add PostgreSQL integration coverage proving the aggregate gauges against authoritative migrated tables through V18;
+- no migration, API, frontend behavior, persistent feedback text, account management, EOP or IAM change.
+
+Privacy / interpretation rules:
+- metric names/tags must contain no Player/Session/Venue IDs, names, phone numbers, capability tokens or free text;
+- TurnCall ACK totals are an acknowledgement proxy, **not** proof of OS notification delivery;
+- closed Finance/outstanding aggregates are operational settlement indicators, **not** a claimed “finance accuracy percentage”;
+- QR success rate, Host satisfaction, feature requests and time saved remain **NOT_MEASURED** until a separately designed feedback/attribution slice.
+
+Acceptance:
+- aggregate gauges are registered and return correct values against PostgreSQL V18 fixtures;
+- average players/Session and completed-Session duration are computed from authoritative tables;
+- existing push/error metrics remain unchanged;
+- management endpoint default stays health-only;
+- backend full regression + frontend audit/lint/tests/build + Chromium/WebKit + DR PASS;
+- Vercel creates no frontend Preview/build for this backend/docs-only branch;
+- after merge, Render deploys once and production health/log smoke passes;
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
 
 ### CR-01 audit highlights
 
