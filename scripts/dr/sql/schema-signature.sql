@@ -24,11 +24,33 @@ WITH signature_lines AS (
         cls.relname,
         con.conname,
         con.contype::text,
-        pg_get_constraintdef(con.oid, true)
+        COALESCE(src.columns, ''),
+        COALESCE(ref_cls.relname, ''),
+        COALESCE(ref.columns, ''),
+        con.confupdtype::text,
+        con.confdeltype::text,
+        con.condeferrable::text,
+        con.condeferred::text,
+        con.convalidated::text
     )
     FROM pg_constraint con
     JOIN pg_class cls ON cls.oid = con.conrelid
     JOIN pg_namespace ns ON ns.oid = cls.relnamespace
+    LEFT JOIN pg_class ref_cls ON ref_cls.oid = con.confrelid
+    LEFT JOIN LATERAL (
+        SELECT string_agg(att.attname, ',' ORDER BY key_column.ordinality) AS columns
+        FROM unnest(con.conkey) WITH ORDINALITY AS key_column(attnum, ordinality)
+        JOIN pg_attribute att
+          ON att.attrelid = con.conrelid
+         AND att.attnum = key_column.attnum
+    ) src ON true
+    LEFT JOIN LATERAL (
+        SELECT string_agg(att.attname, ',' ORDER BY key_column.ordinality) AS columns
+        FROM unnest(con.confkey) WITH ORDINALITY AS key_column(attnum, ordinality)
+        JOIN pg_attribute att
+          ON att.attrelid = con.confrelid
+         AND att.attnum = key_column.attnum
+    ) ref ON true
     WHERE ns.nspname = 'public'
 
     UNION ALL
