@@ -1,6 +1,6 @@
 # Sports Session Platform — Master Plan
 
-Source baseline: main 80a3b569b4f481a43edba95bddff093b242889a6 after CR-05B2 production verification. Historical records below are dated snapshots; current task status belongs in this Master Plan.
+Source baseline: main f4587fa911f5d0ee8f888e61bcc3d7d9cf175f91 after CR-10A production verification. Historical records below are dated snapshots; current task status belongs in this Master Plan.
 
 
 Last updated: 2026-12-02
@@ -8,7 +8,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 
 ## Current checkpoint — 2026-12-02 (P0–P2 production verified; Sports Independent Readiness active)
 
-- Current application release baseline: `80a3b569b4f481a43edba95bddff093b242889a6` (PR #66); CR-05B2 is **PRODUCTION_VERIFIED** on Vercel `dpl_BdEWm1sPV6t343eZiJR4X3TSGj8i`; Render remains LIVE on CR-08B `dep-dc82r4sipgvc73e890bg`; Flyway remains V18. Documentation-only follow-ups may move repository `main` without changing this application release baseline.
+- Current application release baseline: `f4587fa911f5d0ee8f888e61bcc3d7d9cf175f91` (PR #69); CR-10A is **PRODUCTION_VERIFIED** on Render `dep-dc8465psrm7s73b0jbl0`; Vercel created no frontend deployment for this backend/docs-only merge; Flyway remains V18. Documentation-only follow-ups may move repository `main` without changing this application release baseline.
 - P0.6 remains **PRODUCTION_VERIFIED** from PR #37 / merge `6aad85ac529973db44558818400464e8d31fd9ab`.
 - P2.3 remains **PRODUCTION_VERIFIED** from PR #38 / merge `75f8b1f25bdf3fe98853d81422660322e3ba68b5`; physical iPhone camera/torch/photo-library acceptance remains **UNVERIFIED-DEVICE**.
 - P2.4 PR #39 merged as `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`.
@@ -20,7 +20,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 - The P0–P2 release roadmap is complete. Do **not** invent a P2.5 item.
 - Next gate: **Sports Independent Readiness**. EOP/IAM integration is explicitly deferred to a separate workstream and does not block independent Sports hardening.
 - IAM architecture remains **DESIGN / UNVERIFIED** and is marked `DEFERRED_EOP_INTEGRATION`. Do not build replacement Authentication/User/Role/Permission in Sports.
-- Current independent execution: **CR-10A Pilot aggregate metrics foundation**. It adds privacy-minimized DB-backed aggregate gauges only; no public analytics API, no PII labels, no schema change, no EOP/IAM.
+- Current independent execution: **fresh post-CR-10A readiness audit**. CR-10A aggregate telemetry is live; qualitative Host feedback, QR-source attribution and time-saved measurement remain intentionally `NOT_MEASURED` pending an explicit, privacy-safe slice.
 - Vercel affected-project deployment skipping was enabled after P2.4 to reduce non-frontend deployment noise; verify it on the next natural docs/backend-only change rather than creating a synthetic deployment.
 
 ## Current status matrix
@@ -62,7 +62,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 | CR-07 Mobile / QR / PWA / notification | PARTIAL | P1 | Chromium/WebKit automated gates and prior Android Chrome native UAT PASS; physical iPhone remains UNVERIFIED_DEVICE | physical devices | Preserve iPhone features; real-device checklist for install, lock/background notification, routing, camera/torch/photo/manual/reconnect |
 | CR-08 Finance / data integrity | CR-08A + CR-08B MERGED / VERIFIED | P1 | V16–V18 integrity plus explicit regression for settlement preservation, DB overpayment, HALF_UP rounding, Session-row lock serialization and immutable shuttle snapshots | none | no further finance slice without a concrete evidence-backed gap |
 | CR-09 Host / Player UX | CR-09A PRODUCTION_VERIFIED | P2 | Session Setup direct retry/pending feedback is live; Live Session and Player routes already expose retry/error states | none | continue evidence-driven journey audit after existing CR-05B1 is reconciled; no Host account management |
-| CR-10 Feedback / product analytics | CR-10A IN_PROGRESS | P2 | existing observability already covers errors/push runtime signals, but durable pilot usage aggregates were missing | none | add DB-backed aggregate gauges without public endpoint/PII; keep QR attribution + qualitative Host feedback for a later explicit slice |
+| CR-10 Feedback / product analytics | CR-10A PRODUCTION_VERIFIED / QUALITATIVE_FEEDBACK_NOT_STARTED | P2 | privacy-minimized aggregate pilot usage gauges are live; QR-source attribution, Host satisfaction, feature requests and time-saved remain NOT_MEASURED | none | do not infer missing product metrics from runtime proxies; design a separate privacy-safe feedback/attribution slice only if it is the next evidence-backed priority |
 | CR-11 Infrastructure cost | PARTIAL | P2 | Vercel Hobby and Render production Free verified; Supabase/domain/backup storage cost not independently verified | provider/account facts | Separate actuals vs assumptions; model cost per Host/Session/Player and 5/10/50/100/500/1000 Host break-even |
 | CR-12 Pilot readiness | PREPARATION_ALLOWED | P2 | UAT/release evidence exists; real multi-host data isolation is not verified | `DEFERRED_EOP_INTEGRATION` for real multi-host pilot | Prepare guides/checklists/support/incident/retention/success metrics now; do not open real multi-host pilot until EOP + tenant boundary passes |
 | CR-13 Subscription / business model | DESIGN_ONLY | P3 | No billing implementation by design | pilot + CR-11; enforcement later may depend on EOP | Compare trial/pay-per-session/credits/monthly 99k/199k/299k; no gateway/enforcement yet |
@@ -213,7 +213,7 @@ Next independent execution: reconcile existing CR-05B1 PR #60 against current ma
 
 ### CR-10A — Pilot aggregate metrics foundation
 
-Status: **IN_PROGRESS — Sports-only, privacy-minimized; no IAM dependency**
+Status: **PRODUCTION_VERIFIED — PR #69 merged; Render LIVE; Vercel frontend skipped; no IAM dependency**
 
 Audit findings:
 - CR-04 already records HTTP errors/latency, frontend runtime errors, push success/failure, TurnCall creation/ACK latency and SSE health; CR-10 must reuse these signals rather than duplicate them;
@@ -244,6 +244,29 @@ Acceptance:
 - Vercel creates no frontend Preview/build for this backend/docs-only branch;
 - after merge, Render deploys once and production health/log smoke passes;
 - EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+
+Production evidence:
+- final corrected code head `2de2e7c73059e89d2ef1dade83253b527c65df22`;
+- Player PWA Compatibility `46922775381`: backend full regression PASS; frontend dependency audits/lint/full tests/build PASS; Chromium+WebKit PASS;
+- CR DR Restore Drill `46922775529`: PASS through Flyway V18;
+- same-SHA recovery runs `46922753089` / `46922753058` also PASS; they are duplicate CI-trigger recovery evidence, not a second code revision;
+- PR #68 was closed unmerged after GitHub failed to create exact-head Actions for its corrected SHA; replacement PR #69 pointed to the exact same final SHA and merged as `f4587fa911f5d0ee8f888e61bcc3d7d9cf175f91`;
+- Vercel created no frontend deployment for the final backend/docs-only head or merge;
+- Render created exactly one production deploy `dep-dc8465psrm7s73b0jbl0`, which is LIVE;
+- Render build completed successfully; startup connected Hikari to PostgreSQL, validated 20 Flyway migrations, reported schema version 18 / no migration necessary, exposed one Actuator endpoint under default health-only policy, and emitted no deployment error logs;
+- production metrics/Prometheus exposure was **not** broadened to verify this slice; exact-head PostgreSQL integration coverage remains the analytics correctness gate;
+- no public analytics API, no new persistence model, no PII/high-cardinality metric labels and no EOP/IAM implementation were introduced.
+
+Verified semantics:
+- average players/Session includes zero-participant Sessions in its denominator via `sessions LEFT JOIN session_participants`;
+- integration fixture with one 1-player Session plus one empty Session verifies average players/Session = 0.5;
+- completed Session duration, Match/TurnCall/Finance aggregate gauges are sourced from authoritative V18 tables;
+- QR-source success, OS notification delivery rate, Host satisfaction, feature requests and time saved remain **NOT_MEASURED** rather than being inferred from unrelated telemetry.
+
+Next:
+- keep CR-07 physical iPhone acceptance `UNVERIFIED_DEVICE`;
+- keep real multi-host pilot blocked by `DEFERRED_EOP_INTEGRATION`;
+- re-audit CR-09/CR-10 qualitative feedback, CR-11 cost analysis and CR-12 preparation before opening another independent slice.
 
 ### CR-01 audit highlights
 

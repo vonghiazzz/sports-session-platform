@@ -1,5 +1,17 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-10A production release evidence — 2026-12-02
+
+- Final corrected code head: `2de2e7c73059e89d2ef1dade83253b527c65df22`.
+- Exact-head compatibility `46922775381` PASS; isolated DR `46922775529` PASS.
+- Replacement PR #69 merged as `f4587fa911f5d0ee8f888e61bcc3d7d9cf175f91`; PR #68 is superseded/closed unmerged due exact-head CI-trigger recovery only.
+- Vercel: no frontend deployment for final head or merge SHA; no Preview/manual redeploy used.
+- Render: exactly one production deploy `dep-dc8465psrm7s73b0jbl0`, status LIVE.
+- Render build SUCCESS; startup validated 20 migrations and confirmed Flyway V18 with no migration necessary; no deployment error logs.
+- Actuator still exposes only one endpoint under the production default, preserving health-only management exposure.
+- CR-10A did **not** enable metrics/Prometheus production exposure; do not widen exposure merely to inspect pilot gauges.
+- No new secret, paid provider, schema migration, public analytics endpoint, EOP/IAM work or multi-host pilot change.
+
 ## CR-10A pilot analytics operations policy — 2026-12-02
 
 - CR-10A introduces no public analytics route and no new secret.
