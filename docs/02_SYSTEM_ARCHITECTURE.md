@@ -4,6 +4,22 @@ Source baseline: [main 8a60dba](https://github.com/vonghiazzz/sports-session-pla
 
 # Sports Session & Player Management Platform — Project State
 
+## CR-04A preview evidence — 2026-12-02
+
+Exact-code evidence:
+- code head `429de486538047540e6fb68d3f21dcfc03f4ac65`;
+- Player PWA Compatibility `46891967602`: backend full regression PASS, frontend lint/full tests/build PASS, Chromium+WebKit PASS;
+- CR DR Restore Drill `46891967445`: PASS through Flyway V18;
+- one Preview only: `dpl_GqYndMCNgEX5Lho9R5TwZPEUYRXg` READY;
+- Preview `/` and `/player-app`: HTTP 200; Player manifest keeps `start_url=/player-app`, standalone display and expected icons;
+- Preview document headers retain CSP, no-referrer, DENY frame policy, nosniff and `Permissions-Policy: camera=(self)`;
+- bundle `main-DsL-oN6A.js` contains the telemetry endpoint and bounded `WINDOW_ERROR`, `UNHANDLED_REJECTION`, `PLAYER_CAPABILITY` markers.
+
+
+## CR-04A frontend runtime-error observability — 2026-12-02
+
+Frontend runtime telemetry is operational monitoring, not product analytics or identity. The browser sends only bounded enums `kind` and `routeGroup`; dynamic IDs/tokens are collapsed before transmission and raw messages/stacks are never sent. The public intake is separately rate-limited because Host authentication remains `DEFERRED_EOP_INTEGRATION`. Backend metrics use bounded tags and feed the existing observability reporter/alert evaluator.
+
 ## CR-03E production verification — 2026-12-02
 
 CR-03E is **PRODUCTION_VERIFIED** on main `fd26439108de99b5db01aa1d36c9d04650a9d2bd`.

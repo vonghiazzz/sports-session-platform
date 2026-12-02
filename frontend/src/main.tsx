@@ -5,6 +5,9 @@ import { BrowserRouter } from 'react-router-dom'
 import './index.css'
 import App from './App.tsx'
 import { registerServiceWorker } from './lib/registerServiceWorker'
+import { installFrontendRuntimeErrorTelemetry } from './lib/runtimeErrorTelemetry'
+
+installFrontendRuntimeErrorTelemetry()
 
 const queryClient = new QueryClient({
   defaultOptions: {

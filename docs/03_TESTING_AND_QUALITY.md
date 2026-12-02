@@ -1,5 +1,28 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-04A exact-code evidence — 2026-12-02
+
+Exact-code evidence:
+- code head `429de486538047540e6fb68d3f21dcfc03f4ac65`;
+- Player PWA Compatibility `46891967602`: backend full regression PASS, frontend lint/full tests/build PASS, Chromium+WebKit PASS;
+- CR DR Restore Drill `46891967445`: PASS through Flyway V18;
+- one Preview only: `dpl_GqYndMCNgEX5Lho9R5TwZPEUYRXg` READY;
+- Preview `/` and `/player-app`: HTTP 200; Player manifest keeps `start_url=/player-app`, standalone display and expected icons;
+- Preview document headers retain CSP, no-referrer, DENY frame policy, nosniff and `Permissions-Policy: camera=(self)`;
+- bundle `main-DsL-oN6A.js` contains the telemetry endpoint and bounded `WINDOW_ERROR`, `UNHANDLED_REJECTION`, `PLAYER_CAPABILITY` markers.
+
+The first code head exposed a TypeScript-only test-mock inference error during production build; the fetch mock signature was typed without weakening assertions. The replacement exact code head above passed all required gates.
+
+## CR-04A verification plan — 2026-12-02
+
+Targeted coverage:
+- frontend route sanitization + telemetry payload privacy;
+- backend controller enum validation, Micrometer tags, rate limiter and alert evaluator;
+- malformed payload must not record a metric;
+- over-limit telemetry returns 429 without exposing client identity.
+
+Release gate remains full backend `clean verify`, frontend `npm ci` + lint + full Vitest + production build, Chromium/WebKit compatibility, and existing DR regression where triggered. Flyway stays V18.
+
 ## CR-03E production verification — 2026-12-02
 
 - Final docs head `d3dc1c55a0602882a9f1b7a81d6e72ab4c73b45c`:

@@ -1,5 +1,19 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-04A exact code + Preview passed
+
+- Code head `429de486538047540e6fb68d3f21dcfc03f4ac65` passed full backend/frontend/browser gates and isolated DR.
+- Exactly one Preview `dpl_GqYndMCNgEX5Lho9R5TwZPEUYRXg` is READY; Host/Player routes, Player manifest, security headers and telemetry bundle markers passed.
+- Decision: do not generate fake production telemetry during Preview; backend endpoint becomes live only after Render deploys the merge SHA.
+- Next gate: final-head CI, then merge PR #55.
+
+## 2026-12-02 — CR-04A frontend runtime-error telemetry started
+
+- CR-03A..E are production verified; remaining Host auth/RBAC/tenant concerns stay `DEFERRED_EOP_INTEGRATION`.
+- Re-audit found no remaining independent P0 security blocker, so execution advances to CR-04.
+- Decision: telemetry excludes raw error text/stacks and dynamic identifiers; only sanitized kind + route group are accepted.
+- Public telemetry intake gets its own bounded rate limiter and feeds existing Micrometer/log alerting instead of adding a second monitoring stack.
+
 ## 2026-12-02 — CR-03E production verified
 
 - PR #53 merged as `fd26439108de99b5db01aa1d36c9d04650a9d2bd` after final-head compatibility + DR gates passed.

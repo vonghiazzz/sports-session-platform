@@ -21,32 +21,38 @@ public class PlatformObservabilityReporter {
     private final MeterRegistry registry;
     private final PlayerSessionRealtimeBroker playerRealtime;
     private final HostSessionRealtimeBroker hostRealtime;
+    private final FrontendRuntimeErrorMetrics frontendRuntimeErrors;
     private final PlatformAlertEvaluator.Thresholds thresholds;
 
     private long previousHttpCount;
     private long previous5xxCount;
     private long previousPushFailures;
     private long previousSseRejected;
+    private long previousFrontendRuntimeErrors;
 
     public PlatformObservabilityReporter(
             PlatformHttpMetrics http,
             MeterRegistry registry,
             PlayerSessionRealtimeBroker playerRealtime,
             HostSessionRealtimeBroker hostRealtime,
+            FrontendRuntimeErrorMetrics frontendRuntimeErrors,
             @Value("${app.observability.alert.min-requests:20}") int minimumRequestSample,
             @Value("${app.observability.alert.max-5xx-rate:0.05}") double max5xxRate,
             @Value("${app.observability.alert.max-p95-ms:1500}") double maxP95Ms,
-            @Value("${app.observability.alert.max-push-failures:3}") long maxPushFailures
+            @Value("${app.observability.alert.max-push-failures:3}") long maxPushFailures,
+            @Value("${app.observability.alert.max-frontend-runtime-errors:5}") long maxFrontendRuntimeErrors
     ) {
         this.http = http;
         this.registry = registry;
         this.playerRealtime = playerRealtime;
         this.hostRealtime = hostRealtime;
+        this.frontendRuntimeErrors = frontendRuntimeErrors;
         this.thresholds = new PlatformAlertEvaluator.Thresholds(
                 minimumRequestSample,
                 max5xxRate,
                 maxP95Ms,
-                maxPushFailures
+                maxPushFailures,
+                maxFrontendRuntimeErrors
         );
     }
 
@@ -58,6 +64,7 @@ public class PlatformObservabilityReporter {
         long pushFailures = Math.round(counter("sports.push.delivery.failure"));
         long sseRejected = playerRealtime.rejectedConnectionCount()
                 + hostRealtime.rejectedConnectionCount();
+        long frontendErrors = frontendRuntimeErrors.totalCount();
         double dbPending = value(gauge("hikaricp.connections.pending"));
         double overdue = value(gauge("sports.turn_call.overdue"));
 
@@ -65,6 +72,7 @@ public class PlatformObservabilityReporter {
         long interval5xx = delta(fiveXx, previous5xxCount);
         long intervalPushFailures = delta(pushFailures, previousPushFailures);
         long intervalSseRejected = delta(sseRejected, previousSseRejected);
+        long intervalFrontendErrors = delta(frontendErrors, previousFrontendRuntimeErrors);
 
         log.info(
                 "OBSERVABILITY http_count={} http_p50_ms={} http_p95_ms={} http_p99_ms={} "
@@ -72,7 +80,8 @@ public class PlatformObservabilityReporter {
                         + "sessions_active={} participants_active={} matches_active={} match_plans_queued={} "
                         + "push_subscriptions={} push_success={} push_failure={} turn_call_created={} "
                         + "turn_call_ack={} turn_call_overdue={} turn_call_ack_p95_s={} "
-                        + "player_sse_active={} player_sse_rejected={} host_sse_active={} host_sse_rejected={}",
+                        + "player_sse_active={} player_sse_rejected={} host_sse_active={} host_sse_rejected={} "
+                        + "frontend_runtime_errors={}",
                 httpCount,
                 round(snapshot.p50Ms()),
                 round(snapshot.p95Ms()),
@@ -96,7 +105,8 @@ public class PlatformObservabilityReporter {
                 playerRealtime.connectionCount(),
                 playerRealtime.rejectedConnectionCount(),
                 hostRealtime.connectionCount(),
-                hostRealtime.rejectedConnectionCount()
+                hostRealtime.rejectedConnectionCount(),
+                frontendErrors
         );
 
         List<String> alerts = PlatformAlertEvaluator.evaluate(
@@ -107,14 +117,16 @@ public class PlatformObservabilityReporter {
                         dbPending,
                         intervalPushFailures,
                         intervalSseRejected,
-                        overdue
+                        overdue,
+                        intervalFrontendErrors
                 ),
                 thresholds
         );
         if (!alerts.isEmpty()) {
             log.warn(
                     "OBSERVABILITY_ALERT reasons={} interval_requests={} interval_5xx={} "
-                            + "http_p95_ms={} db_pending={} push_failures={} sse_rejected={} turn_call_overdue={}",
+                            + "http_p95_ms={} db_pending={} push_failures={} sse_rejected={} turn_call_overdue={} "
+                            + "frontend_runtime_errors={}",
                     alerts,
                     intervalRequests,
                     interval5xx,
@@ -122,7 +134,8 @@ public class PlatformObservabilityReporter {
                     dbPending,
                     intervalPushFailures,
                     intervalSseRejected,
-                    overdue
+                    overdue,
+                    intervalFrontendErrors
             );
         }
 
@@ -130,6 +143,7 @@ public class PlatformObservabilityReporter {
         previous5xxCount = fiveXx;
         previousPushFailures = pushFailures;
         previousSseRejected = sseRejected;
+        previousFrontendRuntimeErrors = frontendErrors;
     }
 
     private double counter(String name) {

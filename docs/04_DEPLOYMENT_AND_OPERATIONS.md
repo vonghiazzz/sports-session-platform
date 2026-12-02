@@ -1,5 +1,27 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-04A Preview release evidence — 2026-12-02
+
+Exact-code evidence:
+- code head `429de486538047540e6fb68d3f21dcfc03f4ac65`;
+- Player PWA Compatibility `46891967602`: backend full regression PASS, frontend lint/full tests/build PASS, Chromium+WebKit PASS;
+- CR DR Restore Drill `46891967445`: PASS through Flyway V18;
+- one Preview only: `dpl_GqYndMCNgEX5Lho9R5TwZPEUYRXg` READY;
+- Preview `/` and `/player-app`: HTTP 200; Player manifest keeps `start_url=/player-app`, standalone display and expected icons;
+- Preview document headers retain CSP, no-referrer, DENY frame policy, nosniff and `Permissions-Policy: camera=(self)`;
+- bundle `main-DsL-oN6A.js` contains the telemetry endpoint and bounded `WINDOW_ERROR`, `UNHANDLED_REJECTION`, `PLAYER_CAPABILITY` markers.
+
+No second Preview or manual redeploy was created. Backend telemetry is not claimed live until the merge SHA reaches Render.
+
+## CR-04A thresholds and incident triage — 2026-12-02
+
+Defaults:
+- frontend telemetry intake: 30 reports/client/minute, 10,000 tracked client keys;
+- alert threshold: 5 frontend runtime errors per 60-second observability interval;
+- payload: enum kind + enum route group only.
+
+When `FRONTEND_RUNTIME_ERROR_SPIKE` appears: correlate the release SHA with HTTP 5xx/p95, Hikari pending, SSE rejection, Push and TurnCall signals; inspect only aggregate route-group metrics; reproduce in Preview/staging; avoid repeated production deploys. External alert delivery is not claimed in CR-04A.
+
 ## CR-03E production deployment — 2026-12-02
 
 - Main: `fd26439108de99b5db01aa1d36c9d04650a9d2bd`.
