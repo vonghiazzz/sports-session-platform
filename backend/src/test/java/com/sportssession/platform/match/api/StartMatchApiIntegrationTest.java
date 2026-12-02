@@ -240,7 +240,10 @@ class StartMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
             assertThat(event.sessionId()).isEqualTo(fixture.sessionId());
             assertThat(event.courtId()).isEqualTo(court(fixture.courtIds().getFirst()).courtId());
             assertThat(event.participantIds()).containsExactlyInAnyOrderElementsOf(recipients);
-            assertThat(event.occurredAt()).isEqualTo(match(matchId).startedAt());
+            assertThat(event.occurredAt()).isCloseTo(
+                    match(matchId).startedAt(),
+                    org.assertj.core.api.Assertions.within(1, ChronoUnit.MICROS)
+            );
             assertThat(MatchStarted.class.getRecordComponents()).extracting(java.lang.reflect.RecordComponent::getName)
                     .containsExactly("matchId", "sessionId", "courtId", "participantIds", "occurredAt");
         });
@@ -340,7 +343,7 @@ class StartMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
                 WHERE match_id = ?
                   AND reminder_count = 1
                   AND last_reminder_at IS NOT NULL
-                  AND next_reminder_at = last_reminder_at + INTERVAL '5 seconds'
+                  AND next_reminder_at = last_reminder_at + INTERVAL '10 seconds'
                 """, Integer.class, matchId)).isEqualTo(4);
     }
 

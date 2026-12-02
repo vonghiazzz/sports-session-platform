@@ -1,5 +1,15 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — P0.6 regression stabilization rebased through V18
+
+- PR #35 closed without merge because it diverged from current main and failed two timestamp-precision assertions.
+- Replacement PR #37 is based on main `0c9bf691d0a61c0a8409ed8565edc9af491a511e`.
+- Decision: compare persisted timestamps at PostgreSQL-supported microsecond precision in integration assertions; do not alter production timestamp semantics for tests.
+- Decision: widen backend CI to `backend/**` and full `clean verify`.
+- Migration verification is reconciled through V18 while preserving historical upgrade coverage.
+- Existing TurnCall 10-second rule and frontend dependency remediation are preserved.
+- P0.6 is a regression/security quality gate; it intentionally adds no runtime domain behavior or database migration.
+
 Source baseline: [main dea4306](https://github.com/vonghiazzz/sports-session-platform/tree/dea4306ac6f50659f5321b6d3dcedba78ca72721), docs sync 520578b. Historical records below are dated snapshots; current task status belongs in [Master Plan](./01_MASTER_PLAN.md).
 
 ## Source provenance and migration map

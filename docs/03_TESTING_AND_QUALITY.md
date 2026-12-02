@@ -1,5 +1,18 @@
 # Sports Session Platform — Testing and Quality
 
+## P0.6 regression recovery — 2026-12-02
+
+Baseline: `0c9bf691d0a61c0a8409ed8565edc9af491a511e` after P2.2B2B production release.
+
+- Stale PR #35 CI run `46845723262`: frontend/PWA PASS; backend full regression **734/736 PASS, 2 FAIL**.
+- Both failures were PostgreSQL timestamp precision mismatches (Java nanoseconds vs PostgreSQL microseconds), not production behavior regressions.
+- Replacement PR #37 starts from current main and keeps the valid P0.6 regression/security fixes.
+- Full backend CI is now `mvn -B -ntp clean verify` for any `backend/**` change.
+- Flyway lineage assertions are updated through **V18**.
+- TurnCall persisted reminder invariant remains **10 seconds**.
+- Production database is not used by CI regression tests; PostgreSQL coverage remains Testcontainers-based.
+- Exact-head CI, one Preview, merge and production smoke remain required.
+
 Source baseline: [main dea4306](https://github.com/vonghiazzz/sports-session-platform/tree/dea4306ac6f50659f5321b6d3dcedba78ca72721), docs sync 520578b. Historical records below are dated snapshots; current task status belongs in [Master Plan](./01_MASTER_PLAN.md).
 
 ## Test strategy and current gates

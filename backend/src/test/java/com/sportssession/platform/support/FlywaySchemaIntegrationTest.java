@@ -22,12 +22,12 @@ class FlywaySchemaIntegrationTest extends PostgreSqlIntegrationTest {
     private JdbcTemplate jdbcTemplate;
 
     @Test
-    void flywayInstallsPrivateNotificationRuntimeThroughV101() {
+    void flywayInstallsPrivateNotificationRuntimeThroughV18() {
         assertThat(jdbcTemplate.queryForList("""
                 SELECT version FROM flyway_schema_history
                 WHERE success AND version IS NOT NULL ORDER BY installed_rank
                 """, String.class)).containsExactly(
-                "1", "2", "3", "4", "5", "6", "7", "8", "9", "9.1", "10", "10.1");
+                "1", "2", "3", "4", "5", "6", "7", "8", "9", "9.1", "10", "10.1", "11", "12", "13", "14", "15", "16", "17", "18");
 
         assertThat(jdbcTemplate.queryForList("""
                 SELECT column_name FROM information_schema.columns
