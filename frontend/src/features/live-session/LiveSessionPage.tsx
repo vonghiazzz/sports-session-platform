@@ -50,6 +50,7 @@ import {
 import { ParticipantPersonalLinkAction } from './ParticipantPersonalLinkAction'
 import { HostTurnCallPanel } from './HostTurnCallPanel'
 import { SessionFinancePanel } from './SessionFinancePanel'
+import { ConnectivityStatusBanner } from '../../components/ConnectivityStatusBanner'
 import { HostControlCenter } from './HostControlCenter'
 import { FairPlayAnalyticsPanel } from './FairPlayAnalyticsPanel'
 
@@ -1014,6 +1015,15 @@ export function LiveSessionScreen({
         isRefreshing={state.isRefreshing}
       />
 
+      <ConnectivityStatusBanner
+        lastUpdatedAt={state.lastUpdatedAt}
+        realtimeConnected={state.realtimeConnected}
+        hasBackgroundError={state.hasBackgroundError}
+        isRefreshing={state.isRefreshing}
+        onRetry={state.refresh}
+        terminal={model.header.status === 'COMPLETED' || model.header.status === 'CANCELLED'}
+      />
+
       {model.warnings.length > 0 && (
         <aside className="consistency-warning" aria-live="polite">
           <strong>Dữ liệu trực tiếp có thể chưa đồng bộ. Hãy làm mới.</strong>
@@ -1022,13 +1032,6 @@ export function LiveSessionScreen({
               <li key={warning}>{warning}</li>
             ))}
           </ul>
-        </aside>
-      )}
-
-      {state.hasBackgroundError && (
-        <aside className="background-refresh-warning" role="status">
-          Dữ liệu gần nhất vẫn được giữ lại. Một lần đồng bộ nền chưa thành công;
-          bạn có thể dùng “Làm mới”.
         </aside>
       )}
 

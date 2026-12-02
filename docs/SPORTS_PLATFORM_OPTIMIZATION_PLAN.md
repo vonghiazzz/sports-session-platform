@@ -570,7 +570,7 @@ Next roadmap item after release: **P1.3 Reconnect and offline UX**.
 
 ## P1.3 Reconnect and offline UX
 
-Status: **PLANNED**
+Status: **TESTING — implementation complete in sandbox; hosted Preview pending**
 
 - explicit offline banner
 - "last updated" timestamp
@@ -580,6 +580,40 @@ Status: **PLANNED**
 - reconnect event baseline
 - manual retry
 - terminal-session polling stop
+
+### 2026-12-02 implementation
+
+P0.3 already provided the transport safety needed by this item: SSE reconnect with exponential backoff, polling fallback, fresh reconnect baseline, stale-turn replay prevention and terminal-session polling/SSE shutdown. P1.3 adds the missing user-facing connection state without duplicating that transport logic.
+
+Implemented:
+- shared Host + Player connectivity banner;
+- browser online/offline event tracking;
+- explicit `Mất kết nối mạng` cached-data state;
+- `Đã kết nối lại` synchronization notice after online recovery;
+- latest successful query timestamp displayed as `Cập nhật gần nhất`;
+- realtime-connected state that does **not** falsely become stale just because no event has happened recently;
+- stale indicator only when the browser is online, the session is active, realtime is disconnected, and the last successful update is older than 20 seconds;
+- background-query failure state keeps the last successful data visible;
+- manual `Thử đồng bộ lại` button only when retry is useful;
+- no retry button while the browser is actually offline;
+- terminal sessions show a final-update timestamp and never report stale;
+- Host `useLiveSessionData` and Player snapshot state now expose `lastUpdatedAt` + `realtimeConnected`;
+- removed duplicate Host/Player background-warning UI in favor of one consistent banner.
+
+Sandbox validation:
+- connectivity banner behavior: **5/5 PASS**;
+- Player snapshot / Host data / Host + Player page targeted regression: **86/86 PASS** plus banner = **91/91 PASS**;
+- full frontend Vitest: **60 files / 501 tests PASS**;
+- production build: PASS;
+- lint: PASS with only pre-existing warnings outside P1.3;
+- `git diff --check`: PASS.
+
+Important correctness rule:
+- staleness is not derived from timestamp age alone while SSE is connected; a quiet but healthy realtime connection is treated as healthy.
+
+Release discipline:
+- no hosted Preview was required during implementation;
+- next: one final branch commit, one hosted Preview, merge only after CI + Preview pass, then one Production deployment.
 
 ---
 
@@ -971,3 +1005,12 @@ Fix:
 - Full frontend regression: 496/496 PASS; production build PASS.
 - Hosted Preview/Production evidence will be attached to the release PR to avoid a follow-up docs-only deployment.
 - Next: P1.3 Reconnect and offline UX.
+
+
+## 2026-12-02 — P1.3 reconnect/offline UX implemented in sandbox
+
+- Reused the P0.3 SSE reconnect/polling fallback foundation rather than adding a second reconnect mechanism.
+- Added one shared Host/Player connectivity state surface with last-update timestamp, offline/reconnected/stale/realtime states and manual retry.
+- Full frontend regression: **501/501 PASS**; build/lint/diff-check PASS.
+- Hosted Preview: pending final branch push.
+- Production: not attempted.

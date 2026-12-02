@@ -166,8 +166,8 @@ describe('PlayerSessionScreen', () => {
     )
 
     expect(screen.getByRole('heading', { name: '#1 An Nguyen' })).toBeVisible()
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Đang hiển thị dữ liệu gần nhất',
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Dữ liệu gần nhất vẫn được giữ lại',
     )
     expect(screen.getByRole('button', { name: 'Làm mới' })).toBeEnabled()
   })
@@ -254,9 +254,9 @@ describe('PlayerSessionScreen', () => {
     )
 
     expect(screen.getAllByText('Chưa có dữ liệu')).toHaveLength(2)
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Một phần thông tin trận chưa đầy đủ',
-    )
+    expect(
+      screen.getByText(/Một phần thông tin trận chưa đầy đủ/),
+    ).toBeVisible()
   })
 
   it('distinguishes an unknown Session from an unknown Participant', () => {

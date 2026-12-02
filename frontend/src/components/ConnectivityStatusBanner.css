@@ -1,0 +1,39 @@
+.connectivity-status-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+  margin: 0.85rem 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid #d7e0e8;
+  border-radius: 14px;
+  background: #f7f9fb;
+}
+
+.connectivity-status-banner > div { min-width: 0; }
+.connectivity-status-banner strong,
+.connectivity-status-banner span { display: block; }
+.connectivity-status-banner span {
+  margin-top: 0.15rem;
+  color: #5f6c7b;
+  font-size: 0.9rem;
+}
+.connectivity-status-banner.healthy { border-color: #b8dfc7; background: #edf8f1; }
+.connectivity-status-banner.recovering { border-color: #bdd7ec; background: #eef6fc; }
+.connectivity-status-banner.warning { border-color: #ead39a; background: #fff8e7; }
+.connectivity-status-banner.offline { border-color: #e7b9ad; background: #fff1ed; }
+.connectivity-status-banner button {
+  flex: 0 0 auto;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  padding: 0.45rem 0.75rem;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.connectivity-status-banner button:disabled { cursor: default; opacity: 0.55; }
+@media (max-width: 620px) {
+  .connectivity-status-banner { align-items: stretch; flex-direction: column; }
+  .connectivity-status-banner button { align-self: flex-start; }
+}
