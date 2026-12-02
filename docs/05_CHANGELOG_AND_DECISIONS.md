@@ -1,5 +1,14 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-05B2 reference-query cache alignment started
+
+- Fresh CR-05 audit found a concrete cross-route inefficiency: identical Player/Court query keys have stale windows in Live Session but default-stale behavior in Check-In/Session Setup.
+- Decision: centralize existing 60s Player and 5m Venue/Court reference freshness rather than increasing global QueryClient stale time.
+- Decision: stop Check-In runtime polling only when the authoritative Session is terminal, reusing the already-tested terminal-session helper.
+- Decision: preserve explicit manual Refresh invalidation.
+- Decision: add required `npm audit` and `npm audit --omit=dev` to shared frontend CI without weakening exit semantics.
+- No API/backend/schema/business/billing/Host-account/EOP/IAM implementation is included.
+
 ## 2026-12-02 — CR-05B1 production verified
 
 - PR #64 merged as `2abc6549a71251374ae8e0956ee0019b1bc168ac`.

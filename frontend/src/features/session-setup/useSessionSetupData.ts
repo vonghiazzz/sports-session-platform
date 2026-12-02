@@ -17,6 +17,10 @@ import {
   getSetupVenueCourts,
   getVenues,
 } from '../../api/sessionSetupApi'
+import {
+  PLAYERS_STALE_TIME_MS,
+  VENUE_STALE_TIME_MS,
+} from '../../lib/queryPolicy'
 
 type ResourceKind = 'venue' | 'court' | 'player'
 
@@ -74,15 +78,18 @@ export function useSessionSetupData(venueId: string) {
   const venuesQuery = useQuery({
     queryKey: ['venues'],
     queryFn: ({ signal }) => getVenues(signal),
+    staleTime: VENUE_STALE_TIME_MS,
   })
   const playersQuery = useQuery({
     queryKey: ['players'],
     queryFn: ({ signal }) => getSetupPlayers(signal),
+    staleTime: PLAYERS_STALE_TIME_MS,
   })
   const courtsQuery = useQuery({
     queryKey: ['venueCourts', venueId],
     queryFn: ({ signal }) => getSetupVenueCourts(venueId, signal),
     enabled: venueId.length > 0,
+    staleTime: VENUE_STALE_TIME_MS,
   })
 
   const venueMutation = useMutation({
