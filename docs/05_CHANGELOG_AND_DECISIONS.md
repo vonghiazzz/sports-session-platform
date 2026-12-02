@@ -1,5 +1,16 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-03D production verified; CR-03E selected
+
+- PR #51 merged as `63fea91044a0250cbc425315cb307cbfb5739b73`.
+- Final release head `32e6df4785efe175e3297013f3cbd0fff2ec536a`: compatibility `46883071104` PASS and DR `46883071164` PASS.
+- Repeated DR failures were traced to the official Postgres temporary bootstrap server satisfying `pg_isready` before shutdown; the drill now waits for the init-complete marker and then the final postmaster.
+- Vercel backend-only merge was canceled before frontend build.
+- Render `dep-dc813t3rjlhs73c2p4u0` reached LIVE on exact merge SHA; build/DB/Flyway V18/app startup PASS.
+- Decision: do not abuse-test production merely to force 429; use CI for semantics and CR-06 isolated infrastructure for capacity.
+- New P0 finding from production startup: SpringDoc API docs and Swagger UI are public by default. CR-03E will disable deployed-runtime docs/UI by default while keeping explicit opt-in for intended development use.
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+
 ## 2026-12-02 — CR-03D bounded Player capability abuse controls
 
 - CR-03C is production verified; EOP/IAM remains a separate `DEFERRED_EOP_INTEGRATION` workstream.

@@ -1,5 +1,16 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-03D production verification + DR readiness-race regression — 2026-12-02
+
+- Release head `32e6df4785efe175e3297013f3cbd0fff2ec536a`.
+- Player PWA Compatibility `46883071104`: backend full regression PASS, frontend regression/build PASS, Chromium+WebKit PASS.
+- CR DR Restore Drill `46883071164`: PASS after replacing bootstrap-only `pg_isready` readiness with two-phase official init-complete marker + final-postmaster readiness.
+- DR evidence includes both source/target `PostgreSQL final server ready`, V1..V18 apply, logical restore, checksum, row/schema verification and Flyway head 18.
+- PR #51 merge `63fea91044a0250cbc425315cb307cbfb5739b73`.
+- Vercel backend-only merge record canceled before build; no frontend Preview was required.
+- Render `dep-dc813t3rjlhs73c2p4u0` LIVE; exact merge SHA; build, DB connection, Flyway V18 and application startup PASS.
+- No production abuse/load test was performed; limiter capacity remains a guardrail until CR-06 isolated load evidence.
+
 ## CR-03D rate-limit test plan — 2026-12-02
 
 Targeted tests:

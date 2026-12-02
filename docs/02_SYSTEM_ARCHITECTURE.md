@@ -4,6 +4,18 @@ Source baseline: [main 8a60dba](https://github.com/vonghiazzz/sports-session-pla
 
 # Sports Session & Player Management Platform — Project State
 
+## CR-03D production boundary and CR-03E discovery — 2026-12-02
+
+CR-03D is **PRODUCTION_VERIFIED** on main `63fea91044a0250cbc425315cb307cbfb5739b73`.
+
+- Player capability abuse controls run only on `/api/player-session-access/**`.
+- Current production Render topology is one instance; local fixed-window counters are therefore service-wide only for the current tier. Horizontal scaling still requires a shared counter authority before cluster-wide limits can be claimed.
+- Limiter state contains hashes, not raw capability tokens or client IPs; CORS preflight is excluded; rejection metrics use bounded coarse tags.
+- The production rollout kept Flyway at V18 and did not add EOP/IAM behavior.
+- The CR-02 isolated DR harness now waits through the official Postgres temporary bootstrap-server phase before accepting final readiness.
+
+Production startup also exposed the next independent security gap: SpringDoc reported `/v3/api-docs` and `/swagger-ui.html` enabled by default. CR-03E owns the deployed-runtime API-documentation policy. This is independent of EOP/IAM.
+
 ## CR-03D rate-limit boundary — current single-instance tier
 
 CR-03D adds an application-layer abuse guard only for the opaque Player capability surface.
