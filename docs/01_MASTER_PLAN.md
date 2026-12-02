@@ -8,7 +8,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 
 ## Current checkpoint — 2026-12-02 (P0–P2 production verified; Sports Independent Readiness active)
 
-- Current repository main: `b8e9b0dc9521485d1e28db05350ae4278a130848`; CR-08A is merged/verified, Render `dep-dc82ig0u01pc73b2hdqg` is LIVE on that exact merge, and Flyway remains V18. CR-08B code tests are green and final docs/DR gate is running.
+- Current repository main: `b8e9b0dc9521485d1e28db05350ae4278a130848`; CR-08A is merged/verified, Render `dep-dc82ig0u01pc73b2hdqg` is LIVE, Flyway remains V18. CR-08B exact code + final docs/DR gates are all PASS; merge is the only remaining gate.
 - P0.6 remains **PRODUCTION_VERIFIED** from PR #37 / merge `6aad85ac529973db44558818400464e8d31fd9ab`.
 - P2.3 remains **PRODUCTION_VERIFIED** from PR #38 / merge `75f8b1f25bdf3fe98853d81422660322e3ba68b5`; physical iPhone camera/torch/photo-library acceptance remains **UNVERIFIED-DEVICE**.
 - P2.4 PR #39 merged as `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`.
@@ -59,7 +59,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 | CR-05 Performance | CR-05A PRODUCTION_VERIFIED | P1 | route split reduced main JS **656.08→273.84 kB (-58.3%)**, gzip **195.86→87.50 kB (-55.3%)**; largest emitted JS 273.84 kB; no >500 kB warning | none | do not split Finance/Report/QR further without new evidence; next audit avoidable React re-renders, duplicate requests and query/cache efficiency |
 | CR-06 Load / scalability | HARNESS_READY | P2 | P0.5 harness supports 50, 1,000 and 5,000-player scenarios plus 1,000 Player SSE + 20 Host SSE; no 10k evidence | isolated test infra | Ramp 100→500→1k→2k→5k→10k only where staging capacity permits; record latency/errors/CPU/memory/DB/SSE/recovery |
 | CR-07 Mobile / QR / PWA / notification | PARTIAL | P1 | Chromium/WebKit automated gates and prior Android Chrome native UAT PASS; physical iPhone remains UNVERIFIED_DEVICE | physical devices | Preserve iPhone features; real-device checklist for install, lock/background notification, routing, camera/torch/photo/manual/reconnect |
-| CR-08 Finance / data integrity | CR-08A MERGED / CR-08B CODE_CI_PASSED | P1 | V16–V18 integrity plus explicit regression for settlement preservation, DB overpayment, HALF_UP rounding, Session-row lock serialization and immutable shuttle snapshots | none | final CR-08B docs/DR gate, then merge; re-audit only for evidence-backed finance gaps rather than inventing another slice |
+| CR-08 Finance / data integrity | CR-08A MERGED / CR-08B VERIFIED | P1 | V16–V18 integrity plus explicit regression for settlement preservation, DB overpayment, HALF_UP rounding, Session-row lock serialization and immutable shuttle snapshots | none | merge PR #61; afterward re-audit only evidence-backed finance gaps before opening another slice |
 | CR-09 Host / Player UX | PARTIAL | P2 | Main workflows exist through report/finance/QR/reconnect | none | Journey audit for loading/empty/error/validation/responsive/a11y/onboarding and operation count; no Host account management |
 | CR-10 Feedback / product analytics | MISSING | P2 | No product analytics dependency or pilot telemetry in frontend runtime | none | Privacy-minimized aggregate pilot metrics + feedback workflow; avoid unnecessary PII |
 | CR-11 Infrastructure cost | PARTIAL | P2 | Vercel Hobby and Render production Free verified; Supabase/domain/backup storage cost not independently verified | provider/account facts | Separate actuals vs assumptions; model cost per Host/Session/Player and 5/10/50/100/500/1000 Host break-even |
@@ -469,7 +469,7 @@ Pre-rebase evidence:
 
 ### CR-08B — Finance determinism and historical integrity
 
-Status: **CODE_CI_PASSED — final documentation + DR gate running**
+Status: **VERIFIED — exact code + final documentation compatibility + DR gates PASS; merge next**
 
 Scope is test-only; production finance behavior is unchanged.
 
@@ -486,8 +486,11 @@ Code evidence:
 - no API, runtime, Flyway, schema or EOP/IAM change.
 
 Final gate:
-- this canonical-doc commit intentionally triggers compatibility + isolated DR;
-- after both pass, Master Plan alone records the final run IDs without retriggering the workflows.
+- documentation head `8e2fdc6a55167fa18ba5eb501a76c189dcdc118c`;
+- compatibility `46904449409`: backend full regression PASS, frontend-unit PASS, Chromium + WebKit PASS;
+- isolated DR `46904449496`: PASS through V18;
+- this Master Plan-only evidence update does not retrigger either workflow;
+- PR #61 is ready to merge if main has not advanced.
 
 
 ---
