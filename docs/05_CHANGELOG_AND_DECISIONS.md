@@ -1,5 +1,14 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-05A exact code and Preview passed
+
+- Route-level React.lazy splitting reduced main JS from 656.08 to 273.84 kB minified and from 195.86 to 87.50 kB gzip.
+- Largest emitted JS is 273.84 kB; Live Session is 144.92 kB and Player Session 161.02 kB; Vite no longer emits the >500 kB warning.
+- Exact-code compatibility `46895875702` and DR `46895875809` PASS.
+- Exactly one Preview `dpl_HrY16UMprhjMXx4EHhXGhif9LnN7` READY with Host/Player/manifest/lazy-asset smoke PASS.
+- Decision: do not split Finance/Report/QR further merely because they were listed as candidates; current measurements do not justify extra chunk boundaries.
+- Next gate: final-head CI, then merge PR #57 and verify the frontend-only production release.
+
 ## 2026-12-02 — CR-05A route splitting code/Preview gate passed
 
 - Exact code head `f6e739ac0aa7766478470d7fa68c0be9e336fce2` passed Actions `46895875702`; backend 763 tests, frontend lint/full tests/build and Chromium/WebKit all PASS.
