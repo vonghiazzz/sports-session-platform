@@ -1,5 +1,16 @@
 # Sports Session Platform — Testing and Quality
 
+## P2.4 final production evidence — 2026-12-02
+
+- PR #39 merged as `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`.
+- Code head `189c822791fa823dece2c8d4aebd10877ebecf53`, Actions `46857530354`: frontend lint/full Vitest/production build PASS; Chromium+WebKit PASS; backend full `mvn -B -ntp clean verify` PASS.
+- Final docs head `20cc7489de6b28185fe502f553f11543da16cc15`, Actions `46858401930`: `backend-push`, `frontend-unit`, `player-pwa-browser-simulation` all SUCCESS.
+- Same-code Previews `dpl_AKV2HNZa4jvtV1dHRwkFwA5eNURd` and `dpl_5TLsKexRAZTUhbuK8jpxgfFjrfs6` are READY; the duplicate was a manual/Git auto-deploy race and was not repeated.
+- Production `dpl_HsNCqFZVyasSt9X3Kp6777V9Cr3q` is READY for exact merge SHA; the checked runtime-error window contained no errors.
+- P2.4 changed frontend/docs only. Render remained LIVE on `dep-dc7ugp9srm7s73an27u0`; Flyway remains V18.
+- PDF remains deferred; browser print + broad CSV satisfy the first-release scope.
+- Physical-device UAT statuses are unchanged; WebKit is not physical-iPhone acceptance.
+
 ## P2.3 final production evidence — 2026-12-02
 
 - PR #38 merged as `75f8b1f25bdf3fe98853d81422660322e3ba68b5` after code head `1781477db347d1de9ad3efefe295e752fce5bc5e` passed Actions `46855183040`.

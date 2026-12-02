@@ -1,5 +1,17 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — P2.4 production verified; commercial-readiness gate activated
+
+- PR #39 merged at `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`.
+- Code gate `189c822791fa823dece2c8d4aebd10877ebecf53`, Actions `46857530354`: PASS frontend lint/full tests/build, Chromium+WebKit and backend full regression.
+- Final-head `20cc7489de6b28185fe502f553f11543da16cc15`, Actions `46858401930`: all three jobs SUCCESS.
+- Production: Vercel `dpl_HsNCqFZVyasSt9X3Kp6777V9Cr3q` READY; Render unchanged/LIVE on `dep-dc7ugp9srm7s73an27u0`; Flyway V18.
+- Decision: P0–P2 is closed at the recorded release gates; do not invent P2.5.
+- Decision: commercial-readiness blockers are Host authentication/authorization, persisted ownership and tenant isolation.
+- Decision: retain existing IAM dependency order; do not implement JWKS-only Sports auth or a local Sports user/role system. EOP runtime context and `SPORTS_WEB`/Sports authorization catalog are prerequisites.
+- Operational finding: 80 Vercel project deployment records were visible in the checked rolling 24-hour window; this is not an authoritative quota counter.
+- Vercel affected-project deployment skipping was enabled after confirming the frontend is an independent package/root. The setting change itself created no deployment; verify skip behavior on the next natural non-frontend change.
+
 ## 2026-12-02 — P0.6 regression stabilization rebased through V18
 
 - PR #35 closed without merge because it diverged from current main and failed two timestamp-precision assertions.
@@ -10,7 +22,7 @@
 - Existing TurnCall 10-second rule and frontend dependency remediation are preserved.
 - P0.6 is a regression/security quality gate; it intentionally adds no runtime domain behavior or database migration.
 
-Source baseline: [main dea4306](https://github.com/vonghiazzz/sports-session-platform/tree/dea4306ac6f50659f5321b6d3dcedba78ca72721), docs sync 520578b. Historical records below are dated snapshots; current task status belongs in [Master Plan](./01_MASTER_PLAN.md).
+Source baseline: [main 4f257a8](https://github.com/vonghiazzz/sports-session-platform/tree/4f257a835d64eeb55e0f565ddde39dbf3c9f85c4), P2.4 production verified. Historical records below are dated snapshots; current task status belongs in [Master Plan](./01_MASTER_PLAN.md).
 
 ## Source provenance and migration map
 
@@ -29,7 +41,7 @@ All eight source documents were read at the docs-sync commit. The original versi
 
 ## Current release checkpoint (recorded)
 
-P1.4 PR #29 merged at `dea4306ac6f50659f5321b6d3dcedba78ca72721`; production evidence Vercel READY, Render LIVE, Flyway V15. PR #30 merged into main at `a56e3bd89dbc7d1f4bf5a4364efc270ff2aa369a`. Exact-head CI [46834272434](https://github.com/vonghiazzz/sports-session-platform/actions/runs/46834272434) PASS; Vercel Preview `dpl_G2gxTzANXPYzm2is8JgbmTyJFY8p` READY, `/` and `/player-app` returned HTTP 200. Vercel production `dpl_EpnsKrb7NCjBaFaGzhcjvnFwJGVV` READY for merge SHA; canonical `/` and `/player-app` returned HTTP 200. Render deployment and production functional matchmaking acceptance remain UNVERIFIED; Render connector requires workspace confirmation. No production data was changed by these smoke checks. The docs migration is separate and contains no application changes.
+P2.4 PR #39 is the current release checkpoint: merge `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`, code CI `46857530354` PASS, final-head CI `46858401930` PASS, Vercel production `dpl_HsNCqFZVyasSt9X3Kp6777V9Cr3q` READY, Render unchanged/LIVE on `dep-dc7ugp9srm7s73an27u0`, Flyway V18. Earlier P1/P2 evidence remains historical below. The next gate is commercial readiness, not another P2.x feature.
 
 
 ---

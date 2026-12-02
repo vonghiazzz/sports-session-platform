@@ -1,22 +1,22 @@
 # Sports Session Platform — System Architecture
 
-Source baseline: [main dea4306](https://github.com/vonghiazzz/sports-session-platform/tree/dea4306ac6f50659f5321b6d3dcedba78ca72721), docs sync 520578b. Historical records below are dated snapshots; current task status belongs in [Master Plan](./01_MASTER_PLAN.md).
+Source baseline: [main 4f257a8](https://github.com/vonghiazzz/sports-session-platform/tree/4f257a835d64eeb55e0f565ddde39dbf3c9f85c4), P2.4 production verified. Historical records below are dated snapshots; current task status belongs in [Master Plan](./01_MASTER_PLAN.md).
 
 # Sports Session & Player Management Platform — Project State
 
 ## Current verified checkpoint — 2026-12-02
 
-This section supersedes the historical 2026-11-30 snapshot and next-work descriptions below. The original audit remains useful as historical context, not the current source of truth.
+This section supersedes historical snapshots and old next-work descriptions below.
 
-- Audited main: `dea4306ac6f50659f5321b6d3dcedba78ca72721` (PR [#29](https://github.com/vonghiazzz/sports-session-platform/pull/29), P1.4).
-- Production release evidence in PR #29: Vercel READY, Render LIVE, Flyway V15, health 200, invalid-session audit endpoint expected 404. This is recorded release evidence, not a new live probe.
-- P0.1–P0.5: implemented and merged; snapshot v2, Player/Host SSE, observability and isolated load harness.
-- P1.1–P1.4: merged, including Host Control Center, fair-play analytics, reconnect/offline UX and session audit log.
-- Runtime state remains REST/React Query and snapshot v2; SSE is post-commit invalidation, not a replacement for authoritative reads. Polling fallback remains.
-- Audit log: transaction-local events; V15 migration; redaction of participant personal access token. The audit feature is not an authentication/authorization boundary.
-- P2.1: merged in PR #30 at `a56e3bd89dbc7d1f4bf5a4364efc270ff2aa369a`. Versioned explanation evidence exposes the actual v6 engine criteria without changing selection semantics; Host remains final decision-maker. See Master Plan and QA for release verification.
-- Next: finish P2.1 production verification, then P2.2; see [Master Plan](./01_MASTER_PLAN.md).
-- IAM integration remains a design unless implementation and enforcement are independently verified. See [IAM architecture](./02_SYSTEM_ARCHITECTURE.md).
+- Audited main: `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4` (PR #39, P2.4).
+- P0.1–P0.6, P1.1–P1.4 and P2.1–P2.4 have reached their recorded release gates.
+- P2.4 is a read-only frontend report assembled from existing authoritative APIs; it added no backend endpoint, database table or migration.
+- Frontend production: Vercel `dpl_HsNCqFZVyasSt9X3Kp6777V9Cr3q` READY for the exact P2.4 merge SHA.
+- Backend production: Render `dep-dc7ugp9srm7s73an27u0` remains LIVE because P2.3/P2.4 were frontend-only; current verified migration head is **V18**.
+- Player snapshot v2 remains authoritative for Player View; Player/Host SSE is post-commit invalidation with polling fallback.
+- P1.4 audit is append-only with credential redaction, but audit is **not** an authentication/authorization boundary.
+- Commercial-readiness blocker: Sports still has no deployed Host authentication/authorization or tenant isolation. The EOP IAM section remains a TO-BE design until code, authorization tests and release evidence prove enforcement.
+- Existing IAM order remains: EOP runtime context -> `SPORTS_WEB`/Sports catalog -> Sports authentication foundation -> ownership/tenant enforcement -> delegated Host administration -> role-aware frontend.
 
 ---
 
@@ -43,13 +43,13 @@ This section supersedes the historical 2026-11-30 snapshot and next-work descrip
 ### Database
 
 - PostgreSQL là nguồn dữ liệu bền vững; JPA mapping được kiểm tra với `ddl-auto=validate`.
-- Flyway quản lý schema. V1–V10 đã áp dụng và bất biến. V10.1 bổ sung Turn Call runtime, được xác minh trên PostgreSQL Testcontainers và đã áp dụng V10 → V10.1 thành công ở staging.
+- Flyway quản lý schema. Current verified migration head is **V18**; all already-applied migrations are immutable. Historical V10/V10.1 TurnCall evidence remains valid but is no longer the schema head.
 - UUID là khóa định danh chính của các aggregate/runtime record; enum domain được lưu dưới dạng giá trị chuỗi theo schema hiện tại.
 
 ### Deployment
 
-- Backend đã được xác minh phản hồi `200 {"status":"UP"}` tại `https://sports-session-platform-api.onrender.com/api/health` ngày 2026-09-22; free-tier cold start có thể làm phản hồi đầu tiên chậm.
-- Frontend Vite SPA được cấu hình để chạy trên Vercel từ branch `main`, nhưng repository không chứa URL production chính xác nên deployment frontend chưa được xác minh trong checkpoint này. API base URL tiếp tục được cấu hình công khai qua `VITE_API_BASE_URL`.
+- Backend production service is directly verified through the Render connector as LIVE on deployment `dep-dc7ugp9srm7s73an27u0`; free-tier cold start can still make the first request slower.
+- Frontend production project is directly verified through the Vercel connector; P2.4 production `dpl_HsNCqFZVyasSt9X3Kp6777V9Cr3q` is READY and aliases the canonical production domain. API base URL remains public configuration via `VITE_API_BASE_URL`.
 - Production database target là Supabase PostgreSQL qua Session Pooler, SSL bắt buộc; chỉ backend nhận JDBC credentials. Health response hiện tại không tự chứng minh nhà cung cấp/kết nối database nên Supabase chưa được xác minh độc lập.
 - Flyway tiếp tục là schema owner và áp dụng V1–V10.1 trên database trống; Hibernate chỉ validate schema.
 - Hướng dẫn dashboard, biến môi trường, thứ tự triển khai và smoke test nằm tại [`docs/04_DEPLOYMENT_AND_OPERATIONS.md`](04_DEPLOYMENT_AND_OPERATIONS.md).
@@ -59,7 +59,7 @@ This section supersedes the historical 2026-11-30 snapshot and next-work descrip
 
 `React UI → /api qua Vite proxy → Controller → Application Service → Domain → Repository/JPA/JDBC → PostgreSQL`
 
-TanStack Query giữ server state phía client. Session, Participants, Session Courts, Matches và MatchPlans được làm mới mỗi 5 giây; dữ liệu tham chiếu Player/Venue/physical Court không polling liên tục. Mutation dùng `retry: false`, sau thành công sẽ invalidate/refetch các query liên quan.
+TanStack Query giữ server state phía client. Player View prefers snapshot v2 and Player/Host SSE invalidates authoritative queries after commit; polling remains a fallback and terminal Sessions stop session-scoped polling. Mutation dùng `retry: false`, sau thành công sẽ invalidate/refetch dữ liệu authoritative liên quan.
 
 ## 4. Domain Model
 
