@@ -1,5 +1,12 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-03A exact-head CI passed
+
+- Implementation commit `af480c1849a2751001d5fee8239fd9636dd211fb` centralizes CSV safety for Finance and Session Report.
+- Exact head `2ddd4f697a57e9639c8afbd556fca8f995503af2` passed Actions `46869957582`: backend full regression, frontend lint/full tests/build and Chromium+WebKit all SUCCESS.
+- Automatic Vercel Preview was still not observed for that head; no manual duplicate deployment was created.
+- Master Plan IAM status is normalized to `DEFERRED_EOP_INTEGRATION`, matching the independent-development decision.
+
 ## 2026-12-02 — Vercel first-Preview multi-commit safety correction
 
 - CR-03A exposed an edge case in the previous Ignored Build Step: first branch deployment fallback to `HEAD^` could miss an earlier frontend commit when the latest commit was docs-only.

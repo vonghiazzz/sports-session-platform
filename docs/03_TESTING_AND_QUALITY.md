@@ -15,6 +15,8 @@ CR-03A assertions:
 
 Required gate: full frontend tests/lint/build, Chromium/WebKit, backend full `mvn -B -ntp clean verify`, one automatic Preview, no production DB mutation.
 
+Evidence: exact head `2ddd4f697a57e9639c8afbd556fca8f995503af2` passed Actions `46869957582` across backend full regression, frontend lint/full tests/build and Chromium+WebKit. Vercel Preview remained unverified at this checkpoint; no manual deployment was created.
+
 ## P2.4 final production evidence — 2026-12-02
 
 - PR #39 merged as `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`.

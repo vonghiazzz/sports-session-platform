@@ -6,7 +6,7 @@ Source baseline: main b2775cbcc7c4731fe3310d6ccfcf74ec7a1c25ba after PR #41 depl
 Last updated: 2026-12-02
 Source of truth for optimization execution after Player PWA, TurnCall, finance, match planning, and QR rescan reached production.
 
-## Current checkpoint — 2026-12-02 (P0–P2 production verified; commercial-readiness gate active)
+## Current checkpoint — 2026-12-02 (P0–P2 production verified; Sports Independent Readiness active)
 
 - Audited current main before CR execution: `b2775cbcc7c4731fe3310d6ccfcf74ec7a1c25ba`.
 - P0.6 remains **PRODUCTION_VERIFIED** from PR #37 / merge `6aad85ac529973db44558818400464e8d31fd9ab`.
@@ -40,7 +40,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 | P2.2 | Finance settlement and inventory | PRODUCTION_VERIFIED — B2A + B2B | PR #34 + PR #36 merged | finance frontend/backend compatibility revalidated by P0.6 through V18 |
 | P2.3 | QR scanner improvements | PRODUCTION_VERIFIED | merged #38 | CI 46855183040 PASS; Preview dpl_CCFx8ySXsnMSGUuTu5QTpZ4AJ6jt PASS; Vercel dpl_29QissAsT2Ggju2L15RZUfPFVpUn READY; Render unchanged/LIVE |
 | P2.4 | Session report/export | PRODUCTION_VERIFIED | merged #39 | code CI 46857530354 PASS; final-head CI 46858401930 PASS; Vercel dpl_HsNCqFZVyasSt9X3Kp6777V9Cr3q READY on merge 4f257a8; Render unchanged/LIVE; Flyway V18 |
-| IAM | EOP integration and tenant boundaries | DESIGN / UNVERIFIED — COMMERCIAL BLOCKER | — | EOP Slice 1 runtime-context contract + Slice 2 SPORTS_WEB/catalog before Sports auth/tenant enforcement |
+| IAM | EOP integration and tenant boundaries | DEFERRED_EOP_INTEGRATION | separate workstream | keep the approved architecture; resume only when the user declares EOP ready for integration |
 
 ## Sports Independent Readiness roadmap — 2026-12-02
 
@@ -83,7 +83,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 
 ### CR-03A — CSV export formula-injection hardening
 
-Status: **IMPLEMENTED / TESTING — candidate commit `af480c1849a2751001d5fee8239fd9636dd211fb`**
+Status: **TESTING — implementation commit `af480c1849a2751001d5fee8239fd9636dd211fb`; exact-head CI `46869957582` PASS**
 
 Implementation:
 - centralized CSV cell/row escaping for Finance and Session Report;
@@ -99,6 +99,10 @@ Acceptance:
 - frontend targeted/full tests, lint, build and Chromium/WebKit PASS;
 - backend full regression PASS through shared CI;
 - one automatic useful Preview; no manual duplicate Preview.
+
+Test evidence so far:
+- exact head `2ddd4f697a57e9639c8afbd556fca8f995503af2`, Actions `46869957582`: backend full regression PASS, frontend lint/full tests/build PASS, Chromium+WebKit PASS;
+- automatic Vercel Preview was not observed for that head after the Ignored Build Step safety correction; do not infer Preview PASS. One exact-final-head Preview remains the release gate if Git integration still does not create it.
 
 Next after CR-03A: **CR-02 Backup/Restore/DR**, then remaining CR-03 hardening slices.
 
