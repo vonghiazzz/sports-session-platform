@@ -118,6 +118,7 @@ it('shows operational exceptions, queue, finance and opens existing panels', asy
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const onOpenFinance = vi.fn()
   const onOpenHistory = vi.fn()
+  const onOpenAudit = vi.fn()
 
   render(
     <QueryClientProvider client={client}>
@@ -127,6 +128,7 @@ it('shows operational exceptions, queue, finance and opens existing panels', asy
         matchPlans={[queuedPlan]}
         onOpenFinance={onOpenFinance}
         onOpenHistory={onOpenHistory}
+        onOpenAudit={onOpenAudit}
       />
     </QueryClientProvider>,
   )
@@ -139,8 +141,10 @@ it('shows operational exceptions, queue, finance and opens existing panels', asy
   expect(screen.getByText('Cần chú ý')).toBeVisible()
 
   fireEvent.click(screen.getByRole('button', { name: 'Xem kế hoạch' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Nhật ký' }))
   fireEvent.click(screen.getByRole('button', { name: 'Tài chính' }))
   expect(onOpenHistory).toHaveBeenCalledTimes(1)
+  expect(onOpenAudit).toHaveBeenCalledTimes(1)
   expect(onOpenFinance).toHaveBeenCalledTimes(1)
   client.clear()
 })
