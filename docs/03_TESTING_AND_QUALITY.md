@@ -1,5 +1,15 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-04A verification plan — 2026-12-02
+
+Targeted coverage:
+- frontend route sanitization + telemetry payload privacy;
+- backend controller enum validation, Micrometer tags, rate limiter and alert evaluator;
+- malformed payload must not record a metric;
+- over-limit telemetry returns 429 without exposing client identity.
+
+Release gate remains full backend `clean verify`, frontend `npm ci` + lint + full Vitest + production build, Chromium/WebKit compatibility, and existing DR regression where triggered. Flyway stays V18.
+
 ## CR-03E production verification — 2026-12-02
 
 - Final docs head `d3dc1c55a0602882a9f1b7a81d6e72ab4c73b45c`:
