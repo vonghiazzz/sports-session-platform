@@ -1,5 +1,14 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-03B public-capability hardening started
+
+- CR-02 PR #43 merged as `64a3ac8fd3198762241bcc1f9daf4d05662ec2f2`; isolated DR foundation is verified while live Sports provider backup remains `BLOCKED_PROVIDER_ACCESS`.
+- Next P0 independent slice is CR-03B.
+- Decision: do not mislabel current Host APIs as authenticated. Inventory them as temporarily unauthenticated until EOP integration.
+- Decision: add low-risk response security headers and no-store protection for opaque Player capability responses now.
+- Decision: keep rate/abuse thresholds as a separate CR-03C slice so capacity and false-positive behavior can be measured independently.
+- No EOP/IAM code, Host account management, Flyway migration or frontend behavior is included.
+
 ## 2026-12-02 — CR-03A production verified; CR-02 DR foundation started
 
 - CR-03A PR #42 merged as `89c89a3f89395c605adbd73a994fb8ecdda5b58c`.

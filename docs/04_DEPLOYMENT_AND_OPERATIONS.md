@@ -1,5 +1,20 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-03B operational security headers — 2026-12-02
+
+The backend adds headers at the application layer for `/api/**`, so behavior is consistent behind Render and does not depend on proxy defaults.
+
+Expected headers:
+- `X-Content-Type-Options: nosniff`
+- `X-Frame-Options: DENY`
+- `Referrer-Policy: no-referrer`
+- `X-XSS-Protection: 0`
+- `Permissions-Policy: geolocation=(), microphone=(), payment=(), usb=()`
+
+Player capability routes additionally return `Cache-Control: no-store`; Player SSE includes `no-cache, no-transform`. Do not add CDN caching for token-bearing Player responses.
+
+No new secret, environment variable, database migration or paid service is required. Backend release evidence is required after merge because this slice changes API response headers. Vercel should remain skipped/canceled because no frontend file changes.
+
 ## CR-02 Backup / Restore / Disaster Recovery runbook — 2026-12-02
 
 ### Provider status
