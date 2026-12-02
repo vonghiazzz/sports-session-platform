@@ -549,3 +549,38 @@ Status: **TESTING**
 - Exact-head GitHub Actions run 46849966642: PASS; frontend, backend compatibility/PostgreSQL and Chromium+WebKit jobs all succeeded.
 - Exactly one hosted Preview dpl_43vYEYawp6kpo25Q2QYeLs4Xw6qJ: READY; root HTTP 200 and bundle smoke contains B2B analytics/export markers.
 - Pending release evidence: merge SHA and production smoke.
+
+
+## P0.6 final production evidence — 2026-12-02
+
+Status: **PRODUCTION_VERIFIED**
+- Replacement PR #37 head f5cd6bcccd3e088a441ee0caf57975e7efcf7cf7.
+- Platform Regression Gate run 46853252047: PASS.
+- Exactly one Preview dpl_eKWgsP4VU4XZqT8s2uCJZbsVDVj9: READY; root HTTP 200 and smoke preserved Finance export, inventory, QR rescan and Player View.
+- Merge SHA: 6aad85ac529973db44558818400464e8d31fd9ab.
+- Vercel production dpl_5TkPDcpTmsLmRKNNWPJGrZtn7yiA: READY.
+- Render production dep-dc7ugp9srm7s73an27u0: LIVE.
+- Post-deploy backend /api/health: HTTP 200 with status UP.
+- Stable Vercel root: HTTP 200. Vercel runtime errors: 0. Render error-level logs: 0.
+
+## P2.2B2B final production evidence — 2026-12-02
+
+Status: **PRODUCTION_VERIFIED for the changed frontend surface**
+- PR #36 merged as 0c9bf691d0a61c0a8409ed8565edc9af491a511e.
+- Code candidate 05cacbae109fb6b3c6337e2248f2e78ffe37ba33; exact-head GitHub Actions 46849966642: PASS across frontend, backend compatibility/PostgreSQL and Chromium+WebKit.
+- Exactly one Preview dpl_43vYEYawp6kpo25Q2QYeLs4Xw6qJ: READY; root/bundle smoke PASS.
+- Vercel production dpl_HTMxqVKAtxbfrtbaoNgn3ejfQCFX: READY; stable bundle smoke PASS; runtime errors 0.
+- The subsequent P0.6 full-regression release revalidated platform compatibility through V18 and restored a clean backend health probe.
+
+## P2.3 QR scanner improvements — sandbox test record — 2026-12-02
+
+Status: **TESTING**
+- Original implementation base: 0c9bf691d0a61c0a8409ed8565edc9af491a511e; release branch is being rebuilt on P0.6 main 6aad85ac529973db44558818400464e8d31fd9ab without changing the four QR code/test blobs.
+- Targeted QR scanner tests: **7/7 PASS**.
+- Covered: same-origin Player View parsing; 100 ms throttle; 1.5 s duplicate debounce; permission recovery; manual link + vibration; camera enumeration/selection + torch; uploaded-image QR decode.
+- Full frontend regression: **63 files / 518 tests PASS**.
+- Production build: PASS.
+- Lint: PASS with pre-existing warnings only; no new P2.3 Fast Refresh warning after pure helpers moved to playerQrScannerModel.ts.
+- git diff --check: PASS.
+- No backend, database migration, API contract, service worker or notification code changed.
+- Physical iPhone camera selection/torch/photo-library acceptance remains **UNVERIFIED-DEVICE**; Chromium/WebKit CI must not be described as a real-device PASS.

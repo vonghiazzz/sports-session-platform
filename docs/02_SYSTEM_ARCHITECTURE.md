@@ -1436,3 +1436,15 @@ EOP V019 and Sports V10, but neither file is created by this design task.
 - Derived VND values are rounded to the nearest integer. A zero denominator produces an explicit unavailable state, not zero or infinity.
 - Settlement export is generated in the browser from the current displayed Finance state as UTF-8 BOM CSV. It contains summary totals, denominator counts, derived shuttle unit costs, shuttle rows, and participant payment rows.
 - CSV export is read-only and does not close, save, or mutate Session Finance. P2.4 remains the broader end-of-session reporting/export feature; B2B export is finance-specific only.
+
+
+## P2.3 — QR scanner progressive-enhancement architecture (TO-BE under test, 2026-12-02)
+
+- Existing Player View URL validation remains same-origin and limited to /player-session/{token}; photo/manual inputs reuse the same parser as live camera decoding.
+- Live-camera QR decoding is limited to one decode attempt every 100 ms (~10 FPS) while requestAnimationFrame remains responsible only for frame scheduling.
+- Camera acquisition prefers facingMode environment. When a user selects a concrete camera, exact deviceId is attempted first; failure falls back to the environment camera rather than breaking the scanner.
+- Video inputs are enumerated only after camera permission so browser labels can be available. The selector is rendered only when multiple inputs exist.
+- Torch is feature-detected through MediaTrackCapabilities.torch and toggled with applyConstraints; failure disables the torch control without disabling scanning.
+- Photo-library decode is entirely client-side. createImageBitmap is preferred; an Image/object-URL fallback supports browsers that lack that API.
+- Manual link paste, photo decode and camera decode all pass through one acceptance path with same-origin validation, 1.5-second duplicate suppression and optional haptic success feedback.
+- P2.3 does not change backend APIs, authentication, Player PWA routing, service worker, Web Push or TurnCall semantics.

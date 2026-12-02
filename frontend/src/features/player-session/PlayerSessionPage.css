@@ -311,6 +311,61 @@
   pointer-events: none;
 }
 
+.player-qr-camera-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.65rem;
+  margin-top: 0.8rem;
+}
+
+.player-qr-camera-actions label {
+  display: grid;
+  gap: 0.3rem;
+  color: var(--muted-text);
+  font-size: 0.78rem;
+}
+
+.player-qr-camera-actions select,
+.player-qr-manual input {
+  min-height: 2.55rem;
+}
+
+.player-qr-file-action {
+  position: relative;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.player-qr-file-action input {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.player-qr-manual {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.85rem;
+}
+
+.player-qr-manual > label {
+  color: var(--muted-text);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.player-qr-manual > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+}
+
 .player-qr-status {
   margin: 0.85rem 0 0;
   color: var(--muted-text);
@@ -329,5 +384,9 @@
 
   .player-qr-camera-frame {
     aspect-ratio: 1 / 1.25;
+  }
+
+  .player-qr-manual > div {
+    grid-template-columns: 1fr;
   }
 }
