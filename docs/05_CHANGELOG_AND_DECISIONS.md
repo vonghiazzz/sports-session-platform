@@ -1321,3 +1321,17 @@ B2B adds a finance-specific client-side CSV containing settlement totals, shuttl
 - PR #36 code candidate 05cacbae109fb6b3c6337e2248f2e78ffe37ba33 passed CI run 46849966642.
 - Exactly one hosted Preview dpl_43vYEYawp6kpo25Q2QYeLs4Xw6qJ is READY and passed non-destructive bundle smoke.
 - Production verification remains pending until PR #36 is merged and automatic deploys complete.
+
+
+## 2026-12-02 — P0.6 production verified; P2.3 QR scanner hardening
+
+### P0.6 released
+- Replacement PR #37 merged as 6aad85ac529973db44558818400464e8d31fd9ab.
+- CI 46853252047 PASS and exactly one hosted Preview PASS.
+- Vercel production READY; Render LIVE; backend health HTTP 200/UP; post-release Vercel/Render error scans clean.
+
+### Decision — QR scanner remains progressive enhancement
+P2.3 keeps the existing QR rescan workflow and same-origin Player View contract, but reduces continuous camera cost and adds recovery paths. Rear-camera preference remains the default; camera selector, torch and haptics are feature-detected. Photo-library and manual-link paths reuse the same validator and do not require backend changes.
+
+### Decision — device evidence remains distinct
+Unit/component tests and Chromium/WebKit simulation validate browser logic and regression, but they do not prove physical iPhone torch/camera permission behavior. Real-device acceptance remains separate and UNVERIFIED-DEVICE until observed.

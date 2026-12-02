@@ -324,3 +324,13 @@ Backup/restore drill, production-like 5,000-player capacity and horizontal scali
 - Exactly one hosted Preview was created: dpl_43vYEYawp6kpo25Q2QYeLs4Xw6qJ, READY.
 - Preview smoke returned HTTP 200 and verified the B2B frontend bundle markers.
 - Next operation is merge, then observation of automatic provider deploys; no manual redeploy is authorized for the same SHA.
+
+
+## P0.6 production / P2.3 operations checkpoint — 2026-12-02
+
+- P0.6 merge 6aad85ac529973db44558818400464e8d31fd9ab is production verified on Vercel and Render.
+- Vercel deployment dpl_5TkPDcpTmsLmRKNNWPJGrZtn7yiA is READY; Render deploy dep-dc7ugp9srm7s73an27u0 is LIVE.
+- Backend /api/health returned HTTP 200/UP after cutover. Stable frontend returned HTTP 200. Vercel runtime errors and Render error logs were both 0 in the smoke window.
+- P2.3 is frontend-only. Rebase it onto the P0.6 main and preserve one final feature commit; no Render/Vercel configuration, secret or deployment-protection change is required.
+- After exact-head CI, allow only one hosted Preview for the rebased P2.3 head. Do not reuse an old-base Preview as final evidence.
+- Torch, camera enumeration, haptics and photo-library behavior are progressive enhancements. Unsupported browser/device capabilities must fall back to camera scan, photo scan or manual link without blocking Player View.
