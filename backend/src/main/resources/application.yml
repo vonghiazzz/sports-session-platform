@@ -58,6 +58,12 @@ rating:
     enabled: true
     fixed-delay-ms: 5000
 
+springdoc:
+  api-docs:
+    enabled: ${APP_SPRINGDOC_API_DOCS_ENABLED:false}
+  swagger-ui:
+    enabled: ${APP_SPRINGDOC_SWAGGER_UI_ENABLED:false}
+
 management:
   endpoints:
     web:
