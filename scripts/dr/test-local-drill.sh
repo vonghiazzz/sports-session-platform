@@ -37,15 +37,32 @@ docker run -d --rm \
   -e POSTGRES_DB="$target_db" \
   postgres:18 >/dev/null
 
-for container in "$source_container" "$target_container"; do
+wait_for_postgres() {
+  local container="$1"
+  local database="$2"
+
   for _ in $(seq 1 60); do
-    if docker exec "$container" pg_isready -U postgres >/dev/null 2>&1; then
-      break
+    if [[ "$(docker inspect -f '{{.State.Running}}' "$container" 2>/dev/null || true)" != "true" ]]; then
+      printf 'ERROR: PostgreSQL container exited early: %s\n' "$container" >&2
+      docker logs "$container" >&2 || true
+      return 1
     fi
+
+    if docker exec "$container" pg_isready -U postgres -d "$database" >/dev/null 2>&1; then
+      printf 'DR: PostgreSQL ready: %s/%s\n' "$container" "$database"
+      return 0
+    fi
+
     sleep 1
   done
-  docker exec "$container" pg_isready -U postgres >/dev/null
-done
+
+  printf 'ERROR: PostgreSQL readiness timeout: %s/%s\n' "$container" "$database" >&2
+  docker logs "$container" >&2 || true
+  return 1
+}
+
+wait_for_postgres "$source_container" "$source_db"
+wait_for_postgres "$target_container" "$target_db"
 
 mapfile -t migrations < <(
   python3 - "$ROOT_DIR/backend/src/main/resources/db/migration" <<'PY'
