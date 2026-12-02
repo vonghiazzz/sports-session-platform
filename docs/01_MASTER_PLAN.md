@@ -12,8 +12,8 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 - P2.2B2B PR #36 merged as `0c9bf691d0a61c0a8409ed8565edc9af491a511e`. Vercel production `dpl_HTMxqVKAtxbfrtbaoNgn3ejfQCFX` is READY for the exact merge SHA; canonical root returned HTTP 200, production bundle contains cost-per-match, cost-per-player, explicit zero-denominator states and CSV export markers, and Vercel runtime error scan found 0 errors.
 - P2.2B2B changed frontend + canonical docs only; compare against P2.2B2A main contains no backend Java, SQL or migration change. The existing Render backend from P2.2B2A remains the expected backend artifact; no manual backend redeploy is required.
 - Open PR #35 (P0.6) is stale/diverged from current main and CI run 46845723262 failed 2/736 backend tests on PostgreSQL microsecond timestamp precision; frontend and Chromium/WebKit jobs passed.
-- P0.6 recovery is **IN_PROGRESS** on replacement branch `fix/p0-6-full-regression-v18` from current main. Scope: full backend regression CI for all `backend/**`, V18 migration-lineage coverage, TurnCall 10-second invariant, MVC metrics test wiring, PostgreSQL timestamp-precision-safe regression assertions, and frontend dependency-lock remediation.
-- Release gate: exact-head CI -> exactly one hosted Preview if CI passes -> merge -> production smoke. Do not merge stale PR #35.
+- P0.6 recovery is **PREVIEW_PASSED** on replacement PR #37. Exact-head code SHA `f5cd6bcccd3e088a441ee0caf57975e7efcf7cf7` passed GitHub Actions run `46853252047`: frontend lint/full tests/build PASS, Chromium+WebKit PASS, backend `mvn -B -ntp clean verify` PASS. Exactly one hosted Preview `dpl_eKWgsP4VU4XZqT8s2uCJZbsVDVj9` is READY; `/` and `/player-app` both returned HTTP 200 and Player route retained the player manifest/iOS PWA metadata.
+- Release gate now unlocked: squash-merge PR #37 -> observe automatic Vercel/Render behavior -> production smoke. Do not merge stale PR #35.
 - After P0.6 production verification, next Master Plan item is **P2.3 QR scanner improvements**.
 
 ## Current status matrix
@@ -25,7 +25,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 | P0.3 | Player/Host SSE | DONE | merged | PRs #21–23; isolated network test |
 | P0.4 / P0.4.1 | Observability / overdue metric | DONE | merged | PRs #23–24 |
 | P0.5 | Isolated load harness | DONE | merged | PR #25; 5,000-player scenario deferred |
-| P0.6 | Full regression + dependency security | IN_PROGRESS — replacement from current main | replacement PR pending | stale PR #35 must not merge; exact-head CI required |
+| P0.6 | Full regression + dependency security | PREVIEW_PASSED | PR #37 open | run 46853252047 PASS; Preview dpl_eKWgsP4VU4XZqT8s2uCJZbsVDVj9 READY + Host/Player HTTP 200 -> merge/production verification |
 | P1.1 | Control Center | DONE | merged | PR #26 production release recorded |
 | P1.2 | Fair-play analytics | DONE | merged | PR #27; see release evidence |
 | P1.3 | Reconnect/offline | DONE | merged | PR #28 production release recorded |
