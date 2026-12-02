@@ -13,6 +13,7 @@
 - Added concurrency coverage so one bucket cannot exceed its configured allowance under parallel requests.
 - Horizontal scaling requires a shared counter store before cluster-wide enforcement can be claimed; no paid Redis/Key Value is introduced now.
 - Default guardrails are configurable and are not advertised as measured capacity. CR-06 remains the source of load/capacity evidence.
+- Exact-head release candidate `202bf3be190cb6696fb8429ee159a50b524dd851` passed Actions `46881976457`: backend 756/756, frontend 525/525, build and Chromium/WebKit; DR `46881976552` PASS through V18; Vercel created 0 deployments for the backend-only head.
 
 ## 2026-12-02 — CR-03C production verified; CR-03D next
 
