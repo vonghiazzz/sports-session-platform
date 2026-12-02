@@ -34,6 +34,11 @@ public class ApiSecurityHeadersFilter extends OncePerRequestFilter {
         response.setHeader("Referrer-Policy", "no-referrer");
         response.setHeader("X-XSS-Protection", "0");
         response.setHeader(
+                "Content-Security-Policy",
+                "default-src 'none'; frame-ancestors 'none'; "
+                        + "base-uri 'none'; form-action 'none'"
+        );
+        response.setHeader(
                 "Permissions-Policy",
                 "geolocation=(), microphone=(), payment=(), usb=()"
         );
