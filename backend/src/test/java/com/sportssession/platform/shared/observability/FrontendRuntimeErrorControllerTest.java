@@ -21,6 +21,9 @@ class FrontendRuntimeErrorControllerTest {
     @MockitoBean
     private FrontendRuntimeErrorMetrics metrics;
 
+    @MockitoBean
+    private PlatformHttpMetrics platformHttpMetrics;
+
     @Test
     void acceptsOnlyBoundedEnumsAndReturnsNoContent() throws Exception {
         mockMvc.perform(post("/api/observability/frontend-errors")
