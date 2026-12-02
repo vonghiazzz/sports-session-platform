@@ -1,5 +1,24 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-09A frontend release policy — 2026-12-02
+
+- Frontend-only Host UX slice; no backend, Flyway, production DB or EOP/IAM change.
+- Exact code head `8e9db7bbe543e2e2a72bc9a7f4500414ba8f20da` passed shared compatibility run `46911982643`.
+- Exactly one manual Preview was required because Git integration had no Preview record for the exact code SHA: `dpl_Ep3xfLW5JJgzEPreXuuZ3Fk297Xj` READY.
+- Preview route/manifest/security-header/lazy-chunk smoke PASS.
+- Do not create another CR-09A Preview.
+- After final docs CI, merge once and observe the automatic Vercel production deployment.
+- Render must not be manually redeployed for this frontend-only batch.
+- Production acceptance: canonical `/`, `/player-app`, `/sessions/new`, Player manifest and Session Setup lazy chunk HTTP 200; runtime-error scan clean.
+- Vercel rolling 24-hour audit before release: 65 records = 52 READY + 13 CANCELED, with 0 QUEUED/BUILDING/ERROR; this is not an authoritative remaining-quota counter.
+
+## CR-08B production verification — 2026-12-02
+
+- PR #61 merged as `d9afdd75822362816be58bcb3d834ba5ebac2a4f`.
+- Render `dep-dc82r4sipgvc73e890bg` reached LIVE after the automatic test-only rebuild; no manual redeploy.
+- Vercel production record for the test/docs-only merge was canceled by the frontend ignored-build rule.
+- Flyway remains V18; no runtime/API/schema/frontend behavior change was introduced by CR-08B.
+
 ## CR-08B test-only release policy — 2026-12-02
 
 - CR-08B modifies finance regression tests and canonical documentation only.

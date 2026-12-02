@@ -1,6 +1,6 @@
 # Sports Session Platform — Master Plan
 
-Source baseline: main b8e9b0dc9521485d1e28db05350ae4278a130848 after CR-08A merge verification. Historical records below are dated snapshots; current task status belongs in this Master Plan.
+Source baseline: main d9afdd75822362816be58bcb3d834ba5ebac2a4f after CR-08B merge verification. Historical records below are dated snapshots; current task status belongs in this Master Plan.
 
 
 Last updated: 2026-12-02
@@ -8,7 +8,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 
 ## Current checkpoint — 2026-12-02 (P0–P2 production verified; Sports Independent Readiness active)
 
-- Current repository main: `b8e9b0dc9521485d1e28db05350ae4278a130848`; CR-08A is merged/verified, Render `dep-dc82ig0u01pc73b2hdqg` is LIVE, Flyway remains V18. CR-08B exact code + final docs/DR gates are all PASS; merge is the only remaining gate.
+- Current repository main: `d9afdd75822362816be58bcb3d834ba5ebac2a4f`; CR-08B is merged and Render `dep-dc82r4sipgvc73e890bg` is LIVE; Flyway remains V18. CR-09A exact code + one Preview are PASS; final docs CI and merge/production verification remain.
 - P0.6 remains **PRODUCTION_VERIFIED** from PR #37 / merge `6aad85ac529973db44558818400464e8d31fd9ab`.
 - P2.3 remains **PRODUCTION_VERIFIED** from PR #38 / merge `75f8b1f25bdf3fe98853d81422660322e3ba68b5`; physical iPhone camera/torch/photo-library acceptance remains **UNVERIFIED-DEVICE**.
 - P2.4 PR #39 merged as `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`.
@@ -59,13 +59,54 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 | CR-05 Performance | CR-05A PRODUCTION_VERIFIED | P1 | route split reduced main JS **656.08→273.84 kB (-58.3%)**, gzip **195.86→87.50 kB (-55.3%)**; largest emitted JS 273.84 kB; no >500 kB warning | none | do not split Finance/Report/QR further without new evidence; next audit avoidable React re-renders, duplicate requests and query/cache efficiency |
 | CR-06 Load / scalability | HARNESS_READY | P2 | P0.5 harness supports 50, 1,000 and 5,000-player scenarios plus 1,000 Player SSE + 20 Host SSE; no 10k evidence | isolated test infra | Ramp 100→500→1k→2k→5k→10k only where staging capacity permits; record latency/errors/CPU/memory/DB/SSE/recovery |
 | CR-07 Mobile / QR / PWA / notification | PARTIAL | P1 | Chromium/WebKit automated gates and prior Android Chrome native UAT PASS; physical iPhone remains UNVERIFIED_DEVICE | physical devices | Preserve iPhone features; real-device checklist for install, lock/background notification, routing, camera/torch/photo/manual/reconnect |
-| CR-08 Finance / data integrity | CR-08A MERGED / CR-08B VERIFIED | P1 | V16–V18 integrity plus explicit regression for settlement preservation, DB overpayment, HALF_UP rounding, Session-row lock serialization and immutable shuttle snapshots | none | merge PR #61; afterward re-audit only evidence-backed finance gaps before opening another slice |
-| CR-09 Host / Player UX | PARTIAL | P2 | Main workflows exist through report/finance/QR/reconnect | none | Journey audit for loading/empty/error/validation/responsive/a11y/onboarding and operation count; no Host account management |
+| CR-08 Finance / data integrity | CR-08A + CR-08B MERGED / VERIFIED | P1 | V16–V18 integrity plus explicit regression for settlement preservation, DB overpayment, HALF_UP rounding, Session-row lock serialization and immutable shuttle snapshots | none | no further finance slice without a concrete evidence-backed gap |
+| CR-09 Host / Player UX | CR-09A PREVIEW_PASSED | P2 | Session Setup now has direct retry + pending feedback for Venue/Court/Player load failures; Live Session and Player routes already expose retry/error states | none | final docs CI -> merge #62 -> one production smoke; continue journey audit without Host account management |
 | CR-10 Feedback / product analytics | MISSING | P2 | No product analytics dependency or pilot telemetry in frontend runtime | none | Privacy-minimized aggregate pilot metrics + feedback workflow; avoid unnecessary PII |
 | CR-11 Infrastructure cost | PARTIAL | P2 | Vercel Hobby and Render production Free verified; Supabase/domain/backup storage cost not independently verified | provider/account facts | Separate actuals vs assumptions; model cost per Host/Session/Player and 5/10/50/100/500/1000 Host break-even |
 | CR-12 Pilot readiness | PREPARATION_ALLOWED | P2 | UAT/release evidence exists; real multi-host data isolation is not verified | `DEFERRED_EOP_INTEGRATION` for real multi-host pilot | Prepare guides/checklists/support/incident/retention/success metrics now; do not open real multi-host pilot until EOP + tenant boundary passes |
 | CR-13 Subscription / business model | DESIGN_ONLY | P3 | No billing implementation by design | pilot + CR-11; enforcement later may depend on EOP | Compare trial/pay-per-session/credits/monthly 99k/199k/299k; no gateway/enforcement yet |
 | EOP/IAM | DEFERRED_EOP_INTEGRATION | — | Architecture retained; no implementation in this stream | separate repository/workstream | Resume only when user declares EOP ready; then verify security/tenant boundaries |
+
+### CR-09A — Session Setup reference-data recovery
+
+Status: **PREVIEW_PASSED — exact code + one Preview PASS; final docs CI/merge pending**
+
+Audit finding:
+- Live Session and Player routes already expose explicit loading/error/retry recovery;
+- Session Setup exposed load errors for Venue/Court/Player reference data but forced the Host to recover indirectly instead of providing direct retry actions;
+- this is Sports-only UX and has no EOP/IAM dependency.
+
+Implementation:
+- Venue load failure exposes `Thử lại địa điểm`;
+- Court load failure exposes `Thử lại sân` after a Venue is selected;
+- Player load failure exposes `Thử lại người chơi`;
+- retry calls reuse the existing React Query `refetch` functions and preserve query keys/draft selections;
+- while refetching, each action is disabled and changes to an explicit `Đang thử lại…` label;
+- error messages use `role=alert`;
+- no API, backend, schema, business-rule or IAM change.
+
+Regression coverage:
+- direct Venue and Player retry;
+- direct Court retry after Venue selection;
+- disabled pending feedback for Venue, Player and Court retry actions;
+- existing Session Setup end-to-end selection/execution tests remain part of the full frontend gate.
+
+Release evidence:
+- exact code head `8e9db7bbe543e2e2a72bc9a7f4500414ba8f20da`;
+- Player PWA Compatibility `46911982643`: frontend-unit/build PASS, Chromium+WebKit PASS, backend full regression PASS;
+- exactly one Preview `dpl_Ep3xfLW5JJgzEPreXuuZ3Fk297Xj`: READY;
+- Preview `/`, `/player-app`, `/sessions/new` and `/player-manifest.webmanifest`: HTTP 200;
+- Player manifest retains `start_url=/player-app` and standalone display;
+- Preview document security headers retain CSP, no-referrer, DENY frame policy, nosniff and `Permissions-Policy: camera=(self)`;
+- lazy `SessionSetupPage-GhLGfxNf.js` returns HTTP 200 and contains all Venue/Court/Player retry + pending labels;
+- no second Preview is permitted for CR-09A.
+
+Next gate:
+- run final shared CI for this documentation head;
+- merge PR #62 only if green;
+- verify one automatic Vercel production deployment and canonical route/asset smoke;
+- Render should remain unchanged because CR-09A is frontend/docs-only;
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
 
 ### CR-01 audit highlights
 
