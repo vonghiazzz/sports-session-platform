@@ -8,7 +8,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 
 ## Current checkpoint — 2026-12-02 (P0–P2 production verified; Sports Independent Readiness active)
 
-- Current repository main: `2abc6549a71251374ae8e0956ee0019b1bc168ac`; CR-05B1 is **PRODUCTION_VERIFIED** on Vercel `dpl_Ej3acx4N7LY9ryQ8zCH2UWvAFvRv`; Render remains LIVE on CR-08B `dep-dc82r4sipgvc73e890bg`; Flyway remains V18. Next independent work must come from a fresh evidence-backed audit, not a duplicate historical task.
+- Current application release baseline: `2abc6549a71251374ae8e0956ee0019b1bc168ac` (PR #64); CR-05B1 is **PRODUCTION_VERIFIED** on Vercel `dpl_Ej3acx4N7LY9ryQ8zCH2UWvAFvRv`; Render remains LIVE on CR-08B `dep-dc82r4sipgvc73e890bg`; Flyway remains V18. Documentation-only follow-ups may move repository `main` without changing this application release baseline. Next independent work must come from a fresh evidence-backed audit, not a duplicate historical task.
 - P0.6 remains **PRODUCTION_VERIFIED** from PR #37 / merge `6aad85ac529973db44558818400464e8d31fd9ab`.
 - P2.3 remains **PRODUCTION_VERIFIED** from PR #38 / merge `75f8b1f25bdf3fe98853d81422660322e3ba68b5`; physical iPhone camera/torch/photo-library acceptance remains **UNVERIFIED-DEVICE**.
 - P2.4 PR #39 merged as `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`.
