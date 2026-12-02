@@ -8,7 +8,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 
 ## Current checkpoint — 2026-12-02 (P0–P2 production verified; Sports Independent Readiness active)
 
-- Current repository main: `88c387ee3cf6cee4b1aa97e6591e1cdd9c4b9c85`; CR-09A production evidence is canonical. Existing CR-05B1 work was reconciled from closed PR #60 into replacement PR #64; exact code + one Preview are PASS and final docs CI/merge remain. Render remains LIVE on CR-08B `dep-dc82r4sipgvc73e890bg`; Flyway remains V18.
+- Current application release baseline: `2abc6549a71251374ae8e0956ee0019b1bc168ac` (PR #64); CR-05B1 is **PRODUCTION_VERIFIED** on Vercel `dpl_Ej3acx4N7LY9ryQ8zCH2UWvAFvRv`; Render remains LIVE on CR-08B `dep-dc82r4sipgvc73e890bg`; Flyway remains V18. Documentation-only follow-ups may move repository `main` without changing this application release baseline. Next independent work must come from a fresh evidence-backed audit, not a duplicate historical task.
 - P0.6 remains **PRODUCTION_VERIFIED** from PR #37 / merge `6aad85ac529973db44558818400464e8d31fd9ab`.
 - P2.3 remains **PRODUCTION_VERIFIED** from PR #38 / merge `75f8b1f25bdf3fe98853d81422660322e3ba68b5`; physical iPhone camera/torch/photo-library acceptance remains **UNVERIFIED-DEVICE**.
 - P2.4 PR #39 merged as `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`.
@@ -56,7 +56,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 | CR-02 Backup / Restore / DR | FOUNDATION_VERIFIED / BLOCKED_PROVIDER_ACCESS | P0 | Isolated logical backup/restore drill PASS through V18; Sports Supabase managed-backup/live-backup evidence remains unavailable | Sports DB provider access for live-backup evidence, not IAM | Keep DR tooling/runbook; capture one real Sports backup + isolated restore when provider access is available; meanwhile continue independent Sports work |
 | CR-03 Security hardening | PRODUCTION_VERIFIED — CR-03A/CR-03B/CR-03C/CR-03D/CR-03E verified | P0 | Independent security hardening is live: capability validation/redaction, headers/no-store, bounded rate limits, SpringDoc default-off | Host auth/RBAC/tenant isolation deferred to EOP; multi-instance limiter needs shared store before horizontal scale | Re-audit residual independent security gaps; if none P0, advance to CR-04 Monitoring & Alerting |
 | CR-04 Monitoring / alerting | INDEPENDENT_BASELINE_COMPLETE | P1 | P0.4 + CR-04A cover backend/app/frontend signals, thresholds and incident triage; Render provides CPU/memory/limit time series; Prometheus/JVM/Hikari are opt-in | none | no CR-04B: external alert transport is provider/operations configuration, not a missing Sports subsystem; revisit only with a concrete alert destination/SLA |
-| CR-05 Performance | CR-05A PRODUCTION_VERIFIED / CR-05B1 PREVIEW_PASSED | P1 | route split solved >500 kB; CR-05B1 removes effect-driven mirrored Player identity draft state without changing API/business behavior | none | final docs CI -> merge #64 -> production smoke; then continue only evidence-backed render/request/cache findings |
+| CR-05 Performance | CR-05A + CR-05B1 PRODUCTION_VERIFIED | P1 | route split solved >500 kB; Player Detail no longer mirrors authoritative identity state through an effect | none | continue only evidence-backed render/request/cache findings; no speculative micro-optimization |
 | CR-06 Load / scalability | HARNESS_READY | P2 | P0.5 harness supports 50, 1,000 and 5,000-player scenarios plus 1,000 Player SSE + 20 Host SSE; no 10k evidence | isolated test infra | Ramp 100→500→1k→2k→5k→10k only where staging capacity permits; record latency/errors/CPU/memory/DB/SSE/recovery |
 | CR-07 Mobile / QR / PWA / notification | PARTIAL | P1 | Chromium/WebKit automated gates and prior Android Chrome native UAT PASS; physical iPhone remains UNVERIFIED_DEVICE | physical devices | Preserve iPhone features; real-device checklist for install, lock/background notification, routing, camera/torch/photo/manual/reconnect |
 | CR-08 Finance / data integrity | CR-08A + CR-08B MERGED / VERIFIED | P1 | V16–V18 integrity plus explicit regression for settlement preservation, DB overpayment, HALF_UP rounding, Session-row lock serialization and immutable shuttle snapshots | none | no further finance slice without a concrete evidence-backed gap |
@@ -69,7 +69,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 
 ### CR-05B1 — Player Detail render-state cleanup
 
-Status: **PREVIEW_PASSED — exact code + one Preview PASS; final docs CI/merge pending**
+Status: **PRODUCTION_VERIFIED — PR #64 merged; exact merge SHA live on Vercel; Render unchanged**
 
 Why this slice exists:
 - CR-05A removed the large initial bundle problem;
@@ -98,12 +98,18 @@ Measurement boundary:
 - this slice removes one effect-based synchronization path and mirrored state complexity;
 - no unsupported latency/FPS percentage is claimed because no reliable runtime benchmark was required or produced.
 
-Next gate:
-- final shared CI for the documentation head;
-- merge PR #64 if green;
-- verify one automatic Vercel production release, canonical routes/lazy asset and runtime-error scan;
-- Render should remain unchanged; Flyway remains V18;
-- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+Production evidence:
+- final docs head `bcdf49974aa82a1823a4e3b1673def92e26f911c`: compatibility `46915913267` PASS; isolated DR `46915913254` PASS;
+- PR #64 merged as `2abc6549a71251374ae8e0956ee0019b1bc168ac`;
+- Vercel production `dpl_Ej3acx4N7LY9ryQ8zCH2UWvAFvRv` READY on exact merge SHA;
+- canonical `/`, `/players`, `/player-app`, Player manifest: HTTP 200;
+- production lazy `PlayerDetailPage-HOSNqPqt.js`: HTTP 200 and identity controls retained;
+- security headers and Player PWA manifest contract remain intact;
+- checked Vercel runtime errors: 0;
+- Render correctly did not redeploy and remains LIVE on `dep-dc82r4sipgvc73e890bg`;
+- Flyway remains V18; EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+
+Next: re-audit remaining CR-05/CR-09/CR-10 independent gaps and select the highest evidence-backed priority.
 
 ### CR-09A — Session Setup reference-data recovery
 
