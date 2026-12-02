@@ -89,9 +89,10 @@ public class SportsPlatformMetrics {
         registerNumberGauge(registry, "sports.pilot.players_per_session.avg", "Average participant entries per Session", () -> number("""
                 SELECT COALESCE(AVG(participant_count), 0)
                 FROM (
-                    SELECT session_id, count(*) AS participant_count
-                    FROM session_participants
-                    GROUP BY session_id
+                    SELECT s.id, count(sp.id) AS participant_count
+                    FROM sessions s
+                    LEFT JOIN session_participants sp ON sp.session_id = s.id
+                    GROUP BY s.id
                 ) participant_counts
                 """));
         registerNumberGauge(registry, "sports.pilot.session_duration_seconds.avg", "Average duration of completed Sessions in seconds", () -> number("""
