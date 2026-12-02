@@ -1,5 +1,18 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-05A performance verification plan — 2026-12-02
+
+Baseline: `main-BOwwt453.js` 656.08 kB minified / 195.86 kB gzip with Vite >500 kB warning.
+
+Required evidence:
+- `App.test.tsx` routing remains correct under lazy imports;
+- full frontend Vitest + lint + production build;
+- record every emitted JS chunk and before/after main/largest-chunk size;
+- Chromium + WebKit Player PWA compatibility;
+- backend full regression through shared release gate;
+- no change to chunk warning threshold;
+- one exact-code Preview only after CI is green.
+
 ## CR-04A production verification — 2026-12-02
 
 Production evidence:
