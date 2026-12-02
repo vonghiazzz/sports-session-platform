@@ -1,6 +1,6 @@
 # Sports Session Platform — Master Plan
 
-Source baseline: main a3785f2525d1d93c44d55f085fd58491c69aff46 after CR-09A production verification. Historical records below are dated snapshots; current task status belongs in this Master Plan.
+Source baseline: main 80a3b569b4f481a43edba95bddff093b242889a6 after CR-05B2 production verification. Historical records below are dated snapshots; current task status belongs in this Master Plan.
 
 
 Last updated: 2026-12-02
@@ -8,7 +8,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 
 ## Current checkpoint — 2026-12-02 (P0–P2 production verified; Sports Independent Readiness active)
 
-- Current application release baseline: `2abc6549a71251374ae8e0956ee0019b1bc168ac` (PR #64); CR-05B1 is **PRODUCTION_VERIFIED** on Vercel `dpl_Ej3acx4N7LY9ryQ8zCH2UWvAFvRv`; Render remains LIVE on CR-08B `dep-dc82r4sipgvc73e890bg`; Flyway remains V18. Documentation-only follow-ups may move repository `main` without changing this application release baseline. Next independent work must come from a fresh evidence-backed audit, not a duplicate historical task.
+- Current application release baseline: `80a3b569b4f481a43edba95bddff093b242889a6` (PR #66); CR-05B2 is **PRODUCTION_VERIFIED** on Vercel `dpl_BdEWm1sPV6t343eZiJR4X3TSGj8i`; Render remains LIVE on CR-08B `dep-dc82r4sipgvc73e890bg`; Flyway remains V18. Documentation-only follow-ups may move repository `main` without changing this application release baseline.
 - P0.6 remains **PRODUCTION_VERIFIED** from PR #37 / merge `6aad85ac529973db44558818400464e8d31fd9ab`.
 - P2.3 remains **PRODUCTION_VERIFIED** from PR #38 / merge `75f8b1f25bdf3fe98853d81422660322e3ba68b5`; physical iPhone camera/torch/photo-library acceptance remains **UNVERIFIED-DEVICE**.
 - P2.4 PR #39 merged as `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`.
@@ -56,7 +56,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 | CR-02 Backup / Restore / DR | FOUNDATION_VERIFIED / BLOCKED_PROVIDER_ACCESS | P0 | Isolated logical backup/restore drill PASS through V18; Sports Supabase managed-backup/live-backup evidence remains unavailable | Sports DB provider access for live-backup evidence, not IAM | Keep DR tooling/runbook; capture one real Sports backup + isolated restore when provider access is available; meanwhile continue independent Sports work |
 | CR-03 Security hardening | PRODUCTION_VERIFIED — CR-03A/CR-03B/CR-03C/CR-03D/CR-03E verified | P0 | Independent security hardening is live: capability validation/redaction, headers/no-store, bounded rate limits, SpringDoc default-off | Host auth/RBAC/tenant isolation deferred to EOP; multi-instance limiter needs shared store before horizontal scale | Re-audit residual independent security gaps; if none P0, advance to CR-04 Monitoring & Alerting |
 | CR-04 Monitoring / alerting | INDEPENDENT_BASELINE_COMPLETE | P1 | P0.4 + CR-04A cover backend/app/frontend signals, thresholds and incident triage; Render provides CPU/memory/limit time series; Prometheus/JVM/Hikari are opt-in | none | no CR-04B: external alert transport is provider/operations configuration, not a missing Sports subsystem; revisit only with a concrete alert destination/SLA |
-| CR-05 Performance | CR-05A + CR-05B1 PRODUCTION_VERIFIED / CR-05B2 IN_PROGRESS | P1 | route split solved >500 kB; audit found shared Player/Court query keys use inconsistent stale policy and Check-In keeps 5s polling after terminal status | none | align shared reference caching + terminal Check-In polling; prove request suppression with hook regressions; keep behavior/API unchanged |
+| CR-05 Performance | CR-05A + CR-05B1 + CR-05B2 PRODUCTION_VERIFIED | P1 | route split solved >500 kB; Player Detail render state cleaned; shared Player/Venue/Court cache policy aligned; terminal Check-In polling stops | none | no further CR-05 slice without a fresh measurable render/request/query finding |
 | CR-06 Load / scalability | HARNESS_READY | P2 | P0.5 harness supports 50, 1,000 and 5,000-player scenarios plus 1,000 Player SSE + 20 Host SSE; no 10k evidence | isolated test infra | Ramp 100→500→1k→2k→5k→10k only where staging capacity permits; record latency/errors/CPU/memory/DB/SSE/recovery |
 | CR-07 Mobile / QR / PWA / notification | PARTIAL | P1 | Chromium/WebKit automated gates and prior Android Chrome native UAT PASS; physical iPhone remains UNVERIFIED_DEVICE | physical devices | Preserve iPhone features; real-device checklist for install, lock/background notification, routing, camera/torch/photo/manual/reconnect |
 | CR-08 Finance / data integrity | CR-08A + CR-08B MERGED / VERIFIED | P1 | V16–V18 integrity plus explicit regression for settlement preservation, DB overpayment, HALF_UP rounding, Session-row lock serialization and immutable shuttle snapshots | none | no further finance slice without a concrete evidence-backed gap |
@@ -113,7 +113,7 @@ Next: re-audit remaining CR-05/CR-09/CR-10 independent gaps and select the highe
 
 ### CR-05B2 — Reference-query cache alignment
 
-Status: **IN_PROGRESS — Sports-only performance/reliability slice; no IAM dependency**
+Status: **PRODUCTION_VERIFIED — PR #66 merged; exact merge SHA live on Vercel; Render unchanged; no IAM dependency**
 
 Audit evidence:
 - the global QueryClient disables window-focus refetch but defines no default `staleTime`;
@@ -143,6 +143,24 @@ Acceptance:
 
 Measurement boundary:
 - claim only avoided logical API reads for fresh-cache mounts; do not invent a latency/FPS percentage.
+
+Production evidence:
+- final code head `c72a6836ad3fa2db8f1f178a9c2f2c2650b92980`;
+- Player PWA Compatibility `46919119000`: backend full regression PASS; frontend `npm audit`, `npm audit --omit=dev`, lint, full tests and production build PASS; Chromium+WebKit PASS;
+- CR DR Restore Drill `46919119145`: PASS through Flyway V18;
+- exactly one Preview `dpl_FB2Uf4Afxsr38RcJhKsxzG5TpQDe`: READY; `/`, `/players`, `/player-app`, Player manifest HTTP 200; security headers and Player PWA contract retained;
+- PR #66 merged as `80a3b569b4f481a43edba95bddff093b242889a6`;
+- Vercel production `dpl_BdEWm1sPV6t343eZiJR4X3TSGj8i`: READY for the exact merge SHA; canonical Host/Player routes and Player manifest HTTP 200; checked runtime errors = 0;
+- Render correctly did not redeploy and remains LIVE on `dep-dc82r4sipgvc73e890bg`; Flyway remains V18;
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+
+Verified request/cache effect:
+- a fresh shared Player cache suppresses the Check-In Player-list read while Session/Participant runtime reads remain active;
+- fresh Session Setup Venue/Player/Court caches suppress all three reference reads; empty-cache behavior still fetches the required sources;
+- Check-In Session/Participant polling now delegates to the existing terminal-session policy, so terminal Sessions return no polling interval;
+- explicit manual Refresh still invalidates authoritative runtime/reference queries.
+
+Next: keep CR-07 physical iPhone acceptance `UNVERIFIED_DEVICE`; re-audit remaining executable CR-09/CR-10 work before opening another slice.
 
 ### CR-09A — Session Setup reference-data recovery
 

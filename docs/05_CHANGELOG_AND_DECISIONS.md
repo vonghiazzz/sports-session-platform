@@ -1,5 +1,16 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-05B2 production verified
+
+- PR #66 merged as `80a3b569b4f481a43edba95bddff093b242889a6`.
+- Exact final head `c72a6836ad3fa2db8f1f178a9c2f2c2650b92980`: compatibility `46919119000` PASS and isolated DR `46919119145` PASS.
+- New shared query policy keeps Player references fresh for 60 seconds and Venue/Court references for 5 minutes across Live Session, Check-In and Session Setup.
+- Verified fresh-cache route mounts suppress duplicate reference reads while cache misses still fetch authoritative data.
+- Check-In runtime polling now stops for terminal Sessions through the existing terminal-session helper; explicit manual Refresh remains unchanged.
+- `npm audit` and `npm audit --omit=dev` are now enforced in the shared frontend CI gate and both passed.
+- Exactly one Preview `dpl_FB2Uf4Afxsr38RcJhKsxzG5TpQDe` and one production deployment `dpl_BdEWm1sPV6t343eZiJR4X3TSGj8i` were used; production smoke/runtime-error checks passed.
+- Render unchanged/LIVE; Flyway V18; EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+
 ## 2026-12-02 — CR-05B2 reference-query cache alignment started
 
 - Fresh CR-05 audit found a concrete cross-route inefficiency: identical Player/Court query keys have stale windows in Live Session but default-stale behavior in Check-In/Session Setup.
