@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
+import { ConnectivityStatusBanner } from '../../components/ConnectivityStatusBanner'
 import { statusLabel } from '../../lib/presentation'
 import type { LiveSessionDataState } from '../live-session/useLiveSessionData'
 import { useLiveSessionData } from '../live-session/useLiveSessionData'
@@ -154,6 +155,15 @@ export function PlayerSessionScreen({
         </dl>
       </header>
 
+      <ConnectivityStatusBanner
+        lastUpdatedAt={state.status === 'ready' ? state.lastUpdatedAt : undefined}
+        realtimeConnected={state.status === 'ready' ? state.realtimeConnected : false}
+        hasBackgroundError={state.hasBackgroundError}
+        isRefreshing={state.isRefreshing}
+        onRetry={state.refresh}
+        terminal={model.sessionStatus === 'COMPLETED' || model.sessionStatus === 'CANCELLED'}
+      />
+
       {profileNotice}
 
       {(model.sessionStatus === 'COMPLETED' || model.sessionStatus === 'CANCELLED') && (
@@ -235,11 +245,6 @@ export function PlayerSessionScreen({
       {model.detailsIncomplete && (
         <p className="player-session-warning" role="status">
           Một phần thông tin trận chưa đầy đủ. Dữ liệu sẽ được cập nhật lại tự động.
-        </p>
-      )}
-      {state.hasBackgroundError && (
-        <p className="player-session-warning" role="status">
-          Đang hiển thị dữ liệu gần nhất vì một lần đồng bộ nền chưa thành công.
         </p>
       )}
       {personalAccessToken && <PlayerPwaInstallGuide />}
