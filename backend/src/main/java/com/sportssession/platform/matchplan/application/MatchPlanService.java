@@ -21,6 +21,9 @@ import com.sportssession.platform.session.domain.ParticipantStatus;
 import com.sportssession.platform.session.domain.Session;
 import com.sportssession.platform.session.domain.SessionParticipant;
 import com.sportssession.platform.session.domain.SessionStatus;
+import com.sportssession.platform.session.realtime.PlayerSessionRealtimeReason;
+import com.sportssession.platform.session.realtime.PlayerSessionSnapshotChanged;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -50,19 +53,22 @@ public class MatchPlanService {
     private final SessionRuntimeLookup sessionRuntimeLookup;
     private final MatchService matchService;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     public MatchPlanService(
             MatchPlanRepository planRepository,
             MatchPlanParticipantRepository participantRepository,
             SessionRuntimeLookup sessionRuntimeLookup,
             MatchService matchService,
-            Clock clock
+            Clock clock,
+            ApplicationEventPublisher events
     ) {
         this.planRepository = planRepository;
         this.participantRepository = participantRepository;
         this.sessionRuntimeLookup = sessionRuntimeLookup;
         this.matchService = matchService;
         this.clock = clock;
+        this.events = events;
     }
 
     @Transactional
@@ -223,11 +229,13 @@ public class MatchPlanService {
 
         participantRepository.deleteAllByMatchPlanId(plan.id());
         participantRepository.flush();
-        entity.apply(plan.edit(clock.instant()));
+        Instant now = clock.instant();
+        entity.apply(plan.edit(now));
         planRepository.flush();
         List<MatchPlanParticipant> participants = saveAssignments(
                 plan, assignments
         );
+        publishPlanChanged(plan.sessionId(), now);
         return new MatchPlanDetails(entity.toDomain(), participants);
     }
 
@@ -277,6 +285,7 @@ public class MatchPlanService {
         ));
         planRepository.flush();
         compactQueue(sourceQueue, plan.id(), now);
+        publishPlanChanged(plan.sessionId(), now);
         return details(entity);
     }
 
@@ -304,8 +313,10 @@ public class MatchPlanService {
                 plan.id()
         );
         List<MatchPlanEntity> queue = queueForUpdate(plan.sessionCourtId());
-        entity.apply(plan.enqueue(queue.size() + 1, clock.instant()));
+        Instant now = clock.instant();
+        entity.apply(plan.enqueue(queue.size() + 1, now));
         planRepository.flush();
+        publishPlanChanged(plan.sessionId(), now);
         return details(entity);
     }
 
@@ -361,6 +372,7 @@ public class MatchPlanService {
         }
         entity.apply(entity.toDomain().reorder(targetPosition, now));
         planRepository.flush();
+        publishPlanChanged(plan.sessionId(), now);
         return details(entity);
     }
 
@@ -380,6 +392,7 @@ public class MatchPlanService {
         if (plan.status() == MatchPlanStatus.QUEUED) {
             compactQueue(queue, plan.id(), now);
         }
+        publishPlanChanged(plan.sessionId(), now);
         return details(entity);
     }
 
@@ -446,10 +459,19 @@ public class MatchPlanService {
         if (plan.status() == MatchPlanStatus.QUEUED) {
             compactQueue(queue, plan.id(), startedAt);
         }
+        publishPlanChanged(plan.sessionId(), startedAt);
         return new StartedMatchPlan(
                 new MatchPlanDetails(entity.toDomain(), composition),
                 startedMatch
         );
+    }
+
+    private void publishPlanChanged(UUID sessionId, Instant occurredAt) {
+        events.publishEvent(PlayerSessionSnapshotChanged.sessionWide(
+                sessionId,
+                PlayerSessionRealtimeReason.MATCH_PLAN_UPDATED,
+                occurredAt
+        ));
     }
 
     private List<SessionParticipant> validatePlanningParticipants(

@@ -236,7 +236,7 @@ CI reliability adjustment included in this batch:
 
 ## P0.3 Server-Sent Events (SSE) for realtime session updates
 
-Status: **PLANNED**
+Status: **TESTING — Player realtime A-C implemented in sandbox; final GitHub CI + hosted Preview pending**
 
 ### Goal
 
@@ -246,12 +246,13 @@ Replace most 5-second polling with server-pushed invalidation/events.
 
 `GET /api/player-session-access/{token}/events`
 
-Player events:
+Player invalidation reasons:
 - SESSION_UPDATED
 - PARTICIPANT_UPDATED
 - MATCH_PLAN_UPDATED
 - MATCH_STARTED
 - MATCH_FINISHED
+- MATCH_CANCELLED
 - TURN_CALL_CREATED
 - TURN_CALL_ACKNOWLEDGED
 - TURN_CALL_CANCELLED
@@ -283,6 +284,45 @@ Host stream:
 - Duplicate event/idempotency tests.
 - WebKit/Chromium browser tests.
 - Load test with hundreds of SSE clients.
+
+### Player realtime A-C implementation — 2026-12-02
+
+Implemented in sandbox from main `c5f2adf49340b1ce1bdf54c9515ed0481d20ddfa`:
+- token-scoped `GET /api/player-session-access/{token}/events`;
+- SSE carries invalidation only; snapshot v2 remains the source of truth;
+- mutations publish `PlayerSessionSnapshotChanged` and the broker delivers only after transaction commit;
+- participant-specific changes target only affected participants; queue/session changes can invalidate the session;
+- TurnCall create/cancel/replace/ack produces a second post-TurnCall-transaction invalidation so the client cannot refresh before TurnCall persistence commits;
+- heartbeat every 20 seconds by default;
+- 30-minute emitter timeout;
+- maximum 1,000 open connections/process and 3 connections/participant;
+- client disables 5-second snapshot polling while SSE is connected;
+- EventSource failure immediately restores polling fallback and reconnects with exponential backoff from 1s to max 30s;
+- reconnect performs one fresh snapshot read and treats it as a baseline to prevent stale queue alert replay;
+- duplicate non-empty SSE event IDs are ignored;
+- SSE starts only after a valid snapshot schema v2 has loaded; invalid token, old schema and terminal sessions do not open SSE;
+- terminal sessions stop both SSE and snapshot polling.
+
+Sandbox evidence before any branch push or hosted Preview:
+- backend Java 25 compile/testCompile/package: PASS;
+- realtime + snapshot + Push + TurnCall final targeted regression: **25/25 PASS**;
+- broker fan-out test: **500 simultaneous Player subscriptions PASS**;
+- frontend SSE unit tests: **7/7 PASS**, including invalidation refetch, duplicate event suppression, reconnect baseline and terminal no-connect;
+- full frontend Vitest: **54 files / 486 tests PASS**;
+- P0.3 hook-specific lint: **0 warnings / 0 errors**;
+- full frontend lint: PASS with only pre-existing warnings outside P0.3;
+- frontend production build: PASS;
+- browser simulation uses a real EventSource stream fixture and proves `snapshot-invalidated` causes a snapshot refetch: **Chromium + WebKit PASS**.
+
+Release discipline:
+- no P0.3 GitHub branch push during implementation;
+- no P0.3 hosted Preview yet;
+- no P0.3 Production deployment yet;
+- next gate is one final branch commit + GitHub Actions; if green, exactly one hosted Preview, then one Production release.
+
+Remaining P0.3 work after the Player slice:
+- **P0.3D Host SSE** for `GET /api/sessions/{sessionId}/events`;
+- **P0.3E external/network load test + SSE connection/reconnect metrics**; in-memory broker fan-out of 500 connections is already covered, but it is not a substitute for infrastructure-level load testing.
 
 ---
 
@@ -661,3 +701,13 @@ Phase B2b implementation: **DONE locally; hosted Preview/CI pending**.
 - Full sandbox gate: frontend **483/483 PASS**, production build PASS, backend package PASS, backend targeted regression **21/21 PASS**, Chromium/WebKit PASS.
 - Hosted Preview: pending one final GitHub branch update.
 - Production: not attempted.
+
+
+## 2026-12-02 — P0.3 Player SSE A-C implemented in sandbox
+
+- Added token-scoped Player SSE invalidation stream without moving authoritative state out of snapshot v2.
+- Added after-commit routing for Session, Participant, MatchPlan, Match lifecycle, replacement and TurnCall lifecycle.
+- Added heartbeat, connection limits, cleanup, reconnect/backoff and polling fallback.
+- Fixed two issues before push: SSE initially opened before the first snapshot validated terminal/schema state; React ref/setState lint warnings were removed.
+- Added Chromium/WebKit EventSource browser coverage and 500-connection broker fan-out coverage.
+- Final hosted Preview and Production remain intentionally untouched until final GitHub CI is green.

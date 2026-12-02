@@ -36,6 +36,31 @@ const playerSnapshot = {
   turnCall: null,
 }
 
+let snapshotRequestCount = 0
+let sseSequence = 0
+const sseClients = new Set()
+
+function broadcastSnapshotInvalidated(reason = 'MATCH_PLAN_UPDATED') {
+  const payload = JSON.stringify({
+    reason,
+    occurredAt: new Date().toISOString(),
+  })
+  for (const client of [...sseClients]) {
+    client.write(
+      `id: ${++sseSequence}\nevent: snapshot-invalidated\ndata: ${payload}\n\n`,
+    )
+  }
+}
+
+async function waitUntil(predicate, timeoutMs = 2_000) {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (predicate()) return
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+  throw new Error('browser simulation timed out waiting for realtime condition')
+}
+
 const types = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
@@ -80,7 +105,21 @@ async function sendFile(res, relative) {
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', 'http://127.0.0.1')
   if (url.pathname === `/api/player-session-access/${token}/snapshot`) {
+    snapshotRequestCount++
     sendJson(res, 200, playerSnapshot)
+    return
+  }
+  if (url.pathname === `/api/player-session-access/${token}/events`) {
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache',
+      Connection: 'keep-alive',
+    })
+    res.write(
+      `id: ${++sseSequence}\nevent: connected\nretry: 3000\ndata: ${JSON.stringify({ reason: null, occurredAt: new Date().toISOString() })}\n\n`,
+    )
+    sseClients.add(res)
+    req.on('close', () => sseClients.delete(res))
     return
   }
   if (url.pathname === `/api/player-session-access/${token}`) {
@@ -163,6 +202,10 @@ async function run(name, browserType) {
     await page
       .getByRole('heading', { name: '#17 Browser Sim Player' })
       .waitFor()
+    await waitUntil(() => sseClients.size > 0)
+    const beforeRealtimeRefresh = snapshotRequestCount
+    broadcastSnapshotInvalidated()
+    await waitUntil(() => snapshotRequestCount > beforeRealtimeRefresh)
     if (new URL(page.url()).pathname !== '/player-app') {
       throw new Error(`${name}: Player launch left the Player app route`)
     }
