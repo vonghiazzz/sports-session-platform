@@ -1,5 +1,26 @@
 # Sports Session Platform — Testing and Quality
 
+## P2.3 final production evidence — 2026-12-02
+
+- PR #38 merged as `75f8b1f25bdf3fe98853d81422660322e3ba68b5` after code head `1781477db347d1de9ad3efefe295e752fce5bc5e` passed Actions `46855183040`.
+- Exactly one Preview `dpl_CCFx8ySXsnMSGUuTu5QTpZ4AJ6jt`: READY; Host/Player/bundle smoke PASS.
+- Vercel production `dpl_29QissAsT2Ggju2L15RZUfPFVpUn`: READY; Host/Player 200; Player manifest correct; QR markers present; runtime errors 0.
+- No backend delta; Render remained LIVE on `dep-dc7ugp9srm7s73an27u0`; no manual redeploy.
+- Physical iPhone camera/torch/photo acceptance remains UNVERIFIED-DEVICE.
+
+## P2.4 Session report candidate test plan
+
+Required before merge:
+- model tests for attendance, Match results, rating-history filtering/deltas, Fair-play reuse, Finance/shuttle and explicit missing evidence;
+- CSV test covering summary, attendance, Match results, rating, Fair-play, Finance and shuttle sections;
+- component test for report rendering and print action;
+- full frontend regression, lint and production build;
+- full backend regression and Chromium/WebKit compatibility workflow;
+- exactly one hosted Preview plus report bundle/UI smoke.
+
+No destructive production DB test or load test is required for this frontend-only task.
+
+
 ## P0.6 regression recovery — 2026-12-02
 
 Baseline: `0c9bf691d0a61c0a8409ed8565edc9af491a511e` after P2.2B2B production release.

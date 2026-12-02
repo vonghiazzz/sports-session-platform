@@ -54,6 +54,7 @@ import { SessionFinancePanel } from './SessionFinancePanel'
 import { ConnectivityStatusBanner } from '../../components/ConnectivityStatusBanner'
 import { HostControlCenter } from './HostControlCenter'
 import { FairPlayAnalyticsPanel } from './FairPlayAnalyticsPanel'
+import { SessionReportPanel } from './SessionReportPanel'
 
 function isSessionMutable(status: LiveSessionModel['header']['status']) {
   return status === 'PLANNED' || status === 'IN_PROGRESS'
@@ -958,6 +959,7 @@ export function LiveSessionScreen({
   const [showMatchPlanHistory, setShowMatchPlanHistory] = useState(false)
   const [showSessionFinance, setShowSessionFinance] = useState(false)
   const [showSessionAudit, setShowSessionAudit] = useState(false)
+  const [showSessionReport, setShowSessionReport] = useState(false)
 
   if (state.status === 'loading') {
     return (
@@ -1070,6 +1072,13 @@ export function LiveSessionScreen({
             <button
               className="secondary-action-button"
               type="button"
+              onClick={() => setShowSessionReport(true)}
+            >
+              Báo cáo phiên
+            </button>
+            <button
+              className="secondary-action-button"
+              type="button"
               onClick={() => setShowMatchPlanHistory(true)}
             >
               Lịch sử sắp trận ({state.data.matchPlans.length + model.createdMatches.length})
@@ -1111,6 +1120,18 @@ export function LiveSessionScreen({
             (match) => match.status === 'COMPLETED',
           ).length}
           onClose={() => setShowSessionFinance(false)}
+        />
+      )}
+
+      {showSessionReport && (
+        <SessionReportPanel
+          session={state.data.session}
+          venue={state.data.venue}
+          participants={state.data.participants}
+          players={state.data.players}
+          matches={state.data.matches}
+          now={now}
+          onClose={() => setShowSessionReport(false)}
         />
       )}
 

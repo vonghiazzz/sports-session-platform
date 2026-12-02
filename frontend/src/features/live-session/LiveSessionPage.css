@@ -2371,3 +2371,170 @@
   color: var(--muted-text);
   font-size: 0.78rem;
 }
+
+
+/* P2.4 session report */
+.session-report-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(10 31 27 / 0.72);
+  overflow: auto;
+}
+
+.session-report-panel {
+  width: min(1120px, 100%);
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  border-radius: 1rem;
+  background: var(--panel-background, #fff);
+  padding: 1rem;
+  box-shadow: 0 1rem 3rem rgb(0 0 0 / 0.24);
+}
+
+.session-report-header,
+.session-report-section-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.session-report-header h2,
+.session-report-panel h3,
+.session-report-header p {
+  margin-top: 0;
+}
+
+.session-report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.session-report-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  margin: 0.75rem 0 1rem;
+  color: var(--muted-text);
+  font-size: 0.85rem;
+}
+
+.session-report-panel > section {
+  margin-top: 1.25rem;
+}
+
+.session-report-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.65rem;
+}
+
+.session-report-kpis article {
+  border: 1px solid var(--border);
+  border-radius: 0.7rem;
+  padding: 0.7rem;
+  background: #fff;
+}
+
+.session-report-kpis span,
+.session-report-kpis small {
+  display: block;
+  color: var(--muted-text);
+}
+
+.session-report-kpis strong {
+  display: block;
+  margin: 0.2rem 0;
+  font-size: 1.05rem;
+}
+
+.session-report-table-wrap {
+  overflow-x: auto;
+}
+
+.session-report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.session-report-table th,
+.session-report-table td {
+  border-bottom: 1px solid var(--border);
+  padding: 0.55rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.session-report-table th {
+  white-space: nowrap;
+  color: var(--muted-text);
+}
+
+.session-report-note {
+  color: var(--muted-text);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+@media (max-width: 640px) {
+  .session-report-backdrop {
+    align-items: start;
+    padding: 0.5rem;
+  }
+
+  .session-report-panel {
+    max-height: calc(100vh - 1rem);
+    padding: 0.75rem;
+  }
+
+  .session-report-header,
+  .session-report-section-heading {
+    display: block;
+  }
+
+  .session-report-actions {
+    justify-content: flex-start;
+    margin-top: 0.65rem;
+  }
+}
+
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+
+  .session-report-backdrop,
+  .session-report-backdrop * {
+    visibility: visible !important;
+  }
+
+  .session-report-backdrop {
+    position: static;
+    display: block;
+    padding: 0;
+    background: #fff;
+  }
+
+  .session-report-panel {
+    width: 100%;
+    max-height: none;
+    overflow: visible;
+    box-shadow: none;
+    padding: 0;
+  }
+
+  .session-report-actions {
+    display: none;
+  }
+
+  .session-report-table-wrap {
+    overflow: visible;
+  }
+}

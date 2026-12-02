@@ -1335,3 +1335,18 @@ P2.3 keeps the existing QR rescan workflow and same-origin Player View contract,
 
 ### Decision — device evidence remains distinct
 Unit/component tests and Chromium/WebKit simulation validate browser logic and regression, but they do not prove physical iPhone torch/camera permission behavior. Real-device acceptance remains separate and UNVERIFIED-DEVICE until observed.
+
+
+## 2026-12-02 — P2.3 released; P2.4 report design
+
+### P2.3 released
+- PR #38 merged as `75f8b1f25bdf3fe98853d81422660322e3ba68b5`; exact-head CI and exactly one Preview passed; Vercel production READY with Host/Player/bundle smoke PASS and 0 runtime errors.
+- No backend deployment was required because the merged diff contained no backend/schema/API change.
+
+### P2.4 decisions
+- Build one derived read-only Session report rather than a persisted reporting aggregate.
+- Rating delta source of truth is existing rating-history events filtered by Session Match IDs, not subtraction from a guessed prior/current rating.
+- Reuse Fair-play and Finance source models rather than recomputing incompatible metrics.
+- Keep P2.2 finance CSV for finance reconciliation; add a broader P2.4 CSV covering attendance/results/rating/fairness/finance.
+- Use browser print for the first report release; defer PDF generation until there is a concrete archival/share requirement.
+- Missing rating-history or finance reads stay visibly partial/unavailable; the report must not synthesize evidence.
