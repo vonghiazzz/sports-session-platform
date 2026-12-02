@@ -1,5 +1,14 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-04A production verified
+
+- PR #55 merged as `0caaa987e982ed74e5a77a0cd8b69cee9b958383`.
+- Vercel production `dpl_6e5iXPdWXJc1R3KU8HkasjvWPsFM` is READY and Render `dep-dc81t967bikc73dcfcsg` is LIVE on the same merge SHA.
+- Flyway remains V18; no schema migration was introduced.
+- Production Host/Player routes, Player manifest, telemetry bundle markers and startup logs passed.
+- Decision: CR-04A is PRODUCTION_VERIFIED. EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+- Next: audit residual CR-04 alert-delivery/incident gaps before opening another slice.
+
 ## 2026-12-02 — CR-04A exact code + Preview passed
 
 - Code head `429de486538047540e6fb68d3f21dcfc03f4ac65` passed full backend/frontend/browser gates and isolated DR.
