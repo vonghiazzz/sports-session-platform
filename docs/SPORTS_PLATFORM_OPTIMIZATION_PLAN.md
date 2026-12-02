@@ -112,7 +112,7 @@ Result:
 
 ## P0.2 Player Session Snapshot API
 
-Status: **TESTING — Phase A + B1 DONE; Phase B2a + B2b implementation complete in sandbox; hosted Preview pending**
+Status: **DONE — snapshot v2 migration is live; legacy API remains controlled fallback**
 
 ### Problem
 
@@ -371,7 +371,7 @@ Frontend:
 
 ## P0.5 Realistic load testing
 
-Status: **PLANNED**
+Status: **DONE — repeatable isolated harness + saturation/SSE evidence captured**
 
 ### Scenarios
 
@@ -407,6 +407,30 @@ Scenario D:
 ### Acceptance
 
 Define limits from measured infrastructure rather than an arbitrary "10k users" number.
+
+### 2026-12-02 evidence
+
+Detailed evidence: `docs/P0_5_LOAD_TEST_EVIDENCE_20261202.md`.
+
+Implemented:
+- `scripts/load/session-load.mjs` — fixture creation + polling/SSE/TurnCall load runner;
+- `scripts/load/load-core.mjs` — scenario definitions, concurrency helpers and percentile/metrics aggregation;
+- `scripts/load/load-core.test.mjs` — production guard, scenario scaling, percentiles, concurrency and metrics regression;
+- `scripts/load/README.md` — safe execution guide;
+- production host guard is enabled by default.
+
+Measured on an isolated 2-vCPU/4-GB sandbox with local PostgreSQL 18:
+- Scenario A full, 50 players: 220/220 200, p95 148 ms; synchronized polling still produced Hikari pending 24;
+- Scenario B ramp: 250 players p95 316 ms/pending 2; 570 players p95 1.15 s/pending 31; 1,000 players p95 1.29 s/system CPU 99.5%/pending 186;
+- Scenario D full: **1,000 Player SSE + 20 Host SSE**, 1,020/1,020 connected, 0 errors, event p95 20 ms, p99 25 ms, Hikari pending 0;
+- scaled Scenario C: 12/12 TurnCall ACK, ACK p95 15.9 ms.
+
+Finding:
+- polling becomes the bottleneck well before the current SSE connection cap;
+- SSE removes continuous DB-pool pressure at the 1,000-player scale in this isolated environment;
+- full Scenario C (5,000 players) is intentionally deferred to dedicated production-like staging because Scenario B already reached local saturation.
+
+Next roadmap item: **P1.1 Host Control Center**.
 
 ---
 
@@ -832,3 +856,14 @@ Fix:
 - `sports.turn_call.overdue` now counts only unacknowledged/unarrived/uncancelled expired TurnCalls whose session is `IN_PROGRESS` and whose match is `PLAYING`;
 - no production TurnCall rows are deleted or mutated;
 - this preserves historical TurnCall records while preventing a permanent false-positive alert.
+
+
+## 2026-12-02 — P0.5 realistic load testing completed
+
+- Added a reusable Node 22 load harness with an explicit production safety guard.
+- Ran isolated real HTTP/SSE tests against Java 25 + PostgreSQL 18.
+- Identified synchronized polling saturation between ~570 and 1,000 players on the 2-vCPU sandbox.
+- Verified 1,000 Player SSE + 20 Host SSE connections with 0 errors and event p95 20 ms.
+- Verified TurnCall burst ACK path (12/12 PASS, p95 15.9 ms).
+- P0.5 moved to DONE.
+- Next: P1.1 Host Control Center.
