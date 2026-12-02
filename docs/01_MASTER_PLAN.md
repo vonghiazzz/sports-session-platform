@@ -6,19 +6,15 @@ Source baseline: main e668590140e33ef5e37ae2b506b6786a8cd6e7b9 after P2.2B2A PR 
 Last updated: 2026-12-02
 Source of truth for optimization execution after Player PWA, TurnCall, finance, match planning, and QR rescan reached production.
 
-## Current checkpoint — 2026-12-02 (P2.2B2A production verified; P2.2B2B Preview passed)
+## Current checkpoint — 2026-12-02 (P2.2B2B production verified; P0.6 regression recovery IN_PROGRESS)
 
-- Audited current main: e668590140e33ef5e37ae2b506b6786a8cd6e7b9.
-- P2.2B2A is **PRODUCTION_VERIFIED** via PR #34. Code candidate 6735525ae491342978ad4281ebe079f06e83c172 passed GitHub Actions run 46845259036; final PR head 98e09e38827fcf1b14ab3875d1dded5640e832f3 differed only by docs/01_MASTER_PLAN.md.
-- Exactly one hosted Preview for B2A: dpl_2rYhe7WXEJqP6yRFrwWVso81uDy1 READY. Preview root returned HTTP 200 and verified capability-gated inventory UI while the production backend was still on the pre-V18 release.
-- PR #34 merged to main as e668590140e33ef5e37ae2b506b6786a8cd6e7b9.
-- Vercel production dpl_3vK3GkUCn92sYnG34KbnPPKPYVg7 is READY for the merge SHA.
-- Render production dep-dc7tu72jnfac73ar7so0 is LIVE for the merge SHA. Flyway validated 20 migrations and applied V18 - add shuttle inventory snapshot; backend /api/health returned HTTP 200 with status UP. Vercel runtime errors and Render error-level logs were 0 in the release smoke window.
-- P2.2B2B is **TESTING** on base e6685901: Host Finance derives shuttle cost per COMPLETED match and per real SessionParticipant, exposes zero-denominator states instead of synthetic values, and exports the current settlement as UTF-8 BOM CSV without adding backend state or schema.
-- B2B sandbox evidence: targeted Finance + CSV tests **10/10 PASS**; full frontend **63 files / 513 tests PASS**; lint PASS with pre-existing warnings only; production build PASS; git diff --check PASS.
-- P2.2B2B release candidate PR #36 code head 05cacbae109fb6b3c6337e2248f2e78ffe37ba33 passed exact-head GitHub Actions run 46849966642, including frontend, backend compatibility/PostgreSQL and Chromium+WebKit. Exactly one hosted Preview dpl_43vYEYawp6kpo25Q2QYeLs4Xw6qJ is READY; root HTTP 200 and bundle smoke confirms cost/match, cost/player, zero-denominator messaging and CSV export markers.
-- Next actionable gate: merge PR #36 -> observe automatic Vercel/Render production deploys -> production smoke.
-- After B2B production verification, next Master Plan item is **P2.3 QR scanner improvements**.
+- Audited current main: `0c9bf691d0a61c0a8409ed8565edc9af491a511e`.
+- P2.2B2B PR #36 merged as `0c9bf691d0a61c0a8409ed8565edc9af491a511e`. Vercel production `dpl_HTMxqVKAtxbfrtbaoNgn3ejfQCFX` is READY for the exact merge SHA; canonical root returned HTTP 200, production bundle contains cost-per-match, cost-per-player, explicit zero-denominator states and CSV export markers, and Vercel runtime error scan found 0 errors.
+- P2.2B2B changed frontend + canonical docs only; compare against P2.2B2A main contains no backend Java, SQL or migration change. The existing Render backend from P2.2B2A remains the expected backend artifact; no manual backend redeploy is required.
+- Open PR #35 (P0.6) is stale/diverged from current main and CI run 46845723262 failed 2/736 backend tests on PostgreSQL microsecond timestamp precision; frontend and Chromium/WebKit jobs passed.
+- P0.6 recovery is **IN_PROGRESS** on replacement branch `fix/p0-6-full-regression-v18` from current main. Scope: full backend regression CI for all `backend/**`, V18 migration-lineage coverage, TurnCall 10-second invariant, MVC metrics test wiring, PostgreSQL timestamp-precision-safe regression assertions, and frontend dependency-lock remediation.
+- Release gate: exact-head CI -> exactly one hosted Preview if CI passes -> merge -> production smoke. Do not merge stale PR #35.
+- After P0.6 production verification, next Master Plan item is **P2.3 QR scanner improvements**.
 
 ## Current status matrix
 
@@ -29,12 +25,13 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 | P0.3 | Player/Host SSE | DONE | merged | PRs #21–23; isolated network test |
 | P0.4 / P0.4.1 | Observability / overdue metric | DONE | merged | PRs #23–24 |
 | P0.5 | Isolated load harness | DONE | merged | PR #25; 5,000-player scenario deferred |
+| P0.6 | Full regression + dependency security | IN_PROGRESS — replacement from current main | replacement PR pending | stale PR #35 must not merge; exact-head CI required |
 | P1.1 | Control Center | DONE | merged | PR #26 production release recorded |
 | P1.2 | Fair-play analytics | DONE | merged | PR #27; see release evidence |
 | P1.3 | Reconnect/offline | DONE | merged | PR #28 production release recorded |
 | P1.4 | Audit log | DONE | merged | PR #29 production READY/LIVE, V15; physical UAT separate |
 | P2.1 | Explainable matchmaking | PRODUCTION_VERIFIED — non-destructive frontend/backend smoke | merged #30 | exact merge SHA live on Vercel + Render; destructive production fixture intentionally not created |
-| P2.2 | Finance settlement and inventory | PREVIEW_PASSED — B2A PRODUCTION_VERIFIED; B2B PR #36 | PR #34 merged; PR #36 open | CI run 46849966642 PASS; Preview dpl_43vYEYawp6kpo25Q2QYeLs4Xw6qJ READY -> merge/production verification |
+| P2.2 | Finance settlement and inventory | PRODUCTION_VERIFIED — B2A + B2B | PR #34 + PR #36 merged | B2B Vercel dpl_HTMxqVKAtxbfrtbaoNgn3ejfQCFX READY; canonical/bundle/runtime smoke PASS; no backend delta |
 | P2.3 | QR scanner improvements | PLANNED | — | after dependencies |
 | P2.4 | Session report/export | PLANNED | — | after dependencies |
 | IAM | EOP integration and tenant boundaries | DESIGN / UNVERIFIED | — | security/tenant acceptance before commercial expansion |

@@ -23,6 +23,10 @@ class ReconciledMigrationPathIntegrationTest extends PostgreSqlIntegrationTest {
     private static final List<String> THROUGH_V10_1 = List.of(
             "1", "2", "3", "4", "5", "6", "7", "8", "9", "9.1", "10", "10.1");
 
+    private static final List<String> THROUGH_V18 = List.of(
+            "1", "2", "3", "4", "5", "6", "7", "8", "9", "9.1",
+            "10", "10.1", "11", "12", "13", "14", "15", "16", "17", "18");
+
     @Test
     void freshDatabaseAppliesCanonicalRankAndPushLineage() throws Exception {
         String databaseName = databaseName("reconcile_fresh");
@@ -35,7 +39,7 @@ class ReconciledMigrationPathIntegrationTest extends PostgreSqlIntegrationTest {
                     .load()
                     .migrate();
 
-            assertThat(appliedVersions(jdbcUrl)).containsExactlyElementsOf(THROUGH_V10_1);
+            assertThat(appliedVersions(jdbcUrl)).containsExactlyElementsOf(THROUGH_V18);
             assertRankSchema(jdbcUrl);
             assertPushSchema(jdbcUrl);
         } finally {
@@ -44,7 +48,7 @@ class ReconciledMigrationPathIntegrationTest extends PostgreSqlIntegrationTest {
     }
 
     @Test
-    void productionV9_1DatabaseUpgradesByApplyingOnlyV10AndV10_1() throws Exception {
+    void productionV9_1DatabaseUpgradesThroughV10_1ThenV18() throws Exception {
         String databaseName = databaseName("reconcile_upgrade");
         String jdbcUrl = createDatabase(databaseName);
 
@@ -64,10 +68,21 @@ class ReconciledMigrationPathIntegrationTest extends PostgreSqlIntegrationTest {
             Flyway.configure()
                     .dataSource(jdbcUrl, POSTGRESQL.getUsername(), POSTGRESQL.getPassword())
                     .locations("classpath:db/migration")
+                    .target("10.1")
                     .load()
                     .migrate();
 
             assertThat(appliedVersions(jdbcUrl)).containsExactlyElementsOf(THROUGH_V10_1);
+            assertPushSchema(jdbcUrl);
+
+            Flyway.configure()
+                    .dataSource(jdbcUrl, POSTGRESQL.getUsername(), POSTGRESQL.getPassword())
+                    .locations("classpath:db/migration")
+                    .load()
+                    .migrate();
+
+            assertThat(appliedVersions(jdbcUrl)).containsExactlyElementsOf(THROUGH_V18);
+            assertRankSchema(jdbcUrl);
             assertPushSchema(jdbcUrl);
         } finally {
             dropDatabase(databaseName);

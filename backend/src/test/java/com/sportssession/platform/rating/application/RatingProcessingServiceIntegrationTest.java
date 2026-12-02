@@ -415,7 +415,8 @@ class RatingProcessingServiceIntegrationTest extends PostgreSqlIntegrationTest {
                 Instant.now()
         );
         playerRatingRepository.saveAndFlush(legacy);
-        RatingSnapshot before = snapshot(legacy);
+        RatingSnapshot before = snapshot(playerRatingRepository.findById(legacy.getId())
+                .orElseThrow());
         UUID matchId = createCompletedMatch(
                 fixture,
                 Instant.parse("2026-08-27T06:00:00Z"),
