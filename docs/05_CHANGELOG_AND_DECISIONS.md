@@ -1,5 +1,15 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-09A production verified
+
+- PR #62 merged as `a3785f2525d1d93c44d55f085fd58491c69aff46`.
+- Vercel production `dpl_58DU5cuczFcwhEdnwXfxG4k6Tg66` is READY on the exact merge SHA.
+- Canonical Host/Player/Session Setup routes, Player manifest, security headers and the lazy Session Setup asset passed production smoke.
+- Production lazy asset contains all six Venue/Court/Player retry + pending labels; runtime-error scan found 0 errors.
+- Render correctly did not redeploy; Flyway remains V18.
+- Decision: CR-09A is PRODUCTION_VERIFIED. Next, reconcile existing CR-05B1 PR #60 before opening another independent readiness slice.
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+
 ## 2026-12-02 — CR-09A Session Setup direct recovery candidate
 
 - Re-audit after CR-08B found Live Session and Player routes already have direct error retry, while Session Setup only displayed failed Venue/Court/Player reference loads.
