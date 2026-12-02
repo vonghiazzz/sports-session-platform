@@ -49,6 +49,7 @@ import {
 } from './useBuddyPairActions'
 import { ParticipantPersonalLinkAction } from './ParticipantPersonalLinkAction'
 import { HostTurnCallPanel } from './HostTurnCallPanel'
+import { SessionAuditPanel } from './SessionAuditPanel'
 import { SessionFinancePanel } from './SessionFinancePanel'
 import { ConnectivityStatusBanner } from '../../components/ConnectivityStatusBanner'
 import { HostControlCenter } from './HostControlCenter'
@@ -956,6 +957,7 @@ export function LiveSessionScreen({
   )
   const [showMatchPlanHistory, setShowMatchPlanHistory] = useState(false)
   const [showSessionFinance, setShowSessionFinance] = useState(false)
+  const [showSessionAudit, setShowSessionAudit] = useState(false)
 
   if (state.status === 'loading') {
     return (
@@ -1041,6 +1043,7 @@ export function LiveSessionScreen({
         matchPlans={state.data.matchPlans}
         onOpenFinance={() => setShowSessionFinance(true)}
         onOpenHistory={() => setShowMatchPlanHistory(true)}
+        onOpenAudit={() => setShowSessionAudit(true)}
       />
 
       <FairPlayAnalyticsPanel
@@ -1104,6 +1107,13 @@ export function LiveSessionScreen({
         <SessionFinancePanel
           sessionId={state.data.session.id}
           onClose={() => setShowSessionFinance(false)}
+        />
+      )}
+
+      {showSessionAudit && (
+        <SessionAuditPanel
+          sessionId={state.data.session.id}
+          onClose={() => setShowSessionAudit(false)}
         />
       )}
 
