@@ -1,5 +1,18 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-04A Preview release evidence — 2026-12-02
+
+Exact-code evidence:
+- code head `429de486538047540e6fb68d3f21dcfc03f4ac65`;
+- Player PWA Compatibility `46891967602`: backend full regression PASS, frontend lint/full tests/build PASS, Chromium+WebKit PASS;
+- CR DR Restore Drill `46891967445`: PASS through Flyway V18;
+- one Preview only: `dpl_GqYndMCNgEX5Lho9R5TwZPEUYRXg` READY;
+- Preview `/` and `/player-app`: HTTP 200; Player manifest keeps `start_url=/player-app`, standalone display and expected icons;
+- Preview document headers retain CSP, no-referrer, DENY frame policy, nosniff and `Permissions-Policy: camera=(self)`;
+- bundle `main-DsL-oN6A.js` contains the telemetry endpoint and bounded `WINDOW_ERROR`, `UNHANDLED_REJECTION`, `PLAYER_CAPABILITY` markers.
+
+No second Preview or manual redeploy was created. Backend telemetry is not claimed live until the merge SHA reaches Render.
+
 ## CR-04A thresholds and incident triage — 2026-12-02
 
 Defaults:
