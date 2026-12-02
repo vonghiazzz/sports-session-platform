@@ -1,5 +1,28 @@
 # Sports Session Platform — Deployment and Operations
 
+## Vercel docs/backend-only deployment suppression — 2026-12-02
+
+Observed after PR #40:
+- `enableAffectedProjectsDeployments=true` successfully avoided a docs-only Preview on the PR branch, but the docs-only merge to `main` still created production deployment `dpl_71X6jvfbtBJYhTDRETWnKivoc7FF`.
+- That production deployment completed READY before cancellation could stop it. No frontend application files changed, so this was avoidable deployment noise.
+- Render did not redeploy for the same docs-only merge.
+
+Root-cause mitigation:
+- Keep affected-project deployments enabled.
+- Add a Vercel **Ignored Build Step** that compares only `frontend/` between the previous successful deployment SHA and the current SHA.
+- On a branch's first deployment, where `VERCEL_GIT_PREVIOUS_SHA` is empty, compare the current SHA with its parent instead.
+- Exit semantics follow Vercel: quiet/no frontend diff -> exit 0 -> skip; frontend diff -> exit 1 -> build.
+- Command configured on project `sports-session-platform-web`:
+
+```sh
+BASE="${VERCEL_GIT_PREVIOUS_SHA:-${VERCEL_GIT_COMMIT_SHA}^}"; git -C "$(git rev-parse --show-toplevel)" diff --quiet "$BASE" "$VERCEL_GIT_COMMIT_SHA" -- frontend/
+```
+
+Acceptance:
+- this docs-only branch must not create a Vercel Preview;
+- after merge, the docs-only merge SHA must not create a Vercel production build;
+- any future change under `frontend/` must still build normally.
+
 ## Current release, deployment-noise and quota checkpoint — 2026-12-02
 
 - Current main: `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4` (P2.4 / PR #39).

@@ -1,5 +1,13 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — Vercel docs-only main build noise root-cause mitigation
+
+- PR #40 proved affected-project skipping alone was insufficient for production `main`: docs-only merge `37b963d5d3d68f8ef6db03fc47aed99115527449` still created READY Vercel production deployment `dpl_71X6jvfbtBJYhTDRETWnKivoc7FF`.
+- Decision: keep affected-project skipping but add an explicit Ignored Build Step scoped only to `frontend/`.
+- First branch deployment falls back to current commit parent; later deployments use `VERCEL_GIT_PREVIOUS_SHA`.
+- No application behavior, backend, database schema or Render deployment changes are part of this mitigation.
+- Acceptance is evidence-based: docs-only branch + merge must create no Vercel build, while a future frontend-changing batch must still deploy normally.
+
 ## 2026-12-02 — P2.4 production verified; commercial-readiness gate activated
 
 - PR #39 merged at `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`.
