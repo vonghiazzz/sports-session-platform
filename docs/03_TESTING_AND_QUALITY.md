@@ -1,5 +1,26 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-03D rate-limit test plan — 2026-12-02
+
+Targeted tests:
+- read requests reject after the configured token limit and never echo the raw token;
+- mutation and SSE-connect buckets are independent from reads;
+- malformed-token traffic is still bounded by the client ceiling;
+- trusted forwarded-client mode uses the first `X-Forwarded-For` address; socket address is used when trust is disabled;
+- OPTIONS preflight does not consume quota;
+- other API routes and disabled limiter remain unchanged;
+- bounded-key exhaustion fails closed for new keys;
+- expired capacity is released at the next minute window;
+- concurrent requests cannot oversubscribe one bucket.
+
+Full release gate remains unchanged:
+- backend `mvn -f backend/pom.xml -B -ntp clean verify`;
+- frontend lint/full Vitest/production build;
+- Chromium + WebKit Player PWA compatibility;
+- CR DR drill where workflow path filters require it.
+
+No production load test is part of this slice. The configured defaults are guardrails, not proven capacity limits; CR-06 remains responsible for isolated load/capacity evidence.
+
 ## CR-03C production verification — 2026-12-02
 
 - PR #48 merge: `21fe60ef59e13f4e6b5e50b004d13e6da2a53f86`.
