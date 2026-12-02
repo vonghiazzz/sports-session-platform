@@ -4,6 +4,28 @@ Source baseline: [main 8a60dba](https://github.com/vonghiazzz/sports-session-pla
 
 # Sports Session & Player Management Platform — Project State
 
+## CR-03D rate-limit boundary — current single-instance tier
+
+CR-03D adds an application-layer abuse guard only for the opaque Player capability surface.
+
+Architecture:
+- request filter runs after the API security-header filter and before controllers;
+- one coarse client bucket limits rotating/malformed-token scans;
+- valid UUID capability paths additionally consume one of three token buckets: READ, MUTATION or SSE connect;
+- keys are SHA-256 fingerprints, so raw client addresses and raw personal capability tokens are not retained by the limiter;
+- a synchronized fixed-window limiter makes acquisition atomic within one JVM;
+- the key map is bounded; new keys fail closed when full, and stale entries are removed at the next minute boundary;
+- cleanup executes at most once per window so reaching capacity does not turn each request into an O(maxKeys) scan;
+- CORS preflight bypasses accounting.
+
+Client identity:
+- production Render traffic passes through managed proxies;
+- when forwarded-client trust is enabled, the first `X-Forwarded-For` value is used; otherwise the servlet remote address is used;
+- the current production service is one Render instance, so in-memory counters represent the complete current service tier;
+- horizontal scaling invalidates cluster-wide semantics unless a shared counter store is introduced.
+
+This layer does not authenticate a Player or Host, does not authorize a tenant, and does not replace EOP. EOP-dependent boundaries remain `DEFERRED_EOP_INTEGRATION`.
+
 ## CR-03C production boundary — 2026-12-02
 
 CR-03C is now **PRODUCTION_VERIFIED** on merge `21fe60ef59e13f4e6b5e50b004d13e6da2a53f86`.
