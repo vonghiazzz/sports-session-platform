@@ -2,6 +2,7 @@ package com.sportssession.platform.shared.api;
 
 import com.sportssession.platform.shared.config.ApiCorsConfiguration;
 import com.sportssession.platform.shared.observability.PlatformHttpMetrics;
+import com.sportssession.platform.shared.security.ApiSecurityHeadersFilter;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,7 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         properties = "app.cors.allowed-origins="
                 + "http://localhost:5173,https://host.example"
 )
-@Import(ApiCorsConfiguration.class)
+@Import({ApiCorsConfiguration.class, ApiSecurityHeadersFilter.class})
 class DeploymentWebConfigurationTest {
 
     @MockitoBean
@@ -35,6 +36,20 @@ class DeploymentWebConfigurationTest {
         mockMvc.perform(get("/api/health"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"));
+    }
+
+    @Test
+    void apiResponsesIncludeSecurityHeaderBaseline() throws Exception {
+        mockMvc.perform(get("/api/health"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("X-Frame-Options", "DENY"))
+                .andExpect(header().string("Referrer-Policy", "no-referrer"))
+                .andExpect(header().string(
+                        "Content-Security-Policy",
+                        "default-src 'none'; frame-ancestors 'none'; "
+                                + "base-uri 'none'; form-action 'none'"
+                ));
     }
 
     @Test
