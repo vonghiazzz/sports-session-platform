@@ -1,15 +1,6 @@
+import { csvRow as row } from './csvExportSafety'
+
 import type { SessionReport } from './sessionReportModel'
-
-function csvCell(value: string | number | boolean | null): string {
-  const raw = value === null ? '' : String(value)
-  return /[",\n\r]/.test(raw)
-    ? '"' + raw.replaceAll('"', '""') + '"'
-    : raw
-}
-
-function row(...values: readonly (string | number | boolean | null)[]): string {
-  return values.map(csvCell).join(',')
-}
 
 export function buildSessionReportCsv(report: SessionReport): string {
   const lines = [

@@ -1,3 +1,5 @@
+import { csvRow as row } from './csvExportSafety'
+
 export interface FinanceExportSummary {
   readonly sessionId: string
   readonly closed: boolean
@@ -34,15 +36,6 @@ export interface FinanceExportPayment {
   readonly amountOwed: number
   readonly amountPaid: number
   readonly status: string
-}
-
-function csvCell(value: string | number | boolean | null): string {
-  const raw = value === null ? '' : String(value)
-  return /[",\n\r]/.test(raw) ? '"' + raw.replaceAll('"', '""') + '"' : raw
-}
-
-function row(...values: readonly (string | number | boolean | null)[]): string {
-  return values.map(csvCell).join(',')
 }
 
 export function buildSessionFinanceCsv(

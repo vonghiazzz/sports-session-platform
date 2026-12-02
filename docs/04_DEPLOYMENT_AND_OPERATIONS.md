@@ -1,5 +1,16 @@
 # Sports Session Platform — Deployment and Operations
 
+## Sports Independent Readiness operational audit — 2026-12-02
+
+- Baseline main: `b2775cbcc7c4731fe3310d6ccfcf74ec7a1c25ba`.
+- Vercel Sports frontend: Hobby. Rolling 24-hour history at audit: 62 = 57 READY + 2 ERROR + 3 CANCELED; 0 QUEUED/BUILDING. This is not an authoritative remaining-quota counter.
+- Checked 1-hour Vercel runtime-error window: clean.
+- Render production backend: `dep-dc7ugp9srm7s73an27u0` LIVE, Free plan, one instance.
+- Flyway head: V18.
+- Ignored Build Step remains active: non-frontend changes cancel before build; frontend-changing CR batches still build normally.
+- No repository backup/restore script or verified DR drill exists yet; CR-02 must restore only to an isolated target.
+- Load harness production deny-list remains mandatory; CR-06 does not load-test production.
+
 ## Vercel docs/backend-only deployment suppression — 2026-12-02
 
 Observed after PR #40:
@@ -22,6 +33,18 @@ Acceptance:
 - this docs-only branch must not create a Vercel Preview;
 - after merge, the docs-only merge SHA must not create a Vercel production build;
 - any future change under `frontend/` must still build normally.
+
+### Ignored Build Step safety correction during CR-03A
+
+The earlier first-branch fallback compared only the current commit with its parent. That is unsafe for a branch whose frontend change is followed by a docs-only commit before the first Preview, because the frontend delta can be missed.
+
+The configured command now:
+- uses `VERCEL_GIT_PREVIOUS_SHA` after a successful branch deployment;
+- otherwise fetches `origin/main` and compares the full branch from `merge-base(current, origin/main)`;
+- scopes the pathspec explicitly to repository-root `frontend/`;
+- fails safe to **build** if the base cannot be resolved.
+
+This preserves docs/backend-only skipping without allowing multi-commit frontend changes to be skipped accidentally.
 
 ## Current release, deployment-noise and quota checkpoint — 2026-12-02
 

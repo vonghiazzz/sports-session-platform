@@ -1,5 +1,22 @@
 # Sports Session Platform — Testing and Quality
 
+## Sports Independent Readiness / CR-03A candidate — 2026-12-02
+
+- CR-01 audit does not reopen P0–P2; EOP/IAM is `DEFERRED_EOP_INTEGRATION`.
+- Frontend performance baseline: 655.25 kB minified JS / 195.47 kB gzip with >500 kB warning, tracked under CR-05.
+- Load harness reaches 5,000 synthetic Players and 1,000 Player SSE + 20 Host SSE; 10k remains unverified.
+- No repository backup/restore automation or verified isolated restore drill was found; tracked as CR-02 P0.
+
+CR-03A assertions:
+- `=`, `+`, `-`, `@` formula-like string prefixes, including leading whitespace, are neutralized;
+- negative numeric values remain numeric;
+- ordinary comma/quote/newline CSV quoting is unchanged;
+- Finance and Session Report share one escaping helper.
+
+Required gate: full frontend tests/lint/build, Chromium/WebKit, backend full `mvn -B -ntp clean verify`, one automatic Preview, no production DB mutation.
+
+Evidence: exact head `2ddd4f697a57e9639c8afbd556fca8f995503af2` passed Actions `46869957582` across backend full regression, frontend lint/full tests/build and Chromium+WebKit. Vercel Preview remained unverified at this checkpoint; no manual deployment was created.
+
 ## P2.4 final production evidence — 2026-12-02
 
 - PR #39 merged as `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`.

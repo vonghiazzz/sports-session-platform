@@ -1,5 +1,30 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-03A exact-head CI passed
+
+- Implementation commit `af480c1849a2751001d5fee8239fd9636dd211fb` centralizes CSV safety for Finance and Session Report.
+- Exact head `2ddd4f697a57e9639c8afbd556fca8f995503af2` passed Actions `46869957582`: backend full regression, frontend lint/full tests/build and Chromium+WebKit all SUCCESS.
+- Automatic Vercel Preview was still not observed for that head; no manual duplicate deployment was created.
+- Master Plan IAM status is normalized to `DEFERRED_EOP_INTEGRATION`, matching the independent-development decision.
+
+## 2026-12-02 — Vercel first-Preview multi-commit safety correction
+
+- CR-03A exposed an edge case in the previous Ignored Build Step: first branch deployment fallback to `HEAD^` could miss an earlier frontend commit when the latest commit was docs-only.
+- Decision: first branch deployment now compares the full branch against the merge-base with `origin/main`; later deployments use `VERCEL_GIT_PREVIOUS_SHA`.
+- The pathspec is explicitly repository-root `frontend/`; base-resolution failure causes a build rather than an unsafe skip.
+- No manual Preview is created. The next natural CR-03A branch update is used to verify the corrected behavior.
+
+## 2026-12-02 — Sports Independent Readiness roadmap; EOP deferred
+
+- EOP/IAM is handled in a separate workstream. Sports does not inspect/change EOP, create replacement Authentication/User/Role/Permission, or stop independent development.
+- Existing IAM architecture is retained as `DEFERRED_EOP_INTEGRATION`.
+- CR-01 audited GitHub, source/config, Flyway V18, Vercel, Render, independent security, observability, performance, load, mobile, finance, UX/product and operational debt.
+- CR-03 and CR-02 are P0. CR-03A is first because both production CSV exporters accepted user-controlled formula prefixes.
+- CR-05 evidence: Vite bundle 655.25 kB minified / 195.47 kB gzip with >500 kB warning; do not hide the warning.
+- CR-06 evidence: isolated harness reaches 5,000 Players and 1,000 Player SSE + 20 Host SSE; 10k remains unverified.
+- Pilot preparation may continue; real multi-host pilot remains gated by future EOP/tenant-isolation verification.
+- CR-13 remains design-only; no billing gateway/subscription enforcement before pilot and cost evidence.
+
 ## 2026-12-02 — Vercel docs-only main build noise root-cause mitigation
 
 - PR #40 proved affected-project skipping alone was insufficient for production `main`: docs-only merge `37b963d5d3d68f8ef6db03fc47aed99115527449` still created READY Vercel production deployment `dpl_71X6jvfbtBJYhTDRETWnKivoc7FF`.
