@@ -1,5 +1,36 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-11A infrastructure cost baseline — 2026-12-02
+
+Verified account facts:
+- Vercel workspace plan: **Hobby**; current base plan price is 0/month. Public Vercel pricing lists Pro at USD 20/month; this is upgrade context only, not current Sports spend.
+- Render service `sports-session-platform-api`: **Free**, one instance; current base service price is 0/month. Render explicitly documents Free as non-production/preview-oriented and subject to free-instance limitations.
+- Current Sports Supabase account plan/charge: **UNVERIFIED_ACCOUNT_FACT**. Public Supabase pricing lists Free at 0/month and Pro from USD 25/month, but neither value is assumed to be the Sports account charge.
+- Domain renewal, paid monitoring and backup-storage spend: **UNVERIFIED_ACCOUNT_FACT**.
+
+Repeatable model:
+```bash
+node scripts/cost/infrastructure-cost.mjs \
+  --supabase-vnd=<monthly VND> \
+  --domain-vnd=<monthly VND> \
+  --monitoring-vnd=<monthly VND> \
+  --backup-vnd=<monthly VND>
+```
+
+Optional:
+- `--other-vnd`
+- `--sessions-per-host` (default projection: 20)
+- `--players-per-session` (default projection: 16)
+- `--hosts=5,10,50,100,500,1000`
+- `--packages=99000,199000,299000`
+
+Policy:
+- missing required provider/account costs make the report incomplete and suppress break-even scenarios;
+- assumptions are projections, not actual pilot measurements;
+- do not convert public USD prices to VND without an explicit exchange-rate assumption;
+- do not upgrade Vercel/Render/Supabase or buy monitoring/backup services as part of CR-11A;
+- no frontend Preview or production redeploy is required for this offline scripts/docs/workflow batch.
+
 ## CR-10A production release evidence — 2026-12-02
 
 - Final corrected code head: `2de2e7c73059e89d2ef1dade83253b527c65df22`.

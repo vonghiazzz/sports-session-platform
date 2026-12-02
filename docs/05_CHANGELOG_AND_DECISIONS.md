@@ -1,5 +1,15 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-11A infrastructure cost model started
+
+- Selected CR-11A after CR-10A production verification because CR-07 requires physical-device evidence and CR-06 requires isolated load capacity; neither should block independent Sports work.
+- Verified connected account facts: Vercel Hobby and Render Free; current Sports Supabase/domain/monitoring/backup charges remain unknown in this workstream.
+- Decision: unknown provider/account spend must remain unknown rather than defaulting to zero.
+- Decision: package prices 99k/199k/299k and 5/10/50/100/500/1000 Host counts are scenario inputs only; no subscription enforcement or payment gateway is implemented.
+- Public provider pricing is upgrade context only: Vercel Pro USD 20/month; Supabase Pro from USD 25/month.
+- Added a dependency-free Node cost model and deterministic tests; shared CI will execute the model tests while retaining all existing full regression gates.
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`; no paid service upgrade is authorized.
+
 ## 2026-12-02 — CR-10A production verified
 
 - Final corrected code head `2de2e7c73059e89d2ef1dade83253b527c65df22` passed compatibility `46922775381` and DR `46922775529`; duplicate same-SHA recovery runs also passed.

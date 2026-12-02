@@ -1,5 +1,23 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-11A infrastructure cost-model gate — 2026-12-02
+
+Planned targeted verification:
+- `node --test scripts/cost/infrastructure-cost.test.mjs`;
+- verified Vercel/Render zero-base facts remain fixed while Supabase/domain/monitoring/backup stay explicit unknowns;
+- complete fixture produces 18 Host/package scenarios for 5/10/50/100/500/1000 Hosts × 99k/199k/299k;
+- cost/Host, cost/Session, cost/player-entry, margin and break-even arithmetic are pinned by deterministic assertions;
+- zero-session inputs produce null denominator-derived costs;
+- negative monetary inputs fail validation.
+
+Shared release gate remains unchanged:
+- backend `mvn -B -ntp clean verify`;
+- frontend `npm ci`, both `npm audit` commands, lint, full tests, production build;
+- Chromium + WebKit PWA compatibility;
+- isolated CR DR Restore Drill through V18.
+
+No production DB, billing provider, EOP/IAM or real-payment path is exercised by CR-11A.
+
 ## CR-10A production verification — 2026-12-02
 
 - Final corrected code head: `2de2e7c73059e89d2ef1dade83253b527c65df22`.

@@ -20,7 +20,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 - The P0–P2 release roadmap is complete. Do **not** invent a P2.5 item.
 - Next gate: **Sports Independent Readiness**. EOP/IAM integration is explicitly deferred to a separate workstream and does not block independent Sports hardening.
 - IAM architecture remains **DESIGN / UNVERIFIED** and is marked `DEFERRED_EOP_INTEGRATION`. Do not build replacement Authentication/User/Role/Permission in Sports.
-- Current independent execution: **fresh post-CR-10A readiness audit**. CR-10A aggregate telemetry is live; qualitative Host feedback, QR-source attribution and time-saved measurement remain intentionally `NOT_MEASURED` pending an explicit, privacy-safe slice.
+- Current independent execution: **CR-11A Infrastructure Cost Baseline**. Build a repeatable cost/break-even model that separates verified account facts from unknown provider/account inputs; no billing, paid upgrade or EOP/IAM work.
 - Vercel affected-project deployment skipping was enabled after P2.4 to reduce non-frontend deployment noise; verify it on the next natural docs/backend-only change rather than creating a synthetic deployment.
 
 ## Current status matrix
@@ -63,10 +63,46 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 | CR-08 Finance / data integrity | CR-08A + CR-08B MERGED / VERIFIED | P1 | V16–V18 integrity plus explicit regression for settlement preservation, DB overpayment, HALF_UP rounding, Session-row lock serialization and immutable shuttle snapshots | none | no further finance slice without a concrete evidence-backed gap |
 | CR-09 Host / Player UX | CR-09A PRODUCTION_VERIFIED | P2 | Session Setup direct retry/pending feedback is live; Live Session and Player routes already expose retry/error states | none | run a fresh evidence-driven Host/Player journey audit before opening another UX slice; no Host account management |
 | CR-10 Feedback / product analytics | CR-10A PRODUCTION_VERIFIED / QUALITATIVE_FEEDBACK_NOT_STARTED | P2 | privacy-minimized aggregate pilot usage gauges are live; QR-source attribution, Host satisfaction, feature requests and time-saved remain NOT_MEASURED | none | do not infer missing product metrics from runtime proxies; design a separate privacy-safe feedback/attribution slice only if it is the next evidence-backed priority |
-| CR-11 Infrastructure cost | PARTIAL | P2 | Vercel Hobby and Render production Free verified; Supabase/domain/backup storage cost not independently verified | provider/account facts | Separate actuals vs assumptions; model cost per Host/Session/Player and 5/10/50/100/500/1000 Host break-even |
+| CR-11 Infrastructure cost | CR-11A IN_PROGRESS | P2 | Vercel Hobby and Render Free are verified account facts; Supabase/domain/monitoring/backup remain explicit unknowns until provided | provider/account facts | Run the repeatable VND model for 5/10/50/100/500/1000 Hosts and 99k/199k/299k packages; never synthesize a complete total while inputs are unknown |
 | CR-12 Pilot readiness | PREPARATION_ALLOWED | P2 | UAT/release evidence exists; real multi-host data isolation is not verified | `DEFERRED_EOP_INTEGRATION` for real multi-host pilot | Prepare guides/checklists/support/incident/retention/success metrics now; do not open real multi-host pilot until EOP + tenant boundary passes |
 | CR-13 Subscription / business model | DESIGN_ONLY | P3 | No billing implementation by design | pilot + CR-11; enforcement later may depend on EOP | Compare trial/pay-per-session/credits/monthly 99k/199k/299k; no gateway/enforcement yet |
 | EOP/IAM | DEFERRED_EOP_INTEGRATION | — | Architecture retained; no implementation in this stream | separate repository/workstream | Resume only when user declares EOP ready; then verify security/tenant boundaries |
+
+### CR-11A — Infrastructure cost baseline and break-even model
+
+Status: **IN_PROGRESS — Sports-only analysis/tooling; no IAM dependency**
+
+Audit findings:
+- connected Vercel workspace is on **Hobby** and the Sports frontend project is linked there;
+- connected Render production API service is on **Free**, one instance, with automatic main-branch deploys;
+- current Sports Supabase billing plan, domain renewal cost, paid monitoring and backup-storage spend are not available from the repository/connected account evidence in this workstream;
+- therefore a single “current monthly total” would be false precision until those inputs are supplied;
+- public provider references are retained only as upgrade context: Vercel Pro is currently listed at USD 20/month and Supabase Pro from USD 25/month; these are not treated as current Sports account charges.
+
+Implementation:
+- add `scripts/cost/infrastructure-cost.mjs` with no runtime dependency;
+- hard-code only verified account facts: Vercel Hobby base = 0 VND/month and Render Free base = 0 VND/month;
+- require explicit monthly VND inputs for Supabase, domain, monitoring and backup before declaring the cost model complete;
+- support optional other monthly cost, sessions/Host and players/Session assumptions;
+- model 5/10/50/100/500/1000 Hosts and monthly 99k/199k/299k packages;
+- report monthly revenue, margin, cost/Host, cost/Session, cost/player-entry and break-even Host count;
+- when required provider inputs are missing, output known cost + unknown keys and **no break-even scenarios**, preventing fabricated precision;
+- add `node:test` regression coverage and run it in the shared compatibility workflow.
+
+Acceptance:
+- incomplete account facts cannot produce a false complete monthly-cost/break-even result;
+- complete non-negative inputs produce all 18 required Host/package scenarios;
+- zero-session assumptions return null per-session/player costs rather than invalid division;
+- negative cost inputs fail validation;
+- full backend regression, frontend audits/lint/tests/build, Chromium+WebKit, cost-model tests and DR gate PASS;
+- no Preview is required because frontend runtime code is unchanged;
+- Vercel should create no frontend build for this scripts/docs/workflow batch; Render should not require a product redeploy;
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`; no provider upgrade or purchase is authorized.
+
+Next after CR-11A:
+- enter actual Supabase/domain/monitoring/backup monthly values when verified;
+- then use measured pilot usage from CR-10A to replace sessions/Host and players/Session assumptions;
+- CR-13 can consume this model for pricing design, but billing/enforcement remains out of scope.
 
 ### CR-05B1 — Player Detail render-state cleanup
 
