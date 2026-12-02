@@ -284,6 +284,23 @@ describe('SessionSetupPage', () => {
     expect(retryPlayersMock).toHaveBeenCalledTimes(1)
   })
 
+  it('disables retry actions while reference data is being refetched', () => {
+    arrangeHooks(players, {
+      venues: true,
+      players: true,
+      venuesRetrying: true,
+      playersRetrying: true,
+    })
+    renderPage()
+
+    expect(
+      screen.getByRole('button', { name: 'Đang thử lại địa điểm…' }),
+    ).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: 'Đang thử lại người chơi…' }),
+    ).toBeDisabled()
+  })
+
   it('offers direct Court retry after a Venue has been selected', async () => {
     arrangeHooks(players, { courts: true })
     const { user } = renderPage()
