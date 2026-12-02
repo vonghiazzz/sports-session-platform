@@ -4,6 +4,17 @@ Source baseline: [main 8a60dba](https://github.com/vonghiazzz/sports-session-pla
 
 # Sports Session & Player Management Platform — Project State
 
+## CR-03E deployed-runtime API documentation boundary — 2026-12-02
+
+SpringDoc remains a build dependency, but API documentation is now **opt-in** rather than public-by-default:
+
+- `springdoc.api-docs.enabled=${APP_SPRINGDOC_API_DOCS_ENABLED:false}`;
+- `springdoc.swagger-ui.enabled=${APP_SPRINGDOC_SWAGGER_UI_ENABLED:false}`.
+
+This preserves intentional local/dev documentation without exposing `/v3/api-docs` or Swagger UI in a deployment that does not explicitly enable them. It changes no business API route, tenant/auth semantics, database schema, or Player capability contract.
+
+Candidate head `57fc5d8127a75bf0a651b705506db13309b26846` passed backend 758/758, SpringDoc policy 2/2, frontend 525/525, build and Chromium/WebKit. EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+
 ## CR-03D production boundary and CR-03E discovery — 2026-12-02
 
 CR-03D is **PRODUCTION_VERIFIED** on main `63fea91044a0250cbc425315cb307cbfb5739b73`.

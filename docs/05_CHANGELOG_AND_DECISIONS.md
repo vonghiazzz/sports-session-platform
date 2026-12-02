@@ -1,5 +1,15 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-03E SpringDoc default-off release candidate
+
+- Production CR-03D startup exposed that SpringDoc API docs and Swagger UI were enabled by default.
+- Decision: keep SpringDoc dependency but make deployed/default runtime documentation opt-in.
+- Added environment-backed defaults: `APP_SPRINGDOC_API_DOCS_ENABLED=false` and `APP_SPRINGDOC_SWAGGER_UI_ENABLED=false`.
+- Added policy tests proving default-off and explicit opt-in-on behavior.
+- Exact head `57fc5d8127a75bf0a651b705506db13309b26846`, Actions `46884967771`: backend 758/758, SpringDoc policy 2/2, frontend 525/525, build + Chromium/WebKit PASS; Vercel exact head 0 deployments.
+- No business route, Flyway, frontend behavior, EOP or IAM change.
+- Production acceptance requires Render LIVE plus absence of the prior SpringDoc default-enabled startup warnings.
+
 ## 2026-12-02 — CR-03D production verified; CR-03E selected
 
 - PR #51 merged as `63fea91044a0250cbc425315cb307cbfb5739b73`.

@@ -1,5 +1,24 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-03E SpringDoc deployment policy — 2026-12-02
+
+Default deployed-runtime policy:
+
+```text
+APP_SPRINGDOC_API_DOCS_ENABLED=false
+APP_SPRINGDOC_SWAGGER_UI_ENABLED=false
+```
+
+These are application defaults; the variables need to be set only when intentionally overriding the default. Local/dev can explicitly set either value to `true` when API documentation is required.
+
+Release rules:
+- backend-only slice: do not create a manual Vercel Preview;
+- exact-head/final-head compatibility CI must pass before merge;
+- observe the single automatic Render deployment after merge;
+- verify PostgreSQL/Flyway V18 and application startup;
+- verify Render startup no longer emits SpringDoc warnings that `/v3/api-docs` or `/swagger-ui.html` are enabled by default;
+- do not change EOP/IAM, business routes or database schema in this slice.
+
 ## CR-03D production deployment — 2026-12-02
 
 - Main: `63fea91044a0250cbc425315cb307cbfb5739b73`.
