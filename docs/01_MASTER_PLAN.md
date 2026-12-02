@@ -1,6 +1,6 @@
 # Sports Session Platform — Master Plan
 
-Source baseline: main 0eb38f9a6695ab541d5bef4af39fe69ac7a310b4 after CR-03E production verification. Historical records below are dated snapshots; current task status belongs in this Master Plan.
+Source baseline: main 0caaa987e982ed74e5a77a0cd8b69cee9b958383 after CR-04A production verification. Historical records below are dated snapshots; current task status belongs in this Master Plan.
 
 
 Last updated: 2026-12-02
@@ -55,7 +55,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 | CR-01 | DONE | P0 | P0–P2 verified; GitHub/Vercel/Render/Flyway/source audited | none | Keep this matrix current after every CR batch |
 | CR-02 Backup / Restore / DR | FOUNDATION_VERIFIED / BLOCKED_PROVIDER_ACCESS | P0 | Isolated logical backup/restore drill PASS through V18; Sports Supabase managed-backup/live-backup evidence remains unavailable | Sports DB provider access for live-backup evidence, not IAM | Keep DR tooling/runbook; capture one real Sports backup + isolated restore when provider access is available; meanwhile continue independent Sports work |
 | CR-03 Security hardening | PRODUCTION_VERIFIED — CR-03A/CR-03B/CR-03C/CR-03D/CR-03E verified | P0 | Independent security hardening is live: capability validation/redaction, headers/no-store, bounded rate limits, SpringDoc default-off | Host auth/RBAC/tenant isolation deferred to EOP; multi-instance limiter needs shared store before horizontal scale | Re-audit residual independent security gaps; if none P0, advance to CR-04 Monitoring & Alerting |
-| CR-04 Monitoring / alerting | CR-04A PREVIEW_PASSED | P1 | code CI + DR PASS; one Preview READY; privacy-minimized runtime-error telemetry + bounded intake + alert threshold implemented | none | final-head CI -> merge -> Vercel/Render production smoke; external alert delivery remains later |
+| CR-04 Monitoring / alerting | CR-04A PRODUCTION_VERIFIED | P1 | privacy-minimized runtime-error telemetry, bounded intake and alert threshold live; full CI/DR + Preview + Vercel/Render production evidence PASS | none | audit remaining CR-04 alert-delivery/incident gaps before selecting CR-04B; do not duplicate existing metrics |
 | CR-05 Performance | PARTIAL | P1 | Latest Vite build: JS **655.25 kB minified / 195.47 kB gzip**, >500 kB warning; routes are statically imported | none | Measure baseline; route/lazy split Finance/Report/QR and other heavy paths; verify mobile/slow-network and request/render regressions |
 | CR-06 Load / scalability | HARNESS_READY | P2 | P0.5 harness supports 50, 1,000 and 5,000-player scenarios plus 1,000 Player SSE + 20 Host SSE; no 10k evidence | isolated test infra | Ramp 100→500→1k→2k→5k→10k only where staging capacity permits; record latency/errors/CPU/memory/DB/SSE/recovery |
 | CR-07 Mobile / QR / PWA / notification | PARTIAL | P1 | Chromium/WebKit automated gates and prior Android Chrome native UAT PASS; physical iPhone remains UNVERIFIED_DEVICE | physical devices | Preserve iPhone features; real-device checklist for install, lock/background notification, routing, camera/torch/photo/manual/reconnect |
@@ -351,7 +351,7 @@ Next: re-audit the remaining CR-03 checklist. Any Host authentication/RBAC/tenan
 
 ### CR-04A — Privacy-minimized frontend runtime-error telemetry
 
-Status: **PREVIEW_PASSED — exact-code CI/DR + one hosted Preview PASS; final-head CI pending; no IAM dependency**
+Status: **PRODUCTION_VERIFIED — PR #55 merged; Vercel READY + Render LIVE; no IAM dependency**
 
 Scope:
 - report only `kind` + sanitized `routeGroup`; never raw message, stack, query string, UUID, phone or Player capability token;
@@ -378,7 +378,16 @@ Exact-code evidence:
 - Preview document headers retain CSP, no-referrer, DENY frame policy, nosniff and `Permissions-Policy: camera=(self)`;
 - bundle `main-DsL-oN6A.js` contains the telemetry endpoint and bounded `WINDOW_ERROR`, `UNHANDLED_REJECTION`, `PLAYER_CAPABILITY` markers.
 
-Next gate: final-head CI after documentation evidence -> squash merge PR #55 -> observe one automatic Vercel production + Render deploy -> production smoke.
+Production evidence:
+- PR #55 merged as `0caaa987e982ed74e5a77a0cd8b69cee9b958383`;
+- final-head Player PWA Compatibility `46892663242`: backend full regression, frontend lint/full tests/build and Chromium+WebKit PASS;
+- final-head CR DR Restore Drill `46892663236`: PASS;
+- Vercel production `dpl_6e5iXPdWXJc1R3KU8HkasjvWPsFM`: READY on exact merge SHA; canonical `/` and `/player-app` HTTP 200; runtime-error query found no Vercel runtime errors;
+- production bundle `main-BUJ9tS6B.js` contains the telemetry endpoint and bounded error/route markers; Player manifest remains `start_url=/player-app`, standalone;
+- Render `dep-dc81t967bikc73dcfcsg`: LIVE on exact merge SHA; startup has no error-level logs in checked window;
+- production startup validated 20 Flyway migrations and confirmed current schema version **V18**, no migration required.
+
+Next action: audit the remaining CR-04 gap (external alert delivery/operational incident path) against existing logs/metrics; only create CR-04B if a concrete Sports-independent gap remains.
 
 
 ---
