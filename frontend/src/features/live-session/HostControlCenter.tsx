@@ -25,12 +25,14 @@ export function HostControlCenter({
   matchPlans,
   onOpenFinance,
   onOpenHistory,
+  onOpenAudit,
 }: {
   readonly sessionId: string
   readonly model: LiveSessionModel
   readonly matchPlans: readonly MatchPlanResponse[]
   readonly onOpenFinance: () => void
   readonly onOpenHistory: () => void
+  readonly onOpenAudit: () => void
 }) {
   const turnCalls = useQuery({
     queryKey: ['sessionTurnCalls', sessionId],
@@ -173,6 +175,7 @@ export function HostControlCenter({
         <button type="button" onClick={() => jumpTo('participants-panel')}>Người chơi</button>
         <button type="button" onClick={onOpenHistory}>Xem kế hoạch</button>
         <button type="button" onClick={() => jumpTo('fair-play-panel')}>Công bằng</button>
+        <button type="button" onClick={onOpenAudit}>Nhật ký</button>
         <button type="button" onClick={onOpenFinance}>Tài chính</button>
       </div>
     </section>
