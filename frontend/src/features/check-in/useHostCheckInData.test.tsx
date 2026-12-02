@@ -9,7 +9,6 @@ import {
 } from '../../api/liveSessionApi'
 import { PLAYERS_STALE_TIME_MS } from '../../lib/queryPolicy'
 import { createLiveSessionInput } from '../../test/liveSessionFixtures'
-import { LIVE_SESSION_POLL_INTERVAL_MS } from '../live-session/useLiveSessionData'
 import { useHostCheckInData } from './useHostCheckInData'
 
 vi.mock('../../api/liveSessionApi', () => ({
