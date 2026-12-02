@@ -1,5 +1,15 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-02 foundation merged; CR-03B started
+
+- CR-02 PR #43 merged as `64a3ac8fd3198762241bcc1f9daf4d05662ec2f2`.
+- Its Vercel production record was canceled by the Ignored Build Step because no frontend files changed; Render remained unchanged.
+- CR-02 is `FOUNDATION_VERIFIED / BLOCKED_PROVIDER_ACCESS`: isolated DR is proven, real Sports provider backup evidence awaits the actual Sports Supabase project.
+- CR-03B starts as the next independent P0 security slice.
+- Decision: reject non-UUID Player QR/manual/photo paths, redact capability tokens from API error paths, disable capability caching, and establish explicit API/Vercel security headers.
+- Decision: keep camera allowed for self so iPhone/Android QR features remain intact.
+- Decision: rate limiting is deferred to CR-03C pending explicit trusted-proxy/client-IP and multi-instance semantics; no misleading local-only limiter is introduced.
+
 ## 2026-12-02 — CR-03A production verified; CR-02 DR foundation started
 
 - CR-03A PR #42 merged as `89c89a3f89395c605adbd73a994fb8ecdda5b58c`.

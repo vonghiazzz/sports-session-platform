@@ -1,5 +1,28 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-02 foundation merge evidence — 2026-12-02
+
+- Tested head `35d6fda19b9b10fda3f37fb7e7005de1f0570a4c`.
+- DR run `46873378502`: PASS; 20 migrations V1→V18, custom archive restore, schema/row-count/Flyway 18 comparison PASS.
+- Compatibility run `46873378554`: backend full regression, frontend lint/full tests/build, Chromium+WebKit PASS.
+- PR #43 merged as `64a3ac8fd3198762241bcc1f9daf4d05662ec2f2`.
+- Vercel merge record `dpl_AjSnZx4x6N5CQhncGcuhV2q54kyg` was CANCELED by Ignored Build Step; no frontend build.
+- Render did not redeploy; no production DB restore/mutation occurred.
+- Provider-level Sports Supabase evidence remains `BLOCKED_PROVIDER_ACCESS`.
+
+## CR-03B public-capability hardening candidate — 2026-12-02
+
+Targeted coverage:
+- QR parser accepts same-origin UUID Player links and rejects arbitrary token strings, malformed UUIDs, other routes and other origins;
+- manual and uploaded-photo recovery paths use the same parser;
+- API error path sanitizer replaces the personal token segment with `{token}` on root and nested capability routes;
+- backend web-configuration tests assert anti-sniff/frame/referrer/CSP headers;
+- personal-capability paths assert non-cacheable response headers;
+- existing PWA Chromium/WebKit regression must remain green;
+- Preview smoke must verify Vercel document response headers, `/`, `/player-app`, and manifest.
+
+No EOP/IAM tests are added in this slice.
+
 ## CR-03A production evidence — 2026-12-02
 
 - Final head `8124b8546225f19b13b72db896fbb69d1de626a6`, Actions `46870521127`: backend full regression, frontend lint/full tests/build and Chromium+WebKit PASS.

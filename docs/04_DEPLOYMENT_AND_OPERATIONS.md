@@ -1,5 +1,25 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-03B security-header deployment policy — 2026-12-02
+
+Backend API headers:
+- `X-Content-Type-Options: nosniff`
+- `X-Frame-Options: DENY`
+- `Referrer-Policy: no-referrer`
+- API CSP: `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`
+- Player capability routes additionally disable caching.
+
+Vercel document headers are declared in `frontend/vercel.json`:
+- `X-Content-Type-Options: nosniff`
+- `Referrer-Policy: no-referrer`
+- `X-Frame-Options: DENY`
+- `Permissions-Policy: camera=(self), microphone=(), geolocation=()`
+- CSP: `frame-ancestors 'none'; object-src 'none'; base-uri 'self'`
+
+Do not change the camera policy to `camera=()`; Player QR scanning on iPhone/Android must continue to work. Preview must verify these headers before production.
+
+CR-03C rate limiting remains separate. Do not derive client identity blindly from untrusted forwarded headers or claim a per-instance map is a horizontally scalable limiter.
+
 ## CR-02 Backup / Restore / Disaster Recovery runbook — 2026-12-02
 
 ### Provider status
