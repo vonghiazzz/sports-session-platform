@@ -84,7 +84,7 @@ jobs:
         working-directory: backend
         run: >-
           mvn -B -ntp
-          -Dtest=PlayerSessionSnapshotServiceTest,PlayerSessionSnapshotDisplayLookupAdapterTest,PlayerSessionRealtimeBrokerTest
+          -Dtest=PlayerSessionSnapshotServiceTest,PlayerSessionSnapshotDisplayLookupAdapterTest,PlayerSessionRealtimeBrokerTest,HostSessionRealtimeBrokerTest
           test
 
   player-pwa-browser-simulation:
