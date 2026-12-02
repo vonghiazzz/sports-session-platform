@@ -9,6 +9,15 @@
 - Smoke root, Player PWA route/manifest and lazy route asset availability on Preview/production.
 - Slow-network behavior must show the shared accessible loading fallback rather than a blank route.
 
+CR-05A release gate:
+- exact code CI `46895875702` PASS;
+- exactly one Preview `dpl_8dSKoDKZLdq8sD5BaQzrBXNbuEe2` READY;
+- Preview routes `/`, `/player-app`, `/sessions/new` HTTP 200;
+- Player PWA manifest remains `/player-manifest.webmanifest`;
+- generated main + Live Session + Player Session JS assets return HTTP 200 JavaScript;
+- Preview chunk sizes independently confirm no JS chunk >500 kB.
+
+
 ## CR-04A production release evidence — 2026-12-02
 
 Production evidence:

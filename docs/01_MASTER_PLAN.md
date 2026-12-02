@@ -392,7 +392,7 @@ Next action: audit the remaining CR-04 gap (external alert delivery/operational 
 
 ### CR-05A — Route-based frontend code splitting
 
-Status: **IN_PROGRESS — implementation on `feature/cr-05a-route-code-splitting`**
+Status: **PREVIEW_PASSED — implementation + full CI + exactly one exact-code Preview PASS; merge/production verification next**
 
 Baseline:
 - latest measured production build before this slice: `main-BOwwt453.js` **656.08 kB minified / 195.86 kB gzip**;
@@ -412,6 +412,17 @@ Acceptance:
 - if Live Session still exceeds 500 kB, stop CR-05A after recording evidence and open CR-05B specifically for Finance/Report/QR or other heavy subfeatures;
 - App routing tests, full frontend tests/lint/build, backend regression and Chromium/WebKit PASS;
 - one exact-code Preview, then one production deployment; no warning-limit increase.
+
+Evidence:
+- exact code head `f6e739ac0aa7766478470d7fa68c0be9e336fce2`, Actions `46895875702`: backend **763 tests PASS**, frontend lint/full tests/build PASS, Chromium + WebKit PASS;
+- DR restore workflow `46895875809`: PASS;
+- CI build emitted main `273.84 kB / 87.50 kB gzip`, Live Session `144.92 / 33.50`, Player Session `161.02 / 58.09`; no JS chunk exceeds 500 kB;
+- main chunk reduction: **656.08 -> 273.84 kB = 58.26% smaller**;
+- exactly one Vercel Preview `dpl_8dSKoDKZLdq8sD5BaQzrBXNbuEe2`: READY;
+- Preview Vercel build independently measured main `273.89 kB / 87.53 gzip`, Live Session `144.92 / 33.50`, Player Session `161.02 / 58.09`;
+- Preview smoke: `/`, `/player-app`, `/sessions/new` HTTP 200; Player manifest boundary retained; generated main/Live Session/Player Session assets returned HTTP 200 JavaScript;
+- route splitting alone satisfies the <500 kB target, so **CR-05B is not opened** at this checkpoint.
+
 
 
 ---

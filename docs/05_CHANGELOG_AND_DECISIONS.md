@@ -1,5 +1,14 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-05A route splitting code/Preview gate passed
+
+- Exact code head `f6e739ac0aa7766478470d7fa68c0be9e336fce2` passed Actions `46895875702`; backend 763 tests, frontend lint/full tests/build and Chromium/WebKit all PASS.
+- DR restore workflow `46895875809` PASS.
+- Initial JS reduced from 656.08 kB to 273.84 kB in CI (**58.26%**); Vercel Preview measured 273.89 kB. Largest route chunk is Player Session 161.02 kB; Live Session 144.92 kB.
+- Exactly one Preview `dpl_8dSKoDKZLdq8sD5BaQzrBXNbuEe2` is READY and smoke PASS.
+- Decision: route-level boundaries solve the >500 kB issue without warning-limit changes. Do not create CR-05B unless future measurements regress or a concrete subfeature-loading problem appears.
+- No EOP/IAM work occurred; those dependencies remain `DEFERRED_EOP_INTEGRATION`.
+
 ## 2026-12-02 — CR-04 residual audit closed; CR-05A started
 
 - CR-04A production evidence is merged on main `057a5fcb3788348cd50e2a98aef751e3241b95fe`.
