@@ -16,6 +16,9 @@ on:
       - 'backend/src/test/java/com/sportssession/platform/session/realtime/**'
       - 'backend/src/main/java/com/sportssession/platform/shared/observability/**'
       - 'backend/src/test/java/com/sportssession/platform/shared/observability/**'
+      - 'backend/src/main/java/com/sportssession/platform/sessionaudit/**'
+      - 'backend/src/test/java/com/sportssession/platform/sessionaudit/**'
+      - 'backend/src/main/resources/db/migration/V15__create_session_audit_log.sql'
       - 'backend/pom.xml'
       - 'backend/src/main/resources/application.yml'
       - 'backend/src/main/java/com/sportssession/platform/notification/turncall/TurnCallService.java'
@@ -95,6 +98,12 @@ jobs:
         run: >-
           mvn -B -ntp
           -Dtest=SportsPlatformMetricsTest,PlatformHttpMetricsTest,PlatformAlertEvaluatorTest
+          test
+      - name: Session audit PostgreSQL contract
+        working-directory: backend
+        run: >-
+          mvn -B -ntp
+          -Dtest=SessionAuditIntegrationTest
           test
 
   player-pwa-browser-simulation:
