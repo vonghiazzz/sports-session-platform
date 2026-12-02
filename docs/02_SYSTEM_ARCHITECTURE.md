@@ -4,6 +4,15 @@ Source baseline: [main be58adb](https://github.com/vonghiazzz/sports-session-pla
 
 # Sports Session & Player Management Platform — Project State
 
+## CR-08A finance integrity verification — 2026-12-02
+
+- No runtime architecture, API contract, database schema or Flyway migration changes.
+- Existing serialization remains Session-row `FOR UPDATE`; CR-08A does not change its semantics.
+- Existing V16 compatibility contract is now regression-covered: omitted `participantPayments` leaves settlement rows intact.
+- Existing V16 database invariant `amount_paid <= amount_owed` is now verified by direct PostgreSQL integration assertion.
+- Pre-rebase canonical gate: backend 765 PASS, frontend/browser PASS, DR V18 PASS.
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+
 ## CR-05A production evidence — 2026-12-02
 
 Production evidence:

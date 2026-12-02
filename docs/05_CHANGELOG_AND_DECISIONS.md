@@ -1,5 +1,13 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-08A finance integrity gate
+
+- Added regression proof for legacy settlement preservation when `participantPayments` is omitted.
+- Added direct PostgreSQL proof that V16 rejects `amount_paid > amount_owed`.
+- Pre-rebase compatibility run `46897360727`: backend 765/765 PASS, frontend-unit PASS, Chromium/WebKit PASS; DR `46897360849` PASS.
+- No runtime, API, schema, Flyway, frontend, EOP or IAM changes.
+- Rebased onto concurrent docs-only main `430c4156c3a18ff37b8efa1054dd924e9ae0a9f7` rather than overwriting PR #59 evidence; exact rebased-head CI remains the final merge gate.
+
 ## 2026-12-02 — CR-05A production verified
 
 - PR #57 merged as `be58adb109e7233c2fe68fd1d17107e9fafe64d4`.

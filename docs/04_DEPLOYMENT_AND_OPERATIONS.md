@@ -1,5 +1,14 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-08A test-only release policy — 2026-12-02
+
+- CR-08A changes backend integration tests and canonical documentation only.
+- No Vercel Preview is required because `frontend/` is unchanged; observed branch deployment count remains 0.
+- No production database mutation is allowed.
+- No Flyway/runtime API change exists, so a production backend release is not required by product behavior; if Render auto-deploy reacts to the backend test-path merge, treat it as deployment noise and verify health without triggering another redeploy.
+- Keep exact-head CI and DR restore as the release gate.
+- EOP/IAM remains deferred.
+
 ## CR-05A production release evidence — 2026-12-02
 
 Production evidence:

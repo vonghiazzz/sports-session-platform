@@ -8,6 +8,7 @@ import com.sportssession.platform.sessionfinance.domain.SessionFinancePaymentSta
 import com.sportssession.platform.support.PostgreSqlIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.math.BigDecimal;
@@ -49,6 +50,70 @@ class SessionFinanceSettlementIntegrationTest extends PostgreSqlIntegrationTest 
         assertThatThrownBy(() -> service.save(command(fixture, 100_000, 100_000)))
                 .isInstanceOf(SessionResourceConflictException.class)
                 .hasMessageContaining("already closed");
+    }
+
+    @Test
+    void preservesParticipantSettlementWhenLegacySaveOmitsPayments() {
+        Fixture fixture = fixture();
+
+        SessionFinance settled = service.save(command(fixture, 100_000, 100_000));
+        assertThat(settled.totalOwed()).isEqualTo(180_000);
+        assertThat(settled.totalPaid()).isEqualTo(180_000);
+
+        SessionFinance updated = service.save(new SaveSessionFinanceCommand(
+                fixture.sessionId(),
+                2,
+                110_000,
+                0,
+                0,
+                2,
+                new BigDecimal("1.50"),
+                140_000,
+                List.of(),
+                null
+        ));
+
+        assertThat(updated.maleCount()).isEqualTo(2);
+        assertThat(updated.maleFeePerPerson()).isEqualTo(110_000);
+        assertThat(updated.participantPayments()).hasSize(2);
+        assertThat(updated.totalOwed()).isEqualTo(180_000);
+        assertThat(updated.totalPaid()).isEqualTo(180_000);
+        assertThat(updated.outstandingAmount()).isZero();
+    }
+
+    @Test
+    void databaseRejectsParticipantOverpaymentEvenOutsideApplicationValidation() {
+        Fixture fixture = fixture();
+
+        service.save(new SaveSessionFinanceCommand(
+                fixture.sessionId(),
+                0,
+                0,
+                0,
+                0,
+                0,
+                BigDecimal.ZERO,
+                0,
+                List.of(),
+                List.of()
+        ));
+
+        assertThatThrownBy(() -> jdbc.update(
+                """
+                INSERT INTO session_finance_participant_payments (
+                    session_id,
+                    session_participant_id,
+                    amount_owed,
+                    amount_paid,
+                    updated_at
+                ) VALUES (?, ?, ?, ?, ?)
+                """,
+                fixture.sessionId(),
+                fixture.firstParticipantId(),
+                50_000,
+                60_000,
+                Timestamp.from(Instant.parse("2026-12-02T08:30:00Z"))
+        )).isInstanceOf(DataIntegrityViolationException.class);
     }
 
     private SaveSessionFinanceCommand command(Fixture fixture, long firstOwed, long firstPaid) {

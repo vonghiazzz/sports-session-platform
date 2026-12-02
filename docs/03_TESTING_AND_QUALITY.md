@@ -1,5 +1,22 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-08A finance integrity verification — 2026-12-02
+
+Scope: tests + documentation only.
+
+Verified assertions:
+- legacy save with omitted `participantPayments` preserves prior participant settlement rows while allowing other finance aggregates to update;
+- direct SQL overpayment (`amount_paid > amount_owed`) is rejected by the V16 PostgreSQL CHECK.
+
+Pre-rebase evidence:
+- `SessionFinanceSettlementIntegrationTest`: 3/3 PASS;
+- full backend: **765 tests, 0 failures/errors/skips, BUILD SUCCESS**;
+- frontend-unit/lint/build: PASS;
+- Chromium + WebKit Player PWA simulation: PASS;
+- DR restore workflow `46897360849`: PASS;
+- canonical compatibility workflow `46897360727`: PASS.
+- exact rebased-head workflow must PASS before merge.
+
 ## CR-05A production verification — 2026-12-02
 
 Production evidence:

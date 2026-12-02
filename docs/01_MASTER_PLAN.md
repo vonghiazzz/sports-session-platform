@@ -1,6 +1,6 @@
 # Sports Session Platform — Master Plan
 
-Source baseline: main be58adb109e7233c2fe68fd1d17107e9fafe64d4 after CR-05A production verification. Historical records below are dated snapshots; current task status belongs in this Master Plan.
+Source baseline: main 430c4156c3a18ff37b8efa1054dd924e9ae0a9f7 after CR-05A production evidence sync. Historical records below are dated snapshots; current task status belongs in this Master Plan.
 
 
 Last updated: 2026-12-02
@@ -8,7 +8,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 
 ## Current checkpoint — 2026-12-02 (P0–P2 production verified; Sports Independent Readiness active)
 
-- Current repository main: `be58adb109e7233c2fe68fd1d17107e9fafe64d4`; CR-05A is **PRODUCTION_VERIFIED** (PR #57, Vercel `dpl_4pLiNHmyCL9nwNTfUYHLLaaeYvML` READY); Render correctly remains on CR-04A `dep-dc81t967bikc73dcfcsg`; Flyway remains V18.
+- Current repository main: `430c4156c3a18ff37b8efa1054dd924e9ae0a9f7`; CR-05A application release remains **PRODUCTION_VERIFIED** from PR #57 / `be58adb109e7233c2fe68fd1d17107e9fafe64d4`, Vercel `dpl_4pLiNHmyCL9nwNTfUYHLLaaeYvML`; Render remains CR-04A `dep-dc81t967bikc73dcfcsg`; Flyway remains V18.
 - P0.6 remains **PRODUCTION_VERIFIED** from PR #37 / merge `6aad85ac529973db44558818400464e8d31fd9ab`.
 - P2.3 remains **PRODUCTION_VERIFIED** from PR #38 / merge `75f8b1f25bdf3fe98853d81422660322e3ba68b5`; physical iPhone camera/torch/photo-library acceptance remains **UNVERIFIED-DEVICE**.
 - P2.4 PR #39 merged as `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`.
@@ -59,7 +59,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 | CR-05 Performance | CR-05A PRODUCTION_VERIFIED | P1 | route split reduced main JS **656.08→273.84 kB (-58.3%)**, gzip **195.86→87.50 kB (-55.3%)**; largest emitted JS 273.84 kB; no >500 kB warning | none | do not split Finance/Report/QR further without new evidence; next audit avoidable React re-renders, duplicate requests and query/cache efficiency |
 | CR-06 Load / scalability | HARNESS_READY | P2 | P0.5 harness supports 50, 1,000 and 5,000-player scenarios plus 1,000 Player SSE + 20 Host SSE; no 10k evidence | isolated test infra | Ramp 100→500→1k→2k→5k→10k only where staging capacity permits; record latency/errors/CPU/memory/DB/SSE/recovery |
 | CR-07 Mobile / QR / PWA / notification | PARTIAL | P1 | Chromium/WebKit automated gates and prior Android Chrome native UAT PASS; physical iPhone remains UNVERIFIED_DEVICE | physical devices | Preserve iPhone features; real-device checklist for install, lock/background notification, routing, camera/torch/photo/manual/reconnect |
-| CR-08 Finance / data integrity | HIGH_COVERAGE | P1 | V16–V18, same-session FK, closeout, row locking, inventory constraints and finance tests exist | none | Audit rounding/concurrent saves/history/CSV/report edge cases; add only missing regression tests |
+| CR-08 Finance / data integrity | CI_PASSED — CR-08A | P1 | existing V16–V18 integrity plus new regression proof for legacy settlement preservation and DB overpayment rejection | none | merge CR-08A after rebased exact-head CI; then audit concurrency/rounding/history edge cases before opening another slice |
 | CR-09 Host / Player UX | PARTIAL | P2 | Main workflows exist through report/finance/QR/reconnect | none | Journey audit for loading/empty/error/validation/responsive/a11y/onboarding and operation count; no Host account management |
 | CR-10 Feedback / product analytics | MISSING | P2 | No product analytics dependency or pilot telemetry in frontend runtime | none | Privacy-minimized aggregate pilot metrics + feedback workflow; avoid unnecessary PII |
 | CR-11 Infrastructure cost | PARTIAL | P2 | Vercel Hobby and Render production Free verified; Supabase/domain/backup storage cost not independently verified | provider/account facts | Separate actuals vs assumptions; model cost per Host/Session/Player and 5/10/50/100/500/1000 Host break-even |
@@ -444,6 +444,28 @@ Evidence:
 - Preview smoke: `/`, `/player-app`, `/sessions/new` HTTP 200; Player manifest boundary retained; generated main/Live Session/Player Session assets returned HTTP 200 JavaScript;
 - route splitting alone satisfies the <500 kB target, so **CR-05B is not opened** at this checkpoint.
 
+
+
+### CR-08A — Finance historical/backward-compatibility integrity
+
+Status: **CI_PASSED / REBASE_VERIFYING — test-only slice; no runtime/schema change**
+
+Audit finding:
+- repository intentionally preserves existing `session_finance_participant_payments` when a legacy save omits `participantPayments`, but this compatibility contract had no direct regression test;
+- V16 already enforces `CHECK (amount_paid <= amount_owed)`, but direct-DB rejection was not asserted explicitly;
+- existing closeout, same-session FK, inventory-delta and UI/export tests are retained and not duplicated.
+
+Implementation:
+- integration regression proves a legacy finance save can update aggregate finance fields while preserving existing participant settlement rows;
+- direct JDBC regression proves PostgreSQL rejects `amount_paid > amount_owed` even when application validation is bypassed;
+- no API, Flyway, rounding or business-rule change.
+
+Pre-rebase evidence:
+- compatibility workflow `46897360727`: backend **765/765 PASS**, frontend-unit PASS, Chromium + WebKit PASS;
+- targeted `SessionFinanceSettlementIntegrationTest`: **3/3 PASS**;
+- DR restore `46897360849`: PASS through V18;
+- Vercel deployments for the test/docs branch: 0.
+- branch is rebased onto docs-only main `430c4156c3a18ff37b8efa1054dd924e9ae0a9f7`; exact rebased-head CI is the final merge gate.
 
 
 ---
