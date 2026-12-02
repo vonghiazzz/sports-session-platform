@@ -19,6 +19,18 @@ This section supersedes historical snapshots and old next-work descriptions belo
 - Independent Sports hardening continues: backup/restore, non-IAM security, monitoring, performance, load, device UAT, finance integrity, UX, feedback, costs and pilot preparation.
 - Real multi-host tenant isolation remains deferred until EOP integration is available and verified.
 
+## CR-03B2 capability input and SPA document boundary
+
+The backend capability contract already uses UUID path variables and PostgreSQL-generated UUID personal tokens. CR-03B2 aligns every frontend QR recovery path with that contract instead of accepting arbitrary path segments.
+
+- camera/manual/photo inputs accept only the current origin and an exact `/player-session/<UUID>` path;
+- this is format validation only; existence/authorization still comes from the backend capability lookup;
+- API error serialization redacts the first personal-capability segment before returning `ApiError.path`, including malformed UUID input;
+- Vercel security headers are added **without removing the existing rewrites** for `/player-app`, `/player-session/:token`, and SPA fallback;
+- document `Permissions-Policy` explicitly keeps `camera=(self)` so QR scanning remains available.
+
+No new backend security-header filter is added: PR #44 remains the single API response-header owner.
+
 ## CR-03B public HTTP boundary — 2026-12-02
 
 Authentication is intentionally **not** added in this slice. Until EOP integration is resumed, the server has two distinct unauthenticated surfaces:

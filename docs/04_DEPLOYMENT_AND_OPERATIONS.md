@@ -1,5 +1,24 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-03B2 Vercel document-header policy — 2026-12-02
+
+`frontend/vercel.json` remains the routing source for:
+- `/player-app -> /player.html`;
+- `/player-session/:token -> /player.html`;
+- SPA fallback `/(.*) -> /index.html`.
+
+CR-03B2 adds headers to that existing file rather than replacing it:
+
+- `X-Content-Type-Options: nosniff`
+- `Referrer-Policy: no-referrer`
+- `X-Frame-Options: DENY`
+- `Permissions-Policy: camera=(self), microphone=(), geolocation=()`
+- `Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'self'`
+
+The CSP intentionally does not introduce a restrictive `default-src` in this slice; doing so without a complete asset/fetch inventory could break the Vite SPA, push/PWA or API connectivity. Preview acceptance must validate routing and headers together.
+
+Backend PR #44 is LIVE on Render deployment `dep-dc80dhk0916s739r0j7g`; the deployment validated Flyway V18. The current execution runtime cannot resolve the public Render hostname, so production header values are recorded as deployed-contract evidence, not a fabricated direct HTTP probe.
+
 ## CR-03B operational security headers — 2026-12-02
 
 The backend adds headers at the application layer for `/api/**`, so behavior is consistent behind Render and does not depend on proxy defaults.

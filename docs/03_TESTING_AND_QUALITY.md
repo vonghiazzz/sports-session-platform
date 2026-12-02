@@ -1,5 +1,23 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-03B2 capability-input candidate — 2026-12-02
+
+Targeted checks:
+- same-origin UUID Player URLs are accepted;
+- non-UUID/malformed same-origin Player paths are rejected;
+- other-origin and non-Player paths remain rejected;
+- manual paste and uploaded-photo scan fixtures use UUID tokens;
+- invalid manual input does not call navigation callback;
+- `ApiErrorPathSanitizer` redacts valid and malformed capability segments while leaving non-capability paths unchanged;
+- Preview must prove the existing `/player-app` and `/player-session/:token` rewrites still work after adding Vercel headers;
+- Preview headers must keep `camera=(self)`, not `camera=()`.
+
+CR-03B backend production evidence:
+- PR #44 exact head `81e8b0256858d79358b57966a67bca8384ba446c`;
+- DR `46874551981` PASS; compatibility `46874552099` PASS;
+- Render `dep-dc80dhk0916s739r0j7g` LIVE on merge `8a60dba686377bd1fe4619048de51da367fba27a`, schema V18.
+- Direct external header probe remains `UNVERIFIED_ENV_NETWORK`; do not claim a curl/header observation that this runtime could not perform.
+
 ## CR-03B security-header test plan — 2026-12-02
 
 Targeted test: `ApiSecurityHeadersFilterTest`.

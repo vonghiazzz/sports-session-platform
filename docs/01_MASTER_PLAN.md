@@ -8,7 +8,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 
 ## Current checkpoint — 2026-12-02 (P0–P2 production verified; Sports Independent Readiness active)
 
-- Current production main: `64a3ac8fd3198762241bcc1f9daf4d05662ec2f2` after CR-02 foundation merge; CR-03B implementation branch is based on this SHA.
+- Current production main: `8a60dba686377bd1fe4619048de51da367fba27a` after CR-03B backend security-header merge. CR-03B2 input/error/Vercel-header follow-up is based on this SHA.
 - P0.6 remains **PRODUCTION_VERIFIED** from PR #37 / merge `6aad85ac529973db44558818400464e8d31fd9ab`.
 - P2.3 remains **PRODUCTION_VERIFIED** from PR #38 / merge `75f8b1f25bdf3fe98853d81422660322e3ba68b5`; physical iPhone camera/torch/photo-library acceptance remains **UNVERIFIED-DEVICE**.
 - P2.4 PR #39 merged as `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`.
@@ -54,7 +54,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 |---|---|---:|---|---|---|
 | CR-01 | DONE | P0 | P0–P2 verified; GitHub/Vercel/Render/Flyway/source audited | none | Keep this matrix current after every CR batch |
 | CR-02 Backup / Restore / DR | FOUNDATION_VERIFIED / BLOCKED_PROVIDER_ACCESS | P0 | Isolated logical backup/restore drill PASS through V18; Sports Supabase managed-backup/live-backup evidence remains unavailable | Sports DB provider access for live-backup evidence, not IAM | Keep DR tooling/runbook; capture one real Sports backup + isolated restore when provider access is available; meanwhile continue independent Sports work |
-| CR-03 Security hardening | IN_PROGRESS — CR-03A PROD_VERIFIED; CR-03B IMPLEMENTING | P0 | CSV export fixed; API security headers/no-store and public-capability inventory are the current slice; rate limiting/abuse policy remains next | Host auth deferred to EOP; independent hardening proceeds | CR-03B targeted/full regression -> PR/CI -> backend production verification; then CR-03C abuse/rate controls |
+| CR-03 Security hardening | IN_PROGRESS — CR-03A + CR-03B BACKEND PROD_VERIFIED; CR-03B2 TESTING | P0 | CSV export fixed; backend API security headers/no-store are LIVE; CR-03B2 adds UUID QR boundary, error-path redaction and SPA headers; rate/abuse policy remains next | Host auth deferred to EOP; independent hardening proceeds | Verify CR-03B2 with one useful Preview + production; then CR-03C abuse/rate controls |
 | CR-04 Monitoring / alerting | PARTIAL | P1 | P0.4 exposes HTTP p50/p95/p99, 4xx/5xx, Hikari, SSE, Push, TurnCall; alerts currently surface through logs | none | Add frontend runtime-error visibility, alert delivery/threshold runbook and incident troubleshooting without duplicating metrics |
 | CR-05 Performance | PARTIAL | P1 | Latest Vite build: JS **655.25 kB minified / 195.47 kB gzip**, >500 kB warning; routes are statically imported | none | Measure baseline; route/lazy split Finance/Report/QR and other heavy paths; verify mobile/slow-network and request/render regressions |
 | CR-06 Load / scalability | HARNESS_READY | P2 | P0.5 harness supports 50, 1,000 and 5,000-player scenarios plus 1,000 Player SSE + 20 Host SSE; no 10k evidence | isolated test infra | Ramp 100→500→1k→2k→5k→10k only where staging capacity permits; record latency/errors/CPU/memory/DB/SSE/recovery |
@@ -147,23 +147,48 @@ Next independent task: **CR-03B public-capability security hardening** (public e
 
 ### CR-03B — Public-capability security headers and cache protection
 
-Status: **IN_PROGRESS — Sports-only, no IAM dependency**
+Status: **PRODUCTION_VERIFIED — PR #44 merged as `8a60dba686377bd1fe4619048de51da367fba27a`**
 
-Scope:
-- inventory the current unauthenticated/public HTTP surface instead of pretending Host endpoints are authenticated;
-- add defensive response headers to every `/api/**` response;
-- prevent browser/proxy storage of opaque Player capability responses under `/api/player-session-access/**`;
-- preserve SSE correctness with `no-transform`;
-- do not add Host authentication, roles, permissions or replacement IAM;
-- do not introduce request-rate policy in this slice; rate/abuse control is CR-03C because thresholds require separate acceptance and load evidence.
+Implemented:
+- inventoried intentionally public capability/health routes separately from temporarily unauthenticated Host/operator APIs;
+- added baseline security headers to every `/api/**` response;
+- added `Cache-Control: no-store` for opaque Player capability responses;
+- preserved Player SSE with `no-cache, no-store, no-transform`;
+- no Host authentication/RBAC, no rate-policy change, no Flyway migration.
+
+Verification:
+- exact head `81e8b0256858d79358b57966a67bca8384ba446c`;
+- CR DR Restore Drill `46874551981`: PASS;
+- Player PWA Compatibility `46874552099`: backend full regression, frontend lint/full tests/build, Chromium+WebKit PASS;
+- PR #44 merge `8a60dba686377bd1fe4619048de51da367fba27a`;
+- Render `dep-dc80dhk0916s739r0j7g`: LIVE, deploy succeeded, Flyway validated 20 migrations and schema V18;
+- Vercel created no frontend deployment for the backend/docs-only head;
+- direct production response-header probe is **UNVERIFIED_ENV_NETWORK** in this execution environment because the public Render hostname is not resolvable here; header values are verified by exact-head tests and the exact tested code is LIVE.
+
+### CR-03B2 — Player capability input, error-path and SPA-header hardening
+
+Status: **IMPLEMENTED / TESTING — candidate commit `42a69dcbc43f993e320c2beed7c6f79f7473ff58`**
+
+Implementation:
+- QR camera/manual/photo acceptance now requires a same-origin `/player-session/<UUID>` route, matching the backend UUID capability contract;
+- malformed or arbitrary token strings are rejected before navigation/API lookup;
+- serialized API error paths redact the personal-capability segment to `{token}`, including malformed-token errors;
+- `frontend/vercel.json` keeps all existing SPA rewrites and adds document security headers;
+- Vercel document policy preserves camera access with `camera=(self)` while denying microphone/geolocation and framing/object embedding.
 
 Acceptance:
-- API responses include `X-Content-Type-Options=nosniff`, `X-Frame-Options=DENY`, `Referrer-Policy=no-referrer`, legacy XSS heuristic disabled, and a restrictive browser capability policy;
-- Player capability responses use `Cache-Control: no-store`; Player SSE additionally uses `no-cache, no-transform`;
-- non-API routes are not modified by the backend filter;
-- targeted security tests + full backend regression PASS;
-- existing frontend and Chromium/WebKit compatibility gates PASS;
-- no Flyway change.
+- valid UUID Player links continue through camera/manual/photo recovery;
+- arbitrary same-origin strings such as `token-123` are rejected;
+- API error bodies never echo the raw Player capability token in `path`;
+- `/player-app` and `/player-session/:token` rewrites remain functional in Preview;
+- Preview document responses expose `nosniff`, no-referrer, frame-deny, camera-safe Permissions-Policy and the narrow CSP;
+- full backend/frontend/browser gates PASS;
+- exactly one useful Preview and one automatic production release only.
+
+Out of scope:
+- token expiry/rotation business rules;
+- Host auth/RBAC;
+- CR-03C rate/abuse controls, which require trusted-proxy/client-IP and multi-instance semantics.
 
 ## 2. Product Goal
 

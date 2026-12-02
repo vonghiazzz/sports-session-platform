@@ -1,5 +1,15 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-03B backend LIVE; CR-03B2 complementary follow-up
+
+- PR #44 merged as `8a60dba686377bd1fe4619048de51da367fba27a`; Render `dep-dc80dhk0916s739r0j7g` reached LIVE and Flyway remained V18.
+- PR #45 was closed without merge after review found it duplicated #44 and replaced `frontend/vercel.json` in a way that removed existing Player/SPA rewrites.
+- Decision: CR-03B2 starts clean from #44 main and does **not** add another backend response-header filter.
+- CR-03B2 keeps all existing Vercel rewrites, adds document headers, tightens QR/manual/photo Player URLs to UUID capability paths, and redacts capability segments from serialized API error paths.
+- Decision: document `Permissions-Policy` keeps `camera=(self)` to preserve iPhone/Android QR scanning.
+- Direct Render header probing is unavailable from the current execution network; exact-head tests + exact code LIVE are recorded separately from direct HTTP evidence.
+- Rate/abuse control remains CR-03C.
+
 ## 2026-12-02 — CR-03B public-capability hardening started
 
 - CR-02 PR #43 merged as `64a3ac8fd3198762241bcc1f9daf4d05662ec2f2`; isolated DR foundation is verified while live Sports provider backup remains `BLOCKED_PROVIDER_ACCESS`.
