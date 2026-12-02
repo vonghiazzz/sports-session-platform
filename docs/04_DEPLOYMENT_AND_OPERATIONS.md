@@ -1,5 +1,15 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-05B1 production release evidence — 2026-12-02
+
+- Main/merge: `2abc6549a71251374ae8e0956ee0019b1bc168ac`.
+- Vercel production: `dpl_Ej3acx4N7LY9ryQ8zCH2UWvAFvRv` READY; no manual production redeploy.
+- Canonical Host root, Player management, Player app and manifest: HTTP 200.
+- Player Detail lazy asset `PlayerDetailPage-HOSNqPqt.js`: HTTP 200.
+- Runtime-error scan: clean.
+- Render unchanged/LIVE on `dep-dc82r4sipgvc73e890bg`; Flyway V18.
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+
 ## CR-05B1 frontend release policy — 2026-12-02
 
 - Frontend-only Player Detail state-management cleanup; no backend, Flyway, DB or EOP/IAM change.
