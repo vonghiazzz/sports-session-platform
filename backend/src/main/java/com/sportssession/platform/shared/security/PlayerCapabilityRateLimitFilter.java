@@ -20,6 +20,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.util.HexFormat;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 
 @Component
@@ -43,7 +44,7 @@ public class PlayerCapabilityRateLimitFilter extends OncePerRequestFilter {
 
     @Autowired
     public PlayerCapabilityRateLimitFilter(
-            MeterRegistry registry,
+            Optional<MeterRegistry> registry,
             @Value("${app.security.player-capability-rate-limit.enabled:true}") boolean enabled,
             @Value("${app.security.player-capability-rate-limit.trust-forwarded-for:true}") boolean trustForwardedFor,
             @Value("${app.security.player-capability-rate-limit.client-per-minute:6000}") int clientPerMinute,
@@ -52,7 +53,7 @@ public class PlayerCapabilityRateLimitFilter extends OncePerRequestFilter {
             @Value("${app.security.player-capability-rate-limit.sse-per-minute:30}") int ssePerMinute,
             @Value("${app.security.player-capability-rate-limit.max-keys:20000}") int maxKeys
     ) {
-        this(registry, enabled, trustForwardedFor, clientPerMinute, readPerMinute,
+        this(registry.orElse(null), enabled, trustForwardedFor, clientPerMinute, readPerMinute,
                 mutationPerMinute, ssePerMinute, maxKeys, Clock.systemUTC());
     }
 
@@ -122,8 +123,8 @@ public class PlayerCapabilityRateLimitFilter extends OncePerRequestFilter {
             FixedWindowRateLimiter.Decision decision,
             Counter rejectedCounter
     ) throws IOException {
-        rejectedCounter.increment();
-        if (decision.capacityRejected()) capacityRejected.increment();
+        increment(rejectedCounter);
+        if (decision.capacityRejected()) increment(capacityRejected);
         response.setStatus(429);
         response.setHeader("Retry-After", Integer.toString(decision.retryAfterSeconds()));
         response.setContentType("application/json");
@@ -206,10 +207,19 @@ public class PlayerCapabilityRateLimitFilter extends OncePerRequestFilter {
     }
 
     private static Counter counter(MeterRegistry registry, String bucket) {
+        if (registry == null) {
+            return null;
+        }
         return Counter.builder("sports.security.rate_limit.rejected")
                 .tag("bucket", bucket)
                 .description("Rejected Player capability requests")
                 .register(registry);
+    }
+
+    private static void increment(Counter counter) {
+        if (counter != null) {
+            counter.increment();
+        }
     }
 
     private enum Bucket { READ, MUTATION, SSE }
