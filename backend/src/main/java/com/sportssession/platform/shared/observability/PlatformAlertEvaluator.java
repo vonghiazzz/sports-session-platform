@@ -26,6 +26,9 @@ public final class PlatformAlertEvaluator {
         }
         if (input.intervalSseRejected() > 0) reasons.add("SSE_CONNECTION_REJECTED");
         if (input.turnCallOverdue() > 0) reasons.add("TURN_CALL_OVERDUE");
+        if (input.intervalFrontendRuntimeErrors() >= thresholds.maxFrontendRuntimeErrors()) {
+            reasons.add("FRONTEND_RUNTIME_ERROR_SPIKE");
+        }
         return List.copyOf(reasons);
     }
 
@@ -36,7 +39,8 @@ public final class PlatformAlertEvaluator {
             double dbPending,
             long intervalPushFailures,
             long intervalSseRejected,
-            double turnCallOverdue
+            double turnCallOverdue,
+            long intervalFrontendRuntimeErrors
     ) {
     }
 
@@ -44,7 +48,8 @@ public final class PlatformAlertEvaluator {
             int minimumRequestSample,
             double max5xxRate,
             double maxP95Ms,
-            long maxPushFailures
+            long maxPushFailures,
+            long maxFrontendRuntimeErrors
     ) {
     }
 }
