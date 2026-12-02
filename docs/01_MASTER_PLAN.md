@@ -8,7 +8,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 
 ## Current checkpoint — 2026-12-02 (P0–P2 production verified; Sports Independent Readiness active)
 
-- Current production main: `89c89a3f89395c605adbd73a994fb8ecdda5b58c` after CR-03A production verification.
+- Current production main: `64a3ac8fd3198762241bcc1f9daf4d05662ec2f2` after CR-02 foundation merge; CR-03B implementation branch is based on this SHA.
 - P0.6 remains **PRODUCTION_VERIFIED** from PR #37 / merge `6aad85ac529973db44558818400464e8d31fd9ab`.
 - P2.3 remains **PRODUCTION_VERIFIED** from PR #38 / merge `75f8b1f25bdf3fe98853d81422660322e3ba68b5`; physical iPhone camera/torch/photo-library acceptance remains **UNVERIFIED-DEVICE**.
 - P2.4 PR #39 merged as `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`.
@@ -54,7 +54,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 |---|---|---:|---|---|---|
 | CR-01 | DONE | P0 | P0–P2 verified; GitHub/Vercel/Render/Flyway/source audited | none | Keep this matrix current after every CR batch |
 | CR-02 Backup / Restore / DR | FOUNDATION_VERIFIED / BLOCKED_PROVIDER_ACCESS | P0 | Isolated logical backup/restore drill PASS through V18; Sports Supabase managed-backup/live-backup evidence remains unavailable | Sports DB provider access for live-backup evidence, not IAM | Keep DR tooling/runbook; capture one real Sports backup + isolated restore when provider access is available; meanwhile continue independent Sports work |
-| CR-03 Security hardening | PARTIAL — CR-03A PRODUCTION_VERIFIED | P0 | CSV formula injection fixed in PR #42; rate limiting/security headers/public-capability abuse review remain | Host auth deferred to EOP; independent hardening proceeds | Continue remaining CR-03 slices after CR-02 DR foundation |
+| CR-03 Security hardening | IN_PROGRESS — CR-03A PROD_VERIFIED; CR-03B IMPLEMENTING | P0 | CSV export fixed; API security headers/no-store and public-capability inventory are the current slice; rate limiting/abuse policy remains next | Host auth deferred to EOP; independent hardening proceeds | CR-03B targeted/full regression -> PR/CI -> backend production verification; then CR-03C abuse/rate controls |
 | CR-04 Monitoring / alerting | PARTIAL | P1 | P0.4 exposes HTTP p50/p95/p99, 4xx/5xx, Hikari, SSE, Push, TurnCall; alerts currently surface through logs | none | Add frontend runtime-error visibility, alert delivery/threshold runbook and incident troubleshooting without duplicating metrics |
 | CR-05 Performance | PARTIAL | P1 | Latest Vite build: JS **655.25 kB minified / 195.47 kB gzip**, >500 kB warning; routes are statically imported | none | Measure baseline; route/lazy split Finance/Report/QR and other heavy paths; verify mobile/slow-network and request/render regressions |
 | CR-06 Load / scalability | HARNESS_READY | P2 | P0.5 harness supports 50, 1,000 and 5,000-player scenarios plus 1,000 Player SSE + 20 Host SSE; no 10k evidence | isolated test infra | Ramp 100→500→1k→2k→5k→10k only where staging capacity permits; record latency/errors/CPU/memory/DB/SSE/recovery |
@@ -144,6 +144,26 @@ Remaining provider evidence:
 - one real Sports logical backup checksum + isolated restore from that backup is required before provider-level DR is called fully verified.
 
 Next independent task: **CR-03B public-capability security hardening** (public endpoint inventory, cache/security headers, personal-token/QR exposure and abuse controls). EOP/IAM remains deferred.
+
+### CR-03B — Public-capability security headers and cache protection
+
+Status: **IN_PROGRESS — Sports-only, no IAM dependency**
+
+Scope:
+- inventory the current unauthenticated/public HTTP surface instead of pretending Host endpoints are authenticated;
+- add defensive response headers to every `/api/**` response;
+- prevent browser/proxy storage of opaque Player capability responses under `/api/player-session-access/**`;
+- preserve SSE correctness with `no-transform`;
+- do not add Host authentication, roles, permissions or replacement IAM;
+- do not introduce request-rate policy in this slice; rate/abuse control is CR-03C because thresholds require separate acceptance and load evidence.
+
+Acceptance:
+- API responses include `X-Content-Type-Options=nosniff`, `X-Frame-Options=DENY`, `Referrer-Policy=no-referrer`, legacy XSS heuristic disabled, and a restrictive browser capability policy;
+- Player capability responses use `Cache-Control: no-store`; Player SSE additionally uses `no-cache, no-transform`;
+- non-API routes are not modified by the backend filter;
+- targeted security tests + full backend regression PASS;
+- existing frontend and Chromium/WebKit compatibility gates PASS;
+- no Flyway change.
 
 ## 2. Product Goal
 

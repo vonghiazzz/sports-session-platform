@@ -19,6 +19,28 @@ This section supersedes historical snapshots and old next-work descriptions belo
 - Independent Sports hardening continues: backup/restore, non-IAM security, monitoring, performance, load, device UAT, finance integrity, UX, feedback, costs and pilot preparation.
 - Real multi-host tenant isolation remains deferred until EOP integration is available and verified.
 
+## CR-03B public HTTP boundary — 2026-12-02
+
+Authentication is intentionally **not** added in this slice. Until EOP integration is resumed, the server has two distinct unauthenticated surfaces:
+
+1. **Intentionally public**
+   - `GET /api/health`;
+   - opaque Player capability routes rooted at `/api/player-session-access/{token}`, including snapshot, SSE, phone-if-missing, push subscription, TurnCall read and ACK.
+2. **Temporarily unauthenticated Host/operator APIs**
+   - Venue/Court, Player, Session, Match, MatchPlan, Matchmaking, Finance, Audit and shuttle-preset endpoints.
+   - These are not reclassified as safe public APIs; authentication/tenant enforcement remains `DEFERRED_EOP_INTEGRATION`.
+
+Independent hardening applied now:
+- all `/api/**` responses receive baseline anti-sniff/frame/referrer/browser-capability headers;
+- Player capability responses are `no-store` to reduce token-bound data persistence in browser/proxy caches;
+- Player SSE is `no-cache, no-store, no-transform`;
+- Swagger/non-API paths are left untouched by this filter.
+
+Deferred within CR-03:
+- rate limiting and abuse thresholds;
+- capability-token rotation/expiry policy changes;
+- Host authentication and tenant authorization.
+
 ## CR-02 disaster-recovery boundary
 
 Sports application state is Flyway-owned PostgreSQL `public`. CR-02 therefore backs up the application-owned `public` schema, including `flyway_schema_history`, while excluding Supabase-managed Auth/Storage schemas that Sports does not currently use.

@@ -1,5 +1,17 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-03B security-header test plan — 2026-12-02
+
+Targeted test: `ApiSecurityHeadersFilterTest`.
+
+Cases:
+- baseline headers on a normal API response;
+- `no-store` on Player personal-token/capability responses;
+- `no-cache, no-store, no-transform` on Player SSE;
+- non-API paths remain untouched.
+
+Release gate remains the existing P0.6 compatibility workflow: backend `clean verify`, frontend lint/full tests/build, Chromium + WebKit. No assertion is weakened and no production database is used.
+
 ## CR-03A production evidence — 2026-12-02
 
 - Final head `8124b8546225f19b13b72db896fbb69d1de626a6`, Actions `46870521127`: backend full regression, frontend lint/full tests/build and Chromium+WebKit PASS.
