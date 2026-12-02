@@ -1,7 +1,10 @@
 package com.sportssession.platform.notification.turncall;
 
 import com.sportssession.platform.match.application.MatchParticipantReplaced;
+import com.sportssession.platform.session.realtime.PlayerSessionRealtimeReason;
+import com.sportssession.platform.session.realtime.PlayerSessionSnapshotChanged;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -11,6 +14,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -56,6 +60,34 @@ class TurnCallServiceTest {
         assertThat(service.acknowledge(token, callId)).isSameAs(call);
         assertThat(service.markArrived(sessionId, callId)).isSameAs(call);
         assertThat(service.markArrived(sessionId, callId)).isSameAs(call);
+    }
+
+    @Test
+    void acknowledgePublishesTargetedRealtimeInvalidation() {
+        TurnCallRepository repository = mock(TurnCallRepository.class);
+        ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
+        UUID token = UUID.randomUUID();
+        UUID callId = UUID.randomUUID();
+        TurnCall call = call(1, START.plusSeconds(5));
+        when(repository.acknowledge(token, callId, START)).thenReturn(1);
+        when(repository.findForToken(token, callId)).thenReturn(call);
+        TurnCallService service = new TurnCallService(
+                repository,
+                Clock.fixed(START, ZoneOffset.UTC),
+                publisher
+        );
+
+        service.acknowledge(token, callId);
+
+        verify(publisher).publishEvent(argThat((Object event) ->
+                event instanceof PlayerSessionSnapshotChanged changed
+                        && changed.sessionId().equals(call.sessionId())
+                        && changed.participantIds().contains(
+                        call.sessionParticipantId()
+                )
+                        && changed.reason()
+                        == PlayerSessionRealtimeReason.TURN_CALL_ACKNOWLEDGED
+        ));
     }
 
     @Test
@@ -120,7 +152,11 @@ class TurnCallServiceTest {
     }
 
     private TurnCallService service(TurnCallRepository repository, Instant now) {
-        return new TurnCallService(repository, Clock.fixed(now, ZoneOffset.UTC));
+        return new TurnCallService(
+                repository,
+                Clock.fixed(now, ZoneOffset.UTC),
+                mock(ApplicationEventPublisher.class)
+        );
     }
 
     private TurnCall call(int count, Instant due) {

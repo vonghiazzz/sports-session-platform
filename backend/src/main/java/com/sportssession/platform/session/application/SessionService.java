@@ -23,18 +23,22 @@ import com.sportssession.platform.session.infrastructure.SessionEntity;
 import com.sportssession.platform.session.infrastructure.SessionParticipantEntity;
 import com.sportssession.platform.session.infrastructure.SessionParticipantRepository;
 import com.sportssession.platform.session.infrastructure.SessionRepository;
+import com.sportssession.platform.session.realtime.PlayerSessionRealtimeReason;
+import com.sportssession.platform.session.realtime.PlayerSessionSnapshotChanged;
 import com.sportssession.platform.venue.application.CourtLookup;
 import com.sportssession.platform.venue.application.CourtSnapshot;
 import com.sportssession.platform.venue.application.VenueLookup;
 import com.sportssession.platform.venue.application.VenueSnapshot;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -60,6 +64,7 @@ public class SessionService {
     private final CourtLookup courtLookup;
 
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     public SessionService(
             SessionRepository sessionRepository,
@@ -69,7 +74,8 @@ public class SessionService {
             PlayerLookup playerLookup,
             VenueLookup venueLookup,
             CourtLookup courtLookup,
-            Clock clock
+            Clock clock,
+            ApplicationEventPublisher events
     ) {
         this.sessionRepository = sessionRepository;
         this.participantRepository = participantRepository;
@@ -79,6 +85,7 @@ public class SessionService {
         this.venueLookup = venueLookup;
         this.courtLookup = courtLookup;
         this.clock = clock;
+        this.events = events;
     }
 
     @Transactional
@@ -133,6 +140,7 @@ public class SessionService {
         entity.applyRuntimeState(updated);
 
         sessionRepository.flush();
+        publishSessionChanged(sessionId, PlayerSessionRealtimeReason.SESSION_UPDATED, now);
 
         return entity.toDomain();
     }
@@ -161,6 +169,7 @@ public class SessionService {
         entity.applyRuntimeState(updated);
 
         sessionRepository.flush();
+        publishSessionChanged(sessionId, PlayerSessionRealtimeReason.SESSION_UPDATED, now);
 
         return entity.toDomain();
     }
@@ -176,6 +185,7 @@ public class SessionService {
         entity.applyRuntimeState(updated);
 
         sessionRepository.flush();
+        publishSessionChanged(sessionId, PlayerSessionRealtimeReason.SESSION_UPDATED, now);
 
         return entity.toDomain();
     }
@@ -397,6 +407,7 @@ public class SessionService {
         entity.applyRuntimeState(updated);
 
         participantRepository.flush();
+        publishParticipantChanged(sessionId, participantId, now);
 
         return entity.toDomain();
     }
@@ -422,6 +433,7 @@ public class SessionService {
         entity.applyRuntimeState(updated);
 
         participantRepository.flush();
+        publishParticipantChanged(sessionId, participantId, now);
 
         return entity.toDomain();
     }
@@ -447,6 +459,7 @@ public class SessionService {
         entity.applyRuntimeState(updated);
 
         participantRepository.flush();
+        publishParticipantChanged(sessionId, participantId, now);
 
         return entity.toDomain();
     }
@@ -472,6 +485,7 @@ public class SessionService {
         entity.applyRuntimeState(updated);
 
         participantRepository.flush();
+        publishParticipantChanged(sessionId, participantId, now);
 
         return entity.toDomain();
     }
@@ -752,4 +766,28 @@ public class SessionService {
 
         return false;
     }
+
+    private void publishSessionChanged(
+            UUID sessionId,
+            PlayerSessionRealtimeReason reason,
+            Instant occurredAt
+    ) {
+        events.publishEvent(PlayerSessionSnapshotChanged.sessionWide(
+                sessionId, reason, occurredAt
+        ));
+    }
+
+    private void publishParticipantChanged(
+            UUID sessionId,
+            UUID participantId,
+            Instant occurredAt
+    ) {
+        events.publishEvent(PlayerSessionSnapshotChanged.participants(
+                sessionId,
+                Set.of(participantId),
+                PlayerSessionRealtimeReason.PARTICIPANT_UPDATED,
+                occurredAt
+        ));
+    }
+
 }

@@ -20,6 +20,8 @@ import com.sportssession.platform.session.domain.SessionCourt;
 import com.sportssession.platform.session.domain.SessionCourtStatus;
 import com.sportssession.platform.session.domain.SessionParticipant;
 import com.sportssession.platform.session.domain.SessionStatus;
+import com.sportssession.platform.session.realtime.PlayerSessionRealtimeReason;
+import com.sportssession.platform.session.realtime.PlayerSessionSnapshotChanged;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -415,9 +417,18 @@ public class MatchService {
     }
 
     private StartedMatch publishStarted(Match match, UUID courtId, List<MatchParticipant> composition) {
+        List<UUID> participantIds = composition.stream()
+                .map(MatchParticipant::sessionParticipantId)
+                .toList();
         events.publishEvent(new MatchStarted(
                 match.id(), match.sessionId(), courtId,
-                composition.stream().map(MatchParticipant::sessionParticipantId).toList(),
+                participantIds,
+                match.startedAt()
+        ));
+        events.publishEvent(PlayerSessionSnapshotChanged.participants(
+                match.sessionId(),
+                Set.copyOf(participantIds),
+                PlayerSessionRealtimeReason.MATCH_STARTED,
                 match.startedAt()
         ));
         return new StartedMatch(match, composition);
@@ -558,6 +569,11 @@ public class MatchService {
                 replacementSessionParticipantId,
                 replacementTime
         ));
+        events.publishEvent(PlayerSessionSnapshotChanged.sessionWide(
+                match.sessionId(),
+                PlayerSessionRealtimeReason.PLAYER_REPLACED,
+                replacementTime
+        ));
 
         return new MatchDetails(matchEntity.toDomain(), updatedComposition);
     }
@@ -600,6 +616,14 @@ public class MatchService {
                 waitingParticipants
         );
         matchRepository.flush();
+        events.publishEvent(PlayerSessionSnapshotChanged.participants(
+                match.sessionId(),
+                resources.composition().stream()
+                        .map(MatchParticipant::sessionParticipantId)
+                        .collect(java.util.stream.Collectors.toSet()),
+                PlayerSessionRealtimeReason.MATCH_FINISHED,
+                completionTime
+        ));
 
         return new ResolvedMatch(
                 matchEntity.toDomain(),
@@ -657,6 +681,14 @@ public class MatchService {
         matchRepository.flush();
 
         events.publishEvent(new MatchCancelled(match.id(), cancellationTime));
+        events.publishEvent(PlayerSessionSnapshotChanged.participants(
+                match.sessionId(),
+                resources.composition().stream()
+                        .map(MatchParticipant::sessionParticipantId)
+                        .collect(java.util.stream.Collectors.toSet()),
+                PlayerSessionRealtimeReason.MATCH_CANCELLED,
+                cancellationTime
+        ));
 
         return new ResolvedMatch(
                 matchEntity.toDomain(),

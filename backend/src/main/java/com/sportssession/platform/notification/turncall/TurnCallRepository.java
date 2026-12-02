@@ -188,6 +188,13 @@ public class TurnCallRepository {
                 """, TurnCallRepository::map, sessionId);
     }
 
+    public List<TurnCall> findForMatch(UUID matchId) {
+        return jdbc.query(SELECT_COLUMNS + """
+                WHERE tc.match_id = ?
+                ORDER BY tc.created_at ASC, tc.session_participant_id
+                """, TurnCallRepository::map, matchId);
+    }
+
     private static TurnCall map(ResultSet rs, int rowNumber) throws SQLException {
         return new TurnCall(
                 rs.getObject("id", UUID.class), rs.getObject("match_id", UUID.class),

@@ -3,6 +3,9 @@ package com.sportssession.platform.notification.turncall;
 import com.sportssession.platform.match.application.MatchCancelled;
 import com.sportssession.platform.match.application.MatchParticipantReplaced;
 import com.sportssession.platform.match.application.MatchStarted;
+import com.sportssession.platform.session.realtime.PlayerSessionRealtimeReason;
+import com.sportssession.platform.session.realtime.PlayerSessionSnapshotChanged;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,6 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.UUID;
 
 @Service
@@ -17,20 +22,40 @@ public class TurnCallService {
     private static final int CLAIM_LIMIT = 32;
     private final TurnCallRepository repository;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
-    public TurnCallService(TurnCallRepository repository, Clock clock) {
+    public TurnCallService(
+            TurnCallRepository repository,
+            Clock clock,
+            ApplicationEventPublisher events
+    ) {
         this.repository = repository;
         this.clock = clock;
+        this.events = events;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void createAfterCommit(MatchStarted event) {
-        event.participantIds().forEach(id -> repository.insertForParticipant(event, id));
+        event.participantIds().forEach(id ->
+                repository.insertForParticipant(event, id)
+        );
+        events.publishEvent(PlayerSessionSnapshotChanged.participants(
+                event.sessionId(),
+                Set.copyOf(event.participantIds()),
+                PlayerSessionRealtimeReason.TURN_CALL_CREATED,
+                event.occurredAt()
+        ));
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void cancelAfterCommit(MatchCancelled event) {
+        List<TurnCall> calls = repository.findForMatch(event.matchId());
         repository.cancelByMatchId(event.matchId(), event.occurredAt());
+        publishForCalls(
+                calls,
+                PlayerSessionRealtimeReason.TURN_CALL_CANCELLED,
+                event.occurredAt()
+        );
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -47,6 +72,15 @@ public class TurnCallService {
                 event.replacementSessionParticipantId(),
                 event.occurredAt()
         );
+        events.publishEvent(PlayerSessionSnapshotChanged.participants(
+                event.sessionId(),
+                Set.of(
+                        event.replacedSessionParticipantId(),
+                        event.replacementSessionParticipantId()
+                ),
+                PlayerSessionRealtimeReason.PLAYER_REPLACED,
+                event.occurredAt()
+        ));
     }
 
     @Transactional
@@ -64,7 +98,13 @@ public class TurnCallService {
         if (repository.acknowledge(token, callId, now) == 0) {
             throw new TurnCallNotFoundException();
         }
-        return repository.findForToken(token, callId);
+        TurnCall call = repository.findForToken(token, callId);
+        publishForCalls(
+                List.of(call),
+                PlayerSessionRealtimeReason.TURN_CALL_ACKNOWLEDGED,
+                now
+        );
+        return call;
     }
 
     @Transactional
@@ -73,7 +113,13 @@ public class TurnCallService {
         if (repository.arrive(sessionId, callId, now) == 0) {
             throw new TurnCallNotFoundException();
         }
-        return repository.findForSession(sessionId, callId);
+        TurnCall call = repository.findForSession(sessionId, callId);
+        publishForCalls(
+                List.of(call),
+                PlayerSessionRealtimeReason.PARTICIPANT_UPDATED,
+                now
+        );
+        return call;
     }
 
     @Transactional(readOnly = true)
@@ -90,4 +136,25 @@ public class TurnCallService {
     public List<TurnCall> listForSession(UUID sessionId) {
         return repository.findForSession(sessionId);
     }
+
+    private void publishForCalls(
+            List<TurnCall> calls,
+            PlayerSessionRealtimeReason reason,
+            Instant occurredAt
+    ) {
+        if (calls.isEmpty()) {
+            return;
+        }
+        UUID sessionId = calls.getFirst().sessionId();
+        Set<UUID> participantIds = calls.stream()
+                .filter(call -> call.sessionId().equals(sessionId))
+                .map(TurnCall::sessionParticipantId)
+                .collect(Collectors.toSet());
+        if (!participantIds.isEmpty()) {
+            events.publishEvent(PlayerSessionSnapshotChanged.participants(
+                    sessionId, participantIds, reason, occurredAt
+            ));
+        }
+    }
+
 }

@@ -11,6 +11,12 @@ on:
       - 'backend/src/main/java/com/sportssession/platform/session/api/PlayerSessionSnapshotResponse.java'
       - 'backend/src/main/java/com/sportssession/platform/session/api/PlayerSessionAccessController.java'
       - 'backend/src/main/java/com/sportssession/platform/session/application/PlayerSessionSnapshotService.java'
+      - 'backend/src/main/java/com/sportssession/platform/session/application/SessionService.java'
+      - 'backend/src/main/java/com/sportssession/platform/session/realtime/**'
+      - 'backend/src/test/java/com/sportssession/platform/session/realtime/**'
+      - 'backend/src/main/java/com/sportssession/platform/notification/turncall/TurnCallService.java'
+      - 'backend/src/main/java/com/sportssession/platform/notification/turncall/TurnCallRepository.java'
+      - 'backend/src/test/java/com/sportssession/platform/notification/turncall/TurnCallServiceTest.java'
       - 'backend/src/main/java/com/sportssession/platform/session/application/PlayerSessionSnapshotDisplayLookup.java'
       - 'backend/src/main/java/com/sportssession/platform/session/infrastructure/PlayerSessionSnapshotDisplayLookupAdapter.java'
       - 'backend/src/main/java/com/sportssession/platform/session/infrastructure/SessionCourtRepository.java'
@@ -74,11 +80,11 @@ jobs:
           mvn -B -ntp
           -Dtest=StartMatchApiIntegrationTest#hostCanReplaceMissingPlayerInPlayingMatchAndRotateTurnCall
           test
-      - name: Player session snapshot contract
+      - name: Player session snapshot and realtime contract
         working-directory: backend
         run: >-
           mvn -B -ntp
-          -Dtest=PlayerSessionSnapshotServiceTest,PlayerSessionSnapshotDisplayLookupAdapterTest
+          -Dtest=PlayerSessionSnapshotServiceTest,PlayerSessionSnapshotDisplayLookupAdapterTest,PlayerSessionRealtimeBrokerTest
           test
 
   player-pwa-browser-simulation:

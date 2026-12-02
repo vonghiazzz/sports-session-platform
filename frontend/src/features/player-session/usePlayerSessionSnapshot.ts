@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type {
   PlayerSessionSnapshotResponse,
   TurnCallResponse,
@@ -13,6 +13,7 @@ import {
 
 export const PLAYER_SESSION_SNAPSHOT_POLL_INTERVAL_MS = 5_000
 export const PLAYER_SESSION_SNAPSHOT_SCHEMA_VERSION = 2
+export const PLAYER_SESSION_SSE_RETRY_MAX_MS = 30_000
 
 interface PlayerSessionSnapshotQueryState {
   readonly refresh: () => Promise<void>
@@ -51,11 +52,20 @@ export function retryPlayerSessionSnapshot(
   return !(error instanceof HttpError && error.status === 404) && failureCount < 1
 }
 
+function realtimeUrl(token: string): string {
+  return `/api/player-session-access/${encodeURIComponent(token)}/events`
+}
+
 export function usePlayerSessionSnapshot(
   token: string,
   enabled: boolean,
 ): PlayerSessionSnapshotState {
   const [manualRefreshPending, setManualRefreshPending] = useState(false)
+  const [realtimeConnectedToken, setRealtimeConnectedToken] = useState<string | null>(null)
+  const [realtimeRecoveringToken, setRealtimeRecoveringToken] = useState<string | null>(null)
+  const realtimeConnected = realtimeConnectedToken === token
+  const realtimeRecovering = realtimeRecoveringToken === token
+
   const query = useQuery({
     queryKey: ['playerSessionSnapshot', token],
     queryFn: ({ signal }) => getPlayerSessionSnapshot(token, signal),
@@ -66,9 +76,76 @@ export function usePlayerSessionSnapshot(
         | PlayerSessionSnapshotResponse
         | undefined
       if (snapshot !== undefined && isTerminalSnapshot(snapshot)) return false
-      return PLAYER_SESSION_SNAPSHOT_POLL_INTERVAL_MS
+      return realtimeConnected ? false : PLAYER_SESSION_SNAPSHOT_POLL_INTERVAL_MS
     },
   })
+  const refetch = query.refetch
+  const snapshotRealtimeReady = query.data !== undefined
+    && canUseSnapshot(query.data)
+  const terminal = snapshotRealtimeReady && isTerminalSnapshot(query.data)
+
+  useEffect(() => {
+    if (
+      !enabled ||
+      token.length === 0 ||
+      !snapshotRealtimeReady ||
+      terminal ||
+      typeof EventSource !== 'function'
+    ) {
+      return
+    }
+
+    let stopped = false
+    let source: EventSource | null = null
+    let retryTimer: number | undefined
+    let retryDelayMs = 1_000
+    let hasOpened = false
+    let lastEventId = ''
+
+    const connect = () => {
+      if (stopped) return
+      source = new EventSource(realtimeUrl(token))
+      source.onopen = () => {
+        const isReconnect = hasOpened
+        hasOpened = true
+        retryDelayMs = 1_000
+        setRealtimeConnectedToken(token)
+        if (isReconnect) {
+          setRealtimeRecoveringToken(token)
+          void refetch().finally(() => {
+            if (!stopped) setRealtimeRecoveringToken(null)
+          })
+        }
+      }
+      source.addEventListener('snapshot-invalidated', (rawEvent) => {
+        const event = rawEvent as MessageEvent
+        if (event.lastEventId.length > 0) {
+          if (event.lastEventId === lastEventId) return
+          lastEventId = event.lastEventId
+        }
+        void refetch()
+      })
+      source.onerror = () => {
+        source?.close()
+        source = null
+        setRealtimeConnectedToken(null)
+        if (stopped) return
+        const retryAfter = retryDelayMs
+        retryDelayMs = Math.min(
+          retryDelayMs * 2,
+          PLAYER_SESSION_SSE_RETRY_MAX_MS,
+        )
+        retryTimer = window.setTimeout(connect, retryAfter)
+      }
+    }
+
+    connect()
+    return () => {
+      stopped = true
+      if (retryTimer !== undefined) window.clearTimeout(retryTimer)
+      source?.close()
+    }
+  }, [enabled, refetch, snapshotRealtimeReady, terminal, token])
 
   const refresh = useCallback(async () => {
     if (!enabled || token.length === 0) return
@@ -112,7 +189,8 @@ export function usePlayerSessionSnapshot(
     model: composePlayerSessionSnapshotViewModel(query.data),
     turnCall: query.data.turnCall,
     isRuntimeHydrating: false,
-    isQueueSnapshotUnavailable: query.fetchStatus === 'paused',
+    isQueueSnapshotUnavailable:
+      query.fetchStatus === 'paused' || realtimeRecovering,
     queueSnapshotUpdatedAt: query.dataUpdatedAt,
   }
 }
