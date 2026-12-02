@@ -8,7 +8,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 
 ## Current checkpoint — 2026-12-02 (P0–P2 production verified; Sports Independent Readiness active)
 
-- Audited current main before CR execution: `b2775cbcc7c4731fe3310d6ccfcf74ec7a1c25ba`.
+- Current production main: `89c89a3f89395c605adbd73a994fb8ecdda5b58c` after CR-03A production verification.
 - P0.6 remains **PRODUCTION_VERIFIED** from PR #37 / merge `6aad85ac529973db44558818400464e8d31fd9ab`.
 - P2.3 remains **PRODUCTION_VERIFIED** from PR #38 / merge `75f8b1f25bdf3fe98853d81422660322e3ba68b5`; physical iPhone camera/torch/photo-library acceptance remains **UNVERIFIED-DEVICE**.
 - P2.4 PR #39 merged as `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`.
@@ -53,8 +53,8 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 | ID | Status | Priority | Current evidence / gap | Dependency | Acceptance / execution plan |
 |---|---|---:|---|---|---|
 | CR-01 | DONE | P0 | P0–P2 verified; GitHub/Vercel/Render/Flyway/source audited | none | Keep this matrix current after every CR batch |
-| CR-02 Backup / Restore / DR | MISSING | P0 | No backup/restore scripts or verified restore drill in repo; Operations already states a drill is required | Supabase access, not IAM | Logical backup + checksum + isolated restore + Flyway/data validation + RPO/RTO + canonical runbook; never restore to prod |
-| CR-03 Security hardening | IN_PROGRESS | P0 | Exact-origin CORS and validation exist; no rate limiter/security-header layer; personal token is a public capability; CSV exports allowed formula prefixes | Host auth deferred to EOP; independent hardening proceeds | CR-03A neutralizes CSV formula injection; next inventory public endpoints, headers, abuse/rate controls, token/QR/error/secret review |
+| CR-02 Backup / Restore / DR | IN_PROGRESS | P0 | Sports Supabase managed-backup status is UNVERIFIED_PROVIDER_ACCESS; DR foundation adds public-schema logical backup + isolated PostgreSQL drill | Sports DB provider access for live-backup evidence, not IAM | Validate scripts in CI; later capture a real Sports backup and restore only to isolated target when provider access is available |
+| CR-03 Security hardening | PARTIAL — CR-03A PRODUCTION_VERIFIED | P0 | CSV formula injection fixed in PR #42; rate limiting/security headers/public-capability abuse review remain | Host auth deferred to EOP; independent hardening proceeds | Continue remaining CR-03 slices after CR-02 DR foundation |
 | CR-04 Monitoring / alerting | PARTIAL | P1 | P0.4 exposes HTTP p50/p95/p99, 4xx/5xx, Hikari, SSE, Push, TurnCall; alerts currently surface through logs | none | Add frontend runtime-error visibility, alert delivery/threshold runbook and incident troubleshooting without duplicating metrics |
 | CR-05 Performance | PARTIAL | P1 | Latest Vite build: JS **655.25 kB minified / 195.47 kB gzip**, >500 kB warning; routes are statically imported | none | Measure baseline; route/lazy split Finance/Report/QR and other heavy paths; verify mobile/slow-network and request/render regressions |
 | CR-06 Load / scalability | HARNESS_READY | P2 | P0.5 harness supports 50, 1,000 and 5,000-player scenarios plus 1,000 Player SSE + 20 Host SSE; no 10k evidence | isolated test infra | Ramp 100→500→1k→2k→5k→10k only where staging capacity permits; record latency/errors/CPU/memory/DB/SSE/recovery |
@@ -83,7 +83,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 
 ### CR-03A — CSV export formula-injection hardening
 
-Status: **TESTING — implementation commit `af480c1849a2751001d5fee8239fd9636dd211fb`; exact-head CI `46869957582` PASS**
+Status: **PRODUCTION_VERIFIED — PR #42 merged as `89c89a3f89395c605adbd73a994fb8ecdda5b58c`**
 
 Implementation:
 - centralized CSV cell/row escaping for Finance and Session Report;
@@ -104,7 +104,41 @@ Test evidence so far:
 - exact head `2ddd4f697a57e9639c8afbd556fca8f995503af2`, Actions `46869957582`: backend full regression PASS, frontend lint/full tests/build PASS, Chromium+WebKit PASS;
 - automatic Vercel Preview was not observed for that head after the Ignored Build Step safety correction; do not infer Preview PASS. One exact-final-head Preview remains the release gate if Git integration still does not create it.
 
-Next after CR-03A: **CR-02 Backup/Restore/DR**, then remaining CR-03 hardening slices.
+Production evidence:
+- final head `8124b8546225f19b13b72db896fbb69d1de626a6`, Actions `46870521127`: backend full regression, frontend lint/full tests/build, Chromium+WebKit PASS;
+- exactly one Preview `dpl_BUk6qRCnQm97xiTgPgMw5d2e2vwX` READY; `/`, `/player-app`, Player manifest HTTP 200;
+- PR #42 merge `89c89a3f89395c605adbd73a994fb8ecdda5b58c`; production `dpl_8Fa7w8Eja2zwTCuzd6TgYNhSG1qj` READY; canonical routes/manifest HTTP 200; checked runtime errors 0; Render unchanged/LIVE.
+
+### CR-02 — Backup, Restore & Disaster Recovery
+
+Status: **IN_PROGRESS — isolated DR foundation commit `586c64062941197e1c68b27eb5b5eb9087802c41`**
+
+Provider finding:
+- the Supabase connector visible in this session exposes WordSky (`ws_*`) data, not the Sports production database;
+- Sports provider-managed backup/PITR status is therefore `UNVERIFIED_PROVIDER_ACCESS`;
+- no project creation, paid branch, PITR purchase or production restore is performed.
+
+Pilot objectives:
+- **RPO: 24 hours** for the first free-pilot baseline;
+- **RTO: 4 hours** for documented restore into replacement infrastructure;
+- revisit both targets from real pilot volume/cost evidence.
+
+Implementation slice:
+- application-owned `public` schema only, exported with custom-format `pg_dump`, no owner/privileges;
+- SHA-256 manifest plus archive-list validation;
+- deterministic public-schema signature and all-table row counts captured at backup time;
+- restore hard-blocked to approved isolated hosts and drill/test/sandbox/restore database names;
+- schema signature, row counts and Flyway head compared after restore;
+- isolated CI drill applies Sports migrations V1→V18 to PostgreSQL 18, seeds representative data, backs up, restores and verifies;
+- backup artifacts and credentials are never committed or uploaded by the drill workflow.
+
+Acceptance before CR-02 is DONE:
+- isolated DR workflow PASS;
+- existing full regression PASS;
+- provider-level backup schedule remains `UNVERIFIED_PROVIDER_ACCESS` until the actual Sports Supabase project is available;
+- one real Sports logical backup checksum + isolated restore from that backup is required before provider-level DR can be called fully verified.
+
+Next: validate this slice in CI. If provider access remains unavailable after the foundation passes, record the provider evidence blocker and continue the next independent CR-03 hardening slice rather than stopping Sports development.
 
 ## 2. Product Goal
 
