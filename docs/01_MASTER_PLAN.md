@@ -54,7 +54,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 |---|---|---:|---|---|---|
 | CR-01 | DONE | P0 | P0–P2 verified; GitHub/Vercel/Render/Flyway/source audited | none | Keep this matrix current after every CR batch |
 | CR-02 Backup / Restore / DR | FOUNDATION_VERIFIED / BLOCKED_PROVIDER_ACCESS | P0 | Isolated logical backup/restore drill PASS through V18; Sports Supabase managed-backup/live-backup evidence remains unavailable | Sports DB provider access for live-backup evidence, not IAM | Keep DR tooling/runbook; capture one real Sports backup + isolated restore when provider access is available; meanwhile continue independent Sports work |
-| CR-03 Security hardening | IN_PROGRESS — CR-03A/CR-03B/CR-03C/CR-03D PROD_VERIFIED; CR-03E NEXT | P0 | CR-03D limiter is live; production startup exposed public SpringDoc `/v3/api-docs` + `/swagger-ui.html` enabled by default | Host auth deferred to EOP; multi-instance limiter still needs shared store before horizontal scale | CR-03E: disable public API docs/UI by default in deployed runtime with explicit opt-in for local/dev; test public endpoint inventory |
+| CR-03 Security hardening | RELEASE_CANDIDATE — CR-03A/CR-03B/CR-03C/CR-03D PROD_VERIFIED; CR-03E exact-head CI PASS | P0 | SpringDoc API docs + Swagger UI are disabled by default with explicit env opt-in; backend 758/758 + frontend 525/525 + Chromium/WebKit PASS | Host auth deferred to EOP; multi-instance limiter still needs shared store before horizontal scale | Update/final-head CI -> merge -> automatic Render deploy -> verify SpringDoc default-enabled warnings are absent in production startup |
 | CR-04 Monitoring / alerting | PARTIAL | P1 | P0.4 exposes HTTP p50/p95/p99, 4xx/5xx, Hikari, SSE, Push, TurnCall; alerts currently surface through logs | none | Add frontend runtime-error visibility, alert delivery/threshold runbook and incident troubleshooting without duplicating metrics |
 | CR-05 Performance | PARTIAL | P1 | Latest Vite build: JS **655.25 kB minified / 195.47 kB gzip**, >500 kB warning; routes are statically imported | none | Measure baseline; route/lazy split Finance/Report/QR and other heavy paths; verify mobile/slow-network and request/render regressions |
 | CR-06 Load / scalability | HARNESS_READY | P2 | P0.5 harness supports 50, 1,000 and 5,000-player scenarios plus 1,000 Player SSE + 20 Host SSE; no 10k evidence | isolated test infra | Ramp 100→500→1k→2k→5k→10k only where staging capacity permits; record latency/errors/CPU/memory/DB/SSE/recovery |
@@ -306,6 +306,38 @@ DR harness correction:
 - this removes the repeated `database system is shutting down` race without touching production data.
 
 Next P0 independent gap: **CR-03E production API-documentation exposure**. Render startup explicitly warned that SpringDoc `/v3/api-docs` and `/swagger-ui.html` are enabled by default. Disable them by default for deployed runtime with explicit opt-in where needed. EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+
+### CR-03E — Disable public SpringDoc surfaces by default
+
+Status: **RELEASE_CANDIDATE — exact-head CI PASS; Sports-only, no IAM dependency**
+
+Trigger:
+- CR-03D production startup explicitly warned that `/v3/api-docs` and `/swagger-ui.html` were enabled by default.
+
+Implementation:
+- retain `springdoc-openapi-starter-webmvc-ui` so local/dev environments can opt in when API documentation is intentionally needed;
+- default `springdoc.api-docs.enabled=false` via `APP_SPRINGDOC_API_DOCS_ENABLED`;
+- default `springdoc.swagger-ui.enabled=false` via `APP_SPRINGDOC_SWAGGER_UI_ENABLED`;
+- explicit environment opt-in can enable either surface;
+- no business endpoint, Flyway, EOP/IAM, or frontend behavior change.
+
+Acceptance:
+- default runtime resolves both SpringDoc switches to false;
+- explicit opt-in resolves both switches to true;
+- full backend regression PASS;
+- frontend regression/build and Chromium/WebKit PASS;
+- backend-only branch creates no useful Vercel deployment;
+- after merge, one automatic Render deployment reaches LIVE on exact merge SHA;
+- production startup no longer logs the two SpringDoc default-enabled warnings;
+- Flyway remains V18.
+
+Exact-head candidate evidence:
+- head `57fc5d8127a75bf0a651b705506db13309b26846`;
+- Player PWA Compatibility `46884967771`: backend **758/758 PASS**, `SpringDocDeploymentPolicyTest` **2/2 PASS**, frontend **525/525 PASS across 67 files**, production build PASS, Chromium+WebKit PASS;
+- Vercel exact head: **0 deployments** because the slice is backend-only;
+- CR DR workflow was not triggered for the code head because no migration/DR path changed; the latest canonical DR gate from CR-03D remains PASS through V18.
+
+Next gate: update these canonical docs, require final-head CI, then merge and verify the automatic Render startup. EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
 
 ---
 
