@@ -1,11 +1,22 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-05A production verified
+
+- PR #57 merged as `be58adb109e7233c2fe68fd1d17107e9fafe64d4`.
+- Main JS dropped from 656.08 to 273.84 kB in CI; gzip 195.86 to 87.50 kB; no JS chunk exceeds 500 kB.
+- Vercel production `dpl_4pLiNHmyCL9nwNTfUYHLLaaeYvML` is READY; canonical Host/Player/manifest/lazy-chunk smoke PASS; runtime errors 0.
+- Render correctly did not redeploy because CR-05A is frontend/docs-only; Flyway remains V18.
+- Two READY same-code Previews (`dpl_8dSK...`, `dpl_HrY...`) were created by concurrent evidence work. No further CR-05A Preview may be created.
+- Decision: current measurements do not justify deeper Finance/Report/QR chunk splitting.
+- Next performance work is an audit of render-state warnings, duplicate requests, React Query caching and backend query/index behavior.
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+
 ## 2026-12-02 — CR-05A route splitting code/Preview gate passed
 
 - Exact code head `f6e739ac0aa7766478470d7fa68c0be9e336fce2` passed Actions `46895875702`; backend 763 tests, frontend lint/full tests/build and Chromium/WebKit all PASS.
 - DR restore workflow `46895875809` PASS.
 - Initial JS reduced from 656.08 kB to 273.84 kB in CI (**58.26%**); Vercel Preview measured 273.89 kB. Largest route chunk is Player Session 161.02 kB; Live Session 144.92 kB.
-- Exactly one Preview `dpl_8dSKoDKZLdq8sD5BaQzrBXNbuEe2` is READY and smoke PASS.
+- Preview `dpl_8dSKoDKZLdq8sD5BaQzrBXNbuEe2` is READY and smoke PASS; a second same-code Preview `dpl_HrY16UMprhjMXx4EHhXGhif9LnN7` was created by concurrent evidence work and is recorded as a deployment race.
 - Decision: route-level boundaries solve the >500 kB issue without warning-limit changes. Do not create CR-05B unless future measurements regress or a concrete subfeature-loading problem appears.
 - No EOP/IAM work occurred; those dependencies remain `DEFERRED_EOP_INTEGRATION`.
 
