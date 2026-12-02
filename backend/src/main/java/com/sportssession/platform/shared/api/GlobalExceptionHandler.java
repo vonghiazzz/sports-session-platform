@@ -383,7 +383,7 @@ public class GlobalExceptionHandler {
                 status.value(),
                 status.getReasonPhrase(),
                 message,
-                request.getRequestURI(),
+                ApiErrorPathSanitizer.sanitize(request.getRequestURI()),
                 fieldErrors);
         return ResponseEntity.status(status).body(body);
     }
