@@ -1,76 +1,362 @@
-# Player Turn Push Notification — Implementation Status & Phase Gates
+# Sports Session Platform — Changelog and Decisions
 
-## Current scope and handoff — 2026-12-02
+Source baseline: [main dea4306](https://github.com/vonghiazzz/sports-session-platform/tree/dea4306ac6f50659f5321b6d3dcedba78ca72721), docs sync 520578b. Historical records below are dated snapshots; current task status belongs in [Master Plan](./01_MASTER_PLAN.md).
 
-PUSH-00–09 sections below retain their original implementation and release checkpoints; they are historical evidence, not the latest overall project status. Current work is tracked in [optimization roadmap](./SPORTS_PLATFORM_OPTIMIZATION_PLAN.md). P0.2 migrated Player View to snapshot v2; P0.3 added post-commit Player/Host SSE invalidation, reconnect baseline, duplicate suppression and polling fallback. See PR [#21](https://github.com/vonghiazzz/sports-session-platform/pull/21), [#22](https://github.com/vonghiazzz/sports-session-platform/pull/22), [#28](https://github.com/vonghiazzz/sports-session-platform/pull/28). Web Push and iPhone PWA remain separate required capabilities: SSE is foreground realtime, not a replacement for OS notifications. P1.3 adds connectivity UI; preserve the no-stale-turn-alert invariant. The existing physical-device acceptance evidence must not be replaced by browser simulations. Re-run device-specific acceptance when changing Push, PWA routing, permissions or TurnCall. Refer to [iPhone fix](./PWA_IPHONE_PLAYER_FIX.md) and [UAT checklist](./UAT_CHECKLIST.md).
+## Source provenance and migration map
+
+All eight source documents were read at the docs-sync commit. The original versions remain accessible in Git history at [520578b](https://github.com/vonghiazzz/sports-session-platform/tree/520578ba440ff54ce0c6c30c1d984bc5ba7a6da9/docs). Do not use historic next actions or test counts as current status.
+
+| Original document | Destination sections |
+|---|---|
+| PROJECT_STATE.md | Master Plan (coverage/backlog), Architecture (domain/API/invariants), QA (tests), Changelog (snapshot/history) |
+| SPORTS_PLATFORM_OPTIMIZATION_PLAN.md | Master Plan (requirements/status), Changelog (execution log) |
+| PLAYER_TURN_PUSH_STATUS.md | Master Plan (requirements), Architecture (source audit), QA (verification), Operations (release policy), Changelog (checkpoints) |
+| IAM_INTEGRATION_ARCHITECTURE.md | Architecture (complete TO-BE design) |
+| DEPLOYMENT.md | Operations |
+| PWA_IPHONE_PLAYER_FIX.md | Architecture, QA, Changelog |
+| P0_5_LOAD_TEST_EVIDENCE_20261202.md | QA |
+| UAT_CHECKLIST.md | QA |
+
+## Current release checkpoint (recorded)
+
+P1.4 PR #29 merged at `dea4306ac6f50659f5321b6d3dcedba78ca72721`; production evidence Vercel READY, Render LIVE, Flyway V15. P2.1 PR #30 remains OPEN at `892d4df174242ac120b71e9579fcb20907428291` at the audit; CI success is not production verification. The docs migration is separate and contains no application changes.
 
 
-> Canonical execution/status document for the Sports Session & Player Management Platform player turn notification work.
->
-> Repository: `vonghiazzz/sports-session-platform`
->
-> Scope: `BADMINTON + DOUBLES` only.
->
-> Last initialized: 2026-11-28.
+---
 
-## 1. Goal
+## Original project audit snapshot
 
-Allow a player who opened their personal Session page from the Host QR/personal link to opt in to turn notifications.
+## 1. Snapshot
 
-Expected MVP behavior:
+| Thuộc tính | Giá trị |
+| --- | --- |
+| Branch | `feature/host-live-session-ui-v1` |
+| HEAD tại checkpoint audit | `67f1f698d0506e9e7c3567efe70813cbe1028c8b` (PUSH-09 base) |
+| Ngày audit | 2026-11-30 |
+| Backend | Java 25, Spring Boot 3.5.16, Maven, JPA, Bean Validation, Flyway 12.8.1 |
+| Frontend | React 19, TypeScript 6, Vite 8, React Router 7, TanStack Query 5 |
+| Database | PostgreSQL 18.4; Hibernate `ddl-auto=validate` |
+| Migration head in source | V10.1 — Turn Call Runtime (live on staging; production untouched) |
+| Deployment target | Backend: Render; Frontend: Vercel; Database: Supabase PostgreSQL |
+| Deployment state | `PARTIALLY VERIFIED` — Render backend health 200; frontend production URL và Supabase chưa được xác minh độc lập |
 
-```text
-Host starts an authoritative Match
-        ↓
-Backend confirms Match = PLAYING
-        ↓
-Notify the 4 SessionParticipants
-        ↓
-Player receives OS Web Push notification
-        ↓
-"Tới lượt bạn"
-        ↓
-Tap notification
-        ↓
-Open/focus the same read-only Player Session View
-```
+Đây là living document canonical về trạng thái sản phẩm. Khi tài liệu và source khác nhau, ưu tiên `CODE → TEST → CONFIG → MIGRATION → CURRENT UI → docs/comments/assumptions` và cập nhật lại tài liệu.
 
-When Player Session View is already foregrounded, the web app may additionally play a local chime/vibration after the user has explicitly enabled notifications.
 
-This work must not turn the Player page into a mutation surface for Session business state.
+---
 
-## 2. Non-Negotiable Engineering Boundaries
+## Optimization execution log (historical)
 
-- Work **ONLY** in the Sports repository.
-- Do **NOT** open, modify, commit, fetch, merge, or push IAM/EOP repositories for this feature.
-- Current product scope remains `BADMINTON + DOUBLES`.
-- Do **NOT** implement `SINGLES`.
-- Host remains authoritative for Check-In and Match lifecycle.
-- Player Session View remains read-only for Sports business state.
-- QR/personal link remains a read-only entry point.
-- Player UUID remains the canonical global Player identity.
-- SessionParticipant UUID remains the canonical identity inside a Session.
-- `playerCode` and `participantCode` remain display/search identifiers only.
-- `personalAccessToken` remains an opaque external locator; it is not a Player/Participant business identity.
-- Backend business transitions remain authoritative.
-- Existing Flyway migrations `V1–V10` are **IMMUTABLE**.
-- Any schema change must use the next available migration version **after PUSH-00 confirms the current migration head in source**.
-- Do not weaken existing Match, MatchPlan, Buddy Pair, Court, Session, or Participant invariants.
-- Push delivery failure must not roll back a successfully committed Match lifecycle transition.
-- Never put Web Push private keys or database secrets in frontend/Vite variables.
+# Execution log
 
-## 3. Status Vocabulary
+## 2026-12-01 — Roadmap initialized
 
-Each phase must be exactly one of:
+- Created this roadmap after production release of in-app Player QR camera rescan.
+- First implementation batch selected: **P0.1 Adaptive polling and cache policy**.
+- Branch: `chore/platform-optimization-roadmap-p0-1`.
+- Initial P0.1 test attempt failed at TypeScript build because the new unit test used non-contract status `ACTIVE`.
+- Fixed test to use `IN_PROGRESS`.
+- Final P0.1 evidence: frontend 474/474 PASS, lint PASS, production build PASS, backend regression PASS, Chromium/WebKit simulation PASS.
+- P0.1 status moved to **DONE**.
+- Next selected implementation batch: **P0.2 Player Session Snapshot API**.
 
-- `NOT_STARTED`
-- `IN_PROGRESS`
-- `PASS`
-- `BLOCKED`
 
-A later phase must not start until all required earlier phases are `PASS`.
+## 2026-12-01 — P0.2 Phase A started
 
-If a phase finds a P0 blocker, mark the phase `BLOCKED`, record the evidence, fix it in the same phase, and only change to `PASS` after verification.
+- Created branch `feature/p0-2-player-session-snapshot` from main `a0cda77e68f526a592f1b08aa6c25506a075be7d`.
+- Added snapshot backend contract and token-scoped composition service.
+- Added isolation-oriented unit test.
+- Next gate: backend compile/test + full compatibility CI before frontend migration.
+
+
+## 2026-12-01 — P0.2 Phase A completed
+
+- First snapshot test run failed because its phone fixture used non-normalized `0912345678`; production domain validation correctly rejected it.
+- Fixture corrected to normalized E.164 `+84912345678`.
+- Final snapshot contract test: 1/1 PASS.
+- Full frontend compatibility: 474/474 PASS + production build PASS.
+- Existing backend push/TurnCall and replacement regression PASS.
+- Chromium/WebKit simulation PASS on rerun of the same SHA after an existing flaky timeout.
+- Phase A marked DONE.
+- P0.2 remains IN_PROGRESS.
+- Next: Phase B targeted DB lookups to remove collection/N+1 behavior, then frontend snapshot hydration/fallback migration.
+
+
+## 2026-12-01 — P0.2 Phase B1 started
+
+- Created branch `feature/p0-2-snapshot-targeted-lookups` from main after Phase A merge.
+- Replaced snapshot full-session match/plan scans with participant-scoped repository queries.
+- Existing Spring integration job will validate JPQL repository startup in addition to the snapshot unit contract.
+- Next gate: full compatibility CI, then update this file with exact evidence before merge.
+
+
+## 2026-12-01 — PWA CI flake addressed during P0.2 B1
+
+- Two consecutive first-attempt browser simulations timed out at the same downstream runtime-text wait while backend/frontend gates were green.
+- Root issue: routing test depended on unrelated Player runtime hydration/error timing.
+- Replaced that wait with deterministic verification of the token access response + Player route/manifest.
+- This change is part of P0 reliability because flaky CI was causing unnecessary reruns and deployment noise.
+
+
+## 2026-12-01 — P0.2 Phase B1 completed
+
+- Targeted participant lookup implementation removed snapshot full-session match/plan scans.
+- Final CI HEAD `630fdd853460a653d902f89334ea57af6b0a2b53` passed all gates.
+- Browser simulation stabilization worked: Chromium/WebKit passed without rerun.
+- P0.2 remains IN_PROGRESS; next phase is frontend snapshot migration with existing endpoints retained as fallback.
+
+
+## 2026-12-01 — P0.2 Phase B2a started
+
+Goal: make the snapshot self-sufficient for Player View rendering before frontend migration.
+
+Implemented on branch `feature/p0-2-snapshot-display-contract`:
+- snapshot assignments now include participant code + display name;
+- active match and queued plan now include resolved court name;
+- own participant identity/phone is resolved from the same batched display lookup;
+- snapshot no longer needs a separate `PlayerService.getPlayer` read;
+- participant/player display data is loaded in two batch queries, not per assignment;
+- selected session-court/court names are loaded in two batch queries;
+- added `PlayerSessionSnapshotDisplayLookupAdapterTest`;
+- snapshot CI gate now runs both service isolation and display batch tests.
+
+Expected outcome:
+- frontend can render participant, teammate, opponents and court from one snapshot payload;
+- no need to fetch the global player list or venue court list merely to render Player View.
+
+Phase B2a/B2b implementation and sandbox evidence — 2026-12-02:
+- snapshot contract schema advanced to **v2** only after display-ready fields were available;
+- token/PWA Player View now prefers one `GET /api/player-session-access/{token}/snapshot`;
+- snapshot mapper renders own identity, state, court, teammate, opponents, queue position, active Match and TurnCall without global player/venue/court lists;
+- schema `< 2` or a transient snapshot failure activates the existing legacy API flow as a rollout fallback;
+- invalid-token `404` remains terminal and does **not** bypass through legacy fallback;
+- internal UUID Player View remains on the legacy flow because it has no personal access token;
+- legacy `useLiveSessionData` queries are disabled while a v2 snapshot is healthy;
+- snapshot TurnCall data disables the separate 5-second TurnCall GET poll; ACK still POSTs normally and invalidates the snapshot query;
+- terminal snapshots stop polling;
+- Chromium/WebKit browser simulation now requires a v2 snapshot response and verifies the restored Player heading.
+
+Sandbox validation before any final branch push:
+- `npm ci`: PASS;
+- frontend lint: PASS with only pre-existing warnings outside this migration;
+- targeted snapshot/model/API/TurnCall/live-data tests: **33/33 PASS**;
+- legacy Player access + notification compatibility tests after harness migration: **32/32 PASS**;
+- full frontend Vitest: **54 files / 483 tests PASS**;
+- frontend production build (`tsc -b && vite build`): PASS;
+- backend Java 25 compile + testCompile + package (`-DskipTests`): PASS;
+- backend snapshot + Web Push + TurnCall regression: **21/21 PASS**;
+- local Player PWA browser simulation: **Chromium + WebKit PASS**;
+- `StartMatchApiIntegrationTest#hostCanReplaceMissingPlayerInPlayingMatchAndRotateTurnCall` could not run in the sandbox because Docker is not installed; this remains a required GitHub Actions gate on the final pushed commit.
+
+Deployment discipline for this batch:
+- B2a is intentionally **not** merged separately;
+- B2a + B2b will be pushed to PR #20 as one final branch update;
+- create/test exactly one hosted Vercel Preview from that final commit;
+- merge only after CI + Preview pass;
+- allow one Production deployment from the merge commit, then smoke production once.
+
+Phase B2a implementation: **DONE locally**.
+Phase B2b implementation: **DONE locally; hosted Preview/CI pending**.
+
+
+## 2026-12-02 — P0.2 Phase B2b frontend snapshot migration implemented in sandbox
+
+- Continued PR #20 instead of merging B2a separately to avoid an unnecessary Production deployment.
+- Added schema-v2 snapshot frontend contracts, API client, React Query hook and snapshot-to-Player-View mapper.
+- Token/PWA Player View now uses snapshot as primary source and keeps schema/error fallback to the previous API composition.
+- Removed normal snapshot-mode TurnCall GET polling; ACK invalidates the snapshot.
+- Added regression coverage proving legacy reads remain disabled while snapshot mode is active.
+- Full sandbox gate: frontend **483/483 PASS**, production build PASS, backend package PASS, backend targeted regression **21/21 PASS**, Chromium/WebKit PASS.
+- Hosted Preview: pending one final GitHub branch update.
+- Production: not attempted.
+
+
+## 2026-12-02 — P0.3 Player SSE A-C implemented in sandbox
+
+- Added token-scoped Player SSE invalidation stream without moving authoritative state out of snapshot v2.
+- Added after-commit routing for Session, Participant, MatchPlan, Match lifecycle, replacement and TurnCall lifecycle.
+- Added heartbeat, connection limits, cleanup, reconnect/backoff and polling fallback.
+- Fixed two issues before push: SSE initially opened before the first snapshot validated terminal/schema state; React ref/setState lint warnings were removed.
+- Added Chromium/WebKit EventSource browser coverage and 500-connection broker fan-out coverage.
+- Final hosted Preview and Production remain intentionally untouched until final GitHub CI is green.
+
+
+## 2026-12-02 — P0.3D Host LiveSession SSE implemented in sandbox
+
+Scope:
+- add `GET /api/sessions/{sessionId}/events` for Host LiveSession;
+- keep existing REST queries as source of truth; Host SSE only invalidates React Query keys;
+- use a separate Host broker so Player connection caps/behavior remain unchanged;
+- Host broker cap: **200 connections/process**, maximum **5 connections/session**;
+- 20-second heartbeat and 30-minute emitter timeout;
+- exact-session fan-out only;
+- `Cache-Control: no-cache, no-transform` + `X-Accel-Buffering: no`;
+- frontend `EventSource` connects through `apiUrl(...)` directly to Render;
+- event reason maps to the smallest relevant Host query groups;
+- duplicate event IDs are ignored;
+- reconnect backoff: 1s -> 30s;
+- if SSE is unsupported/disconnected, existing 5s/10s polling automatically remains active;
+- while SSE is healthy, participants/courts/matches/match-plans polling stops; lightweight session metadata polling remains at 10s as an additional terminal-state safety check.
+
+Sandbox evidence before final branch push:
+- Host realtime frontend + existing live-session targeted tests: **16/16 PASS**;
+- full frontend Vitest: **55 files / 490 tests PASS**;
+- frontend production build: PASS;
+- backend Java 25 package/testCompile: PASS;
+- snapshot + Web Push + TurnCall + Player/Host realtime targeted regression: **28/28 PASS**;
+- Player + Host broker capacity/fan-out tests: **6/6 PASS**;
+- Host broker capacity test opens **200 connections across 40 sessions** and enforces the sixth-connection/session rejection;
+- Player broker's existing 500-subscription test remains PASS;
+- `git diff --check`: PASS.
+
+P0.3E status:
+- in-process connection/fan-out capacity gates now cover Player and Host brokers;
+- a real network load test with hundreds of concurrent SSE sockets remains required before declaring the full P0.3 load phase DONE;
+- do not run that load against production user traffic. Use a disposable/staging fixture or isolated local backend.
+
+Release discipline:
+- one final branch commit;
+- one hosted Preview smoke;
+- merge once;
+- one Vercel + one Render production release;
+- production smoke only, no synthetic high-load test on production.
+
+
+## 2026-12-02 — P0.3E isolated real-network SSE load test completed
+
+Environment:
+- disposable sandbox from production main `76705f8a289e068de06905792b301e848c8e52be`;
+- local PostgreSQL 18, fresh `sports_session_load` database, Flyway through v14;
+- real Spring Boot backend on localhost:8080;
+- no production DB/users or production traffic used.
+
+Results:
+- **200/200** Host SSE HTTP connections opened across 40 sessions (5/session);
+- all 200 received `connected`; aggregate connect completion **521 ms**;
+- handshake p50 **426.1 ms**, p95 **521.9 ms**, p99 **528.4 ms**, max **529.3 ms**;
+- sixth connection for one session returned **503**, confirming cap enforcement;
+- JVM RSS ~380 MB -> ~411 MB (about +30 MB); thread count 38 -> 228 under servlet/SSE load;
+- with all 200 streams open, one real sandbox session mutation reached **5/5** target Host streams in ~**160.7 ms**.
+
+Interpretation:
+- current single-instance Host design is stable at the explicit 200-process cap in this isolated test;
+- thread growth is the primary scaling concern before raising that cap;
+- horizontal scaling still requires shared pub/sub because brokers are process-local.
+
+P0.3 result: **DONE**.
+
+
+## 2026-12-02 — P0.4 production observability completed
+
+Implementation:
+- Actuator health with liveness/readiness probes;
+- production default exposes only `health`; `/actuator/metrics` and `/actuator/prometheus` remain **404** unless `APP_OBSERVABILITY_ENDPOINTS` explicitly enables them;
+- controlled Prometheus registry for intentional/private scraping;
+- HTTP request/route timing, p50/p95/p99 and 4xx/5xx metrics;
+- Hikari active/idle/pending/acquire/usage/timeout metrics;
+- domain gauges: active sessions/participants/matches, queued match plans, push subscriptions, overdue TurnCalls;
+- counters/timer: Push success/failure, TurnCall created/acknowledged, TurnCall ack latency;
+- SSE current/accepted/rejected metrics by `scope=player|host`;
+- scheduled `OBSERVABILITY` summary logs and threshold-based `OBSERVABILITY_ALERT` warnings.
+
+Default alert candidates:
+- at least 20 requests/window and 5xx rate >= 5%;
+- HTTP p95 >= 1500 ms;
+- any Hikari pending connection;
+- Push failures >= 3/window;
+- any rejected SSE connection;
+- any overdue TurnCall.
+Thresholds are environment-overridable through `APP_OBSERVABILITY_*`.
+
+Sandbox validation:
+- default health: **200 / UP**;
+- default metrics/prometheus: **404 / 404**;
+- opt-in metrics mode exposes native HTTP/Hikari plus domain metrics;
+- domain gauges numeric with no `NaN`;
+- healthy `OBSERVABILITY` reporter lines observed with no unexpected alert;
+- clean rebuild observability + Push/TurnCall + SSE suite: **22/22 PASS**;
+- broad backend package + snapshot/Web Push/TurnCall/SSE/observability suite: **32/32 PASS**;
+- frontend regression from the same P0.4 batch: **55 files / 490 tests PASS**, production build PASS.
+
+Production baseline before release:
+- Render steady memory ~293 MB against ~537 MB limit;
+- steady CPU roughly 0.004–0.007 CPU; startup can reach 0.15 CPU limit;
+- Render HTTP request-count/latency series were empty in the queried window, so app-level HTTP metrics cover that gap.
+
+Privacy:
+- no Player identifiers, phone numbers, QR tokens, Push endpoints or notification permission state are metric labels;
+- no privacy-sensitive frontend telemetry added;
+- Prometheus is not public by default.
+
+P0.4 result: **DONE**. Next: **P0.5 Realistic load testing**.
+
+
+## 2026-12-02 — P0.4.1 actionable TurnCall overdue metric
+
+Production observability initially reported 3 overdue TurnCalls immediately after P0.4 release.
+Read-only production verification showed all 5 `IN_PROGRESS` sessions had 0 TurnCalls, so the 3 rows were historical/non-actionable records from sessions that were no longer active.
+
+Fix:
+- `sports.turn_call.overdue` now counts only unacknowledged/unarrived/uncancelled expired TurnCalls whose session is `IN_PROGRESS` and whose match is `PLAYING`;
+- no production TurnCall rows are deleted or mutated;
+- this preserves historical TurnCall records while preventing a permanent false-positive alert.
+
+
+## 2026-12-02 — P0.5 realistic load testing completed
+
+- Added a reusable Node 22 load harness with an explicit production safety guard.
+- Ran isolated real HTTP/SSE tests against Java 25 + PostgreSQL 18.
+- Identified synchronized polling saturation between ~570 and 1,000 players on the 2-vCPU sandbox.
+- Verified 1,000 Player SSE + 20 Host SSE connections with 0 errors and event p95 20 ms.
+- Verified TurnCall burst ACK path (12/12 PASS, p95 15.9 ms).
+- P0.5 moved to DONE.
+- Next: P1.1 Host Control Center.
+
+
+## 2026-12-02 — P1.1 Host Control Center completed in sandbox
+
+- Added one-screen Host operational summary from existing session/finance/TurnCall data.
+- Prioritizes exceptions before raw operational tables.
+- Added quick navigation to existing controls rather than new mutation paths.
+- Added realtime invalidation for Host TurnCall query.
+- Full frontend regression: 493/493 PASS; production build PASS.
+- Hosted Preview/Production evidence will be attached to the release PR to avoid a follow-up docs-only deployment.
+- Next: P1.2 Fair-play and workload analytics.
+
+
+## 2026-12-02 — P1.2 Fair-play analytics completed in sandbox
+
+- Added transparent within-session workload/fairness analytics without a new backend endpoint.
+- Added explicit estimated-time methodology because historical wait intervals are not persisted independently yet.
+- Added per-player teammate/opponent diversity and repetition metrics.
+- Full frontend regression: 496/496 PASS; production build PASS.
+- Hosted Preview/Production evidence will be attached to the release PR to avoid a follow-up docs-only deployment.
+- Next: P1.3 Reconnect and offline UX.
+
+
+## 2026-12-02 — P1.3 reconnect/offline UX implemented in sandbox
+
+- Reused the P0.3 SSE reconnect/polling fallback foundation rather than adding a second reconnect mechanism.
+- Added one shared Host/Player connectivity state surface with last-update timestamp, offline/reconnected/stale/realtime states and manual retry.
+- Full frontend regression: **501/501 PASS**; build/lint/diff-check PASS.
+- Hosted Preview: pending final branch push.
+- Production: not attempted.
+
+
+## 2026-12-02 — P1.4 audit log implemented in sandbox
+
+- Selected transaction-local PostgreSQL triggers rather than scattered application-layer writes.
+- Added sanitized append-only storage, host read API and allow-listed Host audit UI.
+- V1→V15 local PostgreSQL apply + direct trigger smoke PASS.
+- Frontend **504/504 PASS**; build/lint/diff-check PASS.
+- First GitHub audit gate on run `46828712434` reached Flyway V15 successfully but failed one **test fixture**: a replacement participant was inserted as `WAITING` without required `checked_in_at` / `waiting_since`; fixture corrected to respect the existing domain constraint.
+- GitHub Testcontainers audit integration: rerun pending on corrected fixture.
+- Hosted Preview / Production: not attempted.
+
+
+---
+
+## Push phase matrix (historical)
 
 ## 4. Current Overall Status
 
@@ -115,683 +401,10 @@ If a phase finds a P0 blocker, mark the phase `BLOCKED`, record the evidence, fi
 | PUSH-08 | Production device/UAT verification | `BLOCKED` | PUSH-07 PASS | Local automated QA passed. Real-device UAT and production acceptance remain pending. |
 | PUSH-09 | Turn Call + ACK + Arrival | `PASS` | Explicit PUSH-09 authorization | Local QA, staging V10 → V10.1, hosted browser E2E and real-phone T0/T5/ACK/OVERDUE/ARRIVED acceptance passed. |
 
-# PUSH-00 — Architecture & Source Audit
 
-## Objective
+---
 
-Identify exact integration points before editing code.
-
-## Required audit
-
-Trace, with file/class/function names:
-
-1. `/player-session/:token` route and token resolution.
-2. SessionParticipant UUID use in Player Session View.
-3. Personal-access backend controller/application/repository path.
-4. MatchPlan Start path.
-5. Match Start lifecycle transaction.
-6. Exact point where Match becomes `PLAYING`.
-7. Exact point at which the transaction is known to have succeeded.
-8. Current frontend application bootstrap.
-9. Existing service-worker/PWA code, if any.
-10. Existing frontend API client conventions.
-11. Existing error/loading/permission UI patterns.
-12. Current Flyway migration head in source.
-13. Test layout for backend and frontend.
-14. Production config affecting service worker, HTTPS, Vercel SPA routing, and API origin.
-
-## Required decisions from audit
-
-The report must explicitly state:
-
-```text
-Player token controller:
-Player token application service:
-SessionParticipant identity source:
-MatchPlan start controller:
-Match start application service:
-Authoritative PLAYING transition:
-Post-commit notification hook strategy:
-Frontend bootstrap:
-Service worker current state:
-Next Flyway version:
-Target backend test classes:
-Target frontend test files:
-```
-
-## Tests
-
-No full suite.
-
-```bash
-git status --short
-git branch --show-current
-git log -5 --oneline
-git diff --check
-```
-
-Do not edit production code during PUSH-00.
-
-## PASS gate
-
-PUSH-00 is PASS only when all required integration points above are identified from source and there is no unresolved architectural guess.
-
-## PUSH-00 Source Audit — 2026-11-28
-
-### Repository and scope proof
-
-- Working directory: `sports-session-platform`.
-- Git remote: `origin https://github.com/vonghiazzz/sports-session-platform.git` for fetch and push.
-- Branch audited: `feature/host-live-session-ui-v1`.
-- Only the Sports repository was inspected. No IAM/EOP repository was opened or modified.
-- Pre-existing unrelated `.DS_Store` and root `README.md` working-tree entries were not touched.
-
-### Player token and Player Session View path
-
-- Browser route: `frontend/src/App.tsx:48` maps `/player-session/:token` to
-  `PlayerSessionAccessPage`.
-- Token query: `frontend/src/features/player-session/PlayerSessionAccessPage.tsx:7-14`
-  reads `token`, uses query key `['playerSessionAccess', token]`, disables retries,
-  and calls `resolvePlayerSessionAccess`.
-- Frontend API: `frontend/src/api/playerSessionAccessApi.ts:8-12` performs
-  `GET /api/player-session-access/{encoded-token}` through the shared `getJson`
-  client.
-- Backend controller: `backend/src/main/java/com/sportssession/platform/session/api/PlayerSessionAccessController.java:11-25`
-  binds the path token as a UUID and calls
-  `SessionService.resolvePlayerSessionAccess`.
-- Application/repository resolution:
-  `backend/src/main/java/com/sportssession/platform/session/application/SessionService.java:259-265`
-  performs a read-only transaction and calls
-  `SessionParticipantRepository.findByPersonalAccessToken`; the repository method
-  is at `backend/src/main/java/com/sportssession/platform/session/infrastructure/SessionParticipantRepository.java:29-31`.
-- Persistence source: `SessionParticipantEntity.personalAccessToken` maps the
-  unique, non-null `session_participants.personal_access_token` column at
-  `backend/src/main/java/com/sportssession/platform/session/infrastructure/SessionParticipantEntity.java:20-33`.
-- Identity returned to the frontend: `PlayerSessionAccessResponse.from` returns
-  `participant.sessionId()` and canonical `participant.id()` as
-  `sessionParticipantId` at
-  `backend/src/main/java/com/sportssession/platform/session/api/PlayerSessionAccessResponse.java:7-15`.
-  The opaque token is therefore only a locator and is not reused as business
-  identity.
-- View hand-off: `PlayerSessionAccessPage` passes the resolved `sessionId` and
-  `sessionParticipantId` to `PlayerSessionView` at lines 51-55. The internal UUID
-  route remains `/sessions/:sessionId/player/:sessionParticipantId` at
-  `frontend/src/App.tsx:49-52`.
-- Player Session View data path:
-  `PlayerSessionView` calls `useLiveSessionData(sessionId)` at
-  `frontend/src/features/player-session/PlayerSessionPage.tsx:193-207`.
-  `useLiveSessionData` reads Session, Participants, Session Courts, Players,
-  Matches, MatchPlans, Venue, and Courts through shared API modules at
-  `frontend/src/features/live-session/useLiveSessionData.ts:64-133`, polling the
-  runtime collections every 5 seconds. It composes the authoritative result at
-  lines 218-230. `composePlayerSessionViewModel` selects the player solely by
-  `SessionParticipantResponse.id === sessionParticipantId` and resolves Match and
-  MatchPlan assignments by the same UUID at
-  `frontend/src/features/player-session/playerSessionModel.ts:161-252`.
-- The Player page remains read-only; the only local interaction is refresh at
-  `frontend/src/features/player-session/PlayerSessionPage.tsx:87-177`.
-
-### Match start paths and authoritative transition
-
-- MatchPlan start controller:
-  `backend/src/main/java/com/sportssession/platform/matchplan/api/MatchPlanController.java:97-100`
-  maps `POST /api/match-plans/{planId}/start` to `MatchPlanService.start`.
-- MatchPlan start application service:
-  `backend/src/main/java/com/sportssession/platform/matchplan/application/MatchPlanService.java:281-329`
-  is `@Transactional`, locks and validates the queue head/court/composition, then
-  calls `MatchService.createAndStartPlannedMatch` at lines 307-319. It marks the
-  plan `STARTED`, flushes, and compacts the queue at lines 321-324 in the same
-  outer transaction.
-- Planned/recommended new-Match application service:
-  `backend/src/main/java/com/sportssession/platform/match/application/MatchService.java:161-205`
-  funnels both `createAndStartRecommendedMatch` and
-  `createAndStartPlannedMatch` into `createAndStartNewMatch`.
-- Retained recommendation accept-and-start path:
-  `MatchmakingRecommendationAcceptanceController.acceptAndStart` at
-  `backend/src/main/java/com/sportssession/platform/matchmaking/api/MatchmakingRecommendationAcceptanceController.java:31-46`
-  calls the transactional
-  `MatchmakingRecommendationAcceptanceService.acceptAndStart` at
-  `backend/src/main/java/com/sportssession/platform/matchmaking/application/MatchmakingRecommendationAcceptanceService.java:31-72`,
-  which calls `MatchService.createAndStartRecommendedMatch`.
-- Separate existing-Match controller/service:
-  `backend/src/main/java/com/sportssession/platform/match/api/MatchController.java:66-72`
-  maps `POST /api/matches/{matchId}/start` to the transactional
-  `MatchService.startMatch` at
-  `backend/src/main/java/com/sportssession/platform/match/application/MatchService.java:307-391`.
-- Authoritative `Match -> PLAYING` transition:
-  `backend/src/main/java/com/sportssession/platform/match/domain/Match.java:65-68`
-  is the single domain transition, `Match.start(now)`, changing only a `CREATED`
-  Match to `PLAYING` and setting `startedAt`.
-  The create-and-start path invokes it at `MatchService.java:264-270`; the
-  existing-Match path invokes it at `MatchService.java:376-383`.
-- Persistence/runtime coupling: create-and-start persists the already-PLAYING
-  Match and its four assignments at `MatchService.java:276-293`, then applies
-  the PLAYING Court and four PLAYING SessionParticipants and flushes at lines
-  295-299. Direct start applies the PLAYING Match entity, Court, and participants
-  and flushes at lines 383-388. `MatchEntity.applyRuntimeState` persists the
-  status and `startedAt` at
-  `backend/src/main/java/com/sportssession/platform/match/infrastructure/MatchEntity.java:95-103`.
-- Transaction boundary: `MatchService.startMatch`,
-  `MatchService.createAndStartPlannedMatch`, and
-  `MatchService.createAndStartRecommendedMatch` are `@Transactional`.
-  `MatchPlanService.start` and recommendation acceptance also provide outer
-  `@Transactional` boundaries. Default propagation means the MatchService call
-  joins its caller's transaction. A repository `flush()` proves SQL execution,
-  not commit; commit is known only after the outermost proxied application
-  service returns successfully. For MatchPlan start that includes marking the
-  plan STARTED and compacting its queue.
-- Safest post-commit hook: publish one immutable `MatchStarted` application event
-  after the final successful flush in both `createAndStartNewMatch` (after line
-  299) and `startMatch` (after line 388), carrying `matchId`, `sessionId`, and the
-  exact four SessionParticipant UUIDs. Consume it with
-  `@TransactionalEventListener(phase = AFTER_COMMIT)` and isolate/catch delivery
-  failures in the notification handler. Because the listener is bound to the
-  outermost transaction, MatchPlan and recommendation starts cannot notify
-  before their complete transaction commits, and delivery failure cannot roll
-  back the Match transition. No existing `ApplicationEventPublisher`,
-  `TransactionalEventListener`, transaction synchronization, or push gateway is
-  present in source, so PUSH-04 must add this explicitly.
-
-### Frontend, PWA, API, and deployment findings
-
-- Frontend bootstrap: `frontend/src/main.tsx:8-24` creates the TanStack
-  `QueryClient`, then renders `StrictMode -> QueryClientProvider -> BrowserRouter
-  -> App` into `#root`.
-- Service worker current state: none. There is no service-worker file,
-  registration, web app manifest, PWA/Workbox dependency, PushManager call, or
-  Notification API usage. `frontend/package.json:14-33`,
-  `frontend/vite.config.ts:5-18`, `frontend/index.html:1-12`, and the full
-  frontend source/file audit confirm the absence. PUSH-01 therefore starts from
-  a plain React/Vite SPA.
-- API convention: feature modules build encoded `/api/...` paths and call the
-  shared helpers in `frontend/src/api/http.ts:48-132`. The helper uses `fetch`,
-  JSON `Accept`/`Content-Type`, `AbortSignal`, structured `HttpError`, and no
-  implicit retry. `frontend/src/api/apiConfig.ts:1-18` prefixes the public,
-  normalized `VITE_API_BASE_URL`; an empty value preserves relative URLs for the
-  local Vite proxy.
-- Existing loading/error UI: token loading uses `aria-live="polite"`; token
-  errors distinguish 404 from retryable failures and expose an explicit retry
-  button at `PlayerSessionAccessPage.tsx:16-49`. Player data has loading,
-  not-found, error/retry, refresh-pending, and stale-data warning states at
-  `PlayerSessionPage.tsx:41-85` and `164-172`. There is no existing browser
-  permission UI pattern; PUSH-02 must add explicit user-initiated notification
-  permission states without automatic page-load prompting.
-- Flyway source head: `backend/src/main/resources/db/migration` contains exactly
-  `V1` through `V9`; `V9__add_player_code.sql` is the current head. The next
-  available migration is `V10`. V1-V9 remain immutable, and no migration was
-  created in PUSH-00.
-- Vercel/service-worker constraints: production builds from `main`, with
-  `frontend` as root and `dist` as output (`docs/DEPLOYMENT.md`, sections 2 and
-  6). `frontend/vercel.json:1-9` has a catch-all SPA rewrite to `index.html`;
-  static files retain filesystem precedence per `docs/DEPLOYMENT.md`, so a
-  future root service-worker asset must remain a real static file and be served
-  as JavaScript rather than falling through to the SPA HTML. Production push
-  and service-worker behavior requires HTTPS. The frontend may receive only
-  public `VITE_API_BASE_URL` and public VAPID material; private VAPID and database
-  secrets must stay in backend deployment variables. The cross-origin Render
-  API is constrained by exact `APP_CORS_ALLOWED_ORIGINS` configuration at
-  `backend/src/main/resources/application.yml:31-33` and
-  `ApiCorsConfiguration.java:29-35`.
-
-### Target tests for later implementation phases
-
-Backend test classes:
-
-- `SessionRuntimeApiIntegrationTest` — personal token resolution and canonical
-  SessionParticipant UUID behavior.
-- `StartMatchApiIntegrationTest` — direct Match start, rollback, replay, and
-  concurrency behavior.
-- `MatchPlanApiIntegrationTest` — atomic queue-head start and MatchPlan state.
-- `MatchmakingRecommendationAcceptanceIntegrationTest` — retained
-  recommendation accept-and-start path.
-- `MatchTest` and `MatchRuntimeConstraintIntegrationTest` — domain transition
-  and database invariants.
-- New focused notification event/listener/gateway tests will be required in the
-  phase that adds those components.
-
-Frontend test files:
-
-- `frontend/src/App.test.tsx`
-- `frontend/src/api/playerSessionAccessApi.test.ts`
-- `frontend/src/api/http.test.ts`
-- `frontend/src/api/apiConfig.test.ts`
-- `frontend/src/api/liveSessionApi.test.ts`
-- `frontend/src/api/matchPlanApi.test.ts`
-- `frontend/src/features/player-session/PlayerSessionAccessPage.test.tsx`
-- `frontend/src/features/player-session/PlayerSessionPage.test.tsx`
-- `frontend/src/features/player-session/playerSessionModel.test.ts`
-- `frontend/src/features/live-session/useLiveSessionData.test.tsx`
-- `frontend/src/features/live-session/MatchPlanQueue.test.tsx`
-- `frontend/src/features/live-session/ManualMatchActions.test.tsx`
-
-### Required PUSH-00 output
-
-```text
-Player token controller: PlayerSessionAccessController.resolve — GET /api/player-session-access/{token}
-Player token application service: SessionService.resolvePlayerSessionAccess -> SessionParticipantRepository.findByPersonalAccessToken
-SessionParticipant identity source: PlayerSessionAccessResponse.from uses SessionParticipant.id; PlayerSession model joins only by SessionParticipant UUID
-MatchPlan start controller: MatchPlanController.start — POST /api/match-plans/{planId}/start
-Match start application service: MatchService.createAndStartPlannedMatch/createAndStartNewMatch; separate direct path MatchService.startMatch; retained recommendation path MatchService.createAndStartRecommendedMatch
-Authoritative PLAYING transition: Match.start(Instant), persisted by MatchService after locking/validation and coupled to Court/SessionParticipant PLAYING updates
-Post-commit notification hook strategy: publish immutable MatchStarted after the final start-path flush; handle with @TransactionalEventListener(AFTER_COMMIT) and failure isolation
-Frontend bootstrap: frontend/src/main.tsx — StrictMode -> QueryClientProvider -> BrowserRouter -> App
-Service worker current state: absent; no manifest, registration, PWA dependency, PushManager, or Notification API usage
-Next Flyway version: V10
-Target backend test classes: SessionRuntimeApiIntegrationTest; StartMatchApiIntegrationTest; MatchPlanApiIntegrationTest; MatchmakingRecommendationAcceptanceIntegrationTest; MatchTest; MatchRuntimeConstraintIntegrationTest
-Target frontend test files: App.test.tsx; playerSessionAccessApi.test.ts; http.test.ts; apiConfig.test.ts; liveSessionApi.test.ts; matchPlanApi.test.ts; PlayerSessionAccessPage.test.tsx; PlayerSessionPage.test.tsx; playerSessionModel.test.ts; useLiveSessionData.test.tsx; MatchPlanQueue.test.tsx; ManualMatchActions.test.tsx
-```
-
-PUSH-00 decision: `PASS`. Every required integration point is proven from
-source. No production code or database migration was changed. PUSH-01 is
-unlocked but was not started.
-
-# PUSH-01 — PWA + Service Worker Foundation
-
-## Objective
-
-Add the minimum web-app/service-worker foundation required for Web Push.
-
-## Allowed scope
-
-- Web app manifest.
-- Service worker.
-- Registration/bootstrap.
-- Required public icons/metadata.
-- Vercel-compatible static asset handling.
-
-Do not add backend push persistence or notification trigger yet.
-
-## Required verification
-
-```bash
-cd frontend
-npm test -- --run
-npm run lint
-npm run build
-```
-
-Manual/browser acceptance:
-
-- Manifest loads.
-- Service Worker registers.
-- Existing Home/Host routes still load.
-- Existing `/player-session/:token` behavior is not regressed.
-- Direct SPA refresh still works on Vercel-compatible routing.
-- No secret is bundled.
-
-## PASS gate
-
-PWA/service-worker foundation is working and current application behavior is unchanged.
-
-# PUSH-02 — Explicit Permission + Browser PushSubscription
-
-## Objective
-
-Allow a Player to explicitly opt in from Player Session View.
-
-## UX
-
-Use an explicit user action such as:
-
-```text
-🔔 Bật thông báo tới lượt
-```
-
-Do not request notification permission automatically on page load.
-
-## Required browser behavior
-
-- Detect support.
-- Request notification permission only after explicit click.
-- Register/create PushSubscription.
-- Use only a **public** VAPID key in frontend configuration.
-- Handle `default`, `granted`, `denied`, and unsupported states.
-- Repeated enable action must not create uncontrolled duplicate subscriptions.
-
-## Required targeted tests
-
-- permission default.
-- granted.
-- denied.
-- unsupported browser.
-- service worker unavailable.
-- subscription creation success.
-- subscription creation failure.
-- existing subscription reuse/idempotency behavior.
-
-## PASS gate
-
-A supported browser can produce a valid PushSubscription through explicit Player action.
-
-# PUSH-03 — Backend Push Subscription Persistence
-
-## Objective
-
-Persist browser subscriptions safely and associate them with the correct SessionParticipant/device.
-
-## Schema
-
-`V10__create_player_push_subscriptions.sql` creates
-`sports_private.player_push_subscriptions`. The UUID primary key identifies the
-subscription and `session_participant_id` references `session_participants.id`.
-The row holds the endpoint, `p256dh`, `auth`, and creation and update timestamps.
-
-## API shape
-
-```text
-POST /api/player-session-access/{token}/push-subscriptions
-{ "endpoint": "https://...", "keys": { "p256dh": "...", "auth": "..." } }
-```
-
-The server resolves the token to the participant UUID. Successful creates and
-updates return `204 No Content`. A different participant claiming an existing
-endpoint receives `409 Conflict`. Invalid requests return `400` and an unknown
-token returns `404` using the standard API error body.
-
-The server resolves:
-
-```text
-personalAccessToken
-→ SessionParticipant
-→ subscription
-```
-
-## Required targeted tests
-
-- valid token saves subscription.
-- invalid token rejected.
-- malformed payload rejected.
-- same endpoint is idempotent/upserted safely.
-- participant/device association is correct.
-- another participant cannot mutate unrelated subscription.
-- repository/JPA mapping + Flyway integration passes.
-
-Run a full backend verification once at the final checkpoint of this phase if schema/application code changed materially.
-
-## PASS gate
-
-Subscription persistence is correct, tested, and no notification is sent yet.
-
-# PUSH-04 — "Tới lượt" Push on Authoritative Match Start
-
-## Objective
-
-Send turn notification only after a Match has successfully become authoritative `PLAYING`.
-
-## Required lifecycle
-
-```text
-Host starts MatchPlan/Match
-        ↓
-backend validates invariants
-        ↓
-Match = PLAYING
-        ↓
-transaction succeeds
-        ↓
-notify the 4 SessionParticipants
-```
-
-Do not send before the authoritative transition succeeds.
-
-Push failure must not roll back a successful Match transition.
-
-## Required targeted tests
-
-- exactly the 4 Match participants are targeted.
-- participant without subscription is skipped safely.
-- one failed endpoint does not stop other deliveries.
-- expired/invalid push endpoint is handled safely.
-- failed Match start sends zero notifications.
-- duplicate/replayed mutation does not generate uncontrolled duplicate pushes.
-- unrelated lifecycle transitions do not send `PLAYER_TURN`.
-- push provider/network failure does not roll back Match state.
-
-## PASS gate
-
-Fake/stub WebPushGateway tests pass, then one real browser push test passes.
-
-# PUSH-05 — Notification Click Opens Correct Player View
-
-## Objective
-
-Make the OS notification actionable.
-
-On notification click:
-
-1. Prefer focusing an existing Sports window containing the correct Player View.
-2. Otherwise open the correct personal Player Session route.
-
-## Required tests
-
-- existing tab → focus/reuse.
-- no tab → open new Player View.
-- valid route → correct Player Session.
-- stale/old notification fails safely.
-- no Player business-state mutation occurs.
-
-## PASS gate
-
-Clicking a real notification reliably returns the Player to their read-only Session page.
-When the test environment cannot click native OS notifications, record physical-device click acceptance as pending. The implementation checkpoint requires passing worker click tests, live push delivery, and read-only route verification.
-
-# PUSH-06 — Foreground Sound + Vibration
-
-## Objective
-
-When Player Session View is already foregrounded, provide a stronger local alert.
-
-## Requirements
-
-- Explicit notification opt-in interaction may be used to unlock browser audio.
-- Use a short local chime.
-- Use `navigator.vibrate` only when supported.
-- Do not attempt to bypass OS silent/DND settings.
-- Background behavior remains Web Push/system notification.
-
-## Required tests
-
-- foreground transition → one local alert.
-- no duplicate sound from repeated polling of same state.
-- permission denied → no crash.
-- unsupported audio/vibration → graceful fallback.
-- background flow remains Web Push.
-
-## PASS gate
-
-Foreground Player receives one clear alert for the relevant transition without repeated polling spam.
-
-# PUSH-07 — "Sắp tới lượt" Queue Notification
-
-## Objective
-
-Notify a Player when their MatchPlan becomes the next queued Match for a Court.
-
-Trigger only on an authoritative transition such as:
-
-```text
-position != 1
-→ position = 1
-```
-
-Do not send on every polling refresh.
-
-Event concepts:
-
-- `NEXT_MATCH`
-- `PLAYER_TURN`
-
-## Required tests
-
-- transition into first queue position sends once.
-- staying first during polling/re-read does not resend.
-- reorder away then later back to first follows the chosen dedupe rule.
-- cancelled/stale MatchPlan does not notify incorrectly.
-- correct participant set is used.
-
-## PASS gate
-
-Preparation notification is useful and deduplicated.
-
-# PUSH-08 — Production Device & Real Session UAT
-
-## Objective
-
-Verify the complete player-notification story on production.
-
-## Minimum devices
-
-- Android Chrome.
-- iPhone Safari/Home Screen PWA where Web Push requirements are satisfied.
-- Desktop Chrome/Chromium.
-- Host device controlling Match lifecycle.
-
-## Minimum Session scenario
-
-```text
-8 players
-2 courts
-
-P1 P2 P3 P4 → first Match
-P5 P6 P7 P8 → waiting/next
-```
-
-Verify:
-
-- Starting first Match notifies only P1–P4 with `PLAYER_TURN`.
-- P5–P8 do not receive first-turn alert.
-- Complete first Match.
-- Start next Match.
-- Correct next 4 receive `PLAYER_TURN`.
-- Notification click opens correct Player View.
-- Locked/background device receives system notification where supported.
-- Foreground Player receives local chime after opt-in.
-- Permission denied path remains usable.
-- Expired subscription does not break Match start.
-
-## PASS gate
-
-No P0/P1 issue remains in the notification flow.
-
-## 6. Verification Discipline
-
-For every implementation phase:
-
-```text
-AUDIT
-→ IMPLEMENT one coherent slice
-→ TARGETED TESTS
-→ STATUS CHECK
-→ FIX failures
-→ FINAL PHASE VERIFY
-→ UPDATE THIS FILE
-→ COMMIT
-→ only then unlock next phase
-```
-
-Use focused tests while iterating. Run the relevant complete suite once at the final checkpoint when the phase materially changes application code/schema.
-
-Always finish with:
-
-```bash
-git diff --check
-git status --short
-```
-
-Never stage unrelated local files and never use:
-
-```bash
-git add .
-```
-
-## 7. Phase Completion Record
-
-| Phase | Status | Commit | Targeted tests | Full/final verify | P0 | P1 | Notes |
-| --- | --- | --- | --- | --- | ---: | ---: | --- |
-| PUSH-00 | PASS | Documentation checkpoint | Source audit only; no suites by phase rule | `git diff --check`; `git status --short` | 0 | 0 | Integration points proven; PUSH-01 unlocked, not started |
-| PUSH-01 | PASS | `feat(pwa): add player web app foundation` | 42 passed across 5 files | 388 tests passed across 43 files. Lint, build, local Chrome, and Git checks passed. | 0 | 0 | Live Vercel and mobile-device acceptance pending |
-| PUSH-02 | PASS | `feat(push): add player notification subscription` | 55 passed across 5 files | 407 tests passed across 44 files. Lint, build, native Chrome creation/reuse, and Git checks passed. | 0 | 0 | Browser-only. Live HTTPS and physical-device checks remain. |
-| PUSH-03 | PASS | `feat(push): persist participant push subscriptions` | Backend 15 passed, frontend 62 passed | Backend 660 passed, frontend 412 passed. Lint, build, Flyway V1–V10, and Git checks passed. | 0 | 0 | Persistence only. PUSH-04 unlocked. |
-| PUSH-04 | PASS | `feat(push): notify players when match starts` | Backend 20 passed, frontend 43 passed | Real Chrome push passed. Backend 677 and frontend 415 passed. Lint, build, dependency tree, and Git checks passed. | 0 | 0 | In-process delivery limitation recorded. PUSH-05 unlocked. |
-| PUSH-05 | PASS | `feat(push): open player view from notification` | Backend 55 passed, frontend 39 passed | Backend 677 and frontend 438 passed. Lint, build, Git checks, and real Chrome delivery to two recipients passed. | 0 | 0 | Native OS click acceptance pending. PUSH-06 unlocked. |
-| PUSH-06 | PASS | `feat(push): add foreground turn alert` | 102 passed across 7 files | 447 frontend tests passed. Lint, build, built Chrome flow, and Git checks passed. | 0 | 0 | Physical sound, vibration, and OS overlap pending. PUSH-07 unlocked. |
-| PUSH-07 | PASS | `feat(push): add next match alert` | 118 passed across 7 files | 463 frontend tests passed. Lint, build, Chrome polling and reconnect, and Git checks passed. | 0 | 0 | Production and physical-device verification pending. PUSH-08 unlocked. |
-| PUSH-08 | BLOCKED | `test(push): record release readiness and device UAT gate` | Frontend 120 and backend 60 passed | Frontend 463, lint, build, isolated Browser E2E, and local rollback passed. | 0 known | 0 known | `MANUAL_UAT_PENDING`. Production NO-GO. |
-| PUSH-09 | PASS | `e57955ce95af2f00b4825a59ce71710a97fbc93f` | Backend TurnCall/Match start/push; frontend TurnCall/worker/UI | Backend 684 and frontend 467 passed; lint/build, staging, browser E2E and Android Chrome real-phone UAT PASS. | 0 | 0 | T0/T5, ACK suppression, six-send cutoff, OVERDUE, ARRIVED and token isolation proven. |
-
-## 8. Required Status Update Format
-
-After each phase, append/update a checkpoint using this shape:
-
-```text
-PHASE: PUSH-XX
-STATUS: PASS | BLOCKED
-
-Implementation:
-- ...
-
-Files changed:
-- ...
-
-Targeted tests:
-- command
-- result
-
-Final verification:
-- command
-- result
-
-P0:
-- 0 / details
-
-P1:
-- 0 / details
-
-P2/P3 backlog:
-- ...
-
-Deployment impact:
-- ...
-
-Git:
-- branch
-- commit
-- push/PR status
-
-Decision:
-READY FOR PUSH-YY | BLOCKED
-
-Next exact action:
-...
-```
-
-Do not mark `PASS` from implementation alone; tests and phase gate must pass.
-
-## 9. Suggested Commit Boundaries
-
-```text
-docs(push): add player turn notification execution plan
-feat(pwa): add player web app foundation
-feat(push): add player notification subscription
-feat(push): persist participant push subscriptions
-feat(push): notify players when match starts
-feat(push): open player view from notification
-feat(push): add foreground turn alert
-feat(push): notify players when next in queue
-```
-
-## 10. Production/Deployment Notes
-
-Before PUSH-08:
-
-- Re-verify Render backend service URL and `/api/health`.
-- Re-verify Vercel production deployment.
-- Re-verify `VITE_API_BASE_URL`.
-- Re-verify `APP_CORS_ALLOWED_ORIGINS` includes the exact stable Vercel origin.
-- Re-verify Sports Supabase database is active and Flyway schema is current.
-- Add Web Push/VAPID secrets only to backend deployment environment.
-- Only public VAPID material may be exposed to frontend.
-- HTTPS is required for production service-worker/push behavior.
+## PUSH-00–09 completion, release and reconciliation history
 
 ## 11. Current Next Action
 
@@ -809,7 +422,7 @@ Implementation:
 - No database migration created.
 
 Files changed:
-- docs/PLAYER_TURN_PUSH_STATUS.md
+- docs/05_CHANGELOG_AND_DECISIONS.md
 
 Targeted tests:
 - Not run; PUSH-00 requires source audit and explicitly excludes full Maven/npm suites.
@@ -863,7 +476,7 @@ Files changed:
 - frontend/src/lib/registerServiceWorker.test.ts
 - frontend/src/lib/registerServiceWorker.ts
 - frontend/src/main.tsx
-- docs/PLAYER_TURN_PUSH_STATUS.md
+- docs/05_CHANGELOG_AND_DECISIONS.md
 
 Targeted tests:
 - npm test -- --run src/lib/registerServiceWorker.test.ts src/App.test.tsx src/features/player-session/PlayerSessionAccessPage.test.tsx src/features/player-session/PlayerSessionPage.test.tsx src/features/live-session/useLiveSessionData.test.tsx
@@ -923,7 +536,7 @@ Files changed:
 - frontend/src/features/player-session/PlayerSessionPage.css
 - frontend/src/features/player-session/PlayerSessionPage.tsx
 - frontend/src/features/player-session/playerWebPush.ts
-- docs/PLAYER_TURN_PUSH_STATUS.md
+- docs/05_CHANGELOG_AND_DECISIONS.md
 
 Targeted tests:
 - npm test -- --run src/features/player-session/PlayerNotificationOptIn.test.tsx src/features/player-session/PlayerSessionPage.test.tsx src/features/player-session/PlayerSessionAccessPage.test.tsx src/features/live-session/useLiveSessionData.test.tsx src/lib/registerServiceWorker.test.ts
@@ -998,8 +611,8 @@ Files changed:
 - frontend/src/features/player-session/PlayerSessionAccessPage.tsx
 - frontend/src/features/player-session/PlayerSessionPage.tsx
 - frontend/src/features/player-session/playerWebPush.ts
-- docs/PLAYER_TURN_PUSH_STATUS.md
-- docs/PROJECT_STATE.md
+- docs/05_CHANGELOG_AND_DECISIONS.md
+- docs/02_SYSTEM_ARCHITECTURE.md
 
 Targeted tests:
 - Backend: mvn -Dtest='SessionRuntimeApiIntegrationTest#*PushSubscription*,FlywaySchemaIntegrationTest#flywayInstallsPrivatePushSubscriptionsThroughV10' test — 15 passed with zero failures, errors, or skips.
@@ -1072,9 +685,9 @@ Files changed:
 - backend/src/test/java/com/sportssession/platform/matchplan/api/MatchPlanApiIntegrationTest.java
 - backend/src/test/java/com/sportssession/platform/notification/push/JavaWebPushGatewayTest.java
 - backend/src/test/java/com/sportssession/platform/notification/push/PlayerTurnPushDeliveryServiceTest.java
-- docs/DEPLOYMENT.md
-- docs/PLAYER_TURN_PUSH_STATUS.md
-- docs/PROJECT_STATE.md
+- docs/04_DEPLOYMENT_AND_OPERATIONS.md
+- docs/05_CHANGELOG_AND_DECISIONS.md
+- docs/02_SYSTEM_ARCHITECTURE.md
 - frontend/public/sw.js
 - frontend/src/lib/playerTurnServiceWorker.test.ts
 
@@ -1138,8 +751,8 @@ Files changed:
 - backend/src/test/java/com/sportssession/platform/notification/push/PlayerTurnPushDeliveryServiceTest.java
 - frontend/public/sw.js
 - frontend/src/lib/playerTurnServiceWorker.test.ts
-- docs/PLAYER_TURN_PUSH_STATUS.md
-- docs/PROJECT_STATE.md
+- docs/05_CHANGELOG_AND_DECISIONS.md
+- docs/02_SYSTEM_ARCHITECTURE.md
 
 Targeted tests:
 - Maven: 55 passed across PlayerTurnPushDeliveryServiceTest, JavaWebPushGatewayTest, StartMatchApiIntegrationTest, and MatchPlanApiIntegrationTest. Verified isolation across players and devices, scoped lookup, log redaction, token-free events, commit and rollback, 90-second TTL, and 404/410 cleanup.
@@ -1201,8 +814,8 @@ Files changed:
 - frontend/src/features/player-session/PlayerSessionPage.test.tsx
 - frontend/src/features/player-session/playerSessionModel.ts
 - frontend/src/features/player-session/usePlayerTurnAlert.ts
-- docs/PLAYER_TURN_PUSH_STATUS.md
-- docs/PROJECT_STATE.md
+- docs/05_CHANGELOG_AND_DECISIONS.md
+- docs/02_SYSTEM_ARCHITECTURE.md
 
 Targeted tests:
 - 102 passed across PlayerSessionPage, PlayerSessionAccessPage, PlayerNotificationOptIn, playerSessionModel, useLiveSessionData, playerTurnServiceWorker, and registerServiceWorker.
@@ -1261,8 +874,8 @@ Files changed:
 - frontend/src/features/player-session/PlayerSessionPage.test.tsx
 - frontend/src/features/player-session/playerSessionModel.ts
 - frontend/src/features/player-session/useNextMatchAlert.ts
-- docs/PLAYER_TURN_PUSH_STATUS.md
-- docs/PROJECT_STATE.md
+- docs/05_CHANGELOG_AND_DECISIONS.md
+- docs/02_SYSTEM_ARCHITECTURE.md
 
 Verification:
 - 118 focused tests passed across seven files, including PUSH-05 and PUSH-06 regression tests.
@@ -1595,4 +1208,27 @@ The fix adds a dedicated Player HTML entry and manifest with id=/player-app and 
 
 Physical iPhone Home Screen/Web Push acceptance is explicitly NOT EXECUTED and must not be inferred from WebKit simulation.
 
-Detailed evidence and PWA-01..PWA-20 mapping: docs/PWA_IPHONE_PLAYER_FIX.md.
+Detailed evidence and PWA-01..PWA-20 mapping: docs/02_SYSTEM_ARCHITECTURE.md.
+
+
+---
+
+## Additional project-state release records (only non-identical records)
+
+
+
+
+---
+
+## iPhone PWA release evidence
+
+## Release evidence — 2026-12-01
+
+- Source release commit on `main`: `e41c5f44275ed75ddfbb6cba207faddc09065ec0`.
+- Render production deploy `dep-dc7bkshsrm7s73cq4ns0`: `live` for that exact commit.
+- Vercel automatic production build was blocked by the Hobby-plan daily API deployment quota, not by a source/build error.
+- Runtime frontend files on READY deployment `dpl_4Syj9SHFQsXmnnenKyCpMwxAnKQ4` were verified byte-for-byte against `main` for the Player PWA runtime files, then the production aliases were reassigned to that READY deployment without rebuilding.
+- Production smoke confirmed Host `/` still serves the Host manifest, `/player-app` serves the Player HTML entry, the Player manifest has `id=/player-app` and `start_url=/player-app`, and the single service worker routes notification clicks only to Player View.
+- Physical iPhone Home Screen / native Web Push acceptance remains `BLOCKED-DEVICE` until tested on an actual iPhone; WebKit simulation must not be reported as a physical-device PASS.
+
+This documentation-only follow-up PR intentionally triggers the Player PWA compatibility workflow so Java 25 backend tests, player-replacement regression, frontend regression, and Chromium/WebKit simulation can be attached as hosted CI evidence after the production routing fix is already live.

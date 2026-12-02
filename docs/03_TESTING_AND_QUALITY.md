@@ -1,0 +1,428 @@
+# Sports Session Platform — Testing and Quality
+
+Source baseline: [main dea4306](https://github.com/vonghiazzz/sports-session-platform/tree/dea4306ac6f50659f5321b6d3dcedba78ca72721), docs sync 520578b. Historical records below are dated snapshots; current task status belongs in [Master Plan](./01_MASTER_PLAN.md).
+
+## Test strategy and current gates
+
+Run targeted tests, full applicable regression, lint/build, API/DB contracts and Chromium/WebKit. Real iOS/Android acceptance and production smoke are distinct; never substitute sandbox load for production capacity.
+
+| Evidence | Result | Reference |
+|---|---|---|
+| P1.4 final PostgreSQL contract | PASS | [PR #29](https://github.com/vonghiazzz/sports-session-platform/pull/29), run 46829113593; browser job infrastructure-stuck, equivalent exact-SHA sandbox simulation PASS |
+| P1.4 production smoke | recorded READY/LIVE, health 200 | [PR #29](https://github.com/vonghiazzz/sports-session-platform/pull/29) |
+| P2.1 sandbox frontend | 504 PASS | [PR #30](https://github.com/vonghiazzz/sports-session-platform/pull/30) |
+| P2.1 non-Docker matchmaking | 165 PASS | PR #30 |
+| P2.1 final CI | success incl. PostgreSQL contract and Chromium/WebKit | [46834272434](https://github.com/vonghiazzz/sports-session-platform/actions/runs/46834272434) |
+| P2.1 direct Preview / production | not verified in docs sync | PR #30 open |
+
+## Commands (from current package scripts and CI)
+
+```sh
+cd frontend
+npm ci
+npm run lint
+npm run test:run
+npm run build
+```
+
+Backend: Java 25, Maven; use `mvn -B -ntp test` from backend with appropriate local/Testcontainers prerequisites. Exact targeted suites are in `.github/workflows/pwa-player-compat.yml`. Run load tests only on an isolated backend; see [load harness](../scripts/load/README.md).
+
+
+---
+
+## Original test inventory (historical)
+
+## 15. Testing / Verification
+
+- Backend: JUnit/Spring integration tests với Testcontainers PostgreSQL 18.4; có Flyway schema/invariant coverage và pure-domain tests.
+- Frontend: Vitest, Testing Library, jsdom; có API contract, model/hook và component interaction coverage; checkpoint còn kiểm tra lint, TypeScript/Vite build và `git diff --check`.
+- Focused backend deployment configuration: **3 tests PASS**.
+- Full backend deployment-readiness checkpoint: **644 tests PASS**, 0 failures/errors/skips, PostgreSQL 18.4; Maven BUILD SUCCESS.
+- Focused frontend API-base configuration: **12 tests PASS**.
+- Full frontend deployment-readiness checkpoint: **381 tests PASS**; lint và production build PASS.
+- RANK-01 frontend release gate: **383 tests PASS / 42 files**, lint 0 lỗi và TypeScript/Vite production build PASS.
+- RANK-01 backend pure/unit release gate trên Java 25: **270 tests PASS**, 0 failures/errors/skips; integration tests tiếp tục dùng PostgreSQL/Testcontainers hoặc hosted staging gate.
+- RANK-01 hosted staging gate: PostgreSQL 17.12 trong schema cô lập `rank_v2_test`, Flyway chạy sạch V1 → V9.1 và service health LIVE. Hosted smoke xác nhận `NEWBIE → prior 7` và persisted `TB → TB+` recalibrate `28.765432109 → 31`, uncertainty `→ 8.333333333`, `ratedMatches=1` giữ nguyên và ghi đúng 1 audit adjustment. Smoke runner/config chỉ dùng staging và đã được gỡ trước release.
+- Backend multi-stage Docker image build: **PASS** với Java 25 builder/runtime images.
+
+
+---
+
+## Push verification requirements and evidence format
+
+## 6. Verification Discipline
+
+For every implementation phase:
+
+```text
+AUDIT
+→ IMPLEMENT one coherent slice
+→ TARGETED TESTS
+→ STATUS CHECK
+→ FIX failures
+→ FINAL PHASE VERIFY
+→ UPDATE THIS FILE
+→ COMMIT
+→ only then unlock next phase
+```
+
+Use focused tests while iterating. Run the relevant complete suite once at the final checkpoint when the phase materially changes application code/schema.
+
+Always finish with:
+
+```bash
+git diff --check
+git status --short
+```
+
+Never stage unrelated local files and never use:
+
+```bash
+git add .
+```
+
+## 7. Phase Completion Record
+
+| Phase | Status | Commit | Targeted tests | Full/final verify | P0 | P1 | Notes |
+| --- | --- | --- | --- | --- | ---: | ---: | --- |
+| PUSH-00 | PASS | Documentation checkpoint | Source audit only; no suites by phase rule | `git diff --check`; `git status --short` | 0 | 0 | Integration points proven; PUSH-01 unlocked, not started |
+| PUSH-01 | PASS | `feat(pwa): add player web app foundation` | 42 passed across 5 files | 388 tests passed across 43 files. Lint, build, local Chrome, and Git checks passed. | 0 | 0 | Live Vercel and mobile-device acceptance pending |
+| PUSH-02 | PASS | `feat(push): add player notification subscription` | 55 passed across 5 files | 407 tests passed across 44 files. Lint, build, native Chrome creation/reuse, and Git checks passed. | 0 | 0 | Browser-only. Live HTTPS and physical-device checks remain. |
+| PUSH-03 | PASS | `feat(push): persist participant push subscriptions` | Backend 15 passed, frontend 62 passed | Backend 660 passed, frontend 412 passed. Lint, build, Flyway V1–V10, and Git checks passed. | 0 | 0 | Persistence only. PUSH-04 unlocked. |
+| PUSH-04 | PASS | `feat(push): notify players when match starts` | Backend 20 passed, frontend 43 passed | Real Chrome push passed. Backend 677 and frontend 415 passed. Lint, build, dependency tree, and Git checks passed. | 0 | 0 | In-process delivery limitation recorded. PUSH-05 unlocked. |
+| PUSH-05 | PASS | `feat(push): open player view from notification` | Backend 55 passed, frontend 39 passed | Backend 677 and frontend 438 passed. Lint, build, Git checks, and real Chrome delivery to two recipients passed. | 0 | 0 | Native OS click acceptance pending. PUSH-06 unlocked. |
+| PUSH-06 | PASS | `feat(push): add foreground turn alert` | 102 passed across 7 files | 447 frontend tests passed. Lint, build, built Chrome flow, and Git checks passed. | 0 | 0 | Physical sound, vibration, and OS overlap pending. PUSH-07 unlocked. |
+| PUSH-07 | PASS | `feat(push): add next match alert` | 118 passed across 7 files | 463 frontend tests passed. Lint, build, Chrome polling and reconnect, and Git checks passed. | 0 | 0 | Production and physical-device verification pending. PUSH-08 unlocked. |
+| PUSH-08 | BLOCKED | `test(push): record release readiness and device UAT gate` | Frontend 120 and backend 60 passed | Frontend 463, lint, build, isolated Browser E2E, and local rollback passed. | 0 known | 0 known | `MANUAL_UAT_PENDING`. Production NO-GO. |
+| PUSH-09 | PASS | `e57955ce95af2f00b4825a59ce71710a97fbc93f` | Backend TurnCall/Match start/push; frontend TurnCall/worker/UI | Backend 684 and frontend 467 passed; lint/build, staging, browser E2E and Android Chrome real-phone UAT PASS. | 0 | 0 | T0/T5, ACK suppression, six-send cutoff, OVERDUE, ARRIVED and token isolation proven. |
+
+## 8. Required Status Update Format
+
+After each phase, append/update a checkpoint using this shape:
+
+```text
+PHASE: PUSH-XX
+STATUS: PASS | BLOCKED
+
+Implementation:
+- ...
+
+Files changed:
+- ...
+
+Targeted tests:
+- command
+- result
+
+Final verification:
+- command
+- result
+
+P0:
+- 0 / details
+
+P1:
+- 0 / details
+
+P2/P3 backlog:
+- ...
+
+Deployment impact:
+- ...
+
+Git:
+- branch
+- commit
+- push/PR status
+
+Decision:
+READY FOR PUSH-YY | BLOCKED
+
+Next exact action:
+...
+```
+
+Do not mark `PASS` from implementation alone; tests and phase gate must pass.
+
+
+---
+
+## iPhone acceptance and limitations
+
+## Automated test matrix
+
+| ID | Case | Automated result / release gate |
+|---|---|---|
+| PWA-01 | QR opens Player View | PASS |
+| PWA-02 | Player View uses Player manifest | PASS |
+| PWA-03 | start_url does not open Host View | PASS |
+| PWA-04 | Relaunch restores correct player | PASS |
+| PWA-05 | Relaunch restores correct session | PASS |
+| PWA-06 | Safe restore/re-verification | PASS |
+| PWA-07 | Notification permission | PASS automated; physical iPhone pending |
+| PWA-08 | Push subscription registration | PASS automated |
+| PWA-09 | No duplicate subscription | PASS automated |
+| PWA-10 | Turn notification | PASS automated; physical device pending |
+| PWA-11 | Notification click opens Player View | PASS automated; physical iPhone pending |
+| PWA-12 | ACK after 30 seconds | PASS existing regression |
+| PWA-13 | Host receives ACK | PASS existing regression |
+| PWA-14 | Reminder stops after ACK | PASS existing regression |
+| PWA-15 | Replacement player gets fresh TurnCall/ACK | PASS existing integration coverage |
+| PWA-16 | Session ended | PASS |
+| PWA-17 | Player PWA does not route to Host UI | PASS routing; backend Host authorization not implemented |
+| PWA-18 | Android regression | Chromium CI gate |
+| PWA-19 | Host View regression | Full frontend suite + Host manifest check |
+| PWA-20 | Multiple players/sessions not mixed | PASS binding/mismatch tests |
+
+## Release gates
+
+The PR must pass all jobs in "Player PWA Compatibility":
+
+- frontend-unit: lint, full Vitest suite, production build;
+- backend-push: JDK 25 compile + push/TurnCall targeted tests;
+- player-pwa-browser-simulation: Chromium + WebKit.
+
+Vercel Preview must also be READY before merge.
+
+## Physical iPhone test
+
+Physical iPhone status is BLOCKED / NOT EXECUTED until a real device is used. WebKit simulation is not a substitute.
+
+After production deploy:
+
+1. Scan a Player QR on iPhone.
+2. Confirm Player View, not Host View.
+3. Add to Home Screen.
+4. Cold-open "Người chơi".
+5. Confirm the same Player/session is restored.
+6. Enable notifications.
+7. Background/lock the phone and trigger a turn.
+8. Confirm native notification.
+9. Tap it and confirm the correct Player View.
+10. ACK after more than 30 seconds and confirm Host shows "Đã thấy".
+11. Replace the player and confirm the new player receives a fresh TurnCall.
+12. End the session and confirm the ended-session/new-QR message.
+
+## iOS limits
+
+- Web Push support depends on supported iOS and Home Screen installation state.
+- Arbitrary background audio timers are not guaranteed by iOS; native push is the supported lock-screen/background path.
+- Web apps cannot programmatically increase system notification volume.
+- If iOS purges site storage, the safe recovery is QR re-verification.
+
+
+---
+
+## P0.5 isolated load-test evidence
+
+# P0.5 Realistic Load Test Evidence — 2026-12-02
+
+## Evidence interpretation / maintenance note — 2026-12-02
+
+This is a frozen historical load-test evidence record; do not rewrite measured values to reflect later releases. HTTP polling request latency and SSE event delivery latency measure different operations. The 1,020 connected streams are an isolated scenario result, not a production concurrency guarantee or a measured 10,000-user capacity. Full 5,000-player Scenario C remains deferred to dedicated production-like staging. P1.4 introduced database audit triggers (V15) after this baseline; remeasure mutation and database load on an isolated environment before claiming equivalent capacity for newer releases. No new load test was executed during this documentation sync. Use [roadmap](./01_MASTER_PLAN.md) for current status and [deployment](./04_DEPLOYMENT_AND_OPERATIONS.md) for safe operations.
+
+
+## Scope and environment
+
+All load tests were executed against an isolated Vercel Sandbox, **not production**.
+
+- sandbox: 2 vCPU / 4 GB RAM, Node 22
+- backend: Java 25 / Spring Boot 3.5.16
+- database: local PostgreSQL 18 in the same sandbox
+- Actuator metrics enabled only in the sandbox
+- test data: synthetic fixtures created through public APIs
+- production user/session data: untouched
+
+These numbers describe this isolated test environment. They are useful for relative comparisons and saturation behavior, but they are **not a production SLO or capacity guarantee** for Render/Supabase.
+
+## Harness validation
+
+- core tests: 5/5 PASS
+- production-target guard: PASS
+- Java/backend package before load runs: BUILD SUCCESS
+- polling smoke: PASS
+- SSE smoke: PASS
+- TurnCall burst/ACK smoke: PASS
+
+## Results
+
+| Run | Effective load | Result | p50 | p95 | p99 | Peak Hikari pending | Peak system CPU |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| A full | 1 session, 50 players, 4 courts, 5s polling | 220/220 HTTP 200 | 20.8 ms | 148.4 ms | 152.9 ms | 24 | 14.1% |
+| B 0.5 | 10 sessions × 25 players = 250 players | 600/600 HTTP 200 | 144.1 ms | 315.5 ms | 1072.4 ms | 2 | 39.7% |
+| B 0.75 | 15 sessions × 38 players = 570 players | 1290/1290 HTTP 200 | 209.0 ms | 1147.0 ms | 1184.1 ms | 31 | 51.2% |
+| B full | 20 sessions × 50 players = 1,000 players | 2200/2200 HTTP 200 | 415.3 ms | 1293.1 ms | 1369.3 ms | 186 | 99.5% |
+| D full | 1,000 Player SSE + 20 Host SSE | 1020/1020 streams 200 | handshake 513.8 ms | handshake 1414.9 ms | handshake 1428.7 ms | 0 | 66.5% |
+
+### SSE event delivery at D full
+
+- connected streams: 1,020/1,020
+- invalidation events observed: 160
+- event p50: 9 ms
+- event p95: 20 ms
+- event p99: 25 ms
+- event max: 25 ms
+- Hikari pending: 0
+- JVM memory peak: ~344 MB
+
+The initial SSE handshake burst is intentionally worst-case: 1,020 connections are opened together. After connection establishment, invalidation delivery remained low-latency and did not create DB-pool queueing.
+
+### TurnCall burst smoke
+
+Scaled scenario C validated the mutation path before any larger run:
+
+- 3 sessions × 5 players
+- 12 TurnCalls created
+- 12/12 ACK PASS
+- ACK p50: 8.9 ms
+- ACK p95/p99/max: 15.9 ms
+- polling requests: 150/150 HTTP 200
+- DB pending: 0
+
+A full 50×100 scenario C was **not executed** on the 2-vCPU sandbox. Scenario B full had already reached clear local saturation (system CPU ~99.5%, 186 Hikari waiters). Running another 5,000-player polling storm would add cost without identifying a higher safe operating point. The full-C harness remains available for a dedicated staging environment with production-like compute/database sizing.
+
+## Saturation finding
+
+For the old synchronized polling behavior on this isolated 2-vCPU environment:
+
+- ~250 players: healthy, p95 ~316 ms, Hikari pending 2.
+- ~570 players: warning zone, p95 ~1.15 s, Hikari pending 31.
+- 1,000 players: saturated, p95 ~1.29 s, system CPU ~99.5%, Hikari pending 186.
+
+This confirms the P0.3 SSE migration materially changes the bottleneck profile. At the same 1,000-player scale, SSE held all streams with 0 errors, event p95 20 ms and Hikari pending 0.
+
+## Operational interpretation
+
+1. Keep SSE as the normal Player/Host transport; polling is fallback only.
+2. Do not size production from the historical polling baseline.
+3. Treat mass reconnect as a separate burst: 1,020 simultaneous handshakes reached p95 ~1.4 s even though steady-state event delivery was fast.
+4. Keep the existing Player broker cap (1,000/process) and Host cap (200/process) until production observability provides enough real traffic evidence for a change.
+5. Consider reconnect jitter before materially increasing the per-process SSE caps so a regional/network recovery does not reconnect every client on the same 1s boundary.
+6. Run full scenario C only on a dedicated staging environment with production-like backend/DB resources, never on production by default.
+
+## Acceptance
+
+P0.5 is accepted for the current engineering phase because:
+
+- a repeatable, production-guarded load harness now exists;
+- polling saturation was measured rather than guessed;
+- a 1,000-Player + 20-Host real SSE test passed at the current configured Player connection ceiling;
+- TurnCall ACK latency was measured through the real API path;
+- DB pool, CPU, JVM memory and HTTP/SSE latency evidence are captured in machine-readable JSON;
+- the harness can be rerun against future staging tiers to re-establish capacity after infrastructure changes.
+
+
+---
+
+## Host production UAT checklist
+
+# Production UAT Checklist — Badminton Doubles
+
+## Additional acceptance gates — 2026-12-02
+
+The original Host checklist below remains valid. For current releases add these scenarios in an authorized disposable session; do not alter existing user sessions for testing. Record device/browser, build SHA, environment, observed result and issue link. These are test requirements, **not** new PASS results.
+
+- [ ] Player installed PWA relaunch opens Player View rather than Host; QR rescan works.
+- [ ] On physical iPhone and Android, validate notification permission, receipt, tap destination and acknowledgement; note OS/browser limits.
+- [ ] Host changes queue/court/match; Player snapshot updates via SSE without manual refresh; confirm Host realtime refresh too.
+- [ ] Disconnect/reconnect network; offline/stale indicator appears as appropriate, state synchronizes without replaying old turn alerts; polling fallback works.
+- [ ] Finish/cancel session; terminal state stops realtime/polling as designed.
+- [ ] Host Control Center totals agree with underlying court/queue/finance views; fair-play metrics agree with completed matches.
+- [ ] Audit log shows the expected event for a permitted test mutation and does not expose personal access tokens.
+- [ ] When P2.1 is released, explanation corresponds to actual selected players and engine criteria; Host remains final decision-maker.
+- [ ] Record rollback/issue decision for any failing gate before release.
+
+See [roadmap](./01_MASTER_PLAN.md) for release status and [iPhone PWA](./02_SYSTEM_ARCHITECTURE.md) for device-specific requirements.
+
+
+Checklist này dành cho Host không cần kiến thức kỹ thuật và xác minh đúng một
+phiên `BADMINTON` + `DOUBLES` trên production.
+
+## Thông tin lần kiểm thử
+
+| Mục | Giá trị |
+| --- | --- |
+| Ngày kiểm thử | ______________________________ |
+| Host kiểm thử | ______________________________ |
+| Frontend production URL | ______________________________ |
+| Session ID sau khi tạo | ______________________________ |
+| Thiết bị/trình duyệt | ______________________________ |
+
+Đánh dấu đúng một ô `PASS` hoặc `FAIL` ở mỗi bước. Nếu `FAIL`, ghi ngắn gọn
+điều đã thấy trong cột Notes và dừng nếu lỗi ngăn luồng tiếp tục.
+
+## 1. Pre-UAT
+
+| # | Host action | Expected visible result | PASS | FAIL | Notes |
+| --- | --- | --- | :---: | :---: | --- |
+| 1 | Mở frontend production URL bằng trình duyệt. | Trang “Vận hành phiên chơi” hiển thị, không có trang trắng hoặc lỗi Vercel. | [ ] | [ ] | __________ |
+| 2 | Mở `https://sports-session-platform-api.onrender.com/api/health`. Chờ tối đa khoảng 2 phút nếu Render đang cold start. | HTTP 200 và nội dung `{"status":"UP"}`. | [ ] | [ ] | __________ |
+| 3 | Tại trang chủ, kiểm tra có thể mở “Tạo phiên mới” và “Quản lý người chơi”. | Cả hai đường dẫn mở được từ UI, không cần Swagger. | [ ] | [ ] | __________ |
+| 4 | Kiểm tra dữ liệu test hoặc chuẩn bị tạo mới ít nhất 1 địa điểm, 2 sân và 8 người chơi. | Có đủ dữ liệu để vận hành ít nhất hai trận cầu lông đôi. | [ ] | [ ] | __________ |
+
+## 2. Chuẩn bị phiên
+
+| # | Host action | Expected visible result | PASS | FAIL | Notes |
+| --- | --- | --- | :---: | :---: | --- |
+| 5 | Từ Home, mở một Session đang có để kiểm tra chức năng Resume, sau đó quay lại Home. | Session mở đúng trang điều hành và trạng thái hiện tại được hiển thị. | [ ] | [ ] | __________ |
+| 6 | Chọn “Tạo phiên mới”. Chọn địa điểm có sẵn hoặc tạo địa điểm mới. | Địa điểm được chọn và tên/địa chỉ hiển thị trong phần xem lại. | [ ] | [ ] | __________ |
+| 7 | Chọn ít nhất 2 sân có sẵn hoặc tạo sân mới tại địa điểm đó. | Các sân cầu lông được đánh dấu đã chọn. | [ ] | [ ] | __________ |
+| 8 | Tìm người chơi bằng tên hoặc mã Player; tạo thêm nếu cần. Chọn ít nhất 8 người. | Mỗi người được hiển thị bằng mã/tên và danh sách đã chọn đủ cho hai trận đôi. | [ ] | [ ] | __________ |
+| 9 | Nhập tiêu đề, ngày, giờ bắt đầu/kết thúc theo giờ Việt Nam và bấm “Tạo và bắt đầu phiên”. | UI lần lượt tạo Session, thêm sân/người chơi, bắt đầu Session và mở phòng điều hành. | [ ] | [ ] | __________ |
+| 10 | Kiểm tra phần đầu trang và Bảng sân/Người chơi. | Session là “Đang diễn ra”; sân là “Sẵn sàng”; người chơi ban đầu là “Đã đăng ký”. | [ ] | [ ] | __________ |
+
+## 3. Điểm danh và chuẩn bị người chơi
+
+| # | Host action | Expected visible result | PASS | FAIL | Notes |
+| --- | --- | --- | :---: | :---: | --- |
+| 11 | Mở “Bàn điểm danh”; tìm người bằng mã `#participantCode` hoặc tên. | Danh sách và số lượng điểm danh hiển thị đúng; tìm kiếm lọc đúng người. | [ ] | [ ] | __________ |
+| 12 | Điểm danh ít nhất 8 người chơi. | Từng người chuyển từ “Đã đăng ký” sang “Đang chờ”; số lượng tổng quan cập nhật từ backend. | [ ] | [ ] | __________ |
+| 13 | Quay lại phòng điều hành. Nếu Host muốn giữ đôi, tạo một Buddy Pair. | Hai người hiển thị “Đánh cùng”; đây là bước tùy chọn. | [ ] | [ ] | __________ |
+
+## 4. Đề xuất và hàng chờ
+
+| # | Host action | Expected visible result | PASS | FAIL | Notes |
+| --- | --- | --- | :---: | :---: | --- |
+| 14 | Tại một sân, bấm “Tạo đề xuất ghép trận”. | Preview hiển thị đủ Đội A/Đội B; chưa có người hoặc sân nào chuyển sang “Đang chơi”. | [ ] | [ ] | __________ |
+| 15 | Bấm “Đưa vào hàng chờ”. | Một MatchPlan xuất hiện trong “Hàng chờ trận”; người/sân vẫn chưa bị giữ để chơi. | [ ] | [ ] | __________ |
+| 16 | Ở sân còn lại, bấm “Xếp vào hàng chờ”, tự chọn 4 người và phân đội. | MatchPlan thủ công được tạo; Buddy đã chọn cùng xuất hiện cùng đội nếu cả hai được chọn. | [ ] | [ ] | __________ |
+| 17 | Kiểm tra hai hàng chờ. Nếu phù hợp, thử đổi sân hoặc đổi thứ tự một MatchPlan. | MatchPlan chuyển đúng sân/vị trí; danh sách mới nhất được tải lại. | [ ] | [ ] | __________ |
+
+## 5. Vận hành trận
+
+| # | Host action | Expected visible result | PASS | FAIL | Notes |
+| --- | --- | --- | :---: | :---: | --- |
+| 18 | Bấm “Bắt đầu trận” cho MatchPlan đầu hàng tại sân sẵn sàng. | Sân và đúng 4 người chuyển sang “Đang chơi”; MatchPlan không còn ở trạng thái chờ. | [ ] | [ ] | __________ |
+| 19 | Chọn đội thắng, nhập cả hai tỷ số hoặc để trống cả hai, rồi bấm “Kết thúc trận”. | Trận kết thúc; sân trở lại “Sẵn sàng”; 4 người trở lại “Đang chờ”. | [ ] | [ ] | __________ |
+| 20 | Bắt đầu MatchPlan tiếp theo tại sân phù hợp. | Trận kế tiếp chuyển sang “Đang chơi” với đúng sân và đúng 4 người. | [ ] | [ ] | __________ |
+| 21 | Kết thúc trận thứ hai để chuẩn bị kết thúc Session. | Không còn Match “Đang chơi”; sân và người chơi được giải phóng. | [ ] | [ ] | __________ |
+
+## 6. Player Session View
+
+| # | Host action | Expected visible result | PASS | FAIL | Notes |
+| --- | --- | --- | :---: | :---: | --- |
+| 22 | Tại một người chơi, bấm “Sao chép liên kết người chơi” và mở liên kết trên tab/thiết bị khác. | Trang cá nhân mở bằng opaque token và hiển thị đúng mã, tên, Session và trạng thái. | [ ] | [ ] | __________ |
+| 23 | Mở QR người chơi và quét bằng điện thoại. | QR mở đúng cùng Player Session View. QR không tự điểm danh hoặc tạo mutation. | [ ] | [ ] | __________ |
+| 24 | Quan sát Player Session View khi người đó `WAITING`, `QUEUED` hoặc `PLAYING`; dùng “Làm mới” nếu cần. | Trạng thái, sân, đồng đội/đối thủ được phản ánh; trang chỉ xem và không có nút tự đổi trạng thái. | [ ] | [ ] | __________ |
+
+## 7. Kết thúc phiên
+
+| # | Host action | Expected visible result | PASS | FAIL | Notes |
+| --- | --- | --- | :---: | :---: | --- |
+| 25 | Xác nhận không còn Match đang chơi, sau đó bấm “Kết thúc phiên” và xác nhận. | Session chuyển thành “Đã kết thúc”; các thao tác vận hành thông thường không còn hiển thị. | [ ] | [ ] | __________ |
+| 26 | Về Home và mở lại Session vừa kết thúc. | Session xuất hiện trong danh sách và mở ở trạng thái read-only phù hợp. | [ ] | [ ] | __________ |
+
+## 8. Tổng kết vấn đề
+
+Chỉ ghi vấn đề quan sát được trong lần UAT này.
+
+| Mức | Định nghĩa | Có vấn đề? | Mô tả ngắn |
+| --- | --- | :---: | --- |
+| P0 | Không thể hoàn thành Session/UAT. | [ ] | ______________________________ |
+| P1 | Hoàn thành được nhưng UX bị hỏng hoặc gây nhầm lẫn nghiêm trọng. | [ ] | ______________________________ |
+| P2 | Lỗi nhỏ về UX/chất lượng, không chặn Host. | [ ] | ______________________________ |
+| P3 | Ý tưởng/tính năng tương lai, không phải lỗi của luồng hiện tại. | [ ] | ______________________________ |
+
+Kết luận lần UAT: **[ ] PASS  [ ] FAIL**
+
+Ghi chú cuối: ________________________________________________________________

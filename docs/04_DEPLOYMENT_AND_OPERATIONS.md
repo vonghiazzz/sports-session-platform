@@ -1,3 +1,11 @@
+# Sports Session Platform — Deployment and Operations
+
+Source baseline: [main dea4306](https://github.com/vonghiazzz/sports-session-platform/tree/dea4306ac6f50659f5321b6d3dcedba78ca72721), docs sync 520578b. Historical records below are dated snapshots; current task status belongs in [Master Plan](./01_MASTER_PLAN.md).
+
+---
+
+## Deployment runbook and current operational checkpoint
+
 # Deployment — Render + Vercel + Supabase
 
 ## Operational checkpoint — 2026-12-02
@@ -6,9 +14,9 @@
 - Production canonical frontend: https://sports-session-platform-web.vercel.app
 - Metrics and Prometheus export opt-in; public health only by default. Monitor HTTP errors/latency, Hikari saturation, SSE connections/rejections, Push outcomes and actionable TurnCall overdue.
 - SSE: Player cap 1,000/process and 3/participant; Host cap 200/process and 5/session; default heartbeat 20s, emitter timeout 30m. These are configured ceilings, not measured production capacity. Retain polling fallback and account for long-lived proxy connections.
-- Load testing must target isolated staging, never production by default. See [P0.5 evidence](./P0_5_LOAD_TEST_EVIDENCE_20261202.md).
+- Load testing must target isolated staging, never production by default. See [P0.5 evidence](./03_TESTING_AND_QUALITY.md).
 - Release discipline: test in sandbox, final commit, CI, one hosted Preview where needed, merge only after gates pass, one automatic production release and smoke. Docs-only edits should not intentionally trigger manual deploy/redeploy; Git integration may still auto-build unless configured to skip unaffected changes.
-- P2.1 PR #30 CI/Vercel check success; direct Preview smoke and production release not verified in this sync. See [roadmap](./SPORTS_PLATFORM_OPTIMIZATION_PLAN.md).
+- P2.1 PR #30 CI/Vercel check success; direct Preview smoke and production release not verified in this sync. See [roadmap](./01_MASTER_PLAN.md).
 - Backup/restore and horizontal scaling require separate verified runbooks and drills before commercial readiness; do not infer that they have passed from this deployment guide.
 
 
@@ -56,7 +64,7 @@ feature branch -> verification -> commit/push -> merge PR into main
    ```
 
 5. Do not create application tables manually. On the first backend startup,
-   Flyway validates and applies immutable migrations V1 through V10. Hibernate
+   Flyway validates and applies immutable migrations; the last audited production schema is V15 (PR #29). Hibernate
    then validates the resulting schema.
 
 V8 calls PostgreSQL core function `gen_random_uuid()`. Current PostgreSQL
@@ -227,3 +235,38 @@ migration. Never rewrite V1–V10.
   monitor provider dashboards before a pilot.
 - Free compute is suitable for MVP verification, not a production availability
   guarantee.
+
+
+---
+
+## Historical Push release boundaries and environment notes
+
+## 9. Suggested Commit Boundaries
+
+```text
+docs(push): add player turn notification execution plan
+feat(pwa): add player web app foundation
+feat(push): add player notification subscription
+feat(push): persist participant push subscriptions
+feat(push): notify players when match starts
+feat(push): open player view from notification
+feat(push): add foreground turn alert
+feat(push): notify players when next in queue
+```
+
+## 10. Production/Deployment Notes
+
+Before PUSH-08:
+
+- Re-verify Render backend service URL and `/api/health`.
+- Re-verify Vercel production deployment.
+- Re-verify `VITE_API_BASE_URL`.
+- Re-verify `APP_CORS_ALLOWED_ORIGINS` includes the exact stable Vercel origin.
+- Re-verify Sports Supabase database is active and Flyway schema is current.
+- Add Web Push/VAPID secrets only to backend deployment environment.
+- Only public VAPID material may be exposed to frontend.
+- HTTPS is required for production service-worker/push behavior.
+
+## Operational readiness gaps
+
+Backup/restore drill, production-like 5,000-player capacity and horizontal scaling are not established by existing evidence. Preserve one final tested commit/Preview where needed; one production release after merge; no deliberate docs-only deployment. Automatic Git integration can still build. Do not modify credentials or production data for smoke tests without authorization.

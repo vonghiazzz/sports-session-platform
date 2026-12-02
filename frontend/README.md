@@ -12,6 +12,8 @@ React, TypeScript, and Vite foundation for the Host Live Session UI.
 During local development, Vite proxies `/api` requests to
 `http://localhost:8080` without rewriting the request path.
 
-The read-only Host Live Session Control Room is available at
-`/sessions/:sessionId`. It composes the existing backend read APIs and refreshes
-only when the Host selects Refresh; automatic polling is not enabled.
+The Host Live Session Control Room is available at `/sessions/:sessionId`.
+REST reads and TanStack Query remain authoritative; Host SSE invalidates relevant
+queries with polling fallback. Player View uses snapshot v2 and a separate
+Player SSE connection. See [system architecture](../docs/02_SYSTEM_ARCHITECTURE.md)
+and [master plan](../docs/01_MASTER_PLAN.md) for current contracts and status.
