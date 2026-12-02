@@ -1,5 +1,6 @@
 package com.sportssession.platform.session.realtime;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -27,6 +28,7 @@ public class PlayerSessionRealtimeBroker {
     private final Clock clock;
     private final LongFunction<SseEmitter> emitterFactory;
 
+    @Autowired
     public PlayerSessionRealtimeBroker(Clock clock) {
         this(clock, SseEmitter::new);
     }
