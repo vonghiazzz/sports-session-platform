@@ -50,6 +50,7 @@ import {
 import { ParticipantPersonalLinkAction } from './ParticipantPersonalLinkAction'
 import { HostTurnCallPanel } from './HostTurnCallPanel'
 import { SessionFinancePanel } from './SessionFinancePanel'
+import { HostControlCenter } from './HostControlCenter'
 
 function isSessionMutable(status: LiveSessionModel['header']['status']) {
   return status === 'PLANNED' || status === 'IN_PROGRESS'
@@ -660,7 +661,7 @@ function PeoplePanel({
   )
 
   return (
-    <section className="panel participant-panel" aria-labelledby="participants-heading">
+    <section id="participants-panel" className="panel participant-panel" aria-labelledby="participants-heading">
       <div className="people-heading">
         <div className="section-title section-title-large">
           <div>
@@ -1030,7 +1031,15 @@ export function LiveSessionScreen({
         </aside>
       )}
 
-      <section className="court-board" aria-labelledby="court-board-heading">
+      <HostControlCenter
+        sessionId={state.data.session.id}
+        model={model}
+        matchPlans={state.data.matchPlans}
+        onOpenFinance={() => setShowSessionFinance(true)}
+        onOpenHistory={() => setShowMatchPlanHistory(true)}
+      />
+
+      <section id="court-board" className="court-board" aria-labelledby="court-board-heading">
         <div className="section-title section-title-large">
           <div>
             <p className="eyebrow">Khu vực thi đấu</p>
