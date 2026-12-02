@@ -1,26 +1,26 @@
 # Sports Session Platform — Master Plan
 
-Source baseline: main 75f8b1f25bdf3fe98853d81422660322e3ba68b5 after P2.3 production verification. Historical records below are dated snapshots; current task status belongs in this Master Plan.
+Source baseline: main 4f257a835d64eeb55e0f565ddde39dbf3c9f85c4 after P2.4 production verification. Historical records below are dated snapshots; current task status belongs in this Master Plan.
 
 
 Last updated: 2026-12-02
 Source of truth for optimization execution after Player PWA, TurnCall, finance, match planning, and QR rescan reached production.
 
-## Current checkpoint — 2026-12-02 (P2.3 production verified; P2.4 Session report/export TESTING)
+## Current checkpoint — 2026-12-02 (P0–P2 production verified; commercial-readiness gate active)
 
-- Audited current main: `75f8b1f25bdf3fe98853d81422660322e3ba68b5`.
+- Audited current main: `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`.
 - P0.6 remains **PRODUCTION_VERIFIED** from PR #37 / merge `6aad85ac529973db44558818400464e8d31fd9ab`.
-- P2.3 PR #38 merged as `75f8b1f25bdf3fe98853d81422660322e3ba68b5`. Exact-head code `1781477db347d1de9ad3efefe295e752fce5bc5e` passed Actions run `46855183040`: backend full regression PASS, frontend lint/full tests/build PASS, Chromium+WebKit PASS.
-- Exactly one P2.3 Preview `dpl_CCFx8ySXsnMSGUuTu5QTpZ4AJ6jt` was READY and passed Host/Player/bundle smoke.
-- P2.3 Vercel production `dpl_29QissAsT2Ggju2L15RZUfPFVpUn` is READY for merge SHA; canonical `/` and `/player-app` returned HTTP 200, Player manifest remained correct, QR recovery markers were present in production bundle `main-BfazWtJp.js`, and Vercel runtime errors were 0.
-- P2.3 changed frontend/docs only. Render did not create a new backend deploy and existing `dep-dc7ugp9srm7s73an27u0` remained LIVE; no manual redeploy was triggered.
-- Physical iPhone camera selector/torch/photo-library acceptance remains **UNVERIFIED-DEVICE** and is not inferred from WebKit.
-- P2.4 is **TESTING** as a read-only client report over authoritative existing APIs. It aggregates attendance, completed-match results, rating history filtered by Session Match IDs, Fair-play Analytics, Finance and shuttle usage; adds a broad CSV and browser print view; and persists no duplicate report state.
-- P2.4 first release intentionally does not generate PDF. Printable browser output + CSV satisfy the current roadmap target; PDF remains a later enhancement.
-- P2.4 exact-head code `189c822791fa823dece2c8d4aebd10877ebecf53` passed GitHub Actions run `46857530354`: frontend lint/full tests/build PASS, Chromium+WebKit PASS, backend full `mvn clean verify` PASS.
-- Two P2.4 Preview records were created for the same exact code SHA because the manual Preview request overlapped Vercel Git auto-deploy: `dpl_AKV2HNZa4jvtV1dHRwkFwA5eNURd` and `dpl_5TLsKexRAZTUhbuK8jpxgfFjrfs6`; both are READY; `/` and `/player-app` returned HTTP 200, Player manifest remained correct, and bundle `main-UNVAuqMy.js` contains report entry/title, CSV, print, rating and finance markers.
-- Release gate now unlocked: merge PR #39 -> observe automatic production deployment -> production smoke. No backend/schema migration is planned for P2.4.
-- After P2.4 production verification, re-read the ordered roadmap/status matrix before selecting another historical backlog item; do not invent a P2.5 task.
+- P2.3 remains **PRODUCTION_VERIFIED** from PR #38 / merge `75f8b1f25bdf3fe98853d81422660322e3ba68b5`; physical iPhone camera/torch/photo-library acceptance remains **UNVERIFIED-DEVICE**.
+- P2.4 PR #39 merged as `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`.
+- P2.4 code head `189c822791fa823dece2c8d4aebd10877ebecf53` passed Actions `46857530354`: frontend lint/full tests/build PASS, Chromium+WebKit PASS, backend full `mvn clean verify` PASS.
+- Final documentation head `20cc7489de6b28185fe502f553f11543da16cc15` passed Actions `46858401930`; `backend-push`, `frontend-unit` and `player-pwa-browser-simulation` all SUCCESS.
+- Same-code Preview race produced READY `dpl_AKV2HNZa4jvtV1dHRwkFwA5eNURd` and `dpl_5TLsKexRAZTUhbuK8jpxgfFjrfs6`; no replacement Preview was created.
+- Vercel production `dpl_HsNCqFZVyasSt9X3Kp6777V9Cr3q` is READY for the exact merge SHA; the checked production runtime-error window contained no errors.
+- P2.4 is frontend/docs-only. Render correctly remained on LIVE `dep-dc7ugp9srm7s73an27u0`; Flyway remains **V18**.
+- The P0–P2 release roadmap is complete. Do **not** invent a P2.5 item.
+- Next gate: **commercial readiness**, led by Host authentication/authorization, persisted resource ownership and tenant isolation.
+- IAM remains **DESIGN / UNVERIFIED**. Existing dependency order is retained: EOP external runtime-context contract + `SPORTS_WEB`/Sports authorization catalog before Sports authentication foundation and tenant enforcement.
+- Vercel affected-project deployment skipping was enabled after P2.4 to reduce non-frontend deployment noise; verify it on the next natural docs/backend-only change rather than creating a synthetic deployment.
 
 ## Current status matrix
 
@@ -39,8 +39,21 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 | P2.1 | Explainable matchmaking | PRODUCTION_VERIFIED — non-destructive frontend/backend smoke | merged #30 | exact merge SHA live on Vercel + Render; destructive production fixture intentionally not created |
 | P2.2 | Finance settlement and inventory | PRODUCTION_VERIFIED — B2A + B2B | PR #34 + PR #36 merged | finance frontend/backend compatibility revalidated by P0.6 through V18 |
 | P2.3 | QR scanner improvements | PRODUCTION_VERIFIED | merged #38 | CI 46855183040 PASS; Preview dpl_CCFx8ySXsnMSGUuTu5QTpZ4AJ6jt PASS; Vercel dpl_29QissAsT2Ggju2L15RZUfPFVpUn READY; Render unchanged/LIVE |
-| P2.4 | Session report/export | PREVIEW_PASSED | PR #39 | exact-head CI 46857530354 PASS; duplicate same-SHA Previews dpl_AKV2HNZa4jvtV1dHRwkFwA5eNURd + dpl_5TLsKexRAZTUhbuK8jpxgfFjrfs6 READY; no further Preview; Host/Player/bundle smoke PASS -> merge/production verification |
-| IAM | EOP integration and tenant boundaries | DESIGN / UNVERIFIED | — | security/tenant acceptance before commercial expansion |
+| P2.4 | Session report/export | PRODUCTION_VERIFIED | merged #39 | code CI 46857530354 PASS; final-head CI 46858401930 PASS; Vercel dpl_HsNCqFZVyasSt9X3Kp6777V9Cr3q READY on merge 4f257a8; Render unchanged/LIVE; Flyway V18 |
+| IAM | EOP integration and tenant boundaries | DESIGN / UNVERIFIED — COMMERCIAL BLOCKER | — | EOP Slice 1 runtime-context contract + Slice 2 SPORTS_WEB/catalog before Sports auth/tenant enforcement |
+
+## Commercial-readiness gate — 2026-12-02
+
+This is a readiness gate, **not** a new P2.x feature.
+
+1. **P0 blocker for paid/multi-host rollout:** Sports still has no deployed Host authentication/authorization boundary.
+2. **Tenant isolation blocker:** resource scope must derive from persisted ownership; browser-supplied IDs/scopes are never authorization evidence.
+3. **IAM prerequisite:** EOP Slice 1 external runtime token/context contract and Slice 2 `SPORTS_WEB` + Sports permission/role catalog must exist before Sports Slice 3 can be accepted.
+4. **Player boundary:** opaque personal-token access remains accountless/read-only and isolated from Host permissions.
+5. **UAT:** real-device acceptance remains separate wherever marked; WebKit simulation is not physical-iPhone evidence.
+6. **Business:** continue free-pilot feedback and real infrastructure-cost measurement; do not implement billing before auth/tenant boundaries and pilot evidence.
+
+Next executable implementation after prerequisites: **IAM Slice 3 — Sports Authentication Foundation**, then ownership/tenant slices in the already-defined order.
 
 ## 2. Product Goal
 
@@ -889,7 +902,7 @@ Implemented:
 
 ## P2.4 Session report/export
 
-Status: **PREVIEW_PASSED — exact-head CI and exactly one hosted Preview PASS; merge/production verification pending**
+Status: **PRODUCTION_VERIFIED — PR #39 merged; exact merge SHA live on Vercel; backend unchanged**
 
 First-release scope:
 - read-only end-of-session summary over authoritative Session data;
@@ -919,7 +932,7 @@ Implementation candidate:
 Release evidence:
 - exact-head code `189c822791fa823dece2c8d4aebd10877ebecf53`, Actions `46857530354`: frontend lint/full tests/build PASS, Chromium+WebKit PASS, backend full regression PASS;
 - two same-SHA Preview records (`dpl_AKV2HNZa4jvtV1dHRwkFwA5eNURd`, `dpl_5TLsKexRAZTUhbuK8jpxgfFjrfs6`) were created by a manual/automatic deployment race; both READY; smoke used `dpl_AKV2HNZa4jvtV1dHRwkFwA5eNURd` and Host/Player routes HTTP 200, Player manifest correct, report bundle markers PASS; no further Preview is permitted for this batch;
-- production verification pending merge.
+- PR #39 merged as `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`; final-head CI `46858401930` PASS; Vercel production `dpl_HsNCqFZVyasSt9X3Kp6777V9Cr3q` READY for the exact merge SHA; checked runtime errors were 0; Render remained LIVE on `dep-dc7ugp9srm7s73an27u0` because P2.4 has no backend/schema/API delta; Flyway remains V18.
 
 ---
 

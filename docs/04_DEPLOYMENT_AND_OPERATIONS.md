@@ -1,5 +1,19 @@
 # Sports Session Platform — Deployment and Operations
 
+## Current release, deployment-noise and quota checkpoint — 2026-12-02
+
+- Current main: `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4` (P2.4 / PR #39).
+- Frontend production: Vercel `dpl_HsNCqFZVyasSt9X3Kp6777V9Cr3q` READY for exact merge SHA.
+- Backend production: Render `dep-dc7ugp9srm7s73an27u0` LIVE; P2.4 had no backend/schema/API delta.
+- Current verified Flyway head: **V18**.
+- Vercel workspace observed through connector: **Hobby**.
+- Project deployment records in the checked rolling 24-hour window: **80 total** = 70 READY + 2 ERROR + 8 CANCELED; 22 production-targeted; 0 QUEUED and 0 BUILDING.
+- Deployment-record count is **not** Vercel's authoritative enforcement counter; do not infer an exact remaining quota from 80.
+- This repository has independent `frontend/`, `backend/` and `docs/` areas while the Vercel project serves only the frontend. Non-frontend Git changes have previously created avoidable deployment records.
+- Vercel setting `enableAffectedProjectsDeployments=true` was accepted after dependency review. It should skip Git deployments when the frontend root/dependency graph is unaffected.
+- Do not create a synthetic push to test the setting. Evidence the skip on the next natural docs/backend-only change; if a build still appears, inspect project root/dependency detection before adding a custom Ignored Build Step.
+- Do not manual-redeploy when Git integration already owns the release.
+
 ## P0.6 full-regression CI/release policy — 2026-12-02
 
 - Workflow: `.github/workflows/pwa-player-compat.yml`.
@@ -9,7 +23,7 @@
 - Release discipline: exact-head CI -> exactly one hosted Preview -> merge -> observe automatic production deploy -> smoke.
 - No redundant manual Vercel/Render redeploy loops.
 
-Source baseline: [main dea4306](https://github.com/vonghiazzz/sports-session-platform/tree/dea4306ac6f50659f5321b6d3dcedba78ca72721), docs sync 520578b. Historical records below are dated snapshots; current task status belongs in [Master Plan](./01_MASTER_PLAN.md).
+Source baseline: [main 4f257a8](https://github.com/vonghiazzz/sports-session-platform/tree/4f257a835d64eeb55e0f565ddde39dbf3c9f85c4), P2.4 production verified. Historical records below are dated snapshots; current task status belongs in [Master Plan](./01_MASTER_PLAN.md).
 
 ---
 
@@ -19,12 +33,12 @@ Source baseline: [main dea4306](https://github.com/vonghiazzz/sports-session-pla
 
 ## Operational checkpoint — 2026-12-02
 
-- Last audited main release: `dea4306ac6f50659f5321b6d3dcedba78ca72721`; PR [#29](https://github.com/vonghiazzz/sports-session-platform/pull/29) records Vercel deployment `dpl_FEjPKn13uVrKx2Boe3iBSWEeSxUv` READY and Render `dep-dc7sc35g1s2s738g0h4g` LIVE; Flyway V15 applied, health 200, invalid-session audit read expected 404. These are prior recorded release results, not a fresh deployment probe.
+- Last audited main release: `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4` (PR #39). Vercel `dpl_HsNCqFZVyasSt9X3Kp6777V9Cr3q` is READY for the exact merge SHA; Render `dep-dc7ugp9srm7s73an27u0` remains LIVE because P2.4 is frontend-only; Flyway remains V18.
 - Production canonical frontend: https://sports-session-platform-web.vercel.app
 - Metrics and Prometheus export opt-in; public health only by default. Monitor HTTP errors/latency, Hikari saturation, SSE connections/rejections, Push outcomes and actionable TurnCall overdue.
 - SSE: Player cap 1,000/process and 3/participant; Host cap 200/process and 5/session; default heartbeat 20s, emitter timeout 30m. These are configured ceilings, not measured production capacity. Retain polling fallback and account for long-lived proxy connections.
 - Load testing must target isolated staging, never production by default. See [P0.5 evidence](./03_TESTING_AND_QUALITY.md).
-- Release discipline: test in sandbox, final commit, CI, one hosted Preview where needed, merge only after gates pass, one automatic production release and smoke. Docs-only edits should not intentionally trigger manual deploy/redeploy; Git integration may still auto-build unless configured to skip unaffected changes.
+- Release discipline: test in sandbox, final commit, CI, one hosted Preview where needed, merge only after gates pass, one automatic production release and smoke. Affected-project deployment skipping is enabled for the frontend project; verify its behavior from natural docs/backend-only changes rather than synthetic deployments.
 - PR #30 merged into main at `a56e3bd89dbc7d1f4bf5a4364efc270ff2aa369a`. Exact-head CI [46834272434](https://github.com/vonghiazzz/sports-session-platform/actions/runs/46834272434) PASS; Vercel Preview `dpl_G2gxTzANXPYzm2is8JgbmTyJFY8p` READY, `/` and `/player-app` returned HTTP 200. Vercel production `dpl_EpnsKrb7NCjBaFaGzhcjvnFwJGVV` READY for merge SHA; canonical `/` and `/player-app` returned HTTP 200. Render deployment and production functional matchmaking acceptance remain UNVERIFIED; Render connector requires workspace confirmation. No production data was changed by these smoke checks. See [Master Plan](./01_MASTER_PLAN.md).
 - Backup/restore and horizontal scaling require separate verified runbooks and drills before commercial readiness; do not infer that they have passed from this deployment guide.
 
@@ -73,7 +87,7 @@ feature branch -> verification -> commit/push -> merge PR into main
    ```
 
 5. Do not create application tables manually. On the first backend startup,
-   Flyway validates and applies immutable migrations; the last audited production schema is V15 (PR #29). Hibernate
+   Flyway validates and applies immutable migrations; the current verified production schema head is V18. Hibernate
    then validates the resulting schema.
 
 V8 calls PostgreSQL core function `gen_random_uuid()`. Current PostgreSQL
