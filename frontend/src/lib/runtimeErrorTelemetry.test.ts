@@ -27,7 +27,10 @@ describe('classifyRuntimeRoute', () => {
 
 describe('reportFrontendRuntimeError', () => {
   it('sends only bounded enums and never the token or raw error details', async () => {
-    const fetchMock = vi.fn(async () => new Response(null, { status: 204 }))
+    const fetchMock = vi.fn(
+      async (_input: RequestInfo | URL, _init?: RequestInit) =>
+        new Response(null, { status: 204 }),
+    )
     vi.stubGlobal('fetch', fetchMock)
     const token = '00000000-0000-0000-0000-000000000001'
 
