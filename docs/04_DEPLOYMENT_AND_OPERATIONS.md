@@ -1,5 +1,14 @@
 # Sports Session Platform — Deployment and Operations
 
+## P0.6 full-regression CI/release policy — 2026-12-02
+
+- Workflow: `.github/workflows/pwa-player-compat.yml`.
+- Backend trigger scope: `backend/**`; backend gate: Java 25 + `mvn -B -ntp clean verify`.
+- Frontend install/lint/full tests/build and Chromium+WebKit Player PWA simulation remain required.
+- Migration test head is **V18**; P0.6 adds no production migration.
+- Release discipline: exact-head CI -> exactly one hosted Preview -> merge -> observe automatic production deploy -> smoke.
+- No redundant manual Vercel/Render redeploy loops.
+
 Source baseline: [main dea4306](https://github.com/vonghiazzz/sports-session-platform/tree/dea4306ac6f50659f5321b6d3dcedba78ca72721), docs sync 520578b. Historical records below are dated snapshots; current task status belongs in [Master Plan](./01_MASTER_PLAN.md).
 
 ---
