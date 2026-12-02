@@ -4,6 +4,15 @@ Source baseline: [main 8a60dba](https://github.com/vonghiazzz/sports-session-pla
 
 # Sports Session & Player Management Platform — Project State
 
+## CR-03E production verification — 2026-12-02
+
+CR-03E is **PRODUCTION_VERIFIED** on main `fd26439108de99b5db01aa1d36c9d04650a9d2bd`.
+
+- Render `dep-dc81asajnfac73b0a0kg` is LIVE; build/DB/Flyway V18/startup PASS.
+- The deployment-window Render log query for `springdoc`, `swagger`, and `api-docs` returned no matching lines; the previous default-enabled warnings are gone.
+- SpringDoc remains available only through explicit environment opt-in.
+- No business API, database schema, Player capability or EOP/IAM contract changed.
+
 ## CR-03E deployed-runtime API documentation boundary — 2026-12-02
 
 SpringDoc remains a build dependency, but API documentation is now **opt-in** rather than public-by-default:
