@@ -14,7 +14,9 @@ target_db="sports_restore_drill"
 cleanup() {
   docker rm -f "$source_container" "$target_container" >/dev/null 2>&1 || true
   docker network rm "$network" >/dev/null 2>&1 || true
-  rm -rf "$ARTIFACT_ROOT"
+  docker run --rm -v "$ROOT_DIR:/work" postgres:18 \
+    sh -c 'rm -rf /work/.dr-artifacts' >/dev/null 2>&1 || true
+  rm -rf "$ARTIFACT_ROOT" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
@@ -62,6 +64,7 @@ PY
 )
 
 [[ "${#migrations[@]}" -gt 0 ]] || { echo "No Flyway migrations found" >&2; exit 1; }
+printf 'DR: applying %s migrations to isolated source\n' "${#migrations[@]}"
 
 for migration in "${migrations[@]}"; do
   printf 'Applying %s\n' "$(basename "$migration")"
@@ -116,7 +119,6 @@ SQL
 
 backup_dir="$(
   docker run --rm \
-    --user "$(id -u):$(id -g)" \
     --network "$network" \
     -v "$ROOT_DIR:/work" \
     -w /work \
