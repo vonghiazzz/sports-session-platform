@@ -1,6 +1,6 @@
-import { pathToFileURL } from "node:url";
-
 #!/usr/bin/env node
+
+import { pathToFileURL } from "node:url";
 
 export const DEFAULT_HOST_COUNTS = Object.freeze([5, 10, 50, 100, 500, 1000]);
 export const DEFAULT_PACKAGE_PRICES_VND = Object.freeze([99000, 199000, 299000]);
