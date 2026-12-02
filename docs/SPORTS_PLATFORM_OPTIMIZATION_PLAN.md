@@ -236,7 +236,7 @@ CI reliability adjustment included in this batch:
 
 ## P0.3 Server-Sent Events (SSE) for realtime session updates
 
-Status: **TESTING — Player realtime A-C implemented in sandbox; final GitHub CI + hosted Preview pending**
+Status: **TESTING — Player SSE A-C is live; P0.3D Host LiveSession SSE implemented and sandbox-verified; network load phase remains**
 
 ### Goal
 
@@ -711,3 +711,44 @@ Phase B2b implementation: **DONE locally; hosted Preview/CI pending**.
 - Fixed two issues before push: SSE initially opened before the first snapshot validated terminal/schema state; React ref/setState lint warnings were removed.
 - Added Chromium/WebKit EventSource browser coverage and 500-connection broker fan-out coverage.
 - Final hosted Preview and Production remain intentionally untouched until final GitHub CI is green.
+
+
+## 2026-12-02 — P0.3D Host LiveSession SSE implemented in sandbox
+
+Scope:
+- add `GET /api/sessions/{sessionId}/events` for Host LiveSession;
+- keep existing REST queries as source of truth; Host SSE only invalidates React Query keys;
+- use a separate Host broker so Player connection caps/behavior remain unchanged;
+- Host broker cap: **200 connections/process**, maximum **5 connections/session**;
+- 20-second heartbeat and 30-minute emitter timeout;
+- exact-session fan-out only;
+- `Cache-Control: no-cache, no-transform` + `X-Accel-Buffering: no`;
+- frontend `EventSource` connects through `apiUrl(...)` directly to Render;
+- event reason maps to the smallest relevant Host query groups;
+- duplicate event IDs are ignored;
+- reconnect backoff: 1s -> 30s;
+- if SSE is unsupported/disconnected, existing 5s/10s polling automatically remains active;
+- while SSE is healthy, participants/courts/matches/match-plans polling stops; lightweight session metadata polling remains at 10s as an additional terminal-state safety check.
+
+Sandbox evidence before final branch push:
+- Host realtime frontend + existing live-session targeted tests: **16/16 PASS**;
+- full frontend Vitest: **55 files / 490 tests PASS**;
+- frontend production build: PASS;
+- backend Java 25 package/testCompile: PASS;
+- snapshot + Web Push + TurnCall + Player/Host realtime targeted regression: **28/28 PASS**;
+- Player + Host broker capacity/fan-out tests: **6/6 PASS**;
+- Host broker capacity test opens **200 connections across 40 sessions** and enforces the sixth-connection/session rejection;
+- Player broker's existing 500-subscription test remains PASS;
+- `git diff --check`: PASS.
+
+P0.3E status:
+- in-process connection/fan-out capacity gates now cover Player and Host brokers;
+- a real network load test with hundreds of concurrent SSE sockets remains required before declaring the full P0.3 load phase DONE;
+- do not run that load against production user traffic. Use a disposable/staging fixture or isolated local backend.
+
+Release discipline:
+- one final branch commit;
+- one hosted Preview smoke;
+- merge once;
+- one Vercel + one Render production release;
+- production smoke only, no synthetic high-load test on production.

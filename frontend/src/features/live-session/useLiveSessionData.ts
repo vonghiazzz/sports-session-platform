@@ -4,6 +4,7 @@ import {
   type QueryKey,
 } from '@tanstack/react-query'
 import { useCallback, useState } from 'react'
+import { useHostSessionRealtime } from './useHostSessionRealtime'
 import type {
   CourtResponse,
   MatchPlanResponse,
@@ -99,16 +100,25 @@ export function useLiveSessionData(
         LIVE_SESSION_METADATA_POLL_INTERVAL_MS,
       ),
   })
+  const realtimeConnected = useHostSessionRealtime(
+    sessionId,
+    enabled &&
+      sessionQuery.data !== undefined &&
+      !isTerminalSessionStatus(sessionQuery.data.status),
+  )
+
   const participantsQuery = useQuery({
     queryKey: ['sessionParticipants', sessionId],
     queryFn: ({ signal }) => getSessionParticipants(sessionId, signal),
     enabled,
     retry: retryLiveSessionRead,
     refetchInterval: () =>
-      activeSessionPollInterval(
-        sessionQuery.data?.status,
-        LIVE_SESSION_POLL_INTERVAL_MS,
-      ),
+      realtimeConnected
+        ? false
+        : activeSessionPollInterval(
+            sessionQuery.data?.status,
+            LIVE_SESSION_POLL_INTERVAL_MS,
+          ),
   })
   const sessionCourtsQuery = useQuery({
     queryKey: ['sessionCourts', sessionId],
@@ -116,10 +126,12 @@ export function useLiveSessionData(
     enabled,
     retry: retryLiveSessionRead,
     refetchInterval: () =>
-      activeSessionPollInterval(
-        sessionQuery.data?.status,
-        LIVE_SESSION_METADATA_POLL_INTERVAL_MS,
-      ),
+      realtimeConnected
+        ? false
+        : activeSessionPollInterval(
+            sessionQuery.data?.status,
+            LIVE_SESSION_METADATA_POLL_INTERVAL_MS,
+          ),
   })
   const playersQuery = useQuery({
     queryKey: ['players'],
@@ -134,10 +146,12 @@ export function useLiveSessionData(
     enabled,
     retry: retryLiveSessionRead,
     refetchInterval: () =>
-      activeSessionPollInterval(
-        sessionQuery.data?.status,
-        LIVE_SESSION_POLL_INTERVAL_MS,
-      ),
+      realtimeConnected
+        ? false
+        : activeSessionPollInterval(
+            sessionQuery.data?.status,
+            LIVE_SESSION_POLL_INTERVAL_MS,
+          ),
   })
   const matchPlansQuery = useQuery({
     queryKey: ['sessionMatchPlans', sessionId],
@@ -145,10 +159,12 @@ export function useLiveSessionData(
     enabled,
     retry: retryLiveSessionRead,
     refetchInterval: () =>
-      activeSessionPollInterval(
-        sessionQuery.data?.status,
-        LIVE_SESSION_POLL_INTERVAL_MS,
-      ),
+      realtimeConnected
+        ? false
+        : activeSessionPollInterval(
+            sessionQuery.data?.status,
+            LIVE_SESSION_POLL_INTERVAL_MS,
+          ),
   })
 
   const venueId = sessionQuery.data?.venueId

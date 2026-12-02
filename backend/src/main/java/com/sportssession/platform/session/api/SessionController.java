@@ -8,7 +8,10 @@ import com.sportssession.platform.session.domain.Session;
 import com.sportssession.platform.session.domain.SessionBuddyPair;
 import com.sportssession.platform.session.domain.SessionCourt;
 import com.sportssession.platform.session.domain.SessionParticipant;
+import com.sportssession.platform.session.realtime.HostSessionRealtimeBroker;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,6 +20,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
@@ -28,9 +32,14 @@ import java.util.UUID;
 public class SessionController {
 
     private final SessionService sessionService;
+    private final HostSessionRealtimeBroker realtime;
 
-    public SessionController(SessionService sessionService) {
+    public SessionController(
+            SessionService sessionService,
+            HostSessionRealtimeBroker realtime
+    ) {
         this.sessionService = sessionService;
+        this.realtime = realtime;
     }
 
     @PostMapping
@@ -54,6 +63,17 @@ public class SessionController {
     @GetMapping("/{sessionId}")
     public SessionResponse getSession(@PathVariable UUID sessionId) {
         return SessionResponse.from(sessionService.getSession(sessionId));
+    }
+
+    @GetMapping(value = "/{sessionId}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter events(
+            @PathVariable UUID sessionId,
+            HttpServletResponse response
+    ) {
+        sessionService.getSession(sessionId);
+        response.setHeader("Cache-Control", "no-cache, no-transform");
+        response.setHeader("X-Accel-Buffering", "no");
+        return realtime.subscribe(sessionId);
     }
 
     @GetMapping
