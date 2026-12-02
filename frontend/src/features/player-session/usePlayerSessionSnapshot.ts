@@ -32,6 +32,8 @@ export type PlayerSessionSnapshotState =
       readonly isRuntimeHydrating: boolean
       readonly isQueueSnapshotUnavailable: boolean
       readonly queueSnapshotUpdatedAt: number
+      readonly lastUpdatedAt: number
+      readonly realtimeConnected: boolean
     })
 
 function isTerminalSnapshot(snapshot: PlayerSessionSnapshotResponse): boolean {
@@ -192,5 +194,7 @@ export function usePlayerSessionSnapshot(
     isQueueSnapshotUnavailable:
       query.fetchStatus === 'paused' || realtimeRecovering,
     queueSnapshotUpdatedAt: query.dataUpdatedAt,
+    lastUpdatedAt: query.dataUpdatedAt,
+    realtimeConnected,
   }
 }
