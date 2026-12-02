@@ -55,7 +55,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 | CR-01 | DONE | P0 | P0–P2 verified; GitHub/Vercel/Render/Flyway/source audited | none | Keep this matrix current after every CR batch |
 | CR-02 Backup / Restore / DR | FOUNDATION_VERIFIED / BLOCKED_PROVIDER_ACCESS | P0 | Isolated logical backup/restore drill PASS through V18; Sports Supabase managed-backup/live-backup evidence remains unavailable | Sports DB provider access for live-backup evidence, not IAM | Keep DR tooling/runbook; capture one real Sports backup + isolated restore when provider access is available; meanwhile continue independent Sports work |
 | CR-03 Security hardening | PRODUCTION_VERIFIED — CR-03A/CR-03B/CR-03C/CR-03D/CR-03E verified | P0 | Independent security hardening is live: capability validation/redaction, headers/no-store, bounded rate limits, SpringDoc default-off | Host auth/RBAC/tenant isolation deferred to EOP; multi-instance limiter needs shared store before horizontal scale | Re-audit residual independent security gaps; if none P0, advance to CR-04 Monitoring & Alerting |
-| CR-04 Monitoring / alerting | IN_PROGRESS — CR-04A | P1 | P0.4 backend metrics exist; CR-04A adds privacy-minimized frontend runtime-error telemetry, bounded intake and alert threshold logging | none | Exact-head tests -> one Preview -> merge -> production metric/log smoke; external alert delivery remains a later bounded slice |
+| CR-04 Monitoring / alerting | CR-04A PREVIEW_PASSED | P1 | code CI + DR PASS; one Preview READY; privacy-minimized runtime-error telemetry + bounded intake + alert threshold implemented | none | final-head CI -> merge -> Vercel/Render production smoke; external alert delivery remains later |
 | CR-05 Performance | PARTIAL | P1 | Latest Vite build: JS **655.25 kB minified / 195.47 kB gzip**, >500 kB warning; routes are statically imported | none | Measure baseline; route/lazy split Finance/Report/QR and other heavy paths; verify mobile/slow-network and request/render regressions |
 | CR-06 Load / scalability | HARNESS_READY | P2 | P0.5 harness supports 50, 1,000 and 5,000-player scenarios plus 1,000 Player SSE + 20 Host SSE; no 10k evidence | isolated test infra | Ramp 100→500→1k→2k→5k→10k only where staging capacity permits; record latency/errors/CPU/memory/DB/SSE/recovery |
 | CR-07 Mobile / QR / PWA / notification | PARTIAL | P1 | Chromium/WebKit automated gates and prior Android Chrome native UAT PASS; physical iPhone remains UNVERIFIED_DEVICE | physical devices | Preserve iPhone features; real-device checklist for install, lock/background notification, routing, camera/torch/photo/manual/reconnect |
@@ -351,7 +351,7 @@ Next: re-audit the remaining CR-03 checklist. Any Host authentication/RBAC/tenan
 
 ### CR-04A — Privacy-minimized frontend runtime-error telemetry
 
-Status: **IN_PROGRESS — implementation on `feature/cr-04a-frontend-runtime-observability`; no IAM dependency**
+Status: **PREVIEW_PASSED — exact-code CI/DR + one hosted Preview PASS; final-head CI pending; no IAM dependency**
 
 Scope:
 - report only `kind` + sanitized `routeGroup`; never raw message, stack, query string, UUID, phone or Player capability token;
@@ -368,6 +368,17 @@ Acceptance:
 - backend full regression, frontend lint/full tests/build and Chromium/WebKit PASS;
 - one useful Preview because frontend changes; no duplicate Preview;
 - production verification confirms Vercel READY, Render LIVE, Flyway V18 and observability startup/log health.
+
+Exact-code evidence:
+- code head `429de486538047540e6fb68d3f21dcfc03f4ac65`;
+- Player PWA Compatibility `46891967602`: backend full regression PASS, frontend lint/full tests/build PASS, Chromium+WebKit PASS;
+- CR DR Restore Drill `46891967445`: PASS through Flyway V18;
+- one Preview only: `dpl_GqYndMCNgEX5Lho9R5TwZPEUYRXg` READY;
+- Preview `/` and `/player-app`: HTTP 200; Player manifest keeps `start_url=/player-app`, standalone display and expected icons;
+- Preview document headers retain CSP, no-referrer, DENY frame policy, nosniff and `Permissions-Policy: camera=(self)`;
+- bundle `main-DsL-oN6A.js` contains the telemetry endpoint and bounded `WINDOW_ERROR`, `UNHANDLED_REJECTION`, `PLAYER_CAPABILITY` markers.
+
+Next gate: final-head CI after documentation evidence -> squash merge PR #55 -> observe one automatic Vercel production + Render deploy -> production smoke.
 
 
 ---
