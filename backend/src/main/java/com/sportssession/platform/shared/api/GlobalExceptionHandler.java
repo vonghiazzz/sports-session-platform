@@ -35,6 +35,8 @@ import com.sportssession.platform.session.domain.SessionBuddyPairNotFoundExcepti
 import com.sportssession.platform.session.domain.SessionNotFoundException;
 import com.sportssession.platform.session.domain.SessionParticipantNotFoundException;
 import com.sportssession.platform.session.domain.SessionResourceConflictException;
+import com.sportssession.platform.sessionfinance.catalog.domain.DuplicateShuttleCatalogPresetException;
+import com.sportssession.platform.sessionfinance.catalog.domain.ShuttleCatalogPresetNotFoundException;
 import com.sportssession.platform.venue.domain.CourtNotFoundException;
 import com.sportssession.platform.venue.domain.DuplicateCourtNameException;
 import com.sportssession.platform.venue.domain.InactiveVenueException;
@@ -271,6 +273,22 @@ public class GlobalExceptionHandler {
     })
     ResponseEntity<ApiError> handleMatchResourceConflict(
             RuntimeException exception,
+            HttpServletRequest request
+    ) {
+        return error(HttpStatus.CONFLICT, exception.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler(ShuttleCatalogPresetNotFoundException.class)
+    ResponseEntity<ApiError> handleShuttleCatalogPresetNotFound(
+            ShuttleCatalogPresetNotFoundException exception,
+            HttpServletRequest request
+    ) {
+        return error(HttpStatus.NOT_FOUND, exception.getMessage(), request, Map.of());
+    }
+
+    @ExceptionHandler(DuplicateShuttleCatalogPresetException.class)
+    ResponseEntity<ApiError> handleDuplicateShuttleCatalogPreset(
+            DuplicateShuttleCatalogPresetException exception,
             HttpServletRequest request
     ) {
         return error(HttpStatus.CONFLICT, exception.getMessage(), request, Map.of());

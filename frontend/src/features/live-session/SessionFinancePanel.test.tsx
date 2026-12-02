@@ -281,3 +281,45 @@ it('blocks closeout while participant money is still outstanding', async () => {
     screen.getByText(/Cần thu đủ .*100\.000.* trước khi chốt sổ/),
   ).toBeVisible()
 })
+
+
+it('loads shuttle presets lazily and applies default price and pieces per tube', async () => {
+  const user = userEvent.setup()
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify(emptyFinance), { status: 200 }),
+    )
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify([
+        {
+          id: 'preset-1',
+          name: 'Yonex AS-30',
+          defaultTubePrice: 270000,
+          defaultPiecesPerTube: 12,
+          active: true,
+          createdAt: '2026-12-02T08:00:00Z',
+          updatedAt: '2026-12-02T08:00:00Z',
+        },
+      ]), { status: 200 }),
+    )
+  vi.stubGlobal('fetch', fetch)
+
+  renderPanel()
+
+  const presetButton = await screen.findByRole('button', { name: 'Mẫu cầu' })
+  expect(fetch).toHaveBeenCalledTimes(1)
+
+  await user.click(presetButton)
+  await screen.findByRole('option', { name: /Yonex AS-30/ })
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(fetch.mock.calls[1][0]).toBe('/api/shuttle-presets')
+
+  await user.selectOptions(
+    screen.getByLabelText('Thêm từ mẫu cầu'),
+    'preset-1',
+  )
+
+  expect(screen.getByLabelText('Loại cầu')).toHaveValue('Yonex AS-30')
+  expect(screen.getByLabelText('Giá / ống')).toHaveValue(270000)
+  expect(screen.getByLabelText('Trái / ống')).toHaveValue(12)
+})

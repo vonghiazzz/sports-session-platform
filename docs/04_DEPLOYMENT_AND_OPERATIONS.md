@@ -281,3 +281,11 @@ Backup/restore drill, production-like 5,000-player capacity and horizontal scali
 - Do not manually redeploy while an automatic deployment for the same merge is queued/building.
 - Rollback is application-first; Flyway V16 is not automatically reversed. The prior application ignores the additive `closed_at` column/table. If rollback is needed after new settlement data exists, preserve the V16 schema/data and verify old-app compatibility before alias rollback.
 - Do not use production participant/session records for destructive closeout testing. Production verification should use deployment SHA, migration/startup logs, read-only health, and normal operator smoke on existing non-destructive UI paths.
+
+
+## P2.2B1 V17 deployment note
+
+- V17 is additive and creates only the global `shuttle_catalog_presets` table plus case-insensitive unique-name index.
+- No existing Finance row is rewritten or backfilled.
+- No default catalog rows are seeded automatically; Host-created presets remain explicit product data.
+- Historical Session Finance is snapshot-based, so application rollback can ignore V17 without changing existing finance semantics.

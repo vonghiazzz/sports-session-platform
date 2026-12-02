@@ -1261,3 +1261,24 @@ Evidence so far:
 - The failure exposed a useful compatibility issue: new finance response fields must remain optional to the frontend while Vercel and Render can roll independently.
 - The implementation therefore uses response-shape capability detection rather than changing hosting configuration.
 - Code review also identified a save/close race; Finance mutations are serialized with a parent Session row lock before close-state evaluation.
+
+
+## 2026-12-02 — P2.2B1 shuttle preset design
+
+- P2.2A verified in production on merge `8bdcc47bfbdebfc345ea353cd07e68c4139e239f`, Vercel `dpl_9vKAXvVDenJRgfNf8ZWPSoMHMpyH`, Render `dep-dc7tc8rbc2fs738ca2gg`, Flyway V16.
+- Decision: catalog presets supply defaults only. Session Finance stores copied values, never a catalog FK, so historical settlement is immutable with respect to later catalog edits.
+- B1 is separated from B2 inventory/cost allocation/export to keep V17 additive and independently reversible at the application layer.
+
+
+### P2.2B1 CI synchronization correction
+
+- Run `46842376504` exposed a race in the newly added component test: the Finance dialog heading is visible in both loading and ready states.
+- Test synchronization now waits for the ready-state `Mẫu cầu` control instead of the persistent dialog heading.
+- No product behavior or API contract was relaxed to make the test pass.
+
+
+### P2.2B1 repository/service exception boundary
+
+- CI run `46842680915` showed that converting a DB integrity exception to `IllegalArgumentException` inside an `@Repository` is unstable under Spring persistence exception translation.
+- Decision: repositories expose data-access failure semantics; application service translates known uniqueness conflicts into `DuplicateShuttleCatalogPresetException`; missing IDs use `ShuttleCatalogPresetNotFoundException`.
+- HTTP contract: duplicate preset name = 409, missing preset = 404.

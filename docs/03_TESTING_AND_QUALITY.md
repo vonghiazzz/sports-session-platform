@@ -458,3 +458,38 @@ Run `46840520010`, SHA `0349bfd65d20be2bc118e5955d822b91c5fc80f4`: **FAIL**.
 - Fix: assertion now expects both matching totals; settlement response fields are optional/capability-gated to model old-backend rollout compatibility.
 - Additional review fix: Session Finance save and close now take a PostgreSQL row lock on the parent Session inside the existing transaction to serialize concurrent closeout/save.
 - Required next evidence: a completely new workflow run on the corrected exact head. No failed/skipped result is waived.
+
+
+## P2.2B1 Shuttle catalog presets — planned gate
+
+Status: **IN_PROGRESS**
+
+Required exact-head gate:
+- PostgreSQL `ShuttleCatalogPresetIntegrationTest`;
+- existing Finance settlement/domain regressions;
+- frontend preset lazy-load/apply component test;
+- full frontend lint/unit/build;
+- Chromium/WebKit Player PWA regression;
+- one hosted Preview only after CI PASS.
+
+
+### P2.2B1 failed CI evidence — run 46842376504
+
+- SHA: `1ac2f568124b6b4d098cb48abadf411f0cd82513`.
+- Frontend lint: PASS.
+- Frontend unit/component: 506 PASS / 1 FAIL.
+- Failure classification: test synchronization error, not runtime/build failure. The test queried `Mẫu cầu` while the component still rendered `Đang tải dữ liệu tài chính…`.
+- Player PWA browser production build + Chromium/WebKit simulation: PASS.
+- Fix: wait for the `Mẫu cầu` button after Finance data resolves, then verify the second lazy catalog GET.
+- Failed run is not waived; corrected exact-head CI is mandatory before Preview.
+
+
+### P2.2B1 API contract coverage added after run 46842680915
+
+The corrected final candidate also adds standalone MockMvc coverage for:
+- preset list/create success payloads;
+- duplicate name -> HTTP 409;
+- missing preset update -> HTTP 404;
+- invalid pieces-per-tube -> HTTP 400 validation.
+
+This is included in the Finance settlement PostgreSQL workflow command so the final exact-head gate covers both persistence and API mapping.
