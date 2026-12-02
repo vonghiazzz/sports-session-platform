@@ -13,6 +13,7 @@ import { HttpError } from '../../api/http'
 import {
   getPlayer,
   getPlayerRatingHistory,
+  updatePlayerIdentity,
   updatePlayerSkillLevel,
 } from '../../api/playerApi'
 import { PlayerDetailPage } from './PlayerDetailPage'
@@ -21,6 +22,7 @@ vi.mock('../../api/playerApi', () => ({
   getPlayers: vi.fn(),
   getPlayer: vi.fn(),
   getPlayerRatingHistory: vi.fn(),
+  updatePlayerIdentity: vi.fn(),
   updatePlayerSkillLevel: vi.fn(),
 }))
 
@@ -151,6 +153,7 @@ describe('PlayerDetailPage', () => {
     vi.resetAllMocks()
     vi.mocked(getPlayer).mockResolvedValue(initialPlayer)
     vi.mocked(getPlayerRatingHistory).mockResolvedValue(ratingHistory([]))
+    vi.mocked(updatePlayerIdentity).mockResolvedValue(initialPlayer)
     vi.mocked(updatePlayerSkillLevel).mockResolvedValue(initialPlayer)
   })
 
@@ -279,6 +282,36 @@ describe('PlayerDetailPage', () => {
     expect(await screen.findByText('Người chơi chưa có hồ sơ Cầu lông.'))
       .toBeInTheDocument()
     expect(getPlayerRatingHistory).not.toHaveBeenCalled()
+  })
+
+  it('resets the identity draft from the authoritative mutation response', async () => {
+    const authoritativeUpdate: PlayerResponse = {
+      ...initialPlayer,
+      displayName: 'Nguyễn An mới',
+      updatedAt: '2026-09-02T00:00:00Z',
+    }
+    vi.mocked(updatePlayerIdentity).mockResolvedValue(authoritativeUpdate)
+    const { user } = renderPage()
+
+    const displayName = await screen.findByLabelText('Tên người chơi')
+    expect(displayName).toHaveValue('Nguyễn An')
+
+    await user.clear(displayName)
+    await user.type(displayName, 'Nguyễn An mới')
+    await user.type(screen.getByLabelText('Số điện thoại mới'), '+84912345678')
+    await user.click(screen.getByRole('button', { name: 'Lưu thông tin' }))
+
+    expect(updatePlayerIdentity).toHaveBeenCalledWith('player-1', {
+      displayName: 'Nguyễn An mới',
+      newPhoneNumber: '+84912345678',
+      clearPhoneNumber: false,
+    })
+    expect(
+      await screen.findByRole('heading', { name: 'Nguyễn An mới' }),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText('Tên người chơi'))
+      .toHaveValue('Nguyễn An mới')
+    expect(screen.getByLabelText('Số điện thoại mới')).toHaveValue('')
   })
 
   it('renders Player identity, Skill, initial Rating, uncertainty, and basis', async () => {
