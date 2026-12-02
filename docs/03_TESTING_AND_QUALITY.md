@@ -1,5 +1,19 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-05A exact-code and Preview evidence — 2026-12-02
+
+Exact-code evidence:
+- head `f6e739ac0aa7766478470d7fa68c0be9e336fce2`;
+- Player PWA Compatibility `46895875702`: frontend lint PASS with the existing 3 warnings / 0 errors, **537/537 tests PASS across 68 files**, production build PASS, Chromium+WebKit PASS, backend full regression PASS;
+- CR DR Restore Drill `46895875809`: PASS through V18;
+- baseline monolithic main JS: **656.08 kB minified / 195.86 kB gzip**;
+- after route split main JS: **273.84 kB / 87.50 kB**, reduction **58.3% minified / 55.3% gzip**;
+- emitted route chunks include Live Session **144.92 kB / 33.50 kB gzip** and Player Session **161.02 kB / 58.09 kB gzip**; no JS chunk exceeds 500 kB and the Vite chunk-size warning is gone;
+- exactly one Preview `dpl_HrY16UMprhjMXx4EHhXGhif9LnN7` READY;
+- Preview `/`, `/player-app` and Player manifest HTTP 200; preview main bundle references lazy route chunks and the Live Session, Player Session and Player PWA chunk assets each return HTTP 200 JavaScript.
+
+The existing three oxlint warnings are unchanged pre-existing optimization debt; CR-05A introduces no lint error and does not silence them. The next performance audit may address the two synchronous setState/effect warnings if source review proves avoidable extra renders.
+
 ## CR-05A performance verification plan — 2026-12-02
 
 Baseline: `main-BOwwt453.js` 656.08 kB minified / 195.86 kB gzip with Vite >500 kB warning.
