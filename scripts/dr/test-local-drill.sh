@@ -116,6 +116,7 @@ SQL
 
 backup_dir="$(
   docker run --rm \
+    --user "$(id -u):$(id -g)" \
     --network "$network" \
     -v "$ROOT_DIR:/work" \
     -w /work \
