@@ -1,5 +1,18 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-04A production verification — 2026-12-02
+
+Production evidence:
+- PR #55 merged as `0caaa987e982ed74e5a77a0cd8b69cee9b958383`;
+- final-head Player PWA Compatibility `46892663242`: backend full regression, frontend lint/full tests/build and Chromium+WebKit PASS;
+- final-head CR DR Restore Drill `46892663236`: PASS;
+- Vercel production `dpl_6e5iXPdWXJc1R3KU8HkasjvWPsFM`: READY on exact merge SHA; canonical `/` and `/player-app` HTTP 200; runtime-error query found no Vercel runtime errors;
+- production bundle `main-BUJ9tS6B.js` contains the telemetry endpoint and bounded error/route markers; Player manifest remains `start_url=/player-app`, standalone;
+- Render `dep-dc81t967bikc73dcfcsg`: LIVE on exact merge SHA; startup has no error-level logs in checked window;
+- production startup validated 20 Flyway migrations and confirmed current schema version **V18**, no migration required.
+
+No production error was intentionally generated. Telemetry behavior is proven by unit/controller/rate-limit/evaluator tests, production bundle evidence and clean backend startup.
+
 ## CR-04A exact-code evidence — 2026-12-02
 
 Exact-code evidence:
