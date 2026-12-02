@@ -1084,5 +1084,6 @@ Fix:
 - Added sanitized append-only storage, host read API and allow-listed Host audit UI.
 - V1→V15 local PostgreSQL apply + direct trigger smoke PASS.
 - Frontend **504/504 PASS**; build/lint/diff-check PASS.
-- GitHub Testcontainers audit integration: pending final PR.
+- First GitHub audit gate on run `46828712434` reached Flyway V15 successfully but failed one **test fixture**: a replacement participant was inserted as `WAITING` without required `checked_in_at` / `waiting_since`; fixture corrected to respect the existing domain constraint.
+- GitHub Testcontainers audit integration: rerun pending on corrected fixture.
 - Hosted Preview / Production: not attempted.
