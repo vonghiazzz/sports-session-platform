@@ -1,3 +1,5 @@
+import { pathToFileURL } from "node:url";
+
 #!/usr/bin/env node
 
 export const DEFAULT_HOST_COUNTS = Object.freeze([5, 10, 50, 100, 500, 1000]);
@@ -195,6 +197,6 @@ function cli() {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   cli();
 }
