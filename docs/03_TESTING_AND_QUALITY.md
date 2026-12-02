@@ -1,5 +1,16 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-03C production verification — 2026-12-02
+
+- PR #48 merge: `21fe60ef59e13f4e6b5e50b004d13e6da2a53f86`.
+- Exact head `23d14b694e81ae422a4d07eb528855e21743da2d`, Actions `46877827893`: backend **747 tests PASS**, frontend **525 tests / 67 files PASS**, lint/build PASS, Chromium+WebKit Player PWA simulation PASS.
+- Targeted backend coverage: `ApiSecurityHeadersFilterTest` 4 PASS; `ApiErrorPathSanitizerTest` 3 PASS; `DeploymentWebConfigurationTest` 4 PASS.
+- CR DR Restore Drill `46877827993`: PASS through Flyway V18.
+- Exactly one Preview `dpl_GSusJ3tGvuMHZ7BVaL7hrfy7DDRk`: READY; Host/Player/token-route/manifest smoke HTTP 200; expected Vercel security headers observed.
+- Production Vercel `dpl_CcjSdpvaydnr8EzFcScYEDfRdWdB`: READY; canonical Host/Player/manifests 200; expected headers present; runtime error query returned 0.
+- Production Render `dep-dc80lttg1s2s738lscug`: LIVE; exact merge SHA; build succeeded; DB startup succeeded; 20 migrations validated; schema V18 current.
+- Physical iPhone camera/torch/photo/notification acceptance remains separate and is not inferred from WebKit.
+
 ## CR-03C test plan — 2026-12-02
 
 Targeted coverage:
