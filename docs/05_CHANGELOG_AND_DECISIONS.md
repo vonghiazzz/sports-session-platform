@@ -1,5 +1,15 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-10A production verified
+
+- Final corrected code head `2de2e7c73059e89d2ef1dade83253b527c65df22` passed compatibility `46922775381` and DR `46922775529`; duplicate same-SHA recovery runs also passed.
+- PR #68 was superseded only because GitHub did not initially attach exact-head Actions after the denominator correction; PR #69 used the identical final SHA and merged as `f4587fa911f5d0ee8f888e61bcc3d7d9cf175f91`.
+- Decision correction: average players/Session includes zero-participant Sessions through a left join from Sessions; integration evidence pins the 1-player + 0-player fixture average at 0.5.
+- Render `dep-dc8465psrm7s73b0jbl0` is LIVE; build/startup clean; Flyway remains V18; Vercel frontend skipped the backend-only release.
+- Production Actuator remains health-only by default; no analytics endpoint or broader metrics exposure was enabled.
+- CR-10A closes only quantitative aggregate telemetry. QR-source attribution and qualitative Host feedback/time-saved remain intentionally NOT_MEASURED.
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+
 ## 2026-12-02 — CR-10A pilot aggregate metrics started
 
 - Fresh audit confirmed CR-10 remains a real gap: no dedicated feedback/product-analytics module exists, while CR-04 observability already supplies runtime error, HTTP, push, TurnCall and SSE signals.

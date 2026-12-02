@@ -1,19 +1,23 @@
 # Sports Session Platform — Testing and Quality
 
-## CR-10A pilot aggregate metrics gate — 2026-12-02
+## CR-10A production verification — 2026-12-02
 
-Planned verification:
-- unit registry test verifies every `sports.pilot.*` gauge is registered without identifier tags;
-- PostgreSQL integration fixture verifies one completed Session with one participant, one completed Match, one acknowledged TurnCall and one closed Finance ledger produces the expected aggregate values;
-- fixture includes one completed Session with one participant plus one empty planned Session; completed-Session duration = 3600 seconds and average players/Session = 0.5, proving zero-participant Sessions remain in the denominator;
-- aggregate outstanding Finance amount remains 0 for the settled fixture;
-- no new HTTP endpoint or Flyway migration;
-- existing frontend dependency audits/lint/full tests/build, Chromium+WebKit, backend full regression and isolated DR remain release gates.
+- Final corrected code head: `2de2e7c73059e89d2ef1dade83253b527c65df22`.
+- Canonical exact-head Player PWA Compatibility `46922775381`: backend full regression PASS; frontend `npm audit`, `npm audit --omit=dev`, lint/full tests/build PASS; Chromium+WebKit PASS.
+- Canonical CR DR Restore Drill `46922775529`: PASS through Flyway V18.
+- Duplicate same-SHA recovery set `46922753089` / `46922753058` also PASS; it is recorded only as CI-trigger recovery noise.
+- PostgreSQL integration fixture verifies: 2 Sessions total, 1 completed Session, 1 participant entry, 1 completed Match, average players/Session = 0.5 with the empty Session retained in the denominator, completed-Session duration = 3600s, 1 acknowledged TurnCall, 1 closed Finance ledger and 0 outstanding amount.
+- PR #68 was closed unmerged because its corrected head did not initially receive exact-head Actions; replacement PR #69 used the identical final SHA and merged as `f4587fa911f5d0ee8f888e61bcc3d7d9cf175f91`.
+- No Vercel frontend deployment was created for the backend/docs-only final head or merge.
+- Render production `dep-dc8465psrm7s73b0jbl0`: LIVE; build SUCCESS; no deployment error logs.
+- Production startup: PostgreSQL connection established; 20 migrations validated; Flyway current schema version 18; no migration necessary; application started; Actuator exposed one endpoint under the unchanged health-only default.
+- No new HTTP analytics endpoint, migration, metrics exposure, PII/high-cardinality labels, EOP or IAM implementation.
 
-Interpretation exclusions:
-- no QR success percentage is asserted;
-- no OS notification delivery rate is inferred from TurnCall ACK;
-- no Host satisfaction, feature request or time-saved value is synthesized.
+Interpretation exclusions remain binding:
+- no QR-source success percentage;
+- no OS notification delivery rate inferred from TurnCall ACK;
+- no finance “accuracy percentage” inferred from settlement state;
+- no Host satisfaction, feature-request count or time-saved value synthesized.
 
 ## CR-05B2 production verification — 2026-12-02
 
