@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import type { SkillLevel } from '../../api/contracts'
+import type { PlayerResponse, SkillLevel } from '../../api/contracts'
 import { HttpError } from '../../api/http'
 import { BADMINTON_INITIAL_RATING } from '../../lib/badmintonSkillLevels'
 import {
@@ -30,17 +30,44 @@ export function PlayerDetailPage() {
   const playerQuery = usePlayerDetail(playerId)
   const identityUpdate = usePlayerIdentityUpdate(playerId)
   const skillUpdate = usePlayerSkillLevelUpdate(playerId)
-  const [identityName, setIdentityName] = useState('')
-  const [newPhoneNumber, setNewPhoneNumber] = useState('')
-  const [clearPhoneNumber, setClearPhoneNumber] = useState(false)
+  const [identityEdit, setIdentityEdit] = useState<{
+    readonly baseUpdatedAt: PlayerResponse['updatedAt']
+    readonly displayName: string
+    readonly newPhoneNumber: string
+    readonly clearPhoneNumber: boolean
+  } | null>(null)
+  const authoritativePlayer = playerQuery.data
+  const identityDraft =
+    authoritativePlayer !== undefined &&
+    identityEdit?.baseUpdatedAt === authoritativePlayer.updatedAt
+      ? identityEdit
+      : {
+          baseUpdatedAt: authoritativePlayer?.updatedAt ?? '',
+          displayName: authoritativePlayer?.displayName ?? '',
+          newPhoneNumber: '',
+          clearPhoneNumber: false,
+        }
 
-  useEffect(() => {
-    if (playerQuery.data !== undefined) {
-      setIdentityName(playerQuery.data.displayName)
-      setNewPhoneNumber('')
-      setClearPhoneNumber(false)
-    }
-  }, [playerQuery.data])
+  function updateIdentityDraft(
+    patch: Partial<Pick<
+      NonNullable<typeof identityEdit>,
+      'displayName' | 'newPhoneNumber' | 'clearPhoneNumber'
+    >>,
+  ) {
+    if (authoritativePlayer === undefined) return
+    setIdentityEdit((current) => {
+      const base =
+        current?.baseUpdatedAt === authoritativePlayer.updatedAt
+          ? current
+          : {
+              baseUpdatedAt: authoritativePlayer.updatedAt,
+              displayName: authoritativePlayer.displayName,
+              newPhoneNumber: '',
+              clearPhoneNumber: false,
+            }
+      return { ...base, ...patch }
+    })
+  }
   const profile = playerQuery.data === undefined
     ? undefined
     : badmintonProfile(playerQuery.data.sportProfiles)
@@ -63,13 +90,18 @@ export function PlayerDetailPage() {
 
   function submitIdentity(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (identityName.trim().length === 0 || identityUpdate.isPending) return
+    if (
+      identityDraft.displayName.trim().length === 0 ||
+      identityUpdate.isPending
+    ) {
+      return
+    }
     identityUpdate.mutate({
-      displayName: identityName.trim(),
-      newPhoneNumber: newPhoneNumber.trim().length === 0
+      displayName: identityDraft.displayName.trim(),
+      newPhoneNumber: identityDraft.newPhoneNumber.trim().length === 0
         ? null
-        : newPhoneNumber.trim(),
-      clearPhoneNumber,
+        : identityDraft.newPhoneNumber.trim(),
+      clearPhoneNumber: identityDraft.clearPhoneNumber,
     })
   }
 
@@ -150,9 +182,11 @@ export function PlayerDetailPage() {
           <label htmlFor="player-display-name">Tên người chơi</label>
           <input
             id="player-display-name"
-            value={identityName}
+            value={identityDraft.displayName}
             disabled={identityUpdate.isPending}
-            onChange={(event) => setIdentityName(event.target.value)}
+            onChange={(event) =>
+              updateIdentityDraft({ displayName: event.target.value })
+            }
           />
           <label htmlFor="player-phone-update">Số điện thoại mới</label>
           <input
@@ -161,23 +195,30 @@ export function PlayerDetailPage() {
             inputMode="tel"
             autoComplete="tel"
             placeholder="Để trống nếu giữ nguyên"
-            value={newPhoneNumber}
-            disabled={identityUpdate.isPending || clearPhoneNumber}
-            onChange={(event) => setNewPhoneNumber(event.target.value)}
+            value={identityDraft.newPhoneNumber}
+            disabled={identityUpdate.isPending || identityDraft.clearPhoneNumber}
+            onChange={(event) =>
+              updateIdentityDraft({ newPhoneNumber: event.target.value })
+            }
           />
           {player.phoneLast4 != null && (
             <label className="rating-note">
               <input
                 type="checkbox"
-                checked={clearPhoneNumber}
+                checked={identityDraft.clearPhoneNumber}
                 disabled={identityUpdate.isPending}
-                onChange={(event) => setClearPhoneNumber(event.target.checked)}
+                onChange={(event) =>
+                  updateIdentityDraft({ clearPhoneNumber: event.target.checked })
+                }
               />
               {' '}Xóa số điện thoại hiện tại
             </label>
           )}
           <button
-            disabled={identityUpdate.isPending || identityName.trim().length === 0}
+            disabled={
+              identityUpdate.isPending ||
+              identityDraft.displayName.trim().length === 0
+            }
           >
             {identityUpdate.isPending ? 'Đang lưu…' : 'Lưu thông tin'}
           </button>
