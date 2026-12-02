@@ -88,3 +88,39 @@ it('reconciles a late acknowledgement to ACKNOWLEDGED after 30 seconds', async (
   expect(await screen.findByText('Đã xác nhận')).toBeVisible()
   expect(screen.queryByRole('button', { name: 'TÔI ĐÃ THẤY' })).not.toBeInTheDocument()
 })
+
+
+it('uses a snapshot TurnCall without starting the legacy polling GET', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const invalidate = vi.spyOn(client, 'invalidateQueries')
+  const fetch = vi.fn().mockResolvedValueOnce(
+    new Response(JSON.stringify({
+      ...call,
+      status: 'ACKNOWLEDGED',
+      acknowledgedAt: '2026-11-30T10:00:04Z',
+    }), { status: 200 }),
+  )
+  vi.stubGlobal('fetch', fetch)
+
+  render(
+    <QueryClientProvider client={client}>
+      <PlayerTurnCallCard token="player-token" call={call} />
+    </QueryClientProvider>,
+  )
+
+  expect(screen.getByRole('heading', { name: 'TỚI LƯỢT BẠN' })).toBeVisible()
+  expect(fetch).not.toHaveBeenCalled()
+
+  fireEvent.click(screen.getByRole('button', { name: 'TÔI ĐÃ THẤY' }))
+
+  expect(await screen.findByText('Đã xác nhận')).toBeVisible()
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(fetch.mock.calls[0][0]).toBe(
+    '/api/player-session-access/player-token/turn-calls/call-1/ack',
+  )
+  expect(fetch.mock.calls[0][1]?.method).toBe('POST')
+  expect(invalidate).toHaveBeenCalledWith({
+    queryKey: ['playerSessionSnapshot', 'player-token'],
+    exact: true,
+  })
+})

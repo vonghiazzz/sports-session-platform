@@ -23,30 +23,47 @@ function stateLabel(call: TurnCallResponse): string {
   }
 }
 
-export function PlayerTurnCallCard({ token }: { readonly token: string }) {
+export function PlayerTurnCallCard({
+  token,
+  call: snapshotCall,
+}: {
+  readonly token: string
+  readonly call?: TurnCallResponse | null
+}) {
   const queryClient = useQueryClient()
   const acknowledging = useRef(false)
   const queryKey = ['playerTurnCalls', token] as const
   const calls = useQuery({
     queryKey,
     queryFn: ({ signal }) => getPlayerTurnCalls(token, signal),
+    enabled: snapshotCall === undefined,
     retry: false,
-    refetchInterval: POLL_INTERVAL_MS,
+    refetchInterval: snapshotCall === undefined ? POLL_INTERVAL_MS : false,
   })
   const acknowledgement = useMutation({
     mutationFn: (turnCallId: string) => acknowledgeTurnCall(token, turnCallId),
     onSuccess: (updated) => {
-      queryClient.setQueryData<readonly TurnCallResponse[]>(queryKey, (current) =>
-        (current ?? []).map((call) => (call.id === updated.id ? updated : call)),
-      )
+      if (snapshotCall === undefined) {
+        queryClient.setQueryData<readonly TurnCallResponse[]>(queryKey, (current) =>
+          (current ?? []).map((call) => (call.id === updated.id ? updated : call)),
+        )
+      } else {
+        void queryClient.invalidateQueries({
+          queryKey: ['playerSessionSnapshot', token],
+          exact: true,
+        })
+      }
     },
     onSettled: () => {
       acknowledging.current = false
     },
   })
-  const call = calls.data?.[0]
+  const sourceCall = snapshotCall === undefined ? calls.data?.[0] : snapshotCall
+  const call = acknowledgement.data?.id === sourceCall?.id
+    ? acknowledgement.data
+    : sourceCall
 
-  if (call === undefined || call.status === 'CANCELLED') {
+  if (call == null || call.status === 'CANCELLED') {
     return null
   }
 

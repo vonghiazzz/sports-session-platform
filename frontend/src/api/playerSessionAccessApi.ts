@@ -1,4 +1,4 @@
-import type { PlayerPushSubscriptionRequest, PlayerSessionAccessResponse, SetPlayerPhoneNumberRequest, TurnCallResponse } from './contracts'
+import type { PlayerPushSubscriptionRequest, PlayerSessionAccessResponse, PlayerSessionSnapshotResponse, SetPlayerPhoneNumberRequest, TurnCallResponse } from './contracts'
 import { getJson, postJson, postJsonWithoutResponse, putJsonWithBody } from './http'
 
 function segment(value: string): string {
@@ -29,6 +29,16 @@ export function resolvePlayerSessionAccess(
   signal?: AbortSignal,
 ): Promise<PlayerSessionAccessResponse> {
   return getJson(`/api/player-session-access/${segment(token)}`, signal)
+}
+
+export function getPlayerSessionSnapshot(
+  token: string,
+  signal?: AbortSignal,
+): Promise<PlayerSessionSnapshotResponse> {
+  return getJson(
+    `/api/player-session-access/${segment(token)}/snapshot`,
+    signal,
+  )
 }
 
 export function setPlayerPhoneNumber(

@@ -126,6 +126,35 @@ describe('useLiveSessionData', () => {
     vi.resetAllMocks()
   })
 
+  it('does not start legacy reads when snapshot mode disables the hook', async () => {
+    const disabledClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    function DisabledWrapper({ children }: PropsWithChildren) {
+      return (
+        <QueryClientProvider client={disabledClient}>
+          {children}
+        </QueryClientProvider>
+      )
+    }
+    const disabled = renderHook(() => useLiveSessionData(SESSION_ID, false), {
+      wrapper: DisabledWrapper,
+    })
+
+    expect(disabled.result.current.status).toBe('loading')
+    await act(async () => Promise.resolve())
+    expect(getSessionMock).not.toHaveBeenCalled()
+    expect(getSessionParticipantsMock).not.toHaveBeenCalled()
+    expect(getSessionCourtsMock).not.toHaveBeenCalled()
+    expect(getPlayersMock).not.toHaveBeenCalled()
+    expect(getSessionMatchesMock).not.toHaveBeenCalled()
+    expect(getSessionMatchPlansMock).not.toHaveBeenCalled()
+    expect(getVenueMock).not.toHaveBeenCalled()
+    expect(getVenueCourtsMock).not.toHaveBeenCalled()
+    disabled.unmount()
+    disabledClient.clear()
+  })
+
   it('starts the six root reads from the Session ID before venue data is available', async () => {
     const input = arrangeSuccessfulReads()
     const sessionRead = deferred<typeof input.session>()

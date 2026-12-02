@@ -17,6 +17,7 @@ import {
 import { createLiveSessionInput } from '../../test/liveSessionFixtures'
 import { useLiveSessionData } from '../live-session/useLiveSessionData'
 import { PlayerSessionAccessPage } from './PlayerSessionAccessPage'
+import { usePlayerSessionSnapshot } from './usePlayerSessionSnapshot'
 
 vi.mock('../../api/playerSessionAccessApi', () => ({
   resolvePlayerSessionAccess: vi.fn(),
@@ -27,11 +28,16 @@ vi.mock('../live-session/useLiveSessionData', () => ({
   useLiveSessionData: vi.fn(),
 }))
 
+vi.mock('./usePlayerSessionSnapshot', () => ({
+  usePlayerSessionSnapshot: vi.fn(),
+}))
+
 const TOKEN = '550e8400-e29b-41d4-a716-446655440000'
 const SESSION_ID = 'session-1'
 const resolveAccessMock = vi.mocked(resolvePlayerSessionAccess)
 const setPhoneMock = vi.mocked(setPlayerPhoneNumber)
 const liveSessionDataMock = vi.mocked(useLiveSessionData)
+const snapshotMock = vi.mocked(usePlayerSessionSnapshot)
 const refreshMock = vi.fn(async () => undefined)
 
 function LocationProbe() {
@@ -92,6 +98,11 @@ function renderRoute(token = TOKEN) {
 describe('PlayerSessionAccessPage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    snapshotMock.mockReturnValue({
+      status: 'fallback',
+      refresh: refreshMock,
+      isRefreshing: false,
+    })
     localStorage.clear()
   })
 
@@ -118,7 +129,7 @@ describe('PlayerSessionAccessPage', () => {
 
       expect(await screen.findByText(stateLabel)).toBeVisible()
       expect(resolveAccessMock).toHaveBeenCalledWith(TOKEN, expect.any(AbortSignal))
-      expect(liveSessionDataMock).toHaveBeenCalledWith(SESSION_ID)
+      expect(liveSessionDataMock).toHaveBeenCalledWith(SESSION_ID, true)
       expect(screen.queryByText(TOKEN)).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Làm mới' })).toBeEnabled()
       expect(

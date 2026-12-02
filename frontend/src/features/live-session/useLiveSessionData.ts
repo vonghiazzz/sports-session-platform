@@ -80,10 +80,13 @@ export function retryLiveSessionRead(
   return !(error instanceof HttpError && error.status === 404) && failureCount < 1
 }
 
-export function useLiveSessionData(sessionId: string): LiveSessionDataState {
+export function useLiveSessionData(
+  sessionId: string,
+  enabledOverride = true,
+): LiveSessionDataState {
   const queryClient = useQueryClient()
   const [manualRefreshPending, setManualRefreshPending] = useState(false)
-  const enabled = sessionId.length > 0
+  const enabled = enabledOverride && sessionId.length > 0
 
   const sessionQuery = useQuery({
     queryKey: ['session', sessionId],

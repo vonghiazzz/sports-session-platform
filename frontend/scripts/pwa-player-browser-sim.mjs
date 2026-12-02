@@ -12,6 +12,30 @@ const playerAccess = {
   phoneLast4: null,
 }
 
+const playerSnapshot = {
+  schemaVersion: 2,
+  snapshotAt: '2026-12-02T00:00:00Z',
+  session: {
+    id: 'session-browser-sim',
+    title: 'Browser Simulation Session',
+    status: 'IN_PROGRESS',
+    version: 1,
+    updatedAt: '2026-12-02T00:00:00Z',
+  },
+  participant: {
+    id: 'participant-browser-sim',
+    participantCode: 17,
+    status: 'WAITING',
+    playerDisplayName: 'Browser Sim Player',
+    phoneLast4: null,
+    version: 1,
+    updatedAt: '2026-12-02T00:00:00Z',
+  },
+  activeMatch: null,
+  queuedMatchPlan: null,
+  turnCall: null,
+}
+
 const types = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
@@ -55,6 +79,10 @@ async function sendFile(res, relative) {
 
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', 'http://127.0.0.1')
+  if (url.pathname === `/api/player-session-access/${token}/snapshot`) {
+    sendJson(res, 200, playerSnapshot)
+    return
+  }
   if (url.pathname === `/api/player-session-access/${token}`) {
     sendJson(res, 200, playerAccess)
     return
@@ -124,9 +152,17 @@ async function run(name, browserType) {
         response.url() === base + `/api/player-session-access/${token}` &&
         response.status() === 200,
     )
+    const restoredSnapshot = page.waitForResponse(
+      (response) =>
+        response.url() ===
+          base + `/api/player-session-access/${token}/snapshot` &&
+        response.status() === 200,
+    )
     await page.goto(base + '/player-app')
-    await restoredAccess
-    await page.locator('main').first().waitFor({ state: 'visible' })
+    await Promise.all([restoredAccess, restoredSnapshot])
+    await page
+      .getByRole('heading', { name: '#17 Browser Sim Player' })
+      .waitFor()
     if (new URL(page.url()).pathname !== '/player-app') {
       throw new Error(`${name}: Player launch left the Player app route`)
     }

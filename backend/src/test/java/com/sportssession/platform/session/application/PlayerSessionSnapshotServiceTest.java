@@ -158,7 +158,7 @@ class PlayerSessionSnapshotServiceTest {
 
         PlayerSessionSnapshotResponse response = service.get(token);
 
-        assertThat(response.schemaVersion()).isEqualTo(1);
+        assertThat(response.schemaVersion()).isEqualTo(2);
         assertThat(response.snapshotAt()).isEqualTo(NOW);
         assertThat(response.session().id()).isEqualTo(sessionId);
         assertThat(response.participant().id()).isEqualTo(participantId);

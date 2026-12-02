@@ -83,6 +83,63 @@ export interface PlayerSessionAccessResponse {
   readonly phoneLast4?: string | null
 }
 
+export interface PlayerSessionSnapshotSessionResponse {
+  readonly id: UUID
+  readonly title: string
+  readonly status: SessionStatus
+  readonly version: number
+  readonly updatedAt: ISOInstant
+}
+
+export interface PlayerSessionSnapshotParticipantResponse {
+  readonly id: UUID
+  readonly participantCode: number
+  readonly status: ParticipantStatus
+  readonly playerDisplayName: string
+  readonly phoneLast4: string | null
+  readonly version: number
+  readonly updatedAt: ISOInstant
+}
+
+export interface PlayerSessionSnapshotAssignmentResponse {
+  readonly sessionParticipantId: UUID
+  readonly participantCode: number
+  readonly displayName: string
+  readonly teamSide: TeamSide
+  readonly teamSlot: number
+}
+
+export interface PlayerSessionSnapshotMatchResponse {
+  readonly id: UUID
+  readonly sessionCourtId: UUID
+  readonly courtName: string
+  readonly status: MatchStatus
+  readonly participants: readonly PlayerSessionSnapshotAssignmentResponse[]
+  readonly startedAt: ISOInstant | null
+  readonly version: number
+}
+
+export interface PlayerSessionSnapshotMatchPlanResponse {
+  readonly id: UUID
+  readonly sessionCourtId: UUID
+  readonly courtName: string
+  readonly status: MatchPlanStatus
+  readonly queuePosition: number | null
+  readonly participants: readonly PlayerSessionSnapshotAssignmentResponse[]
+  readonly version: number
+  readonly updatedAt: ISOInstant
+}
+
+export interface PlayerSessionSnapshotResponse {
+  readonly schemaVersion: number
+  readonly snapshotAt: ISOInstant
+  readonly session: PlayerSessionSnapshotSessionResponse
+  readonly participant: PlayerSessionSnapshotParticipantResponse
+  readonly activeMatch: PlayerSessionSnapshotMatchResponse | null
+  readonly queuedMatchPlan: PlayerSessionSnapshotMatchPlanResponse | null
+  readonly turnCall: TurnCallResponse | null
+}
+
 export type TurnCallStatus =
   | 'NOT_ACKNOWLEDGED'
   | 'ACKNOWLEDGED'

@@ -36,7 +36,7 @@ public record PlayerSessionSnapshotResponse(
             Clock clock
     ) {
         return new PlayerSessionSnapshotResponse(
-                1,
+                2,
                 clock.instant(),
                 new SessionView(
                         session.id(),

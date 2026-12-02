@@ -312,6 +312,29 @@ describe('Player notification opt-in', () => {
     const data = createLiveSessionInput()
     const responses: Record<string, unknown> = {
       ['/api/player-session-access/' + token]: { sessionId: 'session-1', sessionParticipantId: 'participant-3' },
+      ['/api/player-session-access/' + token + '/snapshot']: {
+        schemaVersion: 2,
+        snapshotAt: '2026-12-02T00:00:00Z',
+        session: {
+          id: data.session.id,
+          title: data.session.title,
+          status: data.session.status,
+          version: data.session.version,
+          updatedAt: data.session.updatedAt,
+        },
+        participant: {
+          id: 'participant-3',
+          participantCode: 3,
+          status: 'REGISTERED',
+          playerDisplayName: 'Chi Le',
+          phoneLast4: null,
+          version: 0,
+          updatedAt: data.participants[2].updatedAt,
+        },
+        activeMatch: null,
+        queuedMatchPlan: null,
+        turnCall: null,
+      },
       '/api/sessions/session-1': data.session,
       '/api/sessions/session-1/courts': data.sessionCourts,
       '/api/sessions/session-1/participants': data.participants,
