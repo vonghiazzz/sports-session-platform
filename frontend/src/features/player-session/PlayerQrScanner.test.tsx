@@ -35,14 +35,21 @@ describe('parsePlayerQrPath', () => {
       ),
     ).toBe('/player-session/550e8400-e29b-41d4-a716-446655440000')
 
-    expect(parsePlayerQrPath('/player-session/token-123')).toBe(
-      '/player-session/token-123',
-    )
-    expect(parsePlayerQrPath('  /player-session/token-456  ')).toBe(
-      '/player-session/token-456',
-    )
+    expect(
+      parsePlayerQrPath(
+        '  /player-session/550e8400-e29b-41d4-a716-446655440001  ',
+      ),
+    ).toBe('/player-session/550e8400-e29b-41d4-a716-446655440001')
+    expect(parsePlayerQrPath('/player-session/token-123')).toBeNull()
+    expect(
+      parsePlayerQrPath('/player-session/550e8400-e29b-41d4-a716'),
+    ).toBeNull()
     expect(parsePlayerQrPath('/sessions/session-1')).toBeNull()
-    expect(parsePlayerQrPath('https://example.com/player-session/token')).toBeNull()
+    expect(
+      parsePlayerQrPath(
+        'https://example.com/player-session/550e8400-e29b-41d4-a716-446655440000',
+      ),
+    ).toBeNull()
   })
 })
 
@@ -126,17 +133,41 @@ describe('PlayerQrScanner recovery inputs', () => {
     render(<PlayerQrScanner onClose={vi.fn()} onScanned={onScanned} />)
 
     const input = screen.getByLabelText('Hoặc dán link Player View')
-    await user.type(input, '/player-session/manual-token')
+    await user.type(input, '/player-session/550e8400-e29b-41d4-a716-446655440002')
     await user.click(screen.getByRole('button', { name: 'Mở link' }))
 
     expect(onScanned).toHaveBeenCalledTimes(1)
-    expect(onScanned).toHaveBeenCalledWith('/player-session/manual-token')
+    expect(onScanned).toHaveBeenCalledWith('/player-session/550e8400-e29b-41d4-a716-446655440002')
     expect(vibrate).toHaveBeenCalledWith(80)
 
     await user.click(screen.getByRole('button', { name: 'Mở link' }))
     expect(onScanned).toHaveBeenCalledTimes(1)
     expect(
       screen.getByText('Mã này vừa được nhận. Không cần quét lại.'),
+    ).toBeVisible()
+  })
+
+  it('rejects a same-origin Player path whose token is not a UUID', async () => {
+    const user = userEvent.setup()
+    const onScanned = vi.fn()
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      mediaDevices: {
+        getUserMedia: vi.fn().mockRejectedValue(new Error('camera unavailable')),
+      },
+    })
+
+    render(<PlayerQrScanner onClose={vi.fn()} onScanned={onScanned} />)
+
+    await user.type(
+      screen.getByLabelText('Hoặc dán link Player View'),
+      '/player-session/not-a-uuid',
+    )
+    await user.click(screen.getByRole('button', { name: 'Mở link' }))
+
+    expect(onScanned).not.toHaveBeenCalled()
+    expect(
+      screen.getByText(/không phải Player View của website hiện tại/i),
     ).toBeVisible()
   })
 
@@ -243,7 +274,7 @@ describe('PlayerQrScanner recovery inputs', () => {
       },
     })
     vi.mocked(jsQR).mockReturnValue({
-      data: '/player-session/photo-token',
+      data: '/player-session/550e8400-e29b-41d4-a716-446655440003',
       binaryData: [],
       chunks: [],
       version: 1,
@@ -265,7 +296,7 @@ describe('PlayerQrScanner recovery inputs', () => {
     await user.upload(screen.getByLabelText('Chọn ảnh QR'), file)
 
     await waitFor(() =>
-      expect(onScanned).toHaveBeenCalledWith('/player-session/photo-token'),
+      expect(onScanned).toHaveBeenCalledWith('/player-session/550e8400-e29b-41d4-a716-446655440003'),
     )
     expect(drawImage).toHaveBeenCalled()
     expect(bitmapClose).toHaveBeenCalled()
