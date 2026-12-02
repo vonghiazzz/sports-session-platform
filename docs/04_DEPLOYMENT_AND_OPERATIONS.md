@@ -1,5 +1,14 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-03C production deployment — 2026-12-02
+
+- Application release SHA: `21fe60ef59e13f4e6b5e50b004d13e6da2a53f86` (PR #48).
+- Vercel production: `dpl_CcjSdpvaydnr8EzFcScYEDfRdWdB` READY; canonical Host/Player/manifests HTTP 200; CSP, X-Frame-Options, Referrer-Policy, nosniff and `camera=(self)` policy observed; runtime errors 0 in checked window.
+- Render production: `dep-dc80lttg1s2s738lscug` LIVE; Docker build SUCCESS; production PostgreSQL connection succeeded; Flyway validated 20 migrations and reported public schema V18 up to date.
+- Render service currently exposes no configured Render health-check path in connected service metadata; do not infer a configured `/api/health` platform check from historical setup notes.
+- No database migration was introduced by CR-03C.
+- Vercel rolling workspace record count is operational telemetry only, not an authoritative remaining-quota counter. Keep one-Preview/one-production discipline for frontend-changing batches.
+
 ## CR-03C Vercel document-header policy — 2026-12-02
 
 `frontend/vercel.json` must keep all existing rewrites:

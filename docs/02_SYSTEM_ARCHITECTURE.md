@@ -4,6 +4,19 @@ Source baseline: [main 8a60dba](https://github.com/vonghiazzz/sports-session-pla
 
 # Sports Session & Player Management Platform — Project State
 
+## CR-03C production boundary — 2026-12-02
+
+CR-03C is now **PRODUCTION_VERIFIED** on merge `21fe60ef59e13f4e6b5e50b004d13e6da2a53f86`.
+
+- Player QR/manual/photo navigation accepts only same-origin UUID-shaped capability URLs before browser navigation.
+- Backend API error serialization redacts the capability segment to `{token}`.
+- Backend API responses use the restrictive API CSP from `ApiSecurityHeadersFilter`.
+- Vercel document responses preserve the three SPA rewrites and enforce anti-sniff/frame/referrer/CSP headers while allowing `camera=(self)`.
+- Token lifetime/rotation semantics remain unchanged.
+- This remains capability hardening, not authentication or tenant authorization.
+
+Next independent security slice is CR-03D rate/abuse control. EOP-owned authentication, RBAC and tenant isolation remain `DEFERRED_EOP_INTEGRATION`.
+
 ## Current verified checkpoint — 2026-12-02
 
 This section supersedes historical snapshots and old next-work descriptions below.
