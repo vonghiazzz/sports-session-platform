@@ -570,7 +570,7 @@ Next roadmap item after release: **P1.3 Reconnect and offline UX**.
 
 ## P1.3 Reconnect and offline UX
 
-Status: **TESTING — implementation complete in sandbox; hosted Preview pending**
+Status: **DONE**
 
 - explicit offline banner
 - "last updated" timestamp
@@ -615,11 +615,20 @@ Release discipline:
 - no hosted Preview was required during implementation;
 - next: one final branch commit, one hosted Preview, merge only after CI + Preview pass, then one Production deployment.
 
+### Release evidence
+
+- PR #28 final head: `abc3869d92f0e0fcefbfca5b9ed12af2f2158cb5`.
+- Preview `dpl_FAoQztw6M7Vf1b8EaDuWdPZxtYJW`: READY; hosted Host/Player smoke PASS.
+- Final CI run `46825976583`: frontend **501/501 PASS**, backend regressions PASS, Chromium/WebKit PASS.
+- Merge/main: `1081a451cb904418033777aa3eebebe14b59dca8`.
+- Production `dpl_CbFPzQZ2jXVhas3ZdXPpAAoReMvc`: READY; canonical Host/Player smoke PASS; no runtime errors.
+- Release discipline: exactly one Preview + one Production; no retry/redeploy.
+
 ---
 
 ## P1.4 Audit log
 
-Status: **PLANNED**
+Status: **TESTING — implementation complete in sandbox; GitHub PostgreSQL gate pending**
 
 Track host mutations:
 - player replacement
@@ -638,6 +647,59 @@ Record:
 - new state
 
 Future-ready for authentication even if actor identity is initially session/operator-based.
+
+### 2026-12-02 implementation
+
+Architecture:
+- append-only PostgreSQL table `session_audit_events`;
+- Flyway V15 installs one trigger function plus table-specific triggers;
+- audit insert runs in the **same transaction** as the operational mutation, so rolled-back mutations cannot leave false audit rows;
+- action is inferred from authoritative database transitions, covering controller/service and internal mutation paths consistently;
+- actor fields are future-ready through PostgreSQL settings `app.audit_actor_type` / `app.audit_actor_ref`; current fallback is `HOST_RUNTIME`;
+- read API: `GET /api/sessions/{sessionId}/audit-events?limit=...`, newest first, default 100, max 200.
+
+Mutation coverage:
+- Session start/complete/cancel;
+- Participant check-in/resume/pause/play/leave;
+- Court add/enable/disable;
+- Match court change/start/complete/cancel;
+- active-match player replacement;
+- MatchPlan create/move/enqueue/start/cancel/reorder/update;
+- Session finance and shuttle-item add/update/remove.
+
+Privacy/security:
+- `personal_access_token` is stripped inside PostgreSQL before participant before/after JSON is persisted;
+- audit storage does not subscribe to Player identity/phone-table changes;
+- Host UI renders only an explicit allow-list of operational fields and never dumps raw JSON;
+- Player credentials/phone therefore stay outside the audit display boundary.
+
+Host UX:
+- Control Center quick action `Nhật ký`;
+- lazy query only while the panel is opened;
+- newest 100 events first;
+- Vietnamese action/entity labels;
+- concise allow-listed before → after diffs;
+- manual refresh plus clear loading/empty/error states;
+- actor label `Host / hệ thống phiên` until authenticated actor identity becomes available.
+
+Sandbox validation:
+- Java 25 main + testCompile + package: PASS;
+- V1 → V15 applied cleanly on local PostgreSQL 18: PASS;
+- direct trigger smoke recorded `COURT_ADDED`, `PARTICIPANT_CHECKED_IN`, `MATCH_STARTED`, `SESSION_FINANCE_UPDATED`;
+- participant before/after snapshots confirmed **no `personal_access_token`**;
+- targeted frontend audit/API/Host tests: **34/34 PASS**;
+- full frontend Vitest: **62 files / 504 tests PASS**;
+- frontend production build: PASS;
+- lint: PASS with only pre-existing warnings outside P1.4;
+- `git diff --check`: PASS.
+
+CI gate:
+- compatibility workflow path filters include audit source/migration/tests;
+- final PR must run `SessionAuditIntegrationTest` with PostgreSQL Testcontainers to verify Flyway V15, action classification and credential sanitization.
+
+Release discipline:
+- implementation has not created a hosted Preview;
+- next: final PR SHA → exactly one Preview → CI/Preview pass → one merge → one Vercel Production + one automatic Render deployment.
 
 ---
 
@@ -1014,3 +1076,13 @@ Fix:
 - Full frontend regression: **501/501 PASS**; build/lint/diff-check PASS.
 - Hosted Preview: pending final branch push.
 - Production: not attempted.
+
+
+## 2026-12-02 — P1.4 audit log implemented in sandbox
+
+- Selected transaction-local PostgreSQL triggers rather than scattered application-layer writes.
+- Added sanitized append-only storage, host read API and allow-listed Host audit UI.
+- V1→V15 local PostgreSQL apply + direct trigger smoke PASS.
+- Frontend **504/504 PASS**; build/lint/diff-check PASS.
+- GitHub Testcontainers audit integration: pending final PR.
+- Hosted Preview / Production: not attempted.
