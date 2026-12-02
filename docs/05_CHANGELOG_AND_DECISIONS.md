@@ -1291,3 +1291,23 @@ Evidence so far:
 - Inventory is represented in pieces so partial tubes remain exact; Host UI derives usage from opening minus closing.
 - Existing `usedPieces` remains the costing input for backward compatibility, but when inventory is tracked its value is derived and DB-constrained to the inventory delta.
 - B2B cost allocation/export is intentionally deferred until B2A inventory evidence is stable.
+
+
+## 2026-12-02 — P2.2B2A production verified; B2B derived analytics/export
+
+### P2.2B2A released
+- PR #34 merged as e668590140e33ef5e37ae2b506b6786a8cd6e7b9.
+- Code CI 46845259036 PASS; exactly one hosted Preview READY.
+- Vercel production READY; Render LIVE; Flyway V18 applied; backend health HTTP 200/UP; post-release error scans clean.
+
+### Decision — B2B unit economics are derived, not persisted
+Shuttle cost per match and per player are presentation analytics over authoritative runtime data. Completed matches come from raw Match status and real participants come from the SessionParticipant set. Persisting these ratios would create stale duplicate state, so B2B computes them in the Host Finance UI and handles zero denominators explicitly.
+
+### Decision — finance CSV stays narrower than P2.4
+B2B adds a finance-specific client-side CSV containing settlement totals, shuttle economics, shuttle detail, and payment detail. It is not the broader P2.4 session report, and it performs no database mutation.
+
+
+### P2.2B2B release candidate
+- PR #36 code candidate 05cacbae109fb6b3c6337e2248f2e78ffe37ba33 passed CI run 46849966642.
+- Exactly one hosted Preview dpl_43vYEYawp6kpo25Q2QYeLs4Xw6qJ is READY and passed non-destructive bundle smoke.
+- Production verification remains pending until PR #36 is merged and automatic deploys complete.

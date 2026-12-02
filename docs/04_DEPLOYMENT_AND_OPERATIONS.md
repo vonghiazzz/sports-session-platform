@@ -298,3 +298,20 @@ Backup/restore drill, production-like 5,000-player capacity and horizontal scali
 - New application writes derived `used_pieces` when inventory is enabled, preserving the existing cost formula and rollback readability.
 - The frontend inventory UI is capability-gated, so a Vercel-before-Render rollout does not send V18 fields to an older backend.
 - Do not reverse V18 automatically during rollback; the prior application ignores the additive columns.
+
+
+## P2.2B2A/B2B release checkpoint — 2026-12-02
+
+- B2A production merge e668590140e33ef5e37ae2b506b6786a8cd6e7b9 is verified on both providers.
+- Render deploy dep-dc7tu72jnfac73ar7so0 applied Flyway V18 and became LIVE; production health returned HTTP 200/UP.
+- Vercel production deploy dpl_3vK3GkUCn92sYnG34KbnPPKPYVg7 is READY and the stable production alias serves the B2A inventory bundle.
+- B2B is frontend-only and introduces no migration, environment variable, secret, hosting configuration, or backend runtime dependency.
+- B2B release should therefore follow the normal quota-conscious path: one final tested push, exact-head CI, exactly one hosted Preview, merge, then observe automatic production deploys. Do not manually redeploy Render or Vercel for the same SHA.
+- The CSV export is generated locally in the browser; no export file is persisted server-side and no production database write is triggered by export.
+
+
+### P2.2B2B release candidate evidence
+- PR #36 code head 05cacbae109fb6b3c6337e2248f2e78ffe37ba33 passed exact-head CI run 46849966642.
+- Exactly one hosted Preview was created: dpl_43vYEYawp6kpo25Q2QYeLs4Xw6qJ, READY.
+- Preview smoke returned HTTP 200 and verified the B2B frontend bundle markers.
+- Next operation is merge, then observation of automatic provider deploys; no manual redeploy is authorized for the same SHA.

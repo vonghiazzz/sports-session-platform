@@ -507,3 +507,32 @@ Required exact-head evidence:
 - full frontend lint/unit/build;
 - Chromium/WebKit Player PWA regression;
 - one hosted Preview only after CI PASS.
+
+
+## P2.2B2A final production evidence — 2026-12-02
+
+Status: **PRODUCTION_VERIFIED**
+- PR #34 code candidate 6735525ae491342978ad4281ebe079f06e83c172.
+- GitHub Actions run 46845259036: PASS, including PostgreSQL/Testcontainers V18 inventory coverage and frontend/PWA regression.
+- Final PR head 98e09e38827fcf1b14ab3875d1dded5640e832f3 changed only docs/01_MASTER_PLAN.md relative to the tested code candidate; the path-filtered workflow therefore did not create a redundant docs-only run.
+- Exactly one Preview: dpl_2rYhe7WXEJqP6yRFrwWVso81uDy1, READY; root HTTP 200 and production bundle contained the inventory capability flag, toggle, invalid-inventory message, and legacy manual used-piece path.
+- Merge SHA: e668590140e33ef5e37ae2b506b6786a8cd6e7b9.
+- Vercel production: dpl_3vK3GkUCn92sYnG34KbnPPKPYVg7, READY.
+- Render production: dep-dc7tu72jnfac73ar7so0, LIVE.
+- Flyway V18 applied successfully from V17. Production backend /api/health: HTTP 200 / UP.
+- Production frontend root/bundle smoke: PASS. Vercel runtime errors: 0. Render error-level logs: 0.
+
+## P2.2B2B finance analytics/export — sandbox test record — 2026-12-02
+
+Status: **TESTING**
+- Base main: e668590140e33ef5e37ae2b506b6786a8cd6e7b9.
+- Targeted SessionFinancePanel.test.tsx + sessionFinanceExport.test.ts: **2 files / 10 tests PASS**.
+- Full frontend Vitest: **63 files / 513 tests PASS**.
+- npm run build: PASS; existing Vite chunk-size warning remains informational.
+- npm run lint: PASS with pre-existing warnings only, including the existing Finance set-state-in-effect warning.
+- git diff --check: PASS.
+- No backend unit/Testcontainers run is required for B2B because this slice changes no backend source, database schema, or API contract.
+- Release candidate: PR #36, code head 05cacbae109fb6b3c6337e2248f2e78ffe37ba33.
+- Exact-head GitHub Actions run 46849966642: PASS; frontend, backend compatibility/PostgreSQL and Chromium+WebKit jobs all succeeded.
+- Exactly one hosted Preview dpl_43vYEYawp6kpo25Q2QYeLs4Xw6qJ: READY; root HTTP 200 and bundle smoke contains B2B analytics/export markers.
+- Pending release evidence: merge SHA and production smoke.

@@ -1425,3 +1425,14 @@ EOP V019 and Sports V10, but neither file is created by this design task.
 - Session Finance continues to store copied shuttle name/price/pieces-per-tube values; preset edits never rewrite historical inventory.
 - Response capability `inventoryTrackingSupported=true` lets the frontend hide the new controls while an older backend is still serving during independent Vercel/Render rollout.
 - Existing V15 shuttle audit trigger serializes the full row with `to_jsonb`, so V18 inventory columns are automatically included in audit before/after state without a new trigger.
+
+
+## P2.2B2B — Finance analytics and settlement export (TO-BE under test, 2026-12-02)
+
+- This slice is intentionally frontend-derived; it adds no database table, migration, or persisted aggregate.
+- shuttleCost remains sourced from the Session Finance draft/snapshot and therefore preserves existing whole-tube, manual piece, and B2A inventory-derived pricing semantics.
+- Cost per match denominator is the count of raw Live Session matches whose status is exactly COMPLETED; PLAYING, CREATED, and CANCELLED are excluded.
+- Cost per player denominator is the real SessionParticipant set already loaded by Live Session across waiting, registered, paused, playing, and left states. Manual finance male/female counts are not treated as identity or attendance truth.
+- Derived VND values are rounded to the nearest integer. A zero denominator produces an explicit unavailable state, not zero or infinity.
+- Settlement export is generated in the browser from the current displayed Finance state as UTF-8 BOM CSV. It contains summary totals, denominator counts, derived shuttle unit costs, shuttle rows, and participant payment rows.
+- CSV export is read-only and does not close, save, or mutate Session Finance. P2.4 remains the broader end-of-session reporting/export feature; B2B export is finance-specific only.

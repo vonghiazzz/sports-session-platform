@@ -15,6 +15,7 @@ import {
   listShuttleCatalogPresets,
 } from '../../api/shuttleCatalogApi'
 import type { ParticipantView } from './liveSessionModel'
+import { buildSessionFinanceCsv } from './sessionFinanceExport'
 
 type ShuttlePricingMode = 'TUBE' | 'PIECE'
 
@@ -81,10 +82,12 @@ function paymentStatus(item: PaymentDraft): string {
 export function SessionFinancePanel({
   sessionId,
   participants,
+  completedMatchCount,
   onClose,
 }: {
   readonly sessionId: string
   readonly participants: readonly ParticipantView[]
+  readonly completedMatchCount: number
   readonly onClose: () => void
 }) {
   const queryClient = useQueryClient()
@@ -203,6 +206,21 @@ export function SessionFinancePanel({
       outstandingAmount: totalOwed - totalPaid,
     }
   }, [payments])
+
+  const shuttleAnalytics = useMemo(() => ({
+    perCompletedMatch:
+      completedMatchCount > 0
+        ? Math.round(totals.shuttleCost / completedMatchCount)
+        : null,
+    perParticipant:
+      participants.length > 0
+        ? Math.round(totals.shuttleCost / participants.length)
+        : null,
+  }), [
+    completedMatchCount,
+    participants.length,
+    totals.shuttleCost,
+  ])
 
   const settlementSupported = Array.isArray(
     financeQuery.data?.participantPayments,
@@ -345,6 +363,54 @@ export function SessionFinancePanel({
   const closed = financeQuery.data?.closed ?? false
   const busy = mutation.isPending || closeMutation.isPending
   const actionError = mutation.error ?? closeMutation.error
+
+  const exportSettlement = () => {
+    const csv = buildSessionFinanceCsv(
+      {
+        sessionId,
+        closed,
+        completedMatchCount,
+        participantCount: participants.length,
+        participantRevenue: totals.participantRevenue,
+        courtCost: totals.courtCost,
+        shuttleCost: totals.shuttleCost,
+        totalExpense: totals.totalExpense,
+        netAmount: totals.netAmount,
+        shuttleCostPerCompletedMatch: shuttleAnalytics.perCompletedMatch,
+        shuttleCostPerParticipant: shuttleAnalytics.perParticipant,
+        totalOwed: paymentTotals.totalOwed,
+        totalPaid: paymentTotals.totalPaid,
+        outstandingAmount: paymentTotals.outstandingAmount,
+      },
+      shuttles.map((item) => ({
+        name: item.name,
+        pricingMode: item.mode,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        usedPieces: effectiveUsedPieces(item),
+        piecesPerTube: item.piecesPerTube,
+        inventoryTracked: item.inventoryTracked,
+        openingPieces: item.openingPieces,
+        closingPieces: item.closingPieces,
+        totalCost: shuttleItemCost(item),
+      })),
+      payments.map((item) => ({
+        participantCode: item.participantCode,
+        displayName: item.displayName,
+        amountOwed: item.amountOwed,
+        amountPaid: item.amountPaid,
+        status: paymentStatus(item),
+      })),
+    )
+    const url = URL.createObjectURL(
+      new Blob([csv], { type: 'text/csv;charset=utf-8' }),
+    )
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = 'session-' + sessionId + '-finance.csv'
+    anchor.click()
+    URL.revokeObjectURL(url)
+  }
 
   return (
     <div className="session-finance-backdrop" role="presentation">
@@ -885,6 +951,36 @@ export function SessionFinancePanel({
               </div>
             </section>
 
+            <section
+              className="finance-analytics"
+              aria-label="Phân tích chi phí cầu"
+            >
+              <div>
+                <span>Trận đã hoàn tất</span>
+                <strong>{completedMatchCount}</strong>
+              </div>
+              <div>
+                <span>Chi phí cầu / trận</span>
+                <strong>
+                  {shuttleAnalytics.perCompletedMatch === null
+                    ? 'Chưa có trận hoàn tất'
+                    : money(shuttleAnalytics.perCompletedMatch)}
+                </strong>
+              </div>
+              <div>
+                <span>Người chơi trong phiên</span>
+                <strong>{participants.length}</strong>
+              </div>
+              <div>
+                <span>Chi phí cầu / người</span>
+                <strong>
+                  {shuttleAnalytics.perParticipant === null
+                    ? 'Chưa có người chơi'
+                    : money(shuttleAnalytics.perParticipant)}
+                </strong>
+              </div>
+            </section>
+
             <div className="finance-actions">
               <p>
                 {closeMutation.isSuccess
@@ -893,6 +989,13 @@ export function SessionFinancePanel({
                     ? 'Đã lưu tài chính buổi chơi.'
                     : 'Số tiền được lưu theo từng session.'}
               </p>
+              <button
+                className="secondary-action-button"
+                type="button"
+                onClick={exportSettlement}
+              >
+                Xuất CSV đối soát
+              </button>
               {settlementSupported && (
                 <button
                   className="secondary-action-button"
