@@ -1,6 +1,6 @@
 # Sports Session Platform — Master Plan
 
-Source baseline: main d9afdd75822362816be58bcb3d834ba5ebac2a4f after CR-08B merge verification. Historical records below are dated snapshots; current task status belongs in this Master Plan.
+Source baseline: main a3785f2525d1d93c44d55f085fd58491c69aff46 after CR-09A production verification. Historical records below are dated snapshots; current task status belongs in this Master Plan.
 
 
 Last updated: 2026-12-02
@@ -8,7 +8,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 
 ## Current checkpoint — 2026-12-02 (P0–P2 production verified; Sports Independent Readiness active)
 
-- Current repository main: `d9afdd75822362816be58bcb3d834ba5ebac2a4f`; CR-08B is merged and Render `dep-dc82r4sipgvc73e890bg` is LIVE; Flyway remains V18. CR-09A exact code + one Preview are PASS; final docs CI and merge/production verification remain.
+- Current repository main: `a3785f2525d1d93c44d55f085fd58491c69aff46`; CR-09A is **PRODUCTION_VERIFIED** on Vercel `dpl_58DU5cuczFcwhEdnwXfxG4k6Tg66`; Render remains LIVE on CR-08B `dep-dc82r4sipgvc73e890bg`; Flyway remains V18. Next: reconcile and finish existing CR-05B1 PR #60 before opening another slice.
 - P0.6 remains **PRODUCTION_VERIFIED** from PR #37 / merge `6aad85ac529973db44558818400464e8d31fd9ab`.
 - P2.3 remains **PRODUCTION_VERIFIED** from PR #38 / merge `75f8b1f25bdf3fe98853d81422660322e3ba68b5`; physical iPhone camera/torch/photo-library acceptance remains **UNVERIFIED-DEVICE**.
 - P2.4 PR #39 merged as `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`.
@@ -60,7 +60,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 | CR-06 Load / scalability | HARNESS_READY | P2 | P0.5 harness supports 50, 1,000 and 5,000-player scenarios plus 1,000 Player SSE + 20 Host SSE; no 10k evidence | isolated test infra | Ramp 100→500→1k→2k→5k→10k only where staging capacity permits; record latency/errors/CPU/memory/DB/SSE/recovery |
 | CR-07 Mobile / QR / PWA / notification | PARTIAL | P1 | Chromium/WebKit automated gates and prior Android Chrome native UAT PASS; physical iPhone remains UNVERIFIED_DEVICE | physical devices | Preserve iPhone features; real-device checklist for install, lock/background notification, routing, camera/torch/photo/manual/reconnect |
 | CR-08 Finance / data integrity | CR-08A + CR-08B MERGED / VERIFIED | P1 | V16–V18 integrity plus explicit regression for settlement preservation, DB overpayment, HALF_UP rounding, Session-row lock serialization and immutable shuttle snapshots | none | no further finance slice without a concrete evidence-backed gap |
-| CR-09 Host / Player UX | CR-09A PREVIEW_PASSED | P2 | Session Setup now has direct retry + pending feedback for Venue/Court/Player load failures; Live Session and Player routes already expose retry/error states | none | final docs CI -> merge #62 -> one production smoke; continue journey audit without Host account management |
+| CR-09 Host / Player UX | CR-09A PRODUCTION_VERIFIED | P2 | Session Setup direct retry/pending feedback is live; Live Session and Player routes already expose retry/error states | none | continue evidence-driven journey audit after existing CR-05B1 is reconciled; no Host account management |
 | CR-10 Feedback / product analytics | MISSING | P2 | No product analytics dependency or pilot telemetry in frontend runtime | none | Privacy-minimized aggregate pilot metrics + feedback workflow; avoid unnecessary PII |
 | CR-11 Infrastructure cost | PARTIAL | P2 | Vercel Hobby and Render production Free verified; Supabase/domain/backup storage cost not independently verified | provider/account facts | Separate actuals vs assumptions; model cost per Host/Session/Player and 5/10/50/100/500/1000 Host break-even |
 | CR-12 Pilot readiness | PREPARATION_ALLOWED | P2 | UAT/release evidence exists; real multi-host data isolation is not verified | `DEFERRED_EOP_INTEGRATION` for real multi-host pilot | Prepare guides/checklists/support/incident/retention/success metrics now; do not open real multi-host pilot until EOP + tenant boundary passes |
@@ -69,7 +69,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 
 ### CR-09A — Session Setup reference-data recovery
 
-Status: **PREVIEW_PASSED — exact code + one Preview PASS; final docs CI/merge pending**
+Status: **PRODUCTION_VERIFIED — PR #62 merged; exact merge SHA live on Vercel; Render unchanged**
 
 Audit finding:
 - Live Session and Player routes already expose explicit loading/error/retry recovery;
@@ -101,12 +101,19 @@ Release evidence:
 - lazy `SessionSetupPage-GhLGfxNf.js` returns HTTP 200 and contains all Venue/Court/Player retry + pending labels;
 - no second Preview is permitted for CR-09A.
 
-Next gate:
-- run final shared CI for this documentation head;
-- merge PR #62 only if green;
-- verify one automatic Vercel production deployment and canonical route/asset smoke;
-- Render should remain unchanged because CR-09A is frontend/docs-only;
+Production evidence:
+- final docs head `8efe24cb009aedb2272a5ea7a301075700bd45d2`: compatibility `46913009963` PASS; isolated DR `46913010196` PASS;
+- PR #62 merged as `a3785f2525d1d93c44d55f085fd58491c69aff46`;
+- Vercel production `dpl_58DU5cuczFcwhEdnwXfxG4k6Tg66` READY on the exact merge SHA;
+- canonical `/`, `/player-app`, `/sessions/new` and Player manifest return HTTP 200;
+- production lazy `SessionSetupPage-DncAHLN-.js` returns HTTP 200 and contains all six Venue/Court/Player retry + pending labels;
+- production security headers remain intact and Player manifest remains `start_url=/player-app`, standalone;
+- checked Vercel runtime errors: 0;
+- Render correctly did not redeploy the frontend/docs-only batch and remains LIVE on `dep-dc82r4sipgvc73e890bg`;
+- Flyway remains V18;
 - EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+
+Next independent execution: reconcile existing CR-05B1 PR #60 against current main before opening any new task.
 
 ### CR-01 audit highlights
 
