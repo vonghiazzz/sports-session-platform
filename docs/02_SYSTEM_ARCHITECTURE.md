@@ -4,6 +4,10 @@ Source baseline: [main 8a60dba](https://github.com/vonghiazzz/sports-session-pla
 
 # Sports Session & Player Management Platform — Project State
 
+## CR-04A frontend runtime-error observability — 2026-12-02
+
+Frontend runtime telemetry is operational monitoring, not product analytics or identity. The browser sends only bounded enums `kind` and `routeGroup`; dynamic IDs/tokens are collapsed before transmission and raw messages/stacks are never sent. The public intake is separately rate-limited because Host authentication remains `DEFERRED_EOP_INTEGRATION`. Backend metrics use bounded tags and feed the existing observability reporter/alert evaluator.
+
 ## CR-03E production verification — 2026-12-02
 
 CR-03E is **PRODUCTION_VERIFIED** on main `fd26439108de99b5db01aa1d36c9d04650a9d2bd`.
