@@ -1,5 +1,19 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-03D bounded Player capability abuse controls
+
+- CR-03C is production verified; EOP/IAM remains a separate `DEFERRED_EOP_INTEGRATION` workstream.
+- Current Render production service is one Free-plan instance, so CR-03D uses bounded in-memory fixed-window counters for the current tier instead of adding a paid distributed dependency.
+- Decision: rate-limit only `/api/player-session-access/**`; Host/operator APIs are not given substitute authentication semantics.
+- Decision: combine a coarse client ceiling with per-capability READ, MUTATION and SSE-connect buckets.
+- Decision: when running behind trusted Render ingress, use the first `X-Forwarded-For` value; otherwise fall back to the socket remote address.
+- Decision: limiter keys are SHA-256 fingerprints; raw capability tokens and client IPs are not retained in limiter state or 429 responses.
+- Decision: bound state at 20,000 keys, fail closed for new keys at capacity, and clean stale keys once per minute window.
+- Review correction: the first candidate repeatedly scanned the entire key map on every request while at capacity; cleanup is now once per window to avoid turning the abuse guard into a synchronized CPU hotspot.
+- Added concurrency coverage so one bucket cannot exceed its configured allowance under parallel requests.
+- Horizontal scaling requires a shared counter store before cluster-wide enforcement can be claimed; no paid Redis/Key Value is introduced now.
+- Default guardrails are configurable and are not advertised as measured capacity. CR-06 remains the source of load/capacity evidence.
+
 ## 2026-12-02 — CR-03C production verified; CR-03D next
 
 - PR #48 merged as `21fe60ef59e13f4e6b5e50b004d13e6da2a53f86` after exact-head Actions `46877827893` PASS: backend 747, frontend 525/67, lint/build, Chromium+WebKit.
