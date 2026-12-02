@@ -26,6 +26,12 @@ Client identity:
 
 This layer does not authenticate a Player or Host, does not authorize a tenant, and does not replace EOP. EOP-dependent boundaries remain `DEFERRED_EOP_INTEGRATION`.
 
+CR-03D exact-head verification candidate:
+- `202bf3be190cb6696fb8429ee159a50b524dd851`;
+- Actions `46881976457`: backend 756/756, frontend 525/525, build + Chromium/WebKit PASS;
+- DR `46881976552`: Flyway V18 restore drill PASS;
+- no Vercel deployment for the backend-only head.
+
 ## CR-03C production boundary — 2026-12-02
 
 CR-03C is now **PRODUCTION_VERIFIED** on merge `21fe60ef59e13f4e6b5e50b004d13e6da2a53f86`.
