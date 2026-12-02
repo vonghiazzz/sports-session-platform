@@ -25,7 +25,8 @@ public record MatchRecommendationResponse(
         boolean immediateQuartetRepeat,
         int teammateRepeatCount,
         int opponentRepeatCount,
-        Instant oldestWaitingSince
+        Instant oldestWaitingSince,
+        MatchmakingExplanationResponse explanation
 ) implements MatchmakingGenerationResponse {
     static MatchRecommendationResponse from(
             MatchRecommendation recommendation
@@ -47,7 +48,8 @@ public record MatchRecommendationResponse(
                 recommendation.immediateQuartetRepeat(),
                 recommendation.teammateRepeatCount(),
                 recommendation.opponentRepeatCount(),
-                recommendation.oldestWaitingSince()
+                recommendation.oldestWaitingSince(),
+                MatchmakingExplanationResponse.from(recommendation)
         );
     }
 }

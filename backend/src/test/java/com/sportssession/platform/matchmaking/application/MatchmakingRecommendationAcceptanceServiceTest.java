@@ -300,6 +300,9 @@ class MatchmakingRecommendationAcceptanceServiceTest {
                 false,
                 0,
                 0,
+                0,
+                0,
+                0,
                 a1.waitingSince()
         );
     }

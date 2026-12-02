@@ -13,7 +13,9 @@ Run targeted tests, full applicable regression, lint/build, API/DB contracts and
 | P2.1 sandbox frontend | 504 PASS | [PR #30](https://github.com/vonghiazzz/sports-session-platform/pull/30) |
 | P2.1 non-Docker matchmaking | 165 PASS | PR #30 |
 | P2.1 final CI | success incl. PostgreSQL contract and Chromium/WebKit | [46834272434](https://github.com/vonghiazzz/sports-session-platform/actions/runs/46834272434) |
-| P2.1 direct Preview / production | not verified in docs sync | PR #30 open |
+| P2.1 Preview HTTP smoke | / and /player-app 200 | exact head 892d4df; dpl_G2gxTzANXPYzm2is8JgbmTyJFY8p |
+| P2.1 production frontend | READY, / and /player-app 200 | merge a56e3bd; dpl_EpnsKrb7NCjBaFaGzhcjvnFwJGVV |
+| P2.1 Render / functional production acceptance | UNVERIFIED | Render workspace confirmation required; no production fixture mutated |
 
 ## Commands (from current package scripts and CI)
 
@@ -329,7 +331,7 @@ The original Host checklist below remains valid. For current releases add these 
 - [ ] Finish/cancel session; terminal state stops realtime/polling as designed.
 - [ ] Host Control Center totals agree with underlying court/queue/finance views; fair-play metrics agree with completed matches.
 - [ ] Audit log shows the expected event for a permitted test mutation and does not expose personal access tokens.
-- [ ] When P2.1 is released, explanation corresponds to actual selected players and engine criteria; Host remains final decision-maker.
+- [ ] For P2.1 functional acceptance, verify the explanation corresponds to actual selected players and engine criteria; Host remains final decision-maker.
 - [ ] Record rollback/issue decision for any failing gate before release.
 
 See [roadmap](./01_MASTER_PLAN.md) for release status and [iPhone PWA](./02_SYSTEM_ARCHITECTURE.md) for device-specific requirements.

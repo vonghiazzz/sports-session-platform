@@ -746,6 +746,35 @@
   line-height: 1.45;
 }
 
+.recommendation-explanation {
+  margin-top: 0.8rem;
+  border: 1px solid #c8e4dc;
+  border-radius: 0.65rem;
+  padding: 0.7rem;
+  background: #ffffff;
+}
+
+.recommendation-explanation h5,
+.recommendation-explanation p {
+  margin: 0;
+}
+
+.recommendation-explanation ul {
+  display: grid;
+  gap: 0.28rem;
+  margin: 0.5rem 0 0;
+  padding-left: 1.1rem;
+  color: var(--muted-text);
+  font-size: 0.72rem;
+}
+
+.recommendation-explanation p {
+  margin-top: 0.55rem;
+  color: var(--muted-text);
+  font-size: 0.68rem;
+  line-height: 1.45;
+}
+
 .recommendation-actions {
   justify-content: flex-start;
   margin-top: 0.8rem;

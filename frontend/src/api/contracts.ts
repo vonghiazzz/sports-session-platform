@@ -382,6 +382,29 @@ interface MatchmakingGenerationBase {
   readonly eligiblePlayerCount: number
 }
 
+export type MatchmakingSelectionCriterion =
+  | 'SKILL_LEVEL_SPREAD'
+  | 'SESSION_MATCH_COUNT_FAIRNESS'
+  | 'IMMEDIATE_QUARTET_REPEAT'
+  | 'TEAMMATE_REPEAT'
+  | 'OPPONENT_REPEAT'
+  | 'RATING_DIFFERENCE'
+  | 'WAITING_TIME'
+  | 'DETERMINISTIC_TIE_BREAK'
+
+export interface MatchmakingExplanationResponse {
+  readonly explanationVersion: number
+  readonly skillLevelSpread: number
+  readonly sessionMatchCountSpread: number
+  readonly selectedBuddyPairCount: number
+  readonly immediateQuartetRepeat: boolean
+  readonly teammateRepeatCount: number
+  readonly opponentRepeatCount: number
+  readonly ratingDifference: number
+  readonly oldestWaitingSeconds: number
+  readonly priorityOrder: readonly MatchmakingSelectionCriterion[]
+}
+
 export interface MatchRecommendationResponse
   extends MatchmakingGenerationBase {
   readonly outcome: 'RECOMMENDED'
@@ -390,7 +413,11 @@ export interface MatchRecommendationResponse
   readonly teamARatingTotal: number
   readonly teamBRatingTotal: number
   readonly ratingDifference: number
+  readonly immediateQuartetRepeat: boolean
+  readonly teammateRepeatCount: number
+  readonly opponentRepeatCount: number
   readonly oldestWaitingSince: ISOInstant
+  readonly explanation: MatchmakingExplanationResponse
 }
 
 export interface MatchmakingUnavailableResponse

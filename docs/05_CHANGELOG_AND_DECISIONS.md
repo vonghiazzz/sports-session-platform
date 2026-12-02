@@ -19,7 +19,7 @@ All eight source documents were read at the docs-sync commit. The original versi
 
 ## Current release checkpoint (recorded)
 
-P1.4 PR #29 merged at `dea4306ac6f50659f5321b6d3dcedba78ca72721`; production evidence Vercel READY, Render LIVE, Flyway V15. P2.1 PR #30 remains OPEN at `892d4df174242ac120b71e9579fcb20907428291` at the audit; CI success is not production verification. The docs migration is separate and contains no application changes.
+P1.4 PR #29 merged at `dea4306ac6f50659f5321b6d3dcedba78ca72721`; production evidence Vercel READY, Render LIVE, Flyway V15. PR #30 merged into main at `a56e3bd89dbc7d1f4bf5a4364efc270ff2aa369a`. Exact-head CI [46834272434](https://github.com/vonghiazzz/sports-session-platform/actions/runs/46834272434) PASS; Vercel Preview `dpl_G2gxTzANXPYzm2is8JgbmTyJFY8p` READY, `/` and `/player-app` returned HTTP 200. Vercel production `dpl_EpnsKrb7NCjBaFaGzhcjvnFwJGVV` READY for merge SHA; canonical `/` and `/player-app` returned HTTP 200. Render deployment and production functional matchmaking acceptance remain UNVERIFIED; Render connector requires workspace confirmation. No production data was changed by these smoke checks. The docs migration is separate and contains no application changes.
 
 
 ---

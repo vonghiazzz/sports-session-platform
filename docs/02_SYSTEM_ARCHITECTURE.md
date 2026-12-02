@@ -14,8 +14,8 @@ This section supersedes the historical 2026-11-30 snapshot and next-work descrip
 - P1.1–P1.4: merged, including Host Control Center, fair-play analytics, reconnect/offline UX and session audit log.
 - Runtime state remains REST/React Query and snapshot v2; SSE is post-commit invalidation, not a replacement for authoritative reads. Polling fallback remains.
 - Audit log: transaction-local events; V15 migration; redaction of participant personal access token. The audit feature is not an authentication/authorization boundary.
-- P2.1: PR [#30](https://github.com/vonghiazzz/sports-session-platform/pull/30) open at `892d4df174242ac120b71e9579fcb20907428291`; CI and Vercel status success; direct Preview smoke and merge/production verification still pending at this checkpoint. The v6 engine selection semantics are unchanged in that PR.
-- Next: finish P2.1 release gate, then P2.2. See [optimization roadmap](./01_MASTER_PLAN.md) for authoritative task status.
+- P2.1: merged in PR #30 at `a56e3bd89dbc7d1f4bf5a4364efc270ff2aa369a`. Versioned explanation evidence exposes the actual v6 engine criteria without changing selection semantics; Host remains final decision-maker. See Master Plan and QA for release verification.
+- Next: finish P2.1 production verification, then P2.2; see [Master Plan](./01_MASTER_PLAN.md).
 - IAM integration remains a design unless implementation and enforcement are independently verified. See [IAM architecture](./02_SYSTEM_ARCHITECTURE.md).
 
 ---

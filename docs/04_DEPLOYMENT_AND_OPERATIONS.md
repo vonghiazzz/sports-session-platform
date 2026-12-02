@@ -16,7 +16,7 @@ Source baseline: [main dea4306](https://github.com/vonghiazzz/sports-session-pla
 - SSE: Player cap 1,000/process and 3/participant; Host cap 200/process and 5/session; default heartbeat 20s, emitter timeout 30m. These are configured ceilings, not measured production capacity. Retain polling fallback and account for long-lived proxy connections.
 - Load testing must target isolated staging, never production by default. See [P0.5 evidence](./03_TESTING_AND_QUALITY.md).
 - Release discipline: test in sandbox, final commit, CI, one hosted Preview where needed, merge only after gates pass, one automatic production release and smoke. Docs-only edits should not intentionally trigger manual deploy/redeploy; Git integration may still auto-build unless configured to skip unaffected changes.
-- P2.1 PR #30 CI/Vercel check success; direct Preview smoke and production release not verified in this sync. See [roadmap](./01_MASTER_PLAN.md).
+- PR #30 merged into main at `a56e3bd89dbc7d1f4bf5a4364efc270ff2aa369a`. Exact-head CI [46834272434](https://github.com/vonghiazzz/sports-session-platform/actions/runs/46834272434) PASS; Vercel Preview `dpl_G2gxTzANXPYzm2is8JgbmTyJFY8p` READY, `/` and `/player-app` returned HTTP 200. Vercel production `dpl_EpnsKrb7NCjBaFaGzhcjvnFwJGVV` READY for merge SHA; canonical `/` and `/player-app` returned HTTP 200. Render deployment and production functional matchmaking acceptance remain UNVERIFIED; Render connector requires workspace confirmation. No production data was changed by these smoke checks. See [Master Plan](./01_MASTER_PLAN.md).
 - Backup/restore and horizontal scaling require separate verified runbooks and drills before commercial readiness; do not infer that they have passed from this deployment guide.
 
 

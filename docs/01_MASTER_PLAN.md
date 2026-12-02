@@ -6,14 +6,14 @@ Source baseline: [main dea4306](https://github.com/vonghiazzz/sports-session-pla
 Last updated: 2026-12-02
 Source of truth for optimization execution after Player PWA, TurnCall, finance, match planning, and QR rescan reached production.
 
-## Current checkpoint — 2026-12-02 (documentation sync)
+## Current checkpoint — 2026-12-02 (P2.1 merged; docs reconciliation)
 
-- Audited main: `dea4306ac6f50659f5321b6d3dcedba78ca72721`; P0.1–P0.5 and P1.1–P1.4 merged. P1.4 PR [#29](https://github.com/vonghiazzz/sports-session-platform/pull/29) records production READY/LIVE, Flyway V15 and health 200.
-- Active P2.1 PR [#30](https://github.com/vonghiazzz/sports-session-platform/pull/30) is OPEN at `892d4df174242ac120b71e9579fcb20907428291`. Sandbox implementation complete; GitHub Actions [46834272434](https://github.com/vonghiazzz/sports-session-platform/actions/runs/46834272434) success including explainable matchmaking PostgreSQL gate and Chromium/WebKit; Vercel commit status success. Direct Preview smoke, merge, and production verification remain pending for this checkpoint. The detailed P2.1 requirements and implementation evidence are recorded below; source code remains on the open PR until merged.
-- Next actionable task: verify P2.1 Preview smoke and release gates, then merge/release per policy and record evidence before P2.2 Finance settlement and inventory.
+- Audited application main: `a56e3bd89dbc7d1f4bf5a4364efc270ff2aa369a`; P0.1–P0.5 and P1.1–P1.4 merged, P1.4 production evidence in PR #29 (V15).
+- PR #30 merged into main at `a56e3bd89dbc7d1f4bf5a4364efc270ff2aa369a`. Exact-head CI [46834272434](https://github.com/vonghiazzz/sports-session-platform/actions/runs/46834272434) PASS; Vercel Preview `dpl_G2gxTzANXPYzm2is8JgbmTyJFY8p` READY, `/` and `/player-app` returned HTTP 200. Vercel production `dpl_EpnsKrb7NCjBaFaGzhcjvnFwJGVV` READY for merge SHA; canonical `/` and `/player-app` returned HTTP 200. Render deployment and production functional matchmaking acceptance remain UNVERIFIED; Render connector requires workspace confirmation. No production data was changed by these smoke checks.
+- Next actionable task: Verify Render backend deployment SHA/health and a permitted matchmaking functional smoke; update P2.1 evidence; then implement P2.2 Finance settlement and inventory.
 - Historical execution log entries are snapshots of their dates; this checkpoint supersedes old next-action/status statements.
 - Documentation ownership: Master Plan = task status and next action; System Architecture = technical contracts; Testing and Quality = test evidence; Deployment and Operations = infrastructure/runbooks; Changelog and Decisions = history.
-- No new runtime tests or deployment were performed by this docs sync. Preserve historical evidence; verify source, PR, CI and deployed SHA before marking status.
+- Documentation sync itself changes no business logic; P2.1 merge triggered normal Git integration. Preserve historical evidence and verify actual provider state.
 
 ## Current status matrix
 
@@ -28,7 +28,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 | P1.2 | Fair-play analytics | DONE | merged | PR #27; see release evidence |
 | P1.3 | Reconnect/offline | DONE | merged | PR #28 production release recorded |
 | P1.4 | Audit log | DONE | merged | PR #29 production READY/LIVE, V15; physical UAT separate |
-| P2.1 | Explainable matchmaking | TESTING; CI + Vercel status success | open #30 | Preview functional smoke, merge, production verification |
+| P2.1 | Explainable matchmaking | MERGED; CI and frontend smoke PASS | merged #30 | Render and production functional acceptance pending |
 | P2.2 | Finance settlement and inventory | PLANNED | — | after P2.1 |
 | P2.3 | QR scanner improvements | PLANNED | — | after dependencies |
 | P2.4 | Session report/export | PLANNED | — | after dependencies |
@@ -742,7 +742,7 @@ Release discipline:
 
 ## P2.1 Explainable smart matchmaking
 
-Status: **TESTING — implementation complete; GitHub Actions and Vercel check PASS; direct Preview smoke and merge pending**
+Status: **MERGED — CI, Preview HTTP smoke and production frontend smoke PASS; backend/functional acceptance pending**
 
 Candidate scoring inputs:
 - rating balance
@@ -799,7 +799,7 @@ Release discipline:
 
 ---
 
-Final CI [46834272434](https://github.com/vonghiazzz/sports-session-platform/actions/runs/46834272434) succeeded, including Explainable matchmaking contract and Chromium/WebKit. PR [#30](https://github.com/vonghiazzz/sports-session-platform/pull/30) is OPEN at `892d4df174242ac120b71e9579fcb20907428291`; Vercel commit check success. No direct hosted Preview functional smoke or production release is asserted by this documentation change.
+PR #30 merged into main at `a56e3bd89dbc7d1f4bf5a4364efc270ff2aa369a`. Exact-head CI [46834272434](https://github.com/vonghiazzz/sports-session-platform/actions/runs/46834272434) PASS; Vercel Preview `dpl_G2gxTzANXPYzm2is8JgbmTyJFY8p` READY, `/` and `/player-app` returned HTTP 200. Vercel production `dpl_EpnsKrb7NCjBaFaGzhcjvnFwJGVV` READY for merge SHA; canonical `/` and `/player-app` returned HTTP 200. Render deployment and production functional matchmaking acceptance remain UNVERIFIED; Render connector requires workspace confirmation. No production data was changed by these smoke checks.
 
 ## P2.2 Finance settlement and inventory
 

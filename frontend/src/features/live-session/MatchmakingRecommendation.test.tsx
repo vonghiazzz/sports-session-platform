@@ -102,7 +102,31 @@ const recommendation: MatchRecommendationResponse = {
   teamARatingTotal: 50,
   teamBRatingTotal: 50,
   ratingDifference: 0,
+  immediateQuartetRepeat: false,
+  teammateRepeatCount: 0,
+  opponentRepeatCount: 0,
   oldestWaitingSince: '2026-09-02T09:30:00Z',
+  explanation: {
+    explanationVersion: 1,
+    skillLevelSpread: 1,
+    sessionMatchCountSpread: 2,
+    selectedBuddyPairCount: 0,
+    immediateQuartetRepeat: false,
+    teammateRepeatCount: 0,
+    opponentRepeatCount: 0,
+    ratingDifference: 0,
+    oldestWaitingSeconds: 1800,
+    priorityOrder: [
+      'SKILL_LEVEL_SPREAD',
+      'SESSION_MATCH_COUNT_FAIRNESS',
+      'IMMEDIATE_QUARTET_REPEAT',
+      'TEAMMATE_REPEAT',
+      'OPPONENT_REPEAT',
+      'RATING_DIFFERENCE',
+      'WAITING_TIME',
+      'DETERMINISTIC_TIE_BREAK',
+    ],
+  },
 }
 
 const queuedRecommendationPlan: MatchPlanResponse = {
@@ -247,6 +271,19 @@ describe('Matchmaking recommendation', () => {
         /Chênh lệch điểm xếp hạng giữa hai đội:/,
       ),
     ).toBeVisible()
+
+    expect(
+      within(proposal).getByRole('heading', { name: 'Vì sao đề xuất này?' }),
+    ).toBeVisible()
+    const explanation = within(proposal).getByLabelText('Lý do đề xuất')
+    expect(explanation).toHaveTextContent('Có người đã chờ ít nhất 30 phút')
+    expect(explanation).toHaveTextContent('Chênh trình độ hồ sơ tối đa: 1 bậc')
+    expect(explanation).toHaveTextContent('Chênh số trận đã chơi trong phiên: 2 trận')
+    expect(explanation).toHaveTextContent('Không lặp ngay cùng nhóm 4 người')
+    expect(explanation).toHaveTextContent('Lặp đồng đội: 0')
+    expect(explanation).toHaveTextContent(
+      'độ gần trình độ hồ sơ → cân bằng số trận trong phiên',
+    )
 
     expect(
       within(proposal).getByText(
