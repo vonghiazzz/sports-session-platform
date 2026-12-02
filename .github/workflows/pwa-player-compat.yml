@@ -36,8 +36,9 @@ on:
       - 'backend/src/main/java/com/sportssession/platform/matchplan/infrastructure/MatchPlanRepository.java'
       - 'backend/src/test/java/com/sportssession/platform/session/application/PlayerSessionSnapshotServiceTest.java'
       - '.github/workflows/pwa-player-compat.yml'
-      - 'docs/PWA_IPHONE_PLAYER_FIX.md'
-      - 'docs/PLAYER_TURN_PUSH_STATUS.md'
+      - 'docs/02_SYSTEM_ARCHITECTURE.md'
+      - 'docs/03_TESTING_AND_QUALITY.md'
+      - 'docs/05_CHANGELOG_AND_DECISIONS.md'
   workflow_dispatch:
 
 permissions:

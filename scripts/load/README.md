@@ -2,7 +2,7 @@
 
 This harness exercises the real HTTP/SSE API against an **isolated non-production backend**.
 It creates disposable synthetic venues, courts, players and sessions through public API routes,
-then runs one of the P0.5 scenarios from `docs/SPORTS_PLATFORM_OPTIMIZATION_PLAN.md`.
+then runs one of the P0.5 scenarios from `docs/01_MASTER_PLAN.md`.
 
 ## Safety
 
