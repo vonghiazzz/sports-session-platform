@@ -256,7 +256,19 @@ export function SessionSetupPage() {
         </label>
         {data.venuesLoading && <p className="setup-note">Đang tải địa điểm…</p>}
         {data.venuesError && (
-          <p className="setup-error">Không thể tải danh sách địa điểm.</p>
+          <div className="setup-error-recovery">
+            <p className="setup-error" role="alert">
+              Không thể tải danh sách địa điểm.
+            </p>
+            <button
+              className="setup-link-button"
+              type="button"
+              disabled={data.venuesRetrying}
+              onClick={() => void data.retryVenues()}
+            >
+              {data.venuesRetrying ? 'Đang thử lại địa điểm…' : 'Thử lại địa điểm'}
+            </button>
+          </div>
         )}
         {!draftLocked && (
           <button
@@ -324,7 +336,19 @@ export function SessionSetupPage() {
         ) : data.courtsLoading ? (
           <p className="setup-note">Đang tải sân…</p>
         ) : data.courtsError ? (
-          <p className="setup-error">Không thể tải danh sách sân.</p>
+          <div className="setup-error-recovery">
+            <p className="setup-error" role="alert">
+              Không thể tải danh sách sân.
+            </p>
+            <button
+              className="setup-link-button"
+              type="button"
+              disabled={data.courtsRetrying}
+              onClick={() => void data.retryCourts()}
+            >
+              {data.courtsRetrying ? 'Đang thử lại sân…' : 'Thử lại sân'}
+            </button>
+          </div>
         ) : eligibleCourts.length === 0 ? (
           <p className="setup-note">Địa điểm này chưa có sân cầu lông phù hợp.</p>
         ) : (
@@ -409,7 +433,19 @@ export function SessionSetupPage() {
         {data.playersLoading ? (
           <p className="setup-note">Đang tải người chơi…</p>
         ) : data.playersError ? (
-          <p className="setup-error">Không thể tải danh sách người chơi.</p>
+          <div className="setup-error-recovery">
+            <p className="setup-error" role="alert">
+              Không thể tải danh sách người chơi.
+            </p>
+            <button
+              className="setup-link-button"
+              type="button"
+              disabled={data.playersRetrying}
+              onClick={() => void data.retryPlayers()}
+            >
+              {data.playersRetrying ? 'Đang thử lại người chơi…' : 'Thử lại người chơi'}
+            </button>
+          </div>
         ) : (
           <div className="player-choice-list">
             {visiblePlayers.map((player) => {

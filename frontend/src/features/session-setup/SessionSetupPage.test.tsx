@@ -15,6 +15,9 @@ vi.mock('./useSessionSetupExecution')
 const createVenueMock = vi.fn()
 const createCourtMock = vi.fn()
 const createPlayerMock = vi.fn()
+const retryVenuesMock = vi.fn()
+const retryCourtsMock = vi.fn()
+const retryPlayersMock = vi.fn()
 const executeMock = vi.fn()
 
 const venues: readonly VenueResponse[] = [
@@ -106,7 +109,17 @@ const players: readonly PlayerResponse[] = [
   },
 ]
 
-function arrangeHooks(availablePlayers: readonly PlayerResponse[] = players) {
+function arrangeHooks(
+  availablePlayers: readonly PlayerResponse[] = players,
+  errors: {
+    readonly venues?: boolean
+    readonly courts?: boolean
+    readonly players?: boolean
+    readonly venuesRetrying?: boolean
+    readonly courtsRetrying?: boolean
+    readonly playersRetrying?: boolean
+  } = {},
+) {
   vi.mocked(useSessionSetupData).mockImplementation((venueId) => ({
     venues,
     players: availablePlayers,
@@ -114,9 +127,15 @@ function arrangeHooks(availablePlayers: readonly PlayerResponse[] = players) {
     venuesLoading: false,
     playersLoading: false,
     courtsLoading: false,
-    venuesError: false,
-    playersError: false,
-    courtsError: false,
+    venuesError: errors.venues ?? false,
+    playersError: errors.players ?? false,
+    courtsError: errors.courts ?? false,
+    venuesRetrying: errors.venuesRetrying ?? false,
+    playersRetrying: errors.playersRetrying ?? false,
+    courtsRetrying: errors.courtsRetrying ?? false,
+    retryVenues: retryVenuesMock,
+    retryPlayers: retryPlayersMock,
+    retryCourts: retryCourtsMock,
     createSetupVenue: createVenueMock,
     createSetupCourt: createCourtMock,
     createSetupPlayer: createPlayerMock,
@@ -244,6 +263,35 @@ describe('SessionSetupPage', () => {
       skillLevel: 'GOOD',
     })
     expect(screen.getByText('Đã chọn 1 người chơi.')).toBeInTheDocument()
+  })
+
+  it('offers direct retry actions for failed Venue and Player reference data', async () => {
+    arrangeHooks(players, { venues: true, players: true })
+    const { user } = renderPage()
+
+    expect(screen.getByText('Không thể tải danh sách địa điểm.')).toHaveAttribute(
+      'role',
+      'alert',
+    )
+    expect(screen.getByText('Không thể tải danh sách người chơi.')).toHaveAttribute(
+      'role',
+      'alert',
+    )
+    await user.click(screen.getByRole('button', { name: 'Thử lại địa điểm' }))
+    await user.click(screen.getByRole('button', { name: 'Thử lại người chơi' }))
+
+    expect(retryVenuesMock).toHaveBeenCalledTimes(1)
+    expect(retryPlayersMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers direct Court retry after a Venue has been selected', async () => {
+    arrangeHooks(players, { courts: true })
+    const { user } = renderPage()
+
+    await user.selectOptions(screen.getByLabelText('Chọn địa điểm'), 'venue-1')
+    await user.click(screen.getByRole('button', { name: 'Thử lại sân' }))
+
+    expect(retryCourtsMock).toHaveBeenCalledTimes(1)
   })
 
   it('reviews selections and executes the exact end-to-end setup input', async () => {
