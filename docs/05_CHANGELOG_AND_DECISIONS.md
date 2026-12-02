@@ -1,5 +1,13 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-05B1 production verified
+
+- PR #64 merged as `2abc6549a71251374ae8e0956ee0019b1bc168ac`.
+- Vercel production `dpl_Ej3acx4N7LY9ryQ8zCH2UWvAFvRv` READY; canonical routes, manifest and Player Detail lazy asset passed smoke.
+- Runtime-error scan found 0 errors; Render did not redeploy; Flyway remains V18.
+- Decision: CR-05B1 is PRODUCTION_VERIFIED. No unsupported performance percentage is claimed; the verified benefit is removal of the effect-driven mirrored state path plus preserved behavior.
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+
 ## 2026-12-02 — CR-05B1 rebased release candidate
 
 - Existing PR #60 was closed unmerged after it drifted behind CR-08B/CR-09A; replacement PR #64 replays only the same two Player Detail files on canonical main.
