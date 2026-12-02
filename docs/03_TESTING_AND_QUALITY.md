@@ -1,5 +1,17 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-09A production verification — 2026-12-02
+
+- PR #62 merged as `a3785f2525d1d93c44d55f085fd58491c69aff46`.
+- Final docs head `8efe24cb009aedb2272a5ea7a301075700bd45d2`: compatibility `46913009963` PASS; isolated DR `46913010196` PASS.
+- Vercel production `dpl_58DU5cuczFcwhEdnwXfxG4k6Tg66`: READY for exact merge SHA.
+- Canonical `/`, `/player-app`, `/sessions/new`, Player manifest: HTTP 200.
+- Production lazy `SessionSetupPage-DncAHLN-.js`: HTTP 200; all Venue/Court/Player retry and pending labels present.
+- Production security headers remained intact; Player manifest kept `start_url=/player-app`, standalone.
+- Vercel runtime-error scan in the release window: 0.
+- Render stayed LIVE on `dep-dc82r4sipgvc73e890bg`; Flyway remains V18.
+- No backend/API/schema/business-rule/EOP/IAM change.
+
 ## CR-09A Session Setup recovery verification — 2026-12-02
 
 - Exact code head: `8e9db7bbe543e2e2a72bc9a7f4500414ba8f20da`.
