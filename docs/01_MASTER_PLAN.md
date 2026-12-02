@@ -54,7 +54,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 |---|---|---:|---|---|---|
 | CR-01 | DONE | P0 | P0–P2 verified; GitHub/Vercel/Render/Flyway/source audited | none | Keep this matrix current after every CR batch |
 | CR-02 Backup / Restore / DR | FOUNDATION_VERIFIED / BLOCKED_PROVIDER_ACCESS | P0 | Isolated logical backup/restore drill PASS through V18; Sports Supabase managed-backup/live-backup evidence remains unavailable | Sports DB provider access for live-backup evidence, not IAM | Keep DR tooling/runbook; capture one real Sports backup + isolated restore when provider access is available; meanwhile continue independent Sports work |
-| CR-03 Security hardening | RELEASE_CANDIDATE — CR-03A/CR-03B/CR-03C/CR-03D PROD_VERIFIED; CR-03E exact-head CI PASS | P0 | SpringDoc API docs + Swagger UI are disabled by default with explicit env opt-in; backend 758/758 + frontend 525/525 + Chromium/WebKit PASS | Host auth deferred to EOP; multi-instance limiter still needs shared store before horizontal scale | Update/final-head CI -> merge -> automatic Render deploy -> verify SpringDoc default-enabled warnings are absent in production startup |
+| CR-03 Security hardening | PRODUCTION_VERIFIED — CR-03A/CR-03B/CR-03C/CR-03D/CR-03E verified | P0 | Independent security hardening is live: capability validation/redaction, headers/no-store, bounded rate limits, SpringDoc default-off | Host auth/RBAC/tenant isolation deferred to EOP; multi-instance limiter needs shared store before horizontal scale | Re-audit residual independent security gaps; if none P0, advance to CR-04 Monitoring & Alerting |
 | CR-04 Monitoring / alerting | PARTIAL | P1 | P0.4 exposes HTTP p50/p95/p99, 4xx/5xx, Hikari, SSE, Push, TurnCall; alerts currently surface through logs | none | Add frontend runtime-error visibility, alert delivery/threshold runbook and incident troubleshooting without duplicating metrics |
 | CR-05 Performance | PARTIAL | P1 | Latest Vite build: JS **655.25 kB minified / 195.47 kB gzip**, >500 kB warning; routes are statically imported | none | Measure baseline; route/lazy split Finance/Report/QR and other heavy paths; verify mobile/slow-network and request/render regressions |
 | CR-06 Load / scalability | HARNESS_READY | P2 | P0.5 harness supports 50, 1,000 and 5,000-player scenarios plus 1,000 Player SSE + 20 Host SSE; no 10k evidence | isolated test infra | Ramp 100→500→1k→2k→5k→10k only where staging capacity permits; record latency/errors/CPU/memory/DB/SSE/recovery |
@@ -309,7 +309,7 @@ Next P0 independent gap: **CR-03E production API-documentation exposure**. Rende
 
 ### CR-03E — Disable public SpringDoc surfaces by default
 
-Status: **RELEASE_CANDIDATE — exact-head CI PASS; Sports-only, no IAM dependency**
+Status: **PRODUCTION_VERIFIED — PR #53 merged as `fd26439108de99b5db01aa1d36c9d04650a9d2bd`; Sports-only, no IAM dependency**
 
 Trigger:
 - CR-03D production startup explicitly warned that `/v3/api-docs` and `/swagger-ui.html` were enabled by default.
@@ -338,6 +338,16 @@ Exact-head candidate evidence:
 - CR DR workflow was not triggered for the code head because no migration/DR path changed; the latest canonical DR gate from CR-03D remains PASS through V18.
 
 Next gate: update these canonical docs, require final-head CI, then merge and verify the automatic Render startup. EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+
+Production evidence:
+- final docs head `d3dc1c55a0602882a9f1b7a81d6e72ab4c73b45c`; Player PWA Compatibility `46885725724` PASS across backend/full regression, frontend, Chromium+WebKit; DR `46885725839` PASS;
+- PR #53 merged as `fd26439108de99b5db01aa1d36c9d04650a9d2bd`;
+- Vercel merge record `dpl_4K9o8bpvvMYutNMzexf96joAohF2` was CANCELED before frontend build as expected for backend-only CR-03E;
+- Render `dep-dc81asajnfac73b0a0kg` is LIVE on exact merge SHA; Docker build SUCCESS, Hikari/Supabase connection PASS, 20 migrations validated, schema V18 up to date, application started;
+- deployment-window log search for `springdoc`, `swagger`, and `api-docs` returned **0 logs**, confirming the prior default-enabled startup warnings are absent;
+- first post-start observability sample remained clean: db_pending=0, push_failure=0, turn_call_overdue=0, Player/Host SSE rejected=0.
+
+Next: re-audit the remaining CR-03 checklist. Any Host authentication/RBAC/tenant-control item remains `DEFERRED_EOP_INTEGRATION`; do not rebuild IAM.
 
 ---
 
