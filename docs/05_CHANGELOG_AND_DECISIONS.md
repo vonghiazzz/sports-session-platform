@@ -1,5 +1,14 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-10A pilot aggregate metrics started
+
+- Fresh audit confirmed CR-10 remains a real gap: no dedicated feedback/product-analytics module exists, while CR-04 observability already supplies runtime error, HTTP, push, TurnCall and SSE signals.
+- Decision: first CR-10 slice is aggregate-only and DB-backed; no public analytics endpoint and no new analytics table.
+- Decision: derive only metrics the current authoritative schema can support honestly: Session volume/completion, participant entries, completed Match volume, average players/Session, average completed-Session duration, TurnCall total/ACK, closed Finance ledgers and outstanding settlement.
+- Decision: do not claim QR success, OS notification delivery, finance “accuracy”, Host satisfaction, feature requests or time saved from unrelated proxies.
+- Decision: keep management metrics opt-in and health-only by default; no production exposure expansion is part of this slice.
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+
 ## 2026-12-02 — CR-05B2 production verified
 
 - PR #66 merged as `80a3b569b4f481a43edba95bddff093b242889a6`.

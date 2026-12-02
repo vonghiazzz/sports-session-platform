@@ -1,5 +1,14 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-10A pilot analytics operations policy — 2026-12-02
+
+- CR-10A introduces no public analytics route and no new secret.
+- Pilot gauges live behind the existing Actuator metrics surface. Production defaults remain `management.endpoints.web.exposure.include=health` unless operators explicitly opt in through `APP_OBSERVABILITY_ENDPOINTS`.
+- Do not enable broader metrics exposure merely to test CR-10A in production; exact-head PostgreSQL integration tests are the correctness gate.
+- When pilot monitoring is intentionally enabled later, scrape only aggregate `sports.pilot.*` plus the existing reliability metrics; do not add Player/session identifiers as tags.
+- Backend-only release expectation: Vercel frontend build should be skipped/canceled by the Ignored Build Step; Render should deploy the merged backend exactly once.
+- No provider upgrade, paid monitoring service, EOP/IAM or multi-host pilot is authorized by this slice.
+
 ## CR-05B2 production release evidence — 2026-12-02
 
 - Main/application merge: `80a3b569b4f481a43edba95bddff093b242889a6` (PR #66).

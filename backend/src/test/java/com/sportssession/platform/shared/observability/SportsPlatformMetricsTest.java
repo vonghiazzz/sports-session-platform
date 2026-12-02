@@ -52,6 +52,7 @@ class SportsPlatformMetricsTest {
         HostSessionRealtimeBroker hostSse = mock(HostSessionRealtimeBroker.class);
 
         when(jdbc.queryForObject(anyString(), eq(Long.class))).thenReturn(3L);
+        when(jdbc.queryForObject(anyString(), eq(Number.class))).thenReturn(2.5);
         when(playerSse.connectionCount()).thenReturn(4);
         when(hostSse.connectionCount()).thenReturn(2);
         when(playerSse.acceptedConnectionCount()).thenReturn(12L);
@@ -78,6 +79,16 @@ class SportsPlatformMetricsTest {
                 .totalTime(TimeUnit.SECONDS)).isEqualTo(12.0);
         assertThat(registry.get("sports.sessions.active").gauge().value()).isEqualTo(3.0);
         assertThat(registry.get("sports.turn_call.overdue").gauge().value()).isEqualTo(3.0);
+        assertThat(registry.get("sports.pilot.sessions.total").gauge().value()).isEqualTo(3.0);
+        assertThat(registry.get("sports.pilot.sessions.completed").gauge().value()).isEqualTo(3.0);
+        assertThat(registry.get("sports.pilot.participant_entries.total").gauge().value()).isEqualTo(3.0);
+        assertThat(registry.get("sports.pilot.matches.completed").gauge().value()).isEqualTo(3.0);
+        assertThat(registry.get("sports.pilot.players_per_session.avg").gauge().value()).isEqualTo(2.5);
+        assertThat(registry.get("sports.pilot.session_duration_seconds.avg").gauge().value()).isEqualTo(2.5);
+        assertThat(registry.get("sports.pilot.turn_calls.total").gauge().value()).isEqualTo(3.0);
+        assertThat(registry.get("sports.pilot.turn_calls.acknowledged").gauge().value()).isEqualTo(3.0);
+        assertThat(registry.get("sports.pilot.finance_ledgers.closed").gauge().value()).isEqualTo(3.0);
+        assertThat(registry.get("sports.pilot.finance_outstanding_amount").gauge().value()).isEqualTo(2.5);
         assertThat(registry.get("sports.sse.connected").tag("scope", "player").gauge().value()).isEqualTo(4.0);
         assertThat(registry.get("sports.sse.connected").tag("scope", "host").gauge().value()).isEqualTo(2.0);
         assertThat(registry.get("sports.sse.connections").tag("scope", "player").functionCounter().count()).isEqualTo(12.0);

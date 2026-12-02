@@ -1,5 +1,16 @@
 # Sports Session Platform — System Architecture
 
+## CR-10A pilot analytics boundary — 2026-12-02
+
+- CR-10A extends the existing observability bounded context with **aggregate DB-backed gauges only**; it does not add an analytics REST endpoint or a new persistence model.
+- Gauge namespace: `sports.pilot.*`.
+- Sources are authoritative V18 tables: Sessions, SessionParticipants, Matches, TurnCalls and Session Finance.
+- The metric surface contains no IDs, names, phone numbers, capability tokens, free text or high-cardinality labels.
+- Existing management exposure remains opt-in; default production `APP_OBSERVABILITY_ENDPOINTS` behavior continues to expose health only.
+- Existing push/error/SSE metrics remain the source for operational reliability. TurnCall acknowledgement aggregates are not labeled as OS push-delivery proof.
+- QR-source attribution and qualitative Host feedback are intentionally outside CR-10A because current data cannot distinguish them truthfully.
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+
 ## CR-05B2 verified frontend query policy — 2026-12-02
 
 - Application release baseline: `80a3b569b4f481a43edba95bddff093b242889a6` (PR #66).

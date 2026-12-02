@@ -1,5 +1,20 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-10A pilot aggregate metrics gate — 2026-12-02
+
+Planned verification:
+- unit registry test verifies every `sports.pilot.*` gauge is registered without identifier tags;
+- PostgreSQL integration fixture verifies one completed Session with one participant, one completed Match, one acknowledged TurnCall and one closed Finance ledger produces the expected aggregate values;
+- fixture includes one completed Session with one participant plus one empty planned Session; completed-Session duration = 3600 seconds and average players/Session = 0.5, proving zero-participant Sessions remain in the denominator;
+- aggregate outstanding Finance amount remains 0 for the settled fixture;
+- no new HTTP endpoint or Flyway migration;
+- existing frontend dependency audits/lint/full tests/build, Chromium+WebKit, backend full regression and isolated DR remain release gates.
+
+Interpretation exclusions:
+- no QR success percentage is asserted;
+- no OS notification delivery rate is inferred from TurnCall ACK;
+- no Host satisfaction, feature request or time-saved value is synthesized.
+
 ## CR-05B2 production verification — 2026-12-02
 
 - Final code head: `c72a6836ad3fa2db8f1f178a9c2f2c2650b92980`.
