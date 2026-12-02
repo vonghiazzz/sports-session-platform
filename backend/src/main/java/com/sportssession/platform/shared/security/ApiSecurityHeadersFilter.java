@@ -44,7 +44,7 @@ public class ApiSecurityHeadersFilter extends OncePerRequestFilter {
                     : "no-store";
             response.setHeader("Cache-Control", cacheControl);
             response.setHeader("Pragma", "no-cache");
-            response.setDateHeader("Expires", 0);
+            response.setHeader("Expires", "0");
         }
 
         filterChain.doFilter(request, response);
