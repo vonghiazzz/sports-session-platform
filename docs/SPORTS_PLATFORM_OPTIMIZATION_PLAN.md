@@ -500,7 +500,7 @@ Next roadmap item after release: **P1.2 Fair-play and workload analytics**.
 
 ## P1.2 Fair-play and workload analytics
 
-Status: **PLANNED**
+Status: **DONE — implementation and full frontend regression passed in sandbox; hosted release gate pending**
 
 Per player:
 - matches played
@@ -519,6 +519,52 @@ Session:
 ### Purpose
 
 Make matchmaking quality measurable rather than subjective.
+
+### 2026-12-02 implementation evidence
+
+Implemented as frontend analytics over existing session data; no new backend/API calls:
+- per-player completed matches;
+- estimated minutes played from PLAYING/COMPLETED match timestamps;
+- estimated total/average waiting time from check-in, match timeline, current waiting state and total paused seconds;
+- unique teammates/opponents and repeat counts from started doubles compositions;
+- session min/max/spread of completed match counts;
+- wait distribution P50/P95;
+- transparent fairness score when enough match data exists.
+
+Fairness score formula:
+- 40% workload balance: `100 × (1 - (maxMatches - minMatches) / maxMatches)`;
+- 40% wait balance: `100 × (1 - (maxWait - minWait) / maxWait)`;
+- 20% diversity: mean unique/occurrence ratio across teammate and opponent assignments;
+- score is not shown when no match has started or diversity data is unavailable.
+
+UI:
+- `Công bằng & tải chơi` panel directly after Host Control Center;
+- fairness score + workload/wait/diversity KPI cards;
+- horizontally scrollable per-player workload table;
+- explicit methodology/limitations disclosure;
+- Control Center quick action `Công bằng` scrolls to the panel;
+- responsive KPI layout for tablet/mobile.
+
+Data limitation handled explicitly:
+- backend currently does not persist each historical waiting interval as a dedicated event;
+- play/wait minute fields are therefore labeled estimates and are intended for within-session comparison, not absolute timesheets.
+
+Sandbox validation:
+- analytics model: 2/2 PASS;
+- analytics panel component: 1/1 PASS;
+- LiveSession + Control Center targeted regression: 31/31 PASS;
+- full frontend: **59 files / 496 tests PASS**;
+- lint: PASS with only pre-existing warnings outside P1.2;
+- production build: PASS;
+- `git diff --check`: PASS.
+
+Release discipline:
+- implementation/testing completed before any branch push;
+- one final branch commit will create one hosted Preview;
+- merge only after Preview/CI pass;
+- one Production deployment after merge.
+
+Next roadmap item after release: **P1.3 Reconnect and offline UX**.
 
 ---
 
@@ -915,3 +961,13 @@ Fix:
 - Full frontend regression: 493/493 PASS; production build PASS.
 - Hosted Preview/Production evidence will be attached to the release PR to avoid a follow-up docs-only deployment.
 - Next: P1.2 Fair-play and workload analytics.
+
+
+## 2026-12-02 — P1.2 Fair-play analytics completed in sandbox
+
+- Added transparent within-session workload/fairness analytics without a new backend endpoint.
+- Added explicit estimated-time methodology because historical wait intervals are not persisted independently yet.
+- Added per-player teammate/opponent diversity and repetition metrics.
+- Full frontend regression: 496/496 PASS; production build PASS.
+- Hosted Preview/Production evidence will be attached to the release PR to avoid a follow-up docs-only deployment.
+- Next: P1.3 Reconnect and offline UX.

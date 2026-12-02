@@ -51,6 +51,7 @@ import { ParticipantPersonalLinkAction } from './ParticipantPersonalLinkAction'
 import { HostTurnCallPanel } from './HostTurnCallPanel'
 import { SessionFinancePanel } from './SessionFinancePanel'
 import { HostControlCenter } from './HostControlCenter'
+import { FairPlayAnalyticsPanel } from './FairPlayAnalyticsPanel'
 
 function isSessionMutable(status: LiveSessionModel['header']['status']) {
   return status === 'PLANNED' || status === 'IN_PROGRESS'
@@ -1037,6 +1038,12 @@ export function LiveSessionScreen({
         matchPlans={state.data.matchPlans}
         onOpenFinance={() => setShowSessionFinance(true)}
         onOpenHistory={() => setShowMatchPlanHistory(true)}
+      />
+
+      <FairPlayAnalyticsPanel
+        participants={state.data.participants}
+        players={state.data.players}
+        matches={state.data.matches}
       />
 
       <section id="court-board" className="court-board" aria-labelledby="court-board-heading">
