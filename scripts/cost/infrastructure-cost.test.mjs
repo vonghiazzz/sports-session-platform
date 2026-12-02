@@ -1,3 +1,6 @@
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -76,4 +79,43 @@ test("negative monetary inputs are rejected", () => {
       }),
     /supabase must be a non-negative number/,
   );
+});
+
+
+test("CLI emits a complete report when all required monthly costs are supplied", () => {
+  const script = fileURLToPath(new URL("./infrastructure-cost.mjs", import.meta.url));
+  const result = spawnSync(
+    process.execPath,
+    [
+      script,
+      "--supabase-vnd=0",
+      "--domain-vnd=0",
+      "--monitoring-vnd=0",
+      "--backup-vnd=0",
+      "--hosts=5",
+      "--packages=99000",
+    ],
+    { encoding: "utf8" },
+  );
+
+  assert.equal(result.status, 0, result.stderr);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.isComplete, true);
+  assert.equal(report.scenarios.length, 1);
+  assert.equal(report.scenarios[0].hostCount, 5);
+  assert.equal(report.scenarios[0].packagePriceVnd, 99000);
+});
+
+test("CLI exits nonzero and names missing provider inputs instead of inventing totals", () => {
+  const script = fileURLToPath(new URL("./infrastructure-cost.mjs", import.meta.url));
+  const result = spawnSync(process.execPath, [script], { encoding: "utf8" });
+
+  assert.equal(result.status, 2);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.isComplete, false);
+  assert.deepEqual(report.scenarios, []);
+  assert.match(result.stderr, /supabase-vnd/);
+  assert.match(result.stderr, /domain-vnd/);
+  assert.match(result.stderr, /monitoring-vnd/);
+  assert.match(result.stderr, /backup-vnd/);
 });
