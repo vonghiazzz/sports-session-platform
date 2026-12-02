@@ -198,6 +198,13 @@ export function useSessionSetupData(venueId: string) {
     venuesError: venuesQuery.isError,
     playersError: playersQuery.isError,
     courtsError: courtsQuery.isError,
+    venuesRetrying: venuesQuery.isFetching && !venuesQuery.isPending,
+    playersRetrying: playersQuery.isFetching && !playersQuery.isPending,
+    courtsRetrying:
+      venueId.length > 0 && courtsQuery.isFetching && !courtsQuery.isPending,
+    retryVenues: venuesQuery.refetch,
+    retryPlayers: playersQuery.refetch,
+    retryCourts: courtsQuery.refetch,
     createSetupVenue,
     createSetupCourt,
     createSetupPlayer,

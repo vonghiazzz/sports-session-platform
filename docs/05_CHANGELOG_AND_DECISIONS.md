@@ -1,5 +1,22 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-02 — CR-09A Session Setup direct recovery candidate
+
+- Re-audit after CR-08B found Live Session and Player routes already have direct error retry, while Session Setup only displayed failed Venue/Court/Player reference loads.
+- Added direct retry actions that reuse the existing React Query refetch functions and preserve the Host draft/selection state.
+- Retry actions expose disabled pending labels; errors are announced with `role=alert`.
+- Review added regression tests for pending Venue/Player and Court states before release.
+- Exact code head `8e9db7bbe543e2e2a72bc9a7f4500414ba8f20da`, Actions `46911982643`: full backend/frontend/browser gate PASS.
+- Exactly one Preview `dpl_Ep3xfLW5JJgzEPreXuuZ3Fk297Xj` READY; Host/Player/Session Setup/manifest smoke and lazy-chunk marker verification PASS.
+- No API/backend/schema/business/EOP/IAM change. Final docs CI and merge remain.
+
+## 2026-12-02 — CR-08B merged and runtime unchanged
+
+- PR #61 merged as `d9afdd75822362816be58bcb3d834ba5ebac2a4f`.
+- Render `dep-dc82r4sipgvc73e890bg` is LIVE after the automatic test-only rebuild.
+- Vercel frontend build was canceled by the ignored-build rule; Flyway remains V18.
+- CR-08B closes the current evidence-backed finance determinism gaps without runtime/business-rule changes.
+
 ## 2026-12-02 — CR-08B deterministic finance coverage
 
 - Added explicit HALF_UP edge tests for court and partial-shuttle whole-VND costs.

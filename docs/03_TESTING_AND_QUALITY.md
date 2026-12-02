@@ -1,5 +1,17 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-09A Session Setup recovery verification — 2026-12-02
+
+- Exact code head: `8e9db7bbe543e2e2a72bc9a7f4500414ba8f20da`.
+- Player PWA Compatibility `46911982643`: frontend-unit/lint/build PASS, Chromium + WebKit PASS, backend full regression PASS.
+- Added regression coverage for direct Venue/Player retry, direct Court retry after Venue selection, and disabled pending states for all three retry actions.
+- One Preview only: `dpl_Ep3xfLW5JJgzEPreXuuZ3Fk297Xj` READY.
+- Preview `/`, `/player-app`, `/sessions/new`, Player manifest: HTTP 200.
+- Preview security headers remain present; Player manifest remains `start_url=/player-app`, standalone.
+- Lazy Session Setup chunk returns HTTP 200 and contains all six retry/pending labels.
+- No backend/API/schema/business/EOP/IAM change; no production database used.
+- Final documentation head still requires the shared compatibility gate before merge.
+
 ## CR-08B finance determinism verification — 2026-12-02
 
 Code gate:
