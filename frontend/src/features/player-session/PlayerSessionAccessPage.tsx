@@ -4,6 +4,7 @@ import { useParams } from 'react-router-dom'
 import { HttpError } from '../../api/http'
 import { resolvePlayerSessionAccess } from '../../api/playerSessionAccessApi'
 import { rememberPlayerPwaBinding } from '../../lib/playerPwaIdentity'
+import { handlePlayerTurnSoundMessage } from './playerTurnSound'
 import { ResolvedPlayerAccess } from './ResolvedPlayerAccess'
 import { usePlayerPwaMetadata } from './usePlayerPwaMetadata'
 
@@ -32,6 +33,15 @@ export function PlayerSessionAccessPage() {
       replaceBootstrapUrlIfSafe()
     }
   }, [accessQuery.data, token])
+
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return
+    const onMessage = (event: MessageEvent<unknown>) => {
+      handlePlayerTurnSoundMessage(event.data)
+    }
+    navigator.serviceWorker.addEventListener('message', onMessage)
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage)
+  }, [])
 
   if (accessQuery.isPending) {
     return (
