@@ -61,7 +61,7 @@ The following is a proposed fixed Sports permission catalog. Codes use the three
 
 - sports.venue.read
 - sports.venue.manage
-- sports.venue.grant.manage
+- sports.venue_grant.manage
 - sports.court.read
 - sports.court.manage
 - sports.court.allocate
@@ -70,8 +70,8 @@ The following is a proposed fixed Sports permission catalog. Codes use the three
 
 - sports.player.read
 - sports.player.create
-- sports.player.identity.manage
-- sports.player.skill.manage
+- sports.player_identity.manage
+- sports.player_skill.manage
 - sports.rating.read
 
 ### Session and operations
@@ -93,9 +93,9 @@ The following is a proposed fixed Sports permission catalog. Codes use the three
 ### Finance
 
 - sports.finance.read
-- sports.finance.participant_summary.read
+- sports.finance_summary.read
 - sports.finance.edit
-- sports.finance.payment.record
+- sports.finance.payment_record
 - sports.finance.close
 - sports.finance.export
 
