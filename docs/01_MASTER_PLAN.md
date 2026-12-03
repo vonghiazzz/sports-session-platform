@@ -18,7 +18,7 @@ CR-15A/B/C/D production verified via PR #92: main `5ffbed26ead5c78c54d89c6b527c7
 
 ## CR-16 — Release management, maintenance notices and active-session protection
 
-Status: **PLANNED / CR16A_NEXT / REAL_UAT_PENDING**. Owner requested retain this plan; implement in small PRs after CR-15F/G. No CI/CD/provider changes in CR-15F/G.
+Status: **CR16A_AUDIT_DOCUMENTED / REVIEW_PENDING / REAL_UAT_PENDING**. See [CR-16A release audit](09_CR16A_RELEASE_AUDIT.md). Follow-up: test Vercel skip classifier without a production push, then CR-16B active-session gate. No provider mutation during the audit. Owner requested retain this plan; implement in small PRs after CR-15F/G. No CI/CD/provider changes in CR-15F/G.
 
 | ID | Priority | Deliverable / acceptance gate |
 |---|---|---|
