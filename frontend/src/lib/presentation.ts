@@ -37,7 +37,7 @@ const STATUS_LABELS: Readonly<Record<string, string>> = {
 }
 
 const SKILL_LEVEL_LABELS: Readonly<Record<SkillLevel, string>> = {
-  NEWBIE: 'Newbie',
+  NEWBIE: 'Mới chơi',
   WEAK_MINUS: 'Yếu-',
   WEAK: 'Yếu',
   WEAK_PLUS: 'Yếu+',

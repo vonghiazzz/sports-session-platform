@@ -169,7 +169,7 @@ export function PlayerSessionScreen({
       {(model.sessionStatus === 'COMPLETED' || model.sessionStatus === 'CANCELLED') && (
         <section className="player-session-ended" role="status">
           <strong>Phiên này đã kết thúc.</strong>
-          <span>Để tham gia phiên mới, hãy quét QR mới do host cung cấp.</span>
+          <span>Để tham gia phiên mới, hãy quét QR mới do người tổ chức cung cấp.</span>
           <PlayerQrRescanButton label="Quét QR phiên mới" />
         </section>
       )}
@@ -177,7 +177,7 @@ export function PlayerSessionScreen({
       <div className="player-session-turn-alert" aria-live="polite" aria-atomic="true">
         {alertedMatchId !== null && model.playingMatchId === alertedMatchId && (
           <>
-            <strong>Tới lượt bạn!</strong>
+            <strong>Đang thi đấu</strong>
             {model.activity && <span>{model.activity.courtName}</span>}
           </>
         )}
@@ -189,7 +189,7 @@ export function PlayerSessionScreen({
         )}
       </div>
 
-      {personalAccessToken && (
+      {personalAccessToken && model.displayState !== 'PLAYING' && (
         <PlayerTurnCallCard
           token={personalAccessToken}
           call={snapshotTurnCall}

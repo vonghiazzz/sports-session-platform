@@ -314,7 +314,7 @@ describe('foreground player turn', () => {
     ...input,
     matches: [...input.matches.filter(({ id }) => id !== readyMatch.id), match],
   })
-  const visualAlert = 'Tới lượt bạn!'
+  const visualAlert = 'Đang thi đấu'
   const vibrate = vi.fn()
   const start = vi.fn()
   const stop = vi.fn()

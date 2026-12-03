@@ -62,8 +62,8 @@ const finance = {
 
 it('summarizes courts, queue, waiting exceptions, turn calls and finance', () => {
   const calls: TurnCallResponse[] = [
-    { id: 'c1', matchId: 'm1', sessionParticipantId: 'p1', playerDisplayName: 'P1', courtName: 'Sân 1', status: 'NOT_ACKNOWLEDGED', createdAt: '2026-12-02T00:00:00Z', acknowledgedAt: null, arrivedAt: null, expiresAt: '2026-12-02T00:01:00Z', reminderCount: 0 },
-    { id: 'c2', matchId: 'm1', sessionParticipantId: 'p2', playerDisplayName: 'P2', courtName: 'Sân 1', status: 'OVERDUE', createdAt: '2026-12-02T00:00:00Z', acknowledgedAt: null, arrivedAt: null, expiresAt: '2026-12-02T00:01:00Z', reminderCount: 1 },
+    { id: 'c1', matchId: 'match-1', sessionParticipantId: 'p1', playerDisplayName: 'P1', courtName: 'Sân 1', status: 'NOT_ACKNOWLEDGED', createdAt: '2026-12-02T00:00:00Z', acknowledgedAt: null, arrivedAt: null, expiresAt: '2026-12-02T00:01:00Z', reminderCount: 0 },
+    { id: 'c2', matchId: 'match-1', sessionParticipantId: 'p2', playerDisplayName: 'P2', courtName: 'Sân 1', status: 'OVERDUE', createdAt: '2026-12-02T00:00:00Z', acknowledgedAt: null, arrivedAt: null, expiresAt: '2026-12-02T00:01:00Z', reminderCount: 1 },
     { id: 'c3', matchId: 'm1', sessionParticipantId: 'p3', playerDisplayName: 'P3', courtName: 'Sân 1', status: 'ACKNOWLEDGED', createdAt: '2026-12-02T00:00:00Z', acknowledgedAt: '2026-12-02T00:00:05Z', arrivedAt: null, expiresAt: '2026-12-02T00:01:00Z', reminderCount: 0 },
   ]
   const summary = composeHostControlCenterSummary(
@@ -85,8 +85,8 @@ it('summarizes courts, queue, waiting exceptions, turn calls and finance', () =>
   expect(summary.plannedMatchCount).toBe(1)
   expect(summary.waitingCount).toBe(4)
   expect(summary.longestWaiting.map((person) => person.sessionParticipantId)).toEqual(['p1', 'p2', 'p3'])
-  expect(summary.unacknowledgedTurnCalls).toHaveLength(2)
-  expect(summary.overdueTurnCallCount).toBe(1)
+  expect(summary.unacknowledgedTurnCalls).toHaveLength(0)
+  expect(summary.overdueTurnCallCount).toBe(0)
   expect(summary.finance?.netAmount).toBe(80000)
 })
 

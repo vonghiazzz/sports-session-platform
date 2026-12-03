@@ -229,7 +229,7 @@ public class SportsPlatformMetrics {
                   AND tc.arrived_at IS NULL
                   AND tc.cancelled_at IS NULL
                   AND tc.expires_at <= CURRENT_TIMESTAMP
-                  AND m.status = 'PLAYING'
+                  AND m.status = 'CREATED'
                   AND s.status = 'IN_PROGRESS'
                 """);
     }

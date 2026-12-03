@@ -2204,6 +2204,10 @@
 }
 
 
+.session-audit-scroll-target {
+  scroll-margin-top: 1rem;
+}
+
 .session-audit-panel {
   margin: 1rem 0;
   border: 1px solid #d7e0e8;

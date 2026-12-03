@@ -148,7 +148,10 @@ describe('LiveSessionScreen', () => {
     expect(screen.getByRole('heading', { name: 'Court One' })).toBeVisible()
     expect(screen.getAllByRole('heading', { name: 'Court Two' })).toHaveLength(1)
     expect(screen.getByRole('heading', { name: 'Court Three' })).toBeVisible()
-    expect(screen.getAllByText('An Nguyen')).toHaveLength(1)
+    expect(
+      within(screen.getByRole('region', { name: 'Người chơi' }))
+        .getAllByText('An Nguyen'),
+    ).toHaveLength(1)
     expect(screen.getByText('Chờ 30 phút')).toBeVisible()
     expect(
       screen.queryByRole('heading', { name: 'Trận chờ bắt đầu' }),
@@ -156,11 +159,10 @@ describe('LiveSessionScreen', () => {
     fireEvent.click(
       screen.getByRole('button', { name: /Lịch sử sắp trận/ }),
     )
-    expect(
-      screen.getByRole('dialog', { name: 'Lịch sử sắp trận' }),
-    ).toBeVisible()
+    const historyDialog = screen.getByRole('dialog', { name: 'Lịch sử sắp trận' })
+    expect(historyDialog).toBeVisible()
     expect(screen.getByText('Đã tạo trực tiếp')).toBeVisible()
-    expect(screen.getAllByText('An Nguyen')).toHaveLength(2)
+    expect(within(historyDialog).getAllByText('An Nguyen')).toHaveLength(1)
     expect(screen.getByText(/16:00 02\/09\/2026/)).toBeVisible()
     expect(screen.getByText(/19:00 02\/09\/2026/)).toBeVisible()
     expect(screen.getByText('16:05 02/09/2026')).toBeVisible()
@@ -759,4 +761,59 @@ describe('LiveSessionScreen', () => {
       }),
     ).not.toBeInTheDocument()
   })
+
+  it('opens and scrolls to the audit log only from an explicit Host action', async () => {
+    const user = userEvent.setup()
+    const scrollIntoView = vi.fn()
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scrollIntoView,
+    })
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: vi.fn().mockReturnValue({ matches: false }),
+    })
+
+    renderScreen(readyState())
+
+    expect(screen.queryByRole('heading', { name: 'Nhật ký phiên' }))
+      .not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Nhật ký' }))
+
+    expect(await screen.findByRole('heading', { name: 'Nhật ký phiên' }))
+      .toBeVisible()
+    expect(scrollIntoView).toHaveBeenCalledWith({
+      behavior: 'smooth',
+      block: 'start',
+    })
+
+    scrollIntoView.mockClear()
+    await user.click(screen.getByRole('button', { name: 'Nhật ký' }))
+    expect(scrollIntoView).toHaveBeenCalledTimes(1)
+  })
+
+  it('respects reduced motion when scrolling to the audit log', async () => {
+    const user = userEvent.setup()
+    const scrollIntoView = vi.fn()
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scrollIntoView,
+    })
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: vi.fn().mockReturnValue({ matches: true }),
+    })
+
+    renderScreen(readyState())
+    await user.click(screen.getByRole('button', { name: 'Nhật ký' }))
+
+    expect(await screen.findByRole('heading', { name: 'Nhật ký phiên' }))
+      .toBeVisible()
+    expect(scrollIntoView).toHaveBeenCalledWith({
+      behavior: 'auto',
+      block: 'start',
+    })
+  })
+
 })

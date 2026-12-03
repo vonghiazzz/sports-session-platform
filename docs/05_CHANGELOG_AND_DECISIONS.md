@@ -1,5 +1,6 @@
 # Sports Session Platform — Changelog and Decisions
 
+
 ## 2026-12-02 — CR-11A infrastructure cost model started
 
 - Selected CR-11A after CR-10A production verification because CR-07 requires physical-device evidence and CR-06 requires isolated load capacity; neither should block independent Sports work.
@@ -9,6 +10,35 @@
 - Public provider pricing is upgrade context only: Vercel Pro USD 20/month; Supabase Pro from USD 25/month.
 - Added a dependency-free Node cost model and deterministic tests; shared CI will execute the model tests while retaining all existing full regression gates.
 - EOP/IAM remains `DEFERRED_EOP_INTEGRATION`; no paid service upgrade is authorized.
+
+
+## 2026-12-03 — CR-11A merged and verified
+
+- PR #71 exact head `62b527a3909959bb9984356841e3a926ca448990` passed Player PWA Compatibility #181 (`46930275858`) and CR DR Restore Drill #58 (`46930275589`).
+- Squash merge: `1d0c0b424a6be8afb97f9eadc5f0ad0f63366f78`.
+- Vercel created only canceled record `dpl_DQi8BJiXLFX33eKD4NoMxnwaWEVC`; no frontend runtime release.
+- Render production remained `dep-dc8465psrm7s73b0jbl0`; no backend deploy.
+- CR-11A is now MERGED / VERIFIED within its cost-model scope; unknown Supabase/domain/monitoring/backup costs remain unknown, not zero.
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+
+## 2026-12-03 — CR-14 local full regression verified
+
+- Continued the existing `feature/cr-14-host-operational-ux` branch rather than duplicating CR-14A/B/C/E work.
+- CR-14A persists “Thu đủ” through the authoritative Finance save before updating the visible settled state.
+- CR-14B deactivates shuttle presets while preserving historical Finance snapshots.
+- CR-14C makes Match `PLAYING` authoritative in Host/Player presentation and stops scheduling reminder retries after the initial claim.
+- CR-14D completes visible Vietnamese Host/Player terminology without changing machine contracts.
+- CR-14E scrolls to the audit log on first and repeated activation with reduced-motion support.
+- Targeted frontend: 136/136 PASS. PostgreSQL 18.4 Start Match integration: 23/23 PASS after fixing an explicit `timestamptz` cast found by the first real database run.
+- Full frontend gate: both dependency audits clean, lint PASS with two unchanged warnings, 550/550 tests and production build PASS.
+- Full backend gate: 770/770 PASS, fresh PostgreSQL 18.4 through all 20 Flyway migrations, Hibernate startup and JAR packaging PASS.
+- Full regression found and corrected one stale observability test contract: overdue TurnCall telemetry now explicitly asserts `CREATED` and rejects `PLAYING`, matching CR-14C rather than weakening the assertion.
+- No migration, seed, production data, EOP or IAM change. `DEFERRED_EOP_INTEGRATION` remains unchanged.
+- Decision: hold Preview/Production until full regression and exact-head CI; one Preview and one Production per completed batch.
+- Code head `8309ec16` passed compatibility `47018476602` and DR `47018476457`, including Chromium/WebKit.
+- Exactly one Preview `dpl_2RCTpbHfjsfUAa2cqFi5KDfB9vaP` reached READY and passed read-only Host/Player/PWA/lazy-asset smoke; no second Preview is permitted.
+- CR-11A then merged to main as `1d0c0b424a6be8afb97f9eadc5f0ad0f63366f78`; PR #72 synchronized that main state through merge commit `ae271f367dbd11637160a8c0d61a1c568559a4fb` while preserving the already-tested CR-14 runtime code and single Preview.
+- Decision: correct canonical documentation once, require exact-head CI on that final head, then merge. Do not create a second Preview. Production remains untouched until that gate passes.
 
 ## 2026-12-02 — CR-10A production verified
 
@@ -1647,3 +1677,27 @@ Unit/component tests and Chromium/WebKit simulation validate browser logic and r
 - Keep P2.2 finance CSV for finance reconciliation; add a broader P2.4 CSV covering attendance/results/rating/fairness/finance.
 - Use browser print for the first report release; defer PDF generation until there is a concrete archival/share requirement.
 - Missing rating-history or finance reads stay visibly partial/unavailable; the report must not synthesize evidence.
+
+## 2026-12-03 — CR-14 Host Operational UX batch
+
+### Decisions
+- Match/Participant `PLAYING` is authoritative; notification ACK cannot keep a player in a waiting/action-needed state.
+- Preserve TurnCall records for history; suppress active-match overdue/action semantics and reminder retries rather than creating fake acknowledgements.
+- Preserve one initial push delivery opportunity to keep iPhone notification support.
+- Reuse Session Finance save for `Thu đủ`; success is server-confirmed, not optimistic-only.
+- Soft-deactivate Shuttle Catalog presets instead of hard deleting historical references.
+- Use React lifecycle + ref for audit scrolling; no timeout-based scroll.
+- Localize presentation text without changing domain/API enums.
+- Keep existing CSV machine headers unchanged pending an explicit compatibility/versioning decision.
+
+### Evidence status
+- CR-14 branch created from exact main `f0a353d1af8e9ba0974066abc3e9a28e99cb6383`.
+- Source and regression tests updated for CR-14A/B/C/E.
+- Local execution: frontend 550/550 and backend 770/770 PASS; dependency audits/builds PASS. Hosted exact-head Chromium/WebKit and GitHub Actions remain pending before merge.
+- Preview: **READY** — exactly one manual exact-code deployment `dpl_2RCTpbHfjsfUAa2cqFi5KDfB9vaP`; route/manifest/lazy-asset smoke PASS.
+- Production: **NOT DEPLOYED**.
+- EOP/IAM: **DEFERRED_EOP_INTEGRATION**.
+
+### Limitation
+TurnCall creation is still driven by the existing after-commit `MatchStarted` event. This batch fixes the post-start operational truth and stale reminder behavior but does not introduce a new pre-start TurnCall lifecycle.
+

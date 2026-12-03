@@ -1,6 +1,9 @@
 # Sports Session Platform — System Architecture
 
+
 ## CR-11A cost-model boundary — 2026-12-02
+
+Status: **MERGED / VERIFIED** — PR #71 → `1d0c0b424a6be8afb97f9eadc5f0ad0f63366f78`; tooling-only boundary unchanged.
 
 - CR-11A is offline engineering/operations tooling under `scripts/cost/`; it does not change browser, API, domain, persistence or deployment topology.
 - Verified account-plan facts are kept separate from operator-entered monthly VND costs.
@@ -8,6 +11,18 @@
 - Revenue and break-even calculations are projections only and are not persisted as Sports business state.
 - Package prices 99k/199k/299k are scenario inputs, not implemented subscriptions.
 - EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+
+## CR-14 operational-state contracts — 2026-12-03
+
+- Finance “Thu đủ” is a persisted mutation, not an optimistic cosmetic toggle. It reuses the authoritative Session Finance save contract and refreshes the React Query cache from the response.
+- Shuttle preset “delete” is `active=false`; no preset row or historical Session Finance snapshot is deleted or rewritten.
+- Match `PLAYING` is authoritative over TurnCall acknowledgement state. TurnCall rows remain audit history, but Host badges, Player CTA and Control Center alerts must not represent a playing participant as still awaiting acknowledgement.
+- TurnCall initial delivery remains valid when a Match starts. The claim transaction sets `next_reminder_at=NULL` for a PLAYING Match so no retry is scheduled. PostgreSQL requires the alternate CASE value to be explicitly cast to `timestamp with time zone`.
+- The overdue TurnCall metric counts only actionable calls whose Match is still `CREATED`; a `PLAYING` Match is intentionally excluded from both stale-alert presentation and overdue operational telemetry.
+- Audit navigation is a UI concern: open the panel, then scroll its stable DOM target into view. `prefers-reduced-motion: reduce` changes smooth scrolling to immediate scrolling.
+- Vietnamese copy changes only presentation strings. API enums, metrics, route segments, CSV machine headers and persistence identifiers remain stable.
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`; CR-14 adds no authentication, role, tenant or identity subsystem.
+- Exact-code Preview preserves the existing SPA/PWA architecture: Host and Player deep links return the correct entry document, Player manifest remains `/player-app` + standalone, and security headers remain unchanged.
 
 ## CR-10A pilot analytics boundary — 2026-12-02
 
@@ -1705,3 +1720,19 @@ AS-IS release candidate:
 - Rating-history queries are lazy because `SessionReportPanel` mounts only when Host opens the report.
 - CSV is generated client-side; print uses browser print CSS. No backend report/PDF service is introduced in this phase.
 - P2.4 changes no auth, SSE, Snapshot v2, PWA, Web Push, TurnCall, matchmaking, audit, finance persistence, database schema or migration.
+
+## CR-14 architecture note — operational state precedence (2026-12-03)
+
+CR-14 formalizes one presentation/runtime invariant: **Match and SessionParticipant runtime state is authoritative for whether a player is currently playing; TurnCall acknowledgement is notification history, not playing-state authority.**
+
+- Host and Player views must not derive `PLAYING` from ACK/arrival state.
+- Active-Match TurnCalls are retained for audit but are not actionable overdue items.
+- A `PLAYING` Match receives no reminder retry after the initial delivery claim.
+- Participant payment `Thu đủ` reuses the existing Session Finance aggregate/save transaction; no parallel payment aggregate was introduced.
+- Shuttle preset deletion is a catalog deactivation (`active=false`); historical Session Finance values remain snapshots.
+- Audit scrolling is presentation-only and does not affect polling/SSE/query semantics.
+- CR-14D changes presentation labels only; API/domain enums remain stable.
+- CSV machine headers are intentionally retained for compatibility in this batch.
+
+**Known TurnCall limitation:** the current architecture still creates TurnCalls from the after-commit `MatchStarted` event. CR-14C reconciles stale/actionable behavior after start but does not introduce a new pre-start notification lifecycle.
+

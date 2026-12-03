@@ -13,6 +13,7 @@ import {
 import {
   createShuttleCatalogPreset,
   listShuttleCatalogPresets,
+  updateShuttleCatalogPreset,
 } from '../../api/shuttleCatalogApi'
 import type { ParticipantView } from './liveSessionModel'
 import { buildSessionFinanceCsv } from './sessionFinanceExport'
@@ -76,7 +77,7 @@ function paymentStatus(item: PaymentDraft): string {
   if (item.amountOwed === 0) return 'Không phải thu'
   if (item.amountPaid === 0) return 'Chưa thu'
   if (item.amountPaid < item.amountOwed) return 'Thu một phần'
-  return 'Đã thu'
+  return 'Đã thu đủ'
 }
 
 export function SessionFinancePanel({
@@ -243,7 +244,9 @@ export function SessionFinancePanel({
     retry: false,
   })
 
-  const buildRequest = (): SaveSessionFinanceRequest => ({
+  const buildRequest = (
+    paymentDrafts: readonly PaymentDraft[] = payments,
+  ): SaveSessionFinanceRequest => ({
     maleCount,
     maleFeePerPerson: maleFee,
     femaleCount,
@@ -275,7 +278,7 @@ export function SessionFinancePanel({
       })),
     ...(settlementSupported
       ? {
-          participantPayments: payments.map((item) => ({
+          participantPayments: paymentDrafts.map((item) => ({
             sessionParticipantId: item.sessionParticipantId,
             amountOwed: item.amountOwed,
             amountPaid: item.amountPaid,
@@ -298,10 +301,60 @@ export function SessionFinancePanel({
     },
   })
 
+  const deactivatePresetMutation = useMutation({
+    mutationFn: (preset: ShuttleCatalogPresetResponse) =>
+      updateShuttleCatalogPreset(preset.id, {
+        name: preset.name,
+        defaultTubePrice: preset.defaultTubePrice,
+        defaultPiecesPerTube: preset.defaultPiecesPerTube,
+        active: false,
+      }),
+    onSuccess: (updated) => {
+      queryClient.setQueryData<readonly ShuttleCatalogPresetResponse[]>(
+        ['shuttleCatalogPresets'],
+        (current = []) => current
+          .map((preset) => preset.id === updated.id ? updated : preset)
+          .sort((left, right) => left.name.localeCompare(right.name, 'vi')),
+      )
+    },
+  })
+
   const mutation = useMutation({
     mutationFn: (request: SaveSessionFinanceRequest) =>
       saveSessionFinance(sessionId, request),
     onSuccess: (finance) => {
+      queryClient.setQueryData(queryKey, finance)
+    },
+  })
+
+  const collectFullPaymentMutation = useMutation({
+    mutationFn: (sessionParticipantId: string) => {
+      const nextPayments = payments.map((payment) =>
+        payment.sessionParticipantId === sessionParticipantId
+          ? { ...payment, amountPaid: payment.amountOwed }
+          : payment,
+      )
+      return saveSessionFinance(sessionId, buildRequest(nextPayments))
+    },
+    onSuccess: (finance) => {
+      const savedPayments = new Map(
+        (finance.participantPayments ?? []).map((payment) => [
+          payment.sessionParticipantId,
+          payment,
+        ]),
+      )
+      setPayments((current) =>
+        current.map((payment) => {
+          const saved = savedPayments.get(payment.sessionParticipantId)
+          return saved === undefined
+            ? payment
+            : {
+                ...payment,
+                amountOwed: saved.amountOwed,
+                amountPaid: saved.amountPaid,
+              }
+        }),
+      )
       queryClient.setQueryData(queryKey, finance)
     },
   })
@@ -361,8 +414,14 @@ export function SessionFinancePanel({
   }
 
   const closed = financeQuery.data?.closed ?? false
-  const busy = mutation.isPending || closeMutation.isPending
-  const actionError = mutation.error ?? closeMutation.error
+  const busy =
+    mutation.isPending ||
+    collectFullPaymentMutation.isPending ||
+    closeMutation.isPending
+  const actionError =
+    collectFullPaymentMutation.error ??
+    mutation.error ??
+    closeMutation.error
 
   const exportSettlement = () => {
     const csv = buildSessionFinanceCsv(
@@ -562,6 +621,30 @@ export function SessionFinancePanel({
                             }
                           />
                         </label>
+                        <button
+                          className="secondary-action-button"
+                          type="button"
+                          disabled={
+                            payment.amountOwed === 0 ||
+                            payment.amountPaid === payment.amountOwed ||
+                            collectFullPaymentMutation.isPending
+                          }
+                          onClick={() =>
+                            collectFullPaymentMutation.mutate(
+                              payment.sessionParticipantId,
+                            )
+                          }
+                        >
+                          {payment.amountOwed === 0
+                            ? 'Không cần thu'
+                            : payment.amountPaid === payment.amountOwed
+                              ? '✓ Đã thu đủ'
+                              : collectFullPaymentMutation.isPending &&
+                                  collectFullPaymentMutation.variables ===
+                                    payment.sessionParticipantId
+                                ? 'Đang lưu…'
+                                : 'Thu đủ'}
+                        </button>
                         <div className="finance-payment-remaining">
                           Còn <strong>{money(
                             Math.max(0, payment.amountOwed - payment.amountPaid),
@@ -746,6 +829,38 @@ export function SessionFinancePanel({
                       </button>
                     </div>
 
+                    {(presetQuery.data ?? []).filter((preset) => preset.active).length > 0 && (
+                      <div className="finance-preset-list" aria-label="Danh sách mẫu cầu">
+                        {(presetQuery.data ?? [])
+                          .filter((preset) => preset.active)
+                          .map((preset) => (
+                            <div key={preset.id} className="finance-preset-row">
+                              <span>
+                                <strong>{preset.name}</strong>
+                                {' · '}
+                                {money(preset.defaultTubePrice)} / ống
+                                {' · '}
+                                {preset.defaultPiecesPerTube} trái
+                              </span>
+                              <button
+                                className="danger-action-button"
+                                type="button"
+                                disabled={deactivatePresetMutation.isPending}
+                                onClick={() => {
+                                  if (window.confirm(
+                                    `Bạn có muốn xóa mẫu cầu “${preset.name}” không? Chi phí cầu đã ghi nhận trong các phiên trước sẽ không bị thay đổi.`,
+                                  )) {
+                                    deactivatePresetMutation.mutate(preset)
+                                  }
+                                }}
+                              >
+                                Xóa mẫu {preset.name}
+                              </button>
+                            </div>
+                          ))}
+                      </div>
+                    )}
+
                     {presetQuery.isPending && <p>Đang tải mẫu cầu…</p>}
                     {presetQuery.isError && (
                       <p className="action-feedback" role="alert">
@@ -757,6 +872,13 @@ export function SessionFinancePanel({
                         {presetMutation.error instanceof HttpError
                           ? presetMutation.error.message
                           : 'Không thể lưu mẫu cầu.'}
+                      </p>
+                    )}
+                    {deactivatePresetMutation.isError && (
+                      <p className="action-feedback" role="alert">
+                        {deactivatePresetMutation.error instanceof HttpError
+                          ? deactivatePresetMutation.error.message
+                          : 'Không thể xóa mẫu cầu.'}
                       </p>
                     )}
                   </div>

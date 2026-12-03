@@ -1,9 +1,29 @@
 # Sports Session Platform — Master Plan
 
+## CR-14 operational UX batch — 2026-12-03
+
+Status: **CR-11A_SYNCED / FINAL_EXACT_HEAD_CI_PENDING** on PR #72, based on `main@1d0c0b424a6be8afb97f9eadc5f0ad0f63366f78`.
+
+| Slice | Status | Acceptance evidence |
+|---|---|---|
+| CR-14A | DONE LOCALLY | “Thu đủ” persists the full finance request before showing the saved state; zero/already-paid rows stay disabled |
+| CR-14B | DONE LOCALLY | deleting a shuttle preset is a soft deactivation through the existing update API; historical Session Finance snapshots remain immutable |
+| CR-14C | DONE LOCALLY | PLAYING Match state supersedes stale TurnCall acknowledgement badges in Host/Player UI; Control Center ignores stale playing-match alerts; first call remains deliverable but no reminder retry is scheduled |
+| CR-14D | DONE LOCALLY | visible Host/Player operational terms are Vietnamese; protocol/domain identifiers remain unchanged |
+| CR-14E | DONE LOCALLY | opening an already-visible or newly-opened audit panel scrolls to it; reduced-motion preference uses instant scrolling |
+
+Targeted evidence: frontend **136/136 PASS across 14 files**; PostgreSQL 18.4 `StartMatchApiIntegrationTest` **23/23 PASS** after correcting the CR-14C `timestamptz` SQL cast.
+
+Full local gate: frontend dependency audits report **0 vulnerabilities**, lint PASS with two pre-existing warnings, **550/550 tests across 69 files**, and production build PASS; backend `mvn clean verify` reports **770/770 PASS**, fresh PostgreSQL 18.4 Flyway V1–V18 migration/validation, Hibernate startup and packaged JAR PASS. Total automated local regression: **1,320 tests**. No migration, production data, EOP or IAM change.
+
+Code-head gate `8309ec16b02c0b8546f211b8e6d32b3b52c0d075`: Player PWA Compatibility `47018476602` PASS, including frontend audits/lint/550 tests/build, backend full regression and Chromium/WebKit; CR DR Restore Drill `47018476457` PASS. Exactly one Preview `dpl_2RCTpbHfjsfUAa2cqFi5KDfB9vaP` is READY and passed non-destructive Host/Player/manifest/lazy-asset smoke.
+
+Post-CR-11 sync merge `ae271f367dbd11637160a8c0d61a1c568559a4fb` brought PR #72 onto `main@1d0c0b424a6be8afb97f9eadc5f0ad0f63366f78` without changing CR-14 runtime code. The single exact-code Preview remains authoritative for runtime smoke. Next gate: exact-head CI on the final documentation head, then merge, one automatic Production release and production smoke. Do not create another CR-14 Preview. EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+
 Source baseline: main f4587fa911f5d0ee8f888e61bcc3d7d9cf175f91 after CR-10A production verification. Historical records below are dated snapshots; current task status belongs in this Master Plan.
 
 
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 Source of truth for optimization execution after Player PWA, TurnCall, finance, match planning, and QR rescan reached production.
 
 ## Current checkpoint — 2026-12-02 (P0–P2 production verified; Sports Independent Readiness active)
@@ -20,7 +40,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 - The P0–P2 release roadmap is complete. Do **not** invent a P2.5 item.
 - Next gate: **Sports Independent Readiness**. EOP/IAM integration is explicitly deferred to a separate workstream and does not block independent Sports hardening.
 - IAM architecture remains **DESIGN / UNVERIFIED** and is marked `DEFERRED_EOP_INTEGRATION`. Do not build replacement Authentication/User/Role/Permission in Sports.
-- Current independent execution: **CR-11A Infrastructure Cost Baseline**. Build a repeatable cost/break-even model that separates verified account facts from unknown provider/account inputs; no billing, paid upgrade or EOP/IAM work.
+- Current independent execution: **CR-14 Host Operational UX release** after CR-11A merge verification. Keep one CR-14 release batch; EOP/IAM remains deferred.
 - Vercel affected-project deployment skipping was enabled after P2.4 to reduce non-frontend deployment noise; verify it on the next natural docs/backend-only change rather than creating a synthetic deployment.
 
 ## Current status matrix
@@ -63,14 +83,14 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 | CR-08 Finance / data integrity | CR-08A + CR-08B MERGED / VERIFIED | P1 | V16–V18 integrity plus explicit regression for settlement preservation, DB overpayment, HALF_UP rounding, Session-row lock serialization and immutable shuttle snapshots | none | no further finance slice without a concrete evidence-backed gap |
 | CR-09 Host / Player UX | CR-09A PRODUCTION_VERIFIED | P2 | Session Setup direct retry/pending feedback is live; Live Session and Player routes already expose retry/error states | none | run a fresh evidence-driven Host/Player journey audit before opening another UX slice; no Host account management |
 | CR-10 Feedback / product analytics | CR-10A PRODUCTION_VERIFIED / QUALITATIVE_FEEDBACK_NOT_STARTED | P2 | privacy-minimized aggregate pilot usage gauges are live; QR-source attribution, Host satisfaction, feature requests and time-saved remain NOT_MEASURED | none | do not infer missing product metrics from runtime proxies; design a separate privacy-safe feedback/attribution slice only if it is the next evidence-backed priority |
-| CR-11 Infrastructure cost | CR-11A IN_PROGRESS | P2 | Vercel Hobby and Render Free are verified account facts; Supabase/domain/monitoring/backup remain explicit unknowns until provided | provider/account facts | Run the repeatable VND model for 5/10/50/100/500/1000 Hosts and 99k/199k/299k packages; never synthesize a complete total while inputs are unknown |
+| CR-11 Infrastructure cost | CR-11A MERGED / VERIFIED | P2 | Repeatable VND cost model merged; Vercel Hobby and Render Free verified; Supabase/domain/monitoring/backup remain explicit unknowns | provider/account facts | Enter verified monthly inputs when available; never treat unknown provider costs as zero |
 | CR-12 Pilot readiness | PREPARATION_ALLOWED | P2 | UAT/release evidence exists; real multi-host data isolation is not verified | `DEFERRED_EOP_INTEGRATION` for real multi-host pilot | Prepare guides/checklists/support/incident/retention/success metrics now; do not open real multi-host pilot until EOP + tenant boundary passes |
 | CR-13 Subscription / business model | DESIGN_ONLY | P3 | No billing implementation by design | pilot + CR-11; enforcement later may depend on EOP | Compare trial/pay-per-session/credits/monthly 99k/199k/299k; no gateway/enforcement yet |
 | EOP/IAM | DEFERRED_EOP_INTEGRATION | — | Architecture retained; no implementation in this stream | separate repository/workstream | Resume only when user declares EOP ready; then verify security/tenant boundaries |
 
 ### CR-11A — Infrastructure cost baseline and break-even model
 
-Status: **IN_PROGRESS — Sports-only analysis/tooling; no IAM dependency**
+Status: **MERGED / VERIFIED — PR #71 squash-merged as `1d0c0b424a6be8afb97f9eadc5f0ad0f63366f78`; exact-head CI PASS; no runtime product deployment**
 
 Audit findings:
 - connected Vercel workspace is on **Hobby** and the Sports frontend project is linked there;
@@ -98,6 +118,13 @@ Acceptance:
 - no Preview is required because frontend runtime code is unchanged;
 - Vercel should create no frontend build for this scripts/docs/workflow batch; Render should not require a product redeploy;
 - EOP/IAM remains `DEFERRED_EOP_INTEGRATION`; no provider upgrade or purchase is authorized.
+
+Merge evidence:
+- exact PR head `62b527a3909959bb9984356841e3a926ca448990`;
+- Player PWA Compatibility #181 / run `46930275858`: PASS, including cost-model test, frontend full gate, backend full regression and Chromium/WebKit;
+- CR DR Restore Drill #58 / run `46930275589`: PASS through Flyway V18;
+- Vercel merge record `dpl_DQi8BJiXLFX33eKD4NoMxnwaWEVC` was CANCELED by affected-project/ignored-build policy, so no frontend runtime release occurred;
+- Render production remained on `dep-dc8465psrm7s73b0jbl0`; no CR-11A backend deploy was created.
 
 Next after CR-11A:
 - enter actual Supabase/domain/monitoring/backup monthly values when verified;
@@ -2230,3 +2257,53 @@ Read this checkpoint; verify actual GitHub HEAD/PR/CI and provider deployment SH
 - Existing rows remain valid with null inventory columns.
 - Frontend capability-gates inventory controls using `inventoryTrackingSupported`, preserving Vercel/Render rollout compatibility.
 - Next after B2A: B2B cost-per-match/player + exportable settlement summary.
+
+## CR-14 — Host Operational UX & Workflow Improvements
+
+**Status (2026-12-03): LOCAL_FULL_REGRESSION_VERIFIED / PR_GATE_PENDING / NOT_RELEASED**
+
+Branch: `feature/cr-14-host-operational-ux` from exact main `f0a353d1af8e9ba0974066abc3e9a28e99cb6383`.
+
+### CR-14C — Playing state and TurnCall acknowledgement
+- Root cause: TurnCalls are created by the existing `MatchStarted` after-commit listener, while Host/Player presentation and reminders still treated missing acknowledgement as actionable during the already-`PLAYING` Match.
+- Implemented invariant: authoritative Match/Participant `PLAYING` state wins over notification acknowledgement.
+- Host Control Center excludes TurnCalls belonging to active Matches from actionable unacknowledged/overdue counts.
+- Host playing panel shows `Đang thi đấu`; it no longer elevates `Đã thấy/Chưa thấy` badges above real Match state. Player replacement remains available.
+- Player foreground wording changes from `Tới lượt bạn!` to `Đang thi đấu`; the TurnCall ACK card is not rendered while the player is `PLAYING`.
+- Backend retains the TurnCall record and one initial push delivery opportunity, but does not schedule reminder retries after the Match is already `PLAYING`.
+- Observability overdue gauge counts only still-actionable `CREATED`-Match calls.
+- No fake ACK and no audit-history deletion.
+- **Known limitation:** this slice does not redesign TurnCall creation to occur before Match start. Existing TurnCall creation remains attached to `MatchStarted`. A future pre-start call-state redesign would require a separate explicit contract and concurrency review.
+
+### CR-14A — Thu đủ
+- Uses the existing Session Finance save contract; no migration or endpoint added.
+- `Thu đủ` persists `amountPaid = amountOwed` rather than adding another payment.
+- Success state is shown only after the finance API succeeds; failure leaves the previous amount visible and reports an error.
+- Zero-owed rows show `Không cần thu`; manual editing remains available while finance is open.
+- Existing Session Finance locking/closed-ledger invariants remain authoritative.
+
+### CR-14B — Xóa mẫu cầu
+- Uses the existing Shuttle Catalog update contract and soft-deactivates with `active=false`.
+- Confirmation names the preset and states that historical Session shuttle cost is unchanged.
+- Inactive presets disappear from default selection without deleting historical snapshots.
+- No migration or new endpoint added.
+
+### CR-14E — Nhật ký hoạt động
+- Host action mounts the audit panel and scrolls to it through a React ref/effect lifecycle.
+- Re-click scrolls to the already-open panel.
+- Respects `prefers-reduced-motion`; no arbitrary timeout; refreshes do not retrigger scrolling.
+- Scroll target has margin spacing; current page has no outer sticky header/nested audit scroll container requiring extra routing.
+
+### CR-14D — Vietnamese presentation sweep
+- Localized remaining operational user-facing terms including Control Center, Host/Player View wording, Session report status/check-in/fairness/workload/rating-history labels, and `Newbie`.
+- API enums, database values, identifiers and business contracts remain unchanged.
+- Machine-oriented CSV schema headers remain unchanged in this batch to preserve compatibility; UI and printed report text are localized. Any CSV header localization requires an explicit compatibility/versioning decision.
+
+### Validation and release gate
+- Regression tests were added/updated for CR-14A/B/C/D/E.
+- Local targeted and full suites PASS: frontend 550/550, backend 770/770, dependency audits and builds PASS.
+- Hosted Chromium/WebKit and exact-head GitHub Actions remain required before merge.
+- Git integration created no branch Preview, so exactly one manual exact-code Preview was created after CI and is READY; no Production deployment was created before merge.
+- Release policy remains: one final candidate → required tests/CI → at most one useful Preview → merge → one Production deployment → smoke.
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+

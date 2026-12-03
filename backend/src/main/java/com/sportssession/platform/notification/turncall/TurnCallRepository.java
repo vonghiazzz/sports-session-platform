@@ -79,9 +79,20 @@ public class TurnCallRepository {
         int nextCount = previousCount + 1;
         Instant next = nextCount >= 3 ? null : now.plusSeconds(10);
         jdbc.update("""
-                UPDATE sports_private.turn_calls
-                SET reminder_count = ?, last_reminder_at = ?, next_reminder_at = ?, updated_at = ?
-                WHERE id = ?
+                UPDATE sports_private.turn_calls tc
+                SET reminder_count = ?,
+                    last_reminder_at = ?,
+                    next_reminder_at = CASE
+                        WHEN EXISTS (
+                            SELECT 1
+                            FROM matches m
+                            WHERE m.id = tc.match_id
+                              AND m.status = 'PLAYING'
+                        ) THEN NULL
+                        ELSE CAST(? AS timestamp with time zone)
+                    END,
+                    updated_at = ?
+                WHERE tc.id = ?
                 """, nextCount, ts(now), ts(next), ts(now), id);
     }
 

@@ -1,6 +1,9 @@
 # Sports Session Platform — Testing and Quality
 
+
 ## CR-11A infrastructure cost-model gate — 2026-12-02
+
+Status: **PASS / MERGED** — exact head `62b527a3909959bb9984356841e3a926ca448990`; Compatibility `46930275858` PASS; DR `46930275589` PASS.
 
 Planned targeted verification:
 - `node --test scripts/cost/infrastructure-cost.test.mjs`;
@@ -17,6 +20,44 @@ Shared release gate remains unchanged:
 - isolated CR DR Restore Drill through V18.
 
 No production DB, billing provider, EOP/IAM or real-payment path is exercised by CR-11A.
+
+## CR-14 local release gate — 2026-12-03
+
+Frontend targeted gate:
+
+- **14 test files, 136 tests PASS**;
+- covers collect-full persistence/failure, preset soft deactivation, playing-state precedence, stale Control Center alert suppression, Player CTA removal during play, Vietnamese Host/Player labels, audit scrolling and reduced motion;
+- the existing Live Session realism test now scopes Player-name assertions to the Player region and History dialog, preserving its intent after replacement controls legitimately render additional names.
+
+Backend PostgreSQL 18.4 gate:
+
+- `StartMatchApiIntegrationTest`: **23 PASS, 0 failures, 0 errors, 0 skipped**;
+- fresh Testcontainers database validated and applied all 20 migrations through Flyway V18; Hibernate startup validation passed;
+- the first run exposed a real PostgreSQL type error in the new TurnCall retry CASE expression (`timestamptz` versus inferred `text`); the query now explicitly casts the next-reminder parameter and the rerun passed;
+- verifies concurrent claim behavior and that a PLAYING Match receives no subsequent reminder schedule.
+
+Full local regression:
+
+- `npm audit`: **0 vulnerabilities**; `npm audit --omit=dev`: **0 vulnerabilities**;
+- frontend lint PASS with two unchanged warnings (`react-refresh/only-export-components` and `react-hooks/set-state-in-effect`); no suppression was added;
+- frontend full suite: **69 files, 550 tests PASS**; production build PASS and no emitted JavaScript chunk exceeds 500 kB;
+- backend `mvn clean verify`: **770 tests PASS**, 0 failures, 0 errors, 0 skipped; JAR packaging PASS;
+- fresh PostgreSQL 18.4 Testcontainers databases repeatedly validate/apply all 20 Flyway migrations through V18 and complete Hibernate startup;
+- total local automated regression: **1,320 tests PASS**.
+
+The first full backend run found one stale metrics assertion expecting overdue alerts for `PLAYING` Matches. The assertion now pins the intended CR-14C contract (`CREATED` included, `PLAYING` excluded) and its focused rerun passed 2/2 before the 770-test clean verify. Tests were not removed or weakened to obtain PASS.
+
+Chromium/WebKit and hosted exact-head CI were required code-head PR gates and are complete; final docs-only exact-head CI remains before merge.
+
+Hosted code-head evidence:
+
+- Player PWA Compatibility `47018476602`: PASS on `8309ec16`; frontend-unit, backend-push and Player PWA Chromium/WebKit jobs all succeeded;
+- CR DR Restore Drill `47018476457`: PASS;
+- Preview `dpl_2RCTpbHfjsfUAa2cqFi5KDfB9vaP`: READY; `/`, `/player-app`, Player manifest and a Host Live Session deep link return HTTP 200;
+- Player manifest retains Vietnamese metadata, `start_url=/player-app` and `display=standalone`; CSP, HSTS, no-sniff, DENY framing and permissions policy remain present;
+- Host lazy bundle contains the CR-14 operational markers; Player lazy bundles contain the playing-state and Vietnamese Player-page markers.
+
+After CR-11A merged, PR #72 was synchronized with `main@1d0c0b424a6be8afb97f9eadc5f0ad0f63366f78` via merge commit `ae271f367dbd11637160a8c0d61a1c568559a4fb`. The synchronization adds only CR-11A scripts/workflow/docs plus conflict resolution; CR-14 runtime code remains the verified `8309ec16` code state. This final documentation correction head requires exact-head hosted CI before merge; no second Preview is required. This post-sync documentation commit is intentionally non-runtime and exists to attach the required hosted workflows to the synchronized PR head.
 
 ## CR-10A production verification — 2026-12-02
 
@@ -985,3 +1026,20 @@ Status: **TESTING**
 - git diff --check: PASS.
 - No backend, database migration, API contract, service worker or notification code changed.
 - Physical iPhone camera selection/torch/photo-library acceptance remains **UNVERIFIED-DEVICE**; Chromium/WebKit CI must not be described as a real-device PASS.
+
+## CR-14 validation matrix (2026-12-03)
+
+Status: **LOCAL FULL REGRESSION PASS / HOSTED EXACT-HEAD CI PENDING**
+
+Targeted regression source now covers:
+- CR-14A: partial payment → exact full collection through existing finance API; response updates summary/state; API failure does not show false success.
+- CR-14B: preset soft-deactivation through existing PUT contract and removal from active/default choices.
+- CR-14C: active PLAYING Match TurnCalls do not appear as actionable Control Center overdue items; Host shows playing state rather than stale ACK badges; Player foreground wording follows playing state; backend first claim leaves no retry scheduled.
+- CR-14E: audit panel opens then scrolls, re-click scrolls, and reduced-motion uses non-smooth behavior.
+
+Existing finance invariants remain relevant for zero fees, closed settlement, overpayment prevention, historical shuttle snapshots and serialized concurrent updates.
+
+Completed locally before release: targeted frontend/backend tests, full frontend regression/lint/build/audits, full backend Maven clean verify, and the existing TurnCall/SSE/polling/reconnect, finance/report, QR/PWA and audit suites.
+
+The exact code head completed Chromium/WebKit and GitHub Actions successfully. Only the final documentation-only head must repeat required PR workflows before merge.
+

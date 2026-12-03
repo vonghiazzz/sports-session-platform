@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { LiveSessionModel } from './liveSessionModel'
 import { HostControlCenter } from './HostControlCenter'
@@ -100,6 +100,12 @@ it('shows operational exceptions, queue, finance and opens existing panels', asy
           createdAt: '2026-12-02T10:00:00Z', acknowledgedAt: null,
           arrivedAt: null, expiresAt: '2026-12-02T10:00:30Z', reminderCount: 3,
         },
+        {
+          id: 'call-2', matchId: 'match-2', sessionParticipantId: 'participant-2',
+          playerDisplayName: 'Binh Tran', courtName: 'Sân 2', status: 'OVERDUE',
+          createdAt: '2026-12-02T10:01:00Z', acknowledgedAt: null,
+          arrivedAt: null, expiresAt: '2026-12-02T10:01:30Z', reminderCount: 3,
+        },
       ]), { status: 200 })
     }
     if (url.endsWith('/finance')) {
@@ -133,11 +139,16 @@ it('shows operational exceptions, queue, finance and opens existing panels', asy
     </QueryClientProvider>,
   )
 
-  expect(screen.getByRole('heading', { name: 'Control Center' })).toBeVisible()
+  expect(screen.getByRole('heading', { name: 'Trung tâm điều hành' })).toBeVisible()
+  expect(screen.queryByText('Control Center')).not.toBeInTheDocument()
   await waitFor(() => expect(screen.getByText(/Quá hạn xác nhận/)).toBeVisible())
+  const alertColumn = screen.getByRole('heading', { name: 'Cần xử lý' }).parentElement
+  expect(alertColumn).not.toBeNull()
+  expect(within(alertColumn!).getByText('Binh Tran')).toBeVisible()
+  expect(within(alertColumn!).queryByText('An Nguyen')).not.toBeInTheDocument()
   expect(screen.getByText('22 phút')).toBeVisible()
   expect(screen.getByText('Sân 2 • vị trí 1')).toBeVisible()
-  expect(screen.getByText(/180\.000/)).toBeVisible()
+  await waitFor(() => expect(screen.getByText(/180\.000/)).toBeVisible())
   expect(screen.getByText('Cần chú ý')).toBeVisible()
 
   fireEvent.click(screen.getByRole('button', { name: 'Xem kế hoạch' }))

@@ -24,7 +24,7 @@ function RecoveryView({
       <h1>{title}</h1>
       <p>{message}</p>
       <p>
-        Quét lại mã cá nhân do host cung cấp. Player View sẽ tự lưu lại phiên
+        Quét lại mã cá nhân do người tổ chức cung cấp. Trang người chơi sẽ tự lưu lại phiên
         mới nếu trình duyệt cho phép.
       </p>
       <PlayerQrRescanButton label="Mở camera quét QR" />
@@ -55,7 +55,7 @@ export function PlayerPwaLaunchPage() {
     return (
       <main className="player-session-state" aria-live="polite">
         <p className="eyebrow">Người chơi — Phiên thể thao</p>
-        <h1>Đang khôi phục Player View…</h1>
+        <h1>Đang khôi phục trang người chơi…</h1>
       </main>
     )
   }
@@ -66,7 +66,7 @@ export function PlayerPwaLaunchPage() {
     if (expired) clearPlayerPwaBinding()
     return (
       <RecoveryView
-        title={expired ? 'Phiên cũ không còn khả dụng' : 'Chưa thể khôi phục Player View'}
+        title={expired ? 'Phiên cũ không còn khả dụng' : 'Chưa thể khôi phục trang người chơi'}
         message={
           expired
             ? 'Liên kết người chơi đã lưu không còn hợp lệ. Hãy quét QR của phiên mới.'
@@ -81,7 +81,7 @@ export function PlayerPwaLaunchPage() {
     return (
       <RecoveryView
         title="Cần xác minh lại người chơi"
-        message="Thông tin đã lưu không khớp với Player View hiện tại."
+        message="Thông tin đã lưu không khớp với trang người chơi hiện tại."
       />
     )
   }

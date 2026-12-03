@@ -40,7 +40,8 @@ class SportsPlatformMetricsTest {
         assertThat(overdueSql)
                 .contains("JOIN matches m ON m.id = tc.match_id")
                 .contains("JOIN sessions s ON s.id = tc.session_id")
-                .contains("m.status = 'PLAYING'")
+                .contains("m.status = 'CREATED'")
+                .doesNotContain("m.status = 'PLAYING'")
                 .contains("s.status = 'IN_PROGRESS'");
     }
 

@@ -1,24 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import type { TurnCallResponse } from '../../api/contracts'
 import type { ParticipantView, TeamMemberView } from './liveSessionModel'
 import { HostTurnCallPanel } from './HostTurnCallPanel'
-
-const calls: readonly TurnCallResponse[] = [
-  {
-    id: 'call-a', matchId: 'match-1', sessionParticipantId: 'participant-a',
-    playerDisplayName: 'Player A', courtName: 'Sân 2', status: 'ACKNOWLEDGED',
-    createdAt: '2026-11-30T10:00:00Z', acknowledgedAt: '2026-11-30T10:00:05Z',
-    arrivedAt: null, expiresAt: '2026-11-30T10:00:30Z', reminderCount: 2,
-  },
-  {
-    id: 'call-b', matchId: 'match-1', sessionParticipantId: 'participant-b',
-    playerDisplayName: 'Player B', courtName: 'Sân 2', status: 'OVERDUE',
-    createdAt: '2026-11-30T10:00:00Z', acknowledgedAt: null, arrivedAt: null,
-    expiresAt: '2026-11-30T10:00:30Z', reminderCount: 6,
-  },
-]
 
 const members: readonly TeamMemberView[] = [
   { sessionParticipantId: 'participant-a', teamSide: 'A', teamSlot: 1, slotLabel: 'A1', displayName: 'Player A', dataUnavailable: false },
@@ -47,9 +31,7 @@ it('allows replacing a player even after they acknowledged the notification', as
     cancelledAt: null, updatedAt: '2026-11-30T10:00:00Z', version: 0,
   }
   const fetch = vi.fn()
-    .mockResolvedValueOnce(new Response(JSON.stringify(calls), { status: 200 }))
     .mockResolvedValueOnce(new Response(JSON.stringify(replacementResponse), { status: 200 }))
-    .mockResolvedValue(new Response(JSON.stringify(calls), { status: 200 }))
   vi.stubGlobal('fetch', fetch)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
@@ -64,20 +46,21 @@ it('allows replacing a player even after they acknowledged the notification', as
     </QueryClientProvider>,
   )
 
-  expect(await screen.findByText('Đã thấy')).toBeVisible()
-  expect(screen.getByText('Chưa thấy')).toBeVisible()
-  expect(screen.queryByRole('button', { name: 'Đã tới sân' })).not.toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Đang thi đấu' })).toBeVisible()
+  expect(screen.getAllByText('Đang thi đấu')).toHaveLength(3)
+  expect(screen.queryByText('Đã thấy')).not.toBeInTheDocument()
+  expect(screen.queryByText('Chưa thấy')).not.toBeInTheDocument()
 
   fireEvent.change(screen.getByRole('combobox', { name: 'Người thay cho Player A' }), {
     target: { value: 'participant-c' },
   })
   fireEvent.click(screen.getAllByRole('button', { name: 'Đổi người' })[0])
 
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3))
-  expect(fetch.mock.calls[1][0]).toBe(
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
+  expect(fetch.mock.calls[0][0]).toBe(
     '/api/matches/match-1/participants/participant-a/replace',
   )
-  expect(fetch.mock.calls[1][1]).toMatchObject({
+  expect(fetch.mock.calls[0][1]).toMatchObject({
     method: 'POST',
     body: JSON.stringify({ replacementSessionParticipantId: 'participant-c' }),
   })

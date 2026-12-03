@@ -1,6 +1,9 @@
 # Sports Session Platform — Deployment and Operations
 
+
 ## CR-11A infrastructure cost baseline — 2026-12-02
+
+Status: **MERGED / VERIFIED** — main `1d0c0b424a6be8afb97f9eadc5f0ad0f63366f78`. Vercel `dpl_DQi8BJiXLFX33eKD4NoMxnwaWEVC` was CANCELED before runtime build; Render remained on `dep-dc8465psrm7s73b0jbl0`.
 
 Verified account facts:
 - Vercel workspace plan: **Hobby**; current base plan price is 0/month. Public Vercel pricing lists Pro at USD 20/month; this is upgrade context only, not current Sports spend.
@@ -30,6 +33,21 @@ Policy:
 - do not convert public USD prices to VND without an explicit exchange-rate assumption;
 - do not upgrade Vercel/Render/Supabase or buy monitoring/backup services as part of CR-11A;
 - no frontend Preview or production redeploy is required for this offline scripts/docs/workflow batch.
+
+## CR-14 release policy — 2026-12-03
+
+- Batch changes both frontend and backend; Flyway remains V18 and no production database mutation is required.
+- Do not deploy while local full regression or exact-head CI is incomplete.
+- After exact-head CI passes, use at most one useful Vercel Preview for the complete CR-14 batch. Reuse an automatic exact-SHA Preview when available; do not create duplicates.
+- After merge, observe one automatic Vercel Production deployment and one automatic Render deployment. Do not manually redeploy the same SHA.
+- Production smoke must cover Host root/Live Session lazy asset, Player app/manifest, health, Render startup, PostgreSQL/Flyway V18, absence of runtime errors, and the non-destructive visible CR-14 labels.
+- Do not execute destructive payment/preset/Match fixtures against production. Mutation behavior is accepted through isolated PostgreSQL and Preview/local tests.
+- No hosting upgrade, multi-host pilot, cloud expansion, EOP/IAM or Sports authentication work is authorized by CR-14.
+- Local release gate is complete: dependency audits clean, frontend 550/550, backend 770/770, build/JAR PASS, fresh PostgreSQL 18.4 through Flyway V18 PASS. Code-head hosted gates and Preview are complete; final docs-only PR CI remains before merge.
+- Code-head hosted gates are complete. Preview `dpl_2RCTpbHfjsfUAa2cqFi5KDfB9vaP` is the single useful CR-14 Preview; do not create or redeploy another Preview for this batch.
+- Preview URL: `sports-session-platform-mamn3sliy-nghias-projects-6f5417e1.vercel.app`; exact Git SHA `8309ec16b02c0b8546f211b8e6d32b3b52c0d075`; status READY.
+- Preview smoke: Host root, Player app, Player manifest, Host deep link and referenced lazy assets HTTP 200; security headers and PWA contract retained. No mutation smoke was run.
+- PR #72 synchronized CR-11A from `main@1d0c0b424a6be8afb97f9eadc5f0ad0f63366f78` through merge commit `ae271f367dbd11637160a8c0d61a1c568559a4fb`; no CR-14 runtime file changed in that synchronization. Run exact-head CI again, but do not create a second Preview.
 
 ## CR-10A production release evidence — 2026-12-02
 
@@ -806,3 +824,26 @@ P2.4 Preview quota incident:
 - A manual Preview request and the Git-linked automatic Preview fired nearly simultaneously for code SHA `189c822791fa823dece2c8d4aebd10877ebecf53`, producing `dpl_AKV2HNZa4jvtV1dHRwkFwA5eNURd` and `dpl_5TLsKexRAZTUhbuK8jpxgfFjrfs6`.
 - Both artifacts are READY and reference the same code SHA. Do not create another Preview for this batch.
 - Future Git-linked branches should first observe whether the branch push already produced a Vercel Preview before invoking a manual deployment.
+
+## CR-14 release/quota checkpoint (2026-12-03)
+
+- Working branch: `feature/cr-14-host-operational-ux`.
+- Base main: `f0a353d1af8e9ba0974066abc3e9a28e99cb6383`.
+- GitHub Actions: no hosted run observed for the CR-14 exact head; do not bypass required CI.
+- Vercel project: `sports-session-platform-web`.
+- Vercel Git integration created 0 automatic branch Previews; one manual exact-code Preview was created only after CI and is READY.
+- CR-14 has not created or promoted a Production deployment.
+- Recent Production history demonstrates that documentation-only main commits can still create/cancel deployment attempts; therefore CR-14 stays batched and must avoid repeated main pushes/redeploys.
+
+Release gate:
+1. finalize one exact CR-14 head;
+2. execute targeted and full regression;
+3. verify required CI on that exact head;
+4. inspect quota/deployment history;
+5. create at most one useful Preview if needed for browser/mobile verification;
+6. merge only after checks;
+7. allow/perform one Production deployment for the merged exact release SHA;
+8. run production smoke and runtime-error scan.
+
+Never manually redeploy an SHA that already has a suitable automatic deployment.
+

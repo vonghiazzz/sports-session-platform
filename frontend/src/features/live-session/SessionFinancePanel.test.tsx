@@ -474,3 +474,137 @@ it('does not invent shuttle unit costs when denominator is zero', async () => {
   expect(within(analytics).getByText('Chưa có người chơi')).toBeVisible()
   expect(screen.getByRole('button', { name: 'Xuất CSV đối soát' })).toBeVisible()
 })
+
+
+it('collects the exact outstanding participant amount through the existing finance API', async () => {
+  const user = userEvent.setup()
+  const participants = [participant('participant-1', 1, 'An')]
+  const partial = {
+    ...emptyFinance,
+    participantPayments: [{
+      sessionParticipantId: 'participant-1',
+      participantCode: 1,
+      displayName: 'An',
+      amountOwed: 80000,
+      amountPaid: 20000,
+      status: 'PARTIALLY_PAID',
+    }],
+    totalOwed: 80000,
+    totalPaid: 20000,
+    outstandingAmount: 60000,
+  }
+  const settled = {
+    ...partial,
+    participantPayments: [{
+      ...partial.participantPayments[0],
+      amountPaid: 80000,
+      status: 'PAID',
+    }],
+    totalPaid: 80000,
+    outstandingAmount: 0,
+  }
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify(partial), { status: 200 }))
+    .mockResolvedValueOnce(new Response(JSON.stringify(settled), { status: 200 }))
+  vi.stubGlobal('fetch', fetch)
+
+  renderPanel(participants)
+
+  await screen.findByText('#1 An')
+  expect(screen.getByText('Thu một phần')).toBeVisible()
+  expect(screen.getByLabelText('Đã thu An')).toHaveValue(20000)
+
+  await user.click(screen.getByRole('button', { name: 'Thu đủ' }))
+
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+  expect(fetch.mock.calls[1][0]).toBe('/api/sessions/session-1/finance')
+  expect(JSON.parse(fetch.mock.calls[1][1].body)).toMatchObject({
+    participantPayments: [{
+      sessionParticipantId: 'participant-1',
+      amountOwed: 80000,
+      amountPaid: 80000,
+    }],
+  })
+  expect(screen.getByLabelText('Đã thu An')).toHaveValue(80000)
+  expect(screen.getByText('Đã thu đủ')).toBeVisible()
+  expect(screen.getByRole('button', { name: '✓ Đã thu đủ' })).toBeDisabled()
+  expect(within(screen.getByLabelText('Tổng đối soát')).getByText(/Còn thiếu:/))
+    .toHaveTextContent('0')
+})
+
+it('does not show collect-full success when the finance API save fails', async () => {
+  const user = userEvent.setup()
+  const participants = [participant('participant-1', 1, 'An')]
+  const partial = {
+    ...emptyFinance,
+    participantPayments: [{
+      sessionParticipantId: 'participant-1',
+      participantCode: 1,
+      displayName: 'An',
+      amountOwed: 80000,
+      amountPaid: 20000,
+      status: 'PARTIALLY_PAID',
+    }],
+    totalOwed: 80000,
+    totalPaid: 20000,
+    outstandingAmount: 60000,
+  }
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify(partial), { status: 200 }))
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify({ message: 'Finance save failed' }), { status: 500 }),
+    )
+  vi.stubGlobal('fetch', fetch)
+
+  renderPanel(participants)
+
+  await screen.findByText('#1 An')
+  await user.click(screen.getByRole('button', { name: 'Thu đủ' }))
+
+  expect(await screen.findByRole('alert')).toBeVisible()
+  expect(screen.getByLabelText('Đã thu An')).toHaveValue(20000)
+  expect(screen.getByText('Thu một phần')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Thu đủ' })).toBeEnabled()
+})
+
+it('soft-deactivates a shuttle preset and removes it from default choices', async () => {
+  const user = userEvent.setup()
+  const preset = {
+    id: 'preset-1',
+    name: 'Yonex AS-30',
+    defaultTubePrice: 270000,
+    defaultPiecesPerTube: 12,
+    active: true,
+    createdAt: '2026-12-02T08:00:00Z',
+    updatedAt: '2026-12-02T08:00:00Z',
+  }
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify(emptyFinance), { status: 200 }))
+    .mockResolvedValueOnce(new Response(JSON.stringify([preset]), { status: 200 }))
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify({ ...preset, active: false }), { status: 200 }),
+    )
+  vi.stubGlobal('fetch', fetch)
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+
+  renderPanel()
+  await user.click(await screen.findByRole('button', { name: 'Mẫu cầu' }))
+  await screen.findByRole('option', { name: /Yonex AS-30/ })
+
+  await user.click(screen.getByRole('button', { name: 'Xóa mẫu Yonex AS-30' }))
+
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3))
+  expect(fetch.mock.calls[2][0]).toBe('/api/shuttle-presets/preset-1')
+  expect(fetch.mock.calls[2][1]).toMatchObject({
+    method: 'PUT',
+    body: JSON.stringify({
+      name: 'Yonex AS-30',
+      defaultTubePrice: 270000,
+      defaultPiecesPerTube: 12,
+      active: false,
+    }),
+  })
+  expect(screen.queryByRole('option', { name: /Yonex AS-30/ })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Xóa mẫu Yonex AS-30' }))
+    .not.toBeInTheDocument()
+})

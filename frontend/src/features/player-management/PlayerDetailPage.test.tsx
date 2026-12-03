@@ -355,7 +355,7 @@ describe('PlayerDetailPage', () => {
     expect(within(select).getAllByRole('option')).toHaveLength(14)
     expect(within(select).getAllByRole('option').map((option) => option.textContent))
       .toEqual([
-        'Newbie',
+        'Mới chơi',
         'Yếu-',
         'Yếu',
         'Yếu+',

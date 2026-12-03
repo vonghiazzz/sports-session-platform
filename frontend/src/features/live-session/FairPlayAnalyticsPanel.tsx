@@ -46,7 +46,7 @@ export function FairPlayAnalyticsPanel({
           </p>
         </div>
         <span className={`fairness-score ${scoreTone(analytics.fairnessScore)}`}>
-          <small>Fairness score</small>
+          <small>Điểm công bằng</small>
           <strong>{scoreText(analytics.fairnessScore)}</strong>
         </span>
       </div>
@@ -65,10 +65,10 @@ export function FairPlayAnalyticsPanel({
         <article>
           <span>Chờ ước tính P95</span>
           <strong>{minutes(analytics.waitP95Minutes)}</strong>
-          <small>Nhóm chờ lâu cần host chú ý</small>
+          <small>Nhóm chờ lâu cần người tổ chức chú ý</small>
         </article>
         <article>
-          <span>Cân bằng workload</span>
+          <span>Cân bằng tải chơi</span>
           <strong>{scoreText(analytics.workloadBalanceScore)}</strong>
           <small>Độ đều số trận đã hoàn tất</small>
         </article>
@@ -80,7 +80,7 @@ export function FairPlayAnalyticsPanel({
       </div>
 
       {analytics.players.length === 0 ? (
-        <p className="fair-play-empty">Chưa có người chơi check-in để phân tích.</p>
+        <p className="fair-play-empty">Chưa có người chơi điểm danh để phân tích.</p>
       ) : (
         <div className="fair-play-table-wrap">
           <table className="fair-play-table">
@@ -104,11 +104,11 @@ export function FairPlayAnalyticsPanel({
                   <td>{minutes(player.estimatedTotalWaitingMinutes)}</td>
                   <td>{minutes(player.estimatedAverageWaitingMinutes)}</td>
                   <td>
-                    {player.uniqueTeammates} unique
+                    {player.uniqueTeammates} khác nhau
                     {player.repeatedTeammateCount > 0 ? ` • ${player.repeatedTeammateCount} lặp` : ''}
                   </td>
                   <td>
-                    {player.uniqueOpponents} unique
+                    {player.uniqueOpponents} khác nhau
                     {player.repeatedOpponentCount > 0 ? ` • ${player.repeatedOpponentCount} lặp` : ''}
                   </td>
                 </tr>
@@ -123,8 +123,8 @@ export function FairPlayAnalyticsPanel({
         <p>{analytics.methodology}</p>
         <p>
           * “Phút chơi” và “thời gian chờ” là số ước tính từ timestamp hiện có;
-          hệ thống chưa lưu từng khoảng chờ lịch sử thành event riêng. Vì vậy các số
-          này dùng để so sánh workload trong cùng phiên, không phải timesheet tuyệt đối.
+          hệ thống chưa lưu từng khoảng chờ lịch sử thành sự kiện riêng. Vì vậy các số
+          này dùng để so sánh tải chơi trong cùng phiên, không phải bảng chấm công tuyệt đối.
         </p>
       </details>
     </section>

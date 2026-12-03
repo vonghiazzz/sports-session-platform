@@ -6,7 +6,7 @@ const ACTION_LABELS: Readonly<Record<string, string>> = {
   SESSION_STARTED: 'Bắt đầu phiên',
   SESSION_COMPLETED: 'Hoàn tất phiên',
   SESSION_CANCELLED: 'Hủy phiên',
-  PARTICIPANT_CHECKED_IN: 'Người chơi check-in',
+  PARTICIPANT_CHECKED_IN: 'Người chơi điểm danh',
   PARTICIPANT_RESUMED: 'Người chơi tiếp tục',
   PARTICIPANT_PAUSED: 'Tạm nghỉ người chơi',
   PARTICIPANT_STARTED_MATCH: 'Người chơi vào trận',
@@ -111,7 +111,9 @@ function timeLabel(value: string): string {
 
 function actorLabel(event: SessionAuditEventResponse): string {
   if (event.actorRef) return event.actorRef
-  return event.actorType === 'HOST_RUNTIME' ? 'Host / hệ thống phiên' : event.actorType
+  return event.actorType === 'HOST_RUNTIME'
+    ? 'Người tổ chức / hệ thống phiên'
+    : event.actorType
 }
 
 function AuditEventCard({ event }: { readonly event: SessionAuditEventResponse }) {

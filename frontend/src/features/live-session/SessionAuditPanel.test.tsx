@@ -43,12 +43,12 @@ it('renders an allow-listed audit diff without exposing unknown sensitive fields
     </QueryClientProvider>,
   )
 
-  await waitFor(() => expect(screen.getByText('Người chơi check-in')).toBeVisible())
+  await waitFor(() => expect(screen.getByText('Người chơi điểm danh')).toBeVisible())
   expect(screen.getByText('REGISTERED')).toBeVisible()
   expect(screen.getByText('WAITING')).toBeVisible()
   expect(screen.queryByText('never-render-this')).not.toBeInTheDocument()
   expect(screen.queryByText('still-never-render-this')).not.toBeInTheDocument()
-  expect(screen.getByText('Host / hệ thống phiên')).toBeVisible()
+  expect(screen.getByText('Người tổ chức / hệ thống phiên')).toBeVisible()
   client.clear()
 })
 
