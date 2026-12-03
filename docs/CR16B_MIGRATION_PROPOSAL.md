@@ -1,6 +1,6 @@
 # CR-16B — PostgreSQL Release Gate Migration Proposal
 
-<badge>REVIEW ONLY — NOT AN EXECUTABLE MIGRATION</badge>
+**REVIEW ONLY — NOT AN EXECUTABLE MIGRATION**
 
 **Task:** SPORTS-EOP-PARALLEL-02 / Issue #103  
 **PR:** #101  
@@ -333,3 +333,124 @@ This API mapping is a source implementation requirement; it is not present in cu
 7. Approve backup/restore evidence and the exact Flyway version only after source review.
 
 **No migration file, SQL execution, production DB access or provider change is authorized by this proposal.**
+
+
+## 8. Proposed trigger-function contract (review-only SQL)
+
+The following functions illustrate the enforcement contract. They are not approved for execution. Exact function ownership, privileges, lock namespace and table inventory require PM/DB review.
+
+```sql
+CREATE OR REPLACE FUNCTION sports_ops.guard_business_write()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, sports_ops
+AS $function$
+DECLARE
+    gate_mode VARCHAR(32);
+BEGIN
+    -- Shared transaction lock is held until the business transaction ends.
+    PERFORM pg_advisory_xact_lock_shared(16416, 1);
+
+    SELECT mode
+      INTO gate_mode
+      FROM sports_ops.release_gate_state
+     WHERE singleton_key = 1;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION USING
+            ERRCODE = '55000',
+            MESSAGE = 'SPORTS_RELEASE_GATE_UNKNOWN';
+    END IF;
+
+    IF gate_mode NOT IN ('OPEN', 'QUIESCE_REQUESTED') THEN
+        RAISE EXCEPTION USING
+            ERRCODE = '55P03',
+            MESSAGE = 'SPORTS_RELEASE_GATE_CLOSED';
+    END IF;
+
+    IF TG_OP = 'DELETE' THEN
+        RETURN OLD;
+    END IF;
+    RETURN NEW;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION sports_ops.guard_session_start()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, sports_ops
+AS $function$
+DECLARE
+    gate_mode VARCHAR(32);
+BEGIN
+    IF OLD.status = 'PLANNED' AND NEW.status = 'IN_PROGRESS' THEN
+        -- Shared lock serializes Session start with QUIESCE_REQUESTED.
+        PERFORM pg_advisory_xact_lock_shared(16416, 2);
+
+        SELECT mode
+          INTO gate_mode
+          FROM sports_ops.release_gate_state
+         WHERE singleton_key = 1;
+
+        IF NOT FOUND OR gate_mode <> 'OPEN' THEN
+            RAISE EXCEPTION USING
+                ERRCODE = '55P03',
+                MESSAGE = 'SPORTS_SESSION_START_BLOCKED_BY_RELEASE_GATE';
+        END IF;
+    END IF;
+
+    RETURN NEW;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION sports_ops.reject_release_audit_mutation()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, sports_ops
+AS $function$
+BEGIN
+    RAISE EXCEPTION USING
+        ERRCODE = '42501',
+        MESSAGE = 'SPORTS_RELEASE_AUDIT_IS_APPEND_ONLY';
+END;
+$function$;
+
+CREATE TRIGGER trg_release_gate_session_start
+BEFORE UPDATE OF status ON public.sessions
+FOR EACH ROW
+EXECUTE FUNCTION sports_ops.guard_session_start();
+
+CREATE TRIGGER trg_release_gate_audit_no_update_delete
+BEFORE UPDATE OR DELETE ON sports_ops.release_gate_audit
+FOR EACH ROW
+EXECUTE FUNCTION sports_ops.reject_release_audit_mutation();
+```
+
+Generic write-barrier triggers are attached to each approved business table, for example:
+
+```sql
+CREATE TRIGGER trg_release_gate_write_barrier
+BEFORE INSERT OR UPDATE OR DELETE ON public.sessions
+FOR EACH ROW
+EXECUTE FUNCTION sports_ops.guard_business_write();
+```
+
+Repeat the generic trigger for the reviewed inventory in section 4.3, including accepted Team C call/ack tables after their DDL is approved. Do not attach it to `sports_ops.release_gate_state` or `sports_ops.release_gate_audit`.
+
+Audit indexes proposed:
+- `(release_id, event_id DESC)` for release history.
+- `(occurred_at DESC)` for recent operator audit.
+- The audit table must be owned by a migration/operations role, not the application role. Runtime roles must not receive UPDATE, DELETE, TRUNCATE or DDL privileges.
+
+## 9. Required implementation details not encoded by DDL alone
+
+- Gate transition service must lock the singleton state row with `SELECT ... FOR UPDATE`, validate legal state transitions, increment `state_version`, and append the audit event in the same transaction.
+- QUIESCE_REQUESTED uses the admission exclusive advisory lock `(16416, 2)`; DRAINING uses the write-barrier exclusive advisory lock `(16416, 1)`. Do not acquire both exclusive locks in one transaction unless a reviewed global lock order is specified.
+- DRAINING transition must wait for the write-barrier exclusive lock before changing the mode. A lease timeout must never automatically reset mode to OPEN.
+- Emergency override procedure must verify two distinct approvers, incident ID, reason, exact source SHA, immutable artifact digest, fresh active count and anomaly count zero. A SQL CHECK is necessary but not sufficient to establish approver identity.
+- Application exception mapping must translate the stable trigger error token to HTTP 503 with bounded Retry-After. Do not expose SQL text, lock IDs or internal table names to clients.
+- Team C may introduce additional call/ack persistence. Its accepted tables must receive the generic write-barrier trigger and its active reservation states must participate in anomaly detection. Team A does not edit Team C source or invent its DDL.
+- Before deployment, test trigger ordering, nested audit triggers, transaction rollback, deadlock behavior, role privileges and lock timeout on disposable PostgreSQL matching the supported production major.
