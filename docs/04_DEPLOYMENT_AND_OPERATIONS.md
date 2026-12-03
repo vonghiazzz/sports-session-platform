@@ -1,5 +1,17 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-13A commercial operations boundary — 2026-12-03
+
+- Do not create plans, subscriptions, credits or payment records in production from this design.
+- Do not purchase a payment provider or paid infrastructure.
+- Do not advertise 99k/199k/299k as final offers until cost + pilot evidence is accepted.
+- Do not publish an included-Session quota until real usage percentiles are reviewed.
+- Before any paid launch, record actual provider costs, support assumptions, chosen pricing model, tenancy/security gate and rollback/support plan.
+- Detailed framework: `docs/07_BUSINESS_MODEL_AND_PRICING.md`.
+- CR-13A itself is docs-only: no Preview is required, Vercel should skip/cancel, and `[skip render]` must prevent backend redeploy.
+
+
+
 ## CR-12A controlled pilot operations — 2026-12-03
 
 Operational source: `docs/06_PILOT_READINESS.md`.
