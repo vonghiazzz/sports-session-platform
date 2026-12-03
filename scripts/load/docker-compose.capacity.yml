@@ -44,7 +44,7 @@ services:
     mem_limit: "${LOAD_BACKEND_MEMORY:-2g}"
     labels:
       io.sports-session.platform.environment: capacity-test
-      io.sports-session.platform.application-release: "136eaa60ccdf2acfeba2009f57f6c4b3b269a03c"
+      io.sports-session.platform.application-release: "${EXPECTED_APPLICATION_RELEASE_SHA:-136eaa60ccdf2acfeba2009f57f6c4b3b269a03c}"
     networks:
       - capacity_net
 
