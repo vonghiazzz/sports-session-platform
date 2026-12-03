@@ -1,5 +1,47 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-06 current-release local capacity commands — 2026-12-03
+
+Default current-release environment:
+
+```bash
+bash scripts/load/local-up.sh
+bash scripts/load/local-verify.sh
+```
+
+Fail-closed reset:
+
+```bash
+LOAD_RESET_ACK=RESET_SPORTS_LOAD_TEST_ONLY \
+  bash scripts/load/local-reset.sh
+```
+
+Evidence-backed next diagnostic only:
+
+```bash
+LOAD_HIKARI_MAX_POOL_SIZE=20 \
+LOAD_BACKEND_CPUS=1.5 \
+LOAD_BACKEND_MEMORY=1536m \
+LOAD_DB_CPUS=1.0 \
+LOAD_DB_MEMORY=1024m \
+LOAD_GENERATOR_CPUS=1.0 \
+LOAD_GENERATOR_MEMORY=768m \
+bash scripts/load/local-up.sh
+
+LOAD_HIKARI_MAX_POOL_SIZE=20 \
+LOAD_BACKEND_CPUS=1.5 \
+LOAD_BACKEND_MEMORY=1536m \
+LOAD_DB_CPUS=1.0 \
+LOAD_DB_MEMORY=1024m \
+LOAD_GENERATOR_CPUS=1.0 \
+LOAD_GENERATOR_MEMORY=768m \
+LOAD_RESET_ACK=RESET_SPORTS_LOAD_TEST_ONLY \
+bash scripts/load/run-local-stage.sh 1000 sse 30
+```
+
+Do not run 2k automatically. Production is never a load target.
+
+
 ## CR-06D production release evidence — 2026-12-03
 
 - Application release: `32af4d0729c53e6c445e59f175931419bb6d8124` (PR #80).

@@ -54,6 +54,7 @@ node scripts/load/session-load.mjs
 - `LOAD_POLL_INTERVAL_MS` — polling/mutation cadence, default `5000`.
 - `LOAD_FIXTURE_CONCURRENCY` — fixture creation concurrency, default `20`.
 - `LOAD_REQUEST_TIMEOUT_MS` — HTTP timeout, default `5000`.
+- `LOAD_HIKARI_MAX_POOL_SIZE` — isolated backend Hikari maximum pool size, default `10`; test-only diagnostic input, never a production setting.
 - `LOAD_TURNCALL_BURST=true` — force TurnCall burst outside scenario C.
 - `LOAD_OUTPUT` — JSON evidence path.
 - `ALLOW_PRODUCTION_LOAD_TEST=true` — bypass production guard; intentionally dangerous and not for normal use.
@@ -123,7 +124,7 @@ bash scripts/load/local-up.sh
 bash scripts/load/local-verify.sh
 ```
 
-The scripts enforce backend parity with application release `136eaa60ccdf2acfeba2009f57f6c4b3b269a03c`, use PostgreSQL 18 on the internal `sports-capacity` Docker network, keep Web Push disabled, publish no backend/database port to the host, probe health/metrics from the internal load-generator container, and require Flyway V18.
+The scripts now default to the current runtime backend release `32af4d0729c53e6c445e59f175931419bb6d8124` (CR-06D O(1) SSE admission fix), use PostgreSQL 18 on the internal `sports-capacity` Docker network, keep Web Push disabled, publish no backend/database port to the host, probe health/metrics from the internal load-generator container, and require Flyway V18.
 
 Destructive reset is fail-closed:
 
@@ -142,3 +143,40 @@ LOAD_RESET_ACK=RESET_SPORTS_LOAD_TEST_ONLY \
 The runner never advances to 500 automatically. It records the generated Player count separately from actual SSE connections plus Docker/PostgreSQL samples under `.load-artifacts/`.
 
 CR-06B intentionally keeps real Web Push disabled. TurnCall + notification-worker workload with a non-production sink remains a CR-06C task; do not use real push endpoints for capacity testing.
+
+
+## Current-release local verification after CR-06D
+
+Default local capacity commands now pin the current runtime backend tree:
+
+```bash
+bash scripts/load/local-up.sh
+bash scripts/load/local-verify.sh
+```
+
+Expected verification includes application release `32af4d0729c53e6c445e59f175931419bb6d8124`, PostgreSQL `sports_load_test`, Flyway V18, Web Push disabled, and Hikari max pool 10 unless an isolated diagnostic explicitly overrides it.
+
+For the evidence-backed **same-scale 1,000-player diagnostic** after the O(1) admission fix, the sole intended variable is Hikari 10 → 20:
+
+```bash
+LOAD_HIKARI_MAX_POOL_SIZE=20 \
+LOAD_BACKEND_CPUS=1.5 \
+LOAD_BACKEND_MEMORY=1536m \
+LOAD_DB_CPUS=1.0 \
+LOAD_DB_MEMORY=1024m \
+LOAD_GENERATOR_CPUS=1.0 \
+LOAD_GENERATOR_MEMORY=768m \
+bash scripts/load/local-up.sh
+
+LOAD_HIKARI_MAX_POOL_SIZE=20 \
+LOAD_BACKEND_CPUS=1.5 \
+LOAD_BACKEND_MEMORY=1536m \
+LOAD_DB_CPUS=1.0 \
+LOAD_DB_MEMORY=1024m \
+LOAD_GENERATOR_CPUS=1.0 \
+LOAD_GENERATOR_MEMORY=768m \
+LOAD_RESET_ACK=RESET_SPORTS_LOAD_TEST_ONLY \
+bash scripts/load/run-local-stage.sh 1000 sse 30
+```
+
+This repeats the failing 1,000 stage for diagnosis; it does **not** authorize 2,000. Compare p50/p95/p99, Hikari active/pending, backend CPU, DB connections, GC and load-generator saturation with the post-O(1) Hikari10 run before changing code or production configuration.
