@@ -111,3 +111,50 @@ CR-16B implementation cannot be marked PASS until:
 12. Exact-head CI and isolated deployment evidence pass.
 
 **This matrix is a proposed test contract. No test was executed or runtime behavior changed in this design task.**
+
+
+---
+
+# Revision 2 finalization — additional acceptance tests
+
+The original scenarios remain required. The following additional cases close the Revision 2 requirements and are **proposed / NOT EXECUTED** in this design-only round.
+
+| ID | Scenario | Action | Expected result |
+|---|---|---|---|
+| CR16B-AT-031 | Session-start wins race | Session start obtains admission shared lock before quiesce obtains exclusive lock. | Gate waits for start transaction; count after quiesce commit is 1; risky release waits. |
+| CR16B-AT-032 | Quiesce wins race | Gate obtains admission exclusive lock and commits QUIESCE_REQUESTED before Session start. | Session start waits then fails with stable retryable gate response; no new IN_PROGRESS Session commits. |
+| CR16B-AT-033 | Multiple concurrent Session starts | Race several starts against one quiesce transition on separate PostgreSQL connections. | Every start is ordered before fence and counted, or after fence and rejected. No start falls between count and deploy. |
+| CR16B-AT-034 | DRAINING waits for Finance write | Finance PUT/close holds transaction and shared write-barrier lock while gate requests exclusive barrier. | Gate cannot commit DRAINING until Finance transaction commits/rolls back; no partial settlement. |
+| CR16B-AT-035 | DRAINING rejects new Finance mutation | After DRAINING commits, issue Finance PUT/close. | Stable HTTP 503 + bounded Retry-After; no row changes; Host form remains dirty and does not show success. |
+| CR16B-AT-036 | DRAINING drains Queue/MatchPlan mutation | Hold queue reorder/start mutation, then request exclusive write barrier. | Gate waits for transaction; subsequent mutations are rejected until OPEN. Queue order remains consistent. |
+| CR16B-AT-037 | Team C pending acknowledgement | Session is IN_PROGRESS; Match is in call-to-court pending phase and only 2/4 players acknowledged. | Active Session count remains 1 even though Match is not PLAYING; no risky release. Team A does not depend on Team C enum names. |
+| CR16B-AT-038 | Team C pending call under terminal parent | After Team C schema is accepted, create a synthetic inconsistent terminal Session with pending/reserved call state. | Anomaly query returns NO-GO; pending call is not silently treated as inactive. |
+| CR16B-AT-039 | Safe frontend while active | Deploy frontend-only compatible artifact while Session/Match active and Host/Player tabs remain open. | Backend untouched; no automatic reload; existing bundle continues; update prompt remains non-blocking. |
+| CR16B-AT-040 | Current Render backend restart | Active count > 0 on single-instance Render topology. | NO-GO/WAIT. No assertion of zero downtime from backward compatibility alone. |
+| CR16B-AT-041 | Expand migration lock budget | Apply additive candidate migration to disposable PostgreSQL with representative concurrent reads/writes. | Lock duration and blocking are within PM-approved budget; old and new code paths both pass. Otherwise NO-GO. |
+| CR16B-AT-042 | Contract migration while old code exists | Attempt destructive DDL while old app version remains deployable. | NO-GO regardless of active count; require old-code retirement and restore proof. |
+| CR16B-AT-043 | Emergency known active count | Known active count > 0, anomaly=0, exact source SHA/digest, incident and two distinct approvals. | Override may proceed only after new starts are fenced and in-flight writes drain; active count is recorded in append-only audit. |
+| CR16B-AT-044 | Emergency stale/unknown count | Count query fails or observation exceeds PM-approved freshness window. | Override rejected; no deployment. |
+| CR16B-AT-045 | Emergency approval identity | Same approver supplied twice, missing approver, incident, digest or reason. | Override rejected; denial attempt is auditable. |
+| CR16B-AT-046 | Artifact mismatch | Provider deployment reports SHA/digest different from approved release record. | Gate remains closed / RECOVERY_REQUIRED; do not reopen or trigger second deploy. |
+| CR16B-AT-047 | Append-only audit | Attempt UPDATE/DELETE/TRUNCATE from application/runtime role. | Mutation denied; audit rows remain immutable. |
+| CR16B-AT-048 | Gate lease expires during deploy | Kill/restart release orchestrator after deployment begins. | Gate does not auto-open; lease expiry moves to RECOVERY_REQUIRED pending provider SHA and health reconciliation. |
+
+## 2. Required evidence per release class
+
+| Class | Minimum test evidence before PM can approve release |
+|---|---|
+| Safe frontend | Exact frontend SHA, compatibility tests, browser tests, no-force-reload test with active Session, dirty Finance form preservation, production artifact verification. |
+| Backward-compatible backend | Old frontend/new backend contract, old/new schema compatibility, current Render restart/drain test or future rolling proof, readiness and graceful shutdown. |
+| Risky backend | Both Session-start lock orderings, active count/anomaly fail-closed, write drain, full business regression, exact SHA and recovery drill. |
+| Expand migration | Disposable PostgreSQL upgrade from V18, lock-duration evidence, old/new code compatibility, bounded backfill/retry and restore plan. |
+| Contract/destructive migration | Old code retired, zero active/writes, backup and restore drill, data integrity proof, PM/DB approval. |
+| Emergency security | Incident record, exact source SHA + artifact digest, fresh known count/anomaly=0, two distinct approvers, append-only audit, immediate post-deploy verification. |
+
+## 3. Test execution boundary
+
+- This PR is documentation-only. No CR-16B runtime code, database migration or application test was run/changed by this task.
+- These scenarios are test contracts for future PM-authorized implementation.
+- Do not run failure injection, emergency override or production DB tests in production.
+- Team C's call-to-court acceptance tests remain Team C-owned; Team A tests only that parent IN_PROGRESS Session and accepted child reservations are included in release-gate state.
+- Exact-head documentation validation and PR diff inspection are required before handover.
