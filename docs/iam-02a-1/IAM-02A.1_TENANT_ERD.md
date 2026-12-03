@@ -129,6 +129,20 @@ The issuer/subject pair is provisional and BLOCKED until IAM-01R verifies the st
 
 ### 4.2. Player and Rating
 
+Optional future linking, not enabled in v1:
+
+**player_identity_links**
+- Carries workspace_id and player_id.
+- Stores external issuer/subject reference only after IAM-01R confirms semantics.
+- Stores link_status, proof_method, proof_reference, consent_version, consent_at, linked_at and revoked_at.
+- FK: (workspace_id, player_id) → players(workspace_id, id)
+- At most one active link per (workspace_id, player_id).
+- At most one active Player link for a given (workspace_id, eop_issuer, eop_subject), while the same EOP subject may link a different local profile in another Workspace.
+- No unique constraint on eop_subject globally.
+- No Player search endpoint is created from this table.
+
+
+
 **players**
 - PK: id
 - FK: workspace_id → sports_workspaces.id
