@@ -1,0 +1,684 @@
+# SPORTS × EOP — PARALLEL EXECUTION MASTER PLAN
+
+**Plan ID:** SPORTS-EOP-PARALLEL-02  
+**Revision:** 2 — supersedes conflicting execution details in earlier Team B/C assignments  
+**Date:** 2026-12-03  
+**Repository:** `vonghiazzz/sports-session-platform`  
+**Plan branch:** `docs/sports-parallel-execution-20261203`  
+**Base:** `d52adf6eafb76027a32e5c1238024e48305f452f`  
+**Project Manager:** Central Sports project coordination session  
+**Execution:** Teams A, B and C run concurrently inside isolated scopes  
+**Codex:** PAUSED — EOP repository transfer / quota / access not verified
+
+> This plan is the current execution source of truth for Team A, Team B and Team C. Where earlier prompts or issues conflict with this revision, this revision wins. No team may interpret parallel execution as permission to merge or deploy.
+
+---
+
+## 0. Executive summary
+
+Three teams are authorized to work at the same time, with explicit ownership boundaries:
+
+| Team | Workstream | Current mode | Expected output |
+|---|---|---|---|
+| A | CR-16B Active Session Release Gate | Design finalization and implementation plan only | Final release-gate architecture, state matrix, race analysis, acceptance tests, updated PR #101 |
+| B | Sports Data Boundary & Legacy Ownership Preflight | Read-only Sports source/migration audit only; EOP integration paused | Resource ownership inventory, data relationship map, ambiguity/quarantine report, cross-team dependency map |
+| C | SPORTS-NOTIFY-04 Call-to-Court Acknowledgement Gate | Feature implementation in isolated branch; migration separately gated | Match call lifecycle, per-player ACK, Host ACK, exactly three automatic notifications per call cycle, 4/4 gate, tests and PR |
+
+**Important EOP ownership decision:** EOP must be transferred to the private personal repository `vonghiazzz/enterprise-operations-platform`. EOP and Sports remain independent repositories. Until transfer, source-use rights and repository integrity are independently verified, all EOP source development and Sports × EOP integration work remain paused. Team B is therefore reassigned to a Sports-only, read-only data-boundary audit. Team B must not continue PR #100 or create a replacement IAM in Sports.
+
+**Important notification decision:** Host's initial Start action begins the call-to-court phase, not official Match play. Each of four participants must acknowledge individually through Player or Host. Only after all four distinct participants have acknowledged may Match become `PLAYING`. Each participant receives exactly three automatic notification attempts per call cycle: T0, T+10 seconds and T+20 seconds. At T+30 seconds the call becomes overdue; it does not auto-start and does not continue automatic pushes indefinitely. Host may explicitly resend to pending participants, beginning a new audited notification cycle.
+
+---
+
+## 1. Verified baseline and current holds
+
+### 1.1 Sports repository
+
+- Repository: `vonghiazzz/sports-session-platform`.
+- Main baseline at plan creation: `d52adf6eafb76027a32e5c1238024e48305f452f`.
+- Existing PR #99: implementation and tests accepted by PM; merge held due potential automatic Vercel production deployment and quota impact.
+- Existing PR #101: CR-16B design package; Team A continues in place.
+- Existing PR #100: EOP/IAM architecture documents; frozen and unmerged due the new EOP repository ownership decision.
+- Existing PR #98: historical EOP/IAM plan; do not continue or merge during EOP transfer hold.
+- Existing PR #95: completed CR-16A audit evidence; do not repeat.
+
+### 1.2 EOP repository ownership hold
+
+Owner's final direction:
+- EOP source of truth must be the private personal repository `vonghiazzz/enterprise-operations-platform`.
+- No EOP source, commit, branch, tag, database, secrets or CI/CD may be pushed to or maintained in GPV repositories.
+- Sports remains independent.
+- No replacement IAM may be created in Sports.
+- Future Sports × EOP integration is a separate decision after repository transfer and source-use rights are verified.
+
+Current connector limitation:
+- GitHub authentication is `vonghiazzz`.
+- The current GitHub App installation exposes selected repositories and does not currently provide verified access to the EOP source or target.
+- HTTP 404 from the current connector is an access limitation, not proof that either repository is deleted.
+- EOP transfer has not been verified as complete.
+
+Therefore:
+- Codex remains paused for EOP.
+- PR #100 remains OPEN / UNMERGED / FROZEN.
+- Team B must not edit PR #100 or EOP files.
+- Team B may only inspect Sports repository source and migrations for the independent data-boundary audit defined below.
+
+### 1.3 Release and quota holds
+
+- PR #99 is PM-approved for implementation quality, but merge remains held until the owner accepts the automatic deployment/quota consequence or a separately approved release path is available.
+- Vercel Ignored Build Step cancellations still count toward deployment quota and concurrent build slots; do not claim it solves the Hobby 100 deployments/day limit.
+- No Vercel/Render settings change is authorized by this plan.
+- No production deployment is authorized by this plan.
+
+---
+
+## 2. Final business decisions for Team C
+
+These decisions supersede earlier ambiguous descriptions of persistent reminders.
+
+### 2.1 Match start lifecycle
+
+`HOST INITIATES CALL`  
+→ `CALLING / WAITING FOR ACKNOWLEDGEMENTS`  
+→ `0/4 → 1/4 → 2/4 → 3/4`  
+→ `4/4 ACKNOWLEDGED`  
+→ `MATCH PLAYING`
+
+The Host's first action is not the official start of play. It initiates the call-to-court phase and sends notifications.
+
+While the call is pending:
+- Match is not `PLAYING`.
+- Court and four participants must be reserved against conflicting Match allocation.
+- The system exposes per-player acknowledgement state.
+- The Host can see who has acknowledged.
+- The Player can acknowledge their own TurnCall.
+
+The implementation may use a dedicated `CALLING` state or a persisted start-request/call aggregate. Team C must select the smallest safe model after source audit and document its impact. Do not leave Court/participants available if this allows double allocation.
+
+### 2.2 Player actions
+
+Each of the four distinct participants has an independent TurnCall.
+
+1. **ĐÃ THẤY**
+   - Set `acknowledged_at`.
+   - Do not set `arrived_at`.
+   - Stops reminders for this participant only.
+
+2. **ĐÃ THẤY VÀ VÀO SÂN**
+   - Set `acknowledged_at`.
+   - Set `arrived_at`.
+   - Arrival implies acknowledgement.
+   - Stops reminders for this participant only.
+
+Player may acknowledge only their own participant capability. Do not use phone number as identity or token recovery.
+
+### 2.3 Host actions
+
+For each participant individually, Host may:
+- Confirm **ĐÃ THẤY** on behalf.
+- Confirm **ĐÃ THẤY VÀO SÂN** on behalf.
+
+Host may only confirm after directly verifying the person has seen the call or is physically present, respectively.
+
+Record:
+- actor type (PLAYER or HOST);
+- actor reference where existing trusted authentication supports it;
+- action;
+- timestamp;
+- Match, Session, participant and TurnCall references;
+- reason/source for manual Host confirmation where appropriate.
+
+Do not create an unauthenticated Host endpoint authorized only by a public Session UUID. If the existing Host flow cannot safely identify the actor, Team C must stop and submit the smallest safe design gap to PM rather than weakening authorization.
+
+Host confirmation for one participant must never acknowledge the other three.
+
+### 2.4 Official 4/4 gate
+
+- 0/4, 1/4, 2/4 and 3/4: Match must not be `PLAYING`.
+- Once all four distinct required participants have acknowledged by Player or Host, backend atomically transitions Match, Court and participants to official playing state.
+- Publish `MatchStarted` exactly once.
+- Duplicate/concurrent fourth acknowledgement must not start twice.
+- Acknowledgement alone must not trigger multiple start events.
+- If another business constraint prevents transition, preserve acknowledgements and permit safe retry.
+- No timeout may auto-start the Match.
+
+### 2.5 Exactly three automatic notification attempts per call cycle
+
+For each pending participant:
+- T0: initial notification.
+- T+10 seconds: second notification if still pending.
+- T+20 seconds: third notification if still pending.
+- T+30 seconds: mark/display `OVERDUE`; no automatic fourth notification and no automatic Match start.
+
+The earlier idea of continuing automatic reminders indefinitely is superseded. The owner specifically wants the three notifications to be sent before the Match can become officially PLAYING.
+
+Host may explicitly press **Gửi lại thông báo** for still-pending participants. This must create a new, auditable notification cycle/generation with a new T0/T+10/T+20 schedule. It must not reset or overwrite a Player acknowledgement already recorded.
+
+Stop a participant's current and future reminder cycles when:
+- Player acknowledges;
+- Host acknowledges on behalf;
+- participant is replaced;
+- Match is cancelled/completed;
+- call is explicitly cancelled.
+
+One participant acknowledging does not stop the other three.
+
+### 2.6 Sound
+
+- One consistent foreground sound profile for the same event type.
+- Deduplicate by TurnCall ID + notification cycle/generation + attempt number.
+- Do not play the same event through both AudioContext and Service Worker.
+- If a Player page is visible, prefer the page-delivered event and foreground audio; if no visible Player client exists, use native Web Push.
+- Background notification sound is OS-controlled; do not promise identical iOS/Android/browser sound.
+- Refresh/reconnect must not replay an already handled sound.
+- Keep the existing approximately 2.4-second foreground chime unless Team C proves a reason to change it.
+- Sound volume must be consistent and not excessively loud.
+
+---
+
+## 3. Governance and non-negotiable rules
+
+### 3.1 PM authority
+
+Only PM may:
+- approve architecture and business-rule changes;
+- approve exact database DDL and Flyway migration;
+- approve API/data contracts;
+- approve security boundaries;
+- approve PR merge;
+- approve Vercel/Render settings;
+- approve preview/production release;
+- approve emergency override.
+
+### 3.2 Git and PR
+
+- Dedicated branch per team.
+- No direct push to `main`.
+- No team merges its own PR.
+- Team A continues PR #101.
+- Team B does not continue PR #100 during EOP hold; produce its read-only Sports audit in a new branch/PR only if a documentation commit is needed.
+- Team C creates one feature branch and one PR for SPORTS-NOTIFY-04.
+- No team edits another team's branch.
+- Preserve unrelated WIP.
+- Every handover includes base SHA, final SHA, changed files, exact-head CI, test commands/results and known limitations.
+
+### 3.3 Deployment and database
+
+- No production deployment.
+- No Vercel/Render setting changes.
+- No production DB reads/writes for audit fixtures.
+- No migration against production.
+- Team C must submit exact proposed DDL and migration test plan to PM before adding an executable Flyway migration.
+- Never edit V10.1 or another applied migration.
+- Use disposable PostgreSQL matching the supported major version for migration validation.
+- No secrets, raw JWT, refresh tokens, Player capability tokens or Push subscription secrets in logs/reports.
+
+### 3.4 Scope boundaries
+
+| Domain | Owner | Other teams |
+|---|---|---|
+| CR-16B release-gate docs and future release-gate implementation | A | Review only |
+| Sports data relationship / legacy ownership audit | B | Read-only source review |
+| Match start / Match state / Court and Participant call reservation / TurnCall / reminders / Player notification / Host acknowledgement UI | C | Do not edit |
+| EOP repository transfer and EOP source | Owner/Codex after access verification | A/B/C do not modify |
+| Root Master Plan and cross-team decisions | PM | Teams submit status in owned task docs/issues |
+
+---
+
+## 4. TEAM A — CR-16B Active Session Release Gate
+
+**GitHub task:** [Issue #103](https://github.com/vonghiazzz/sports-session-platform/issues/103)  
+**Existing PR:** [#101](https://github.com/vonghiazzz/sports-session-platform/pull/101)  
+**Owner:** Team A  
+**Mode:** Design finalization only in this parallel round.
+
+### A1. Reconcile existing CR-16B PR
+
+- Continue PR #101; do not create a duplicate.
+- Check its four design documents and latest branch head.
+- Reconcile CR-15E to `PRODUCTION_VERIFIED / REAL_UAT_PENDING`.
+- Preserve the shared management URL warning: trusted operators only, no Host IAM authorization.
+- Preserve PR #99's merge hold and quota limitation.
+- Do not repeat CR-16A audit already evidenced in PR #95.
+
+### A2. Release classification
+
+Define explicit GO / WAIT / NO-GO rules for:
+1. safe frontend-only;
+2. backward-compatible backend;
+3. risky backend;
+4. database expand migration;
+5. database contract/destructive migration;
+6. emergency security release.
+
+For each class define active-session requirement, write drain, compatibility, readiness, rollback/forward recovery and approval authority.
+
+### A3. Active Session authority
+
+- Primary PostgreSQL is the authoritative source.
+- Count distinct Session IDs, not Matches, Courts, tabs or SSE connections.
+- An `IN_PROGRESS` Session remains active between queue turns.
+- Parent/child inconsistency is an anomaly, never zero.
+- Database failure, stale/replica data, malformed result or unknown state => `UNKNOWN / NO-GO`.
+- Redis, browser tabs, SSE count and metrics may be observability only, not authority.
+
+### A4. Race-free start fence
+
+Design the transaction ordering between:
+- Host starting a PLANNED Session;
+- release gate entering QUIESCE_REQUESTED.
+
+Prove both orderings:
+- Session start commits first => gate sees active Session.
+- Quiesce fence commits first => new Session start is rejected/retryable.
+
+A zero count must never become stale before the release starts.
+
+### A5. Write drain and continuity
+
+Cover:
+- Session Finance writes and dirty forms;
+- Queue and MatchPlan;
+- Player/Host snapshots;
+- SSE reconnect;
+- PWA recovery;
+- graceful shutdown;
+- readiness and current Render single-instance topology.
+
+Do not force reload or discard user work during an active Session.
+
+### A6. Emergency release
+
+Two-person approval, exact artifact SHA, incident ID, known active count, reason, scope and append-only audit. Unknown state remains NO-GO. No destructive migration may be bundled.
+
+### A7. Deliverables and acceptance
+
+- CR16B_ARCHITECTURE.md
+- CR16B_STATE_MATRIX.md
+- CR16B_RELEASE_SEQUENCE.md
+- CR16B_ACCEPTANCE_TESTS.md
+- Source-to-requirement map.
+- Bounded implementation plan, including exact DDL proposal if needed.
+- Updated PR #101 and exact-head documentation validation.
+
+Acceptance:
+- all six release classes explicit;
+- active Session count fail-closed and authoritative;
+- Session-start race closed;
+- Finance/Queue/Match preserved;
+- emergency override cannot bypass unknown state;
+- no provider changes or deployment;
+- no edits to Team C files.
+
+---
+
+## 5. TEAM B — Sports Data Boundary & Legacy Ownership Preflight
+
+**GitHub task:** [Issue #104](https://github.com/vonghiazzz/sports-session-platform/issues/104)  
+**Existing EOP/IAM PR:** [#100](https://github.com/vonghiazzz/sports-session-platform/pull/100) — frozen, do not edit or merge.  
+**Owner:** Team B  
+**Mode:** READ-ONLY Sports repository audit; EOP-independent.
+
+### B1. Purpose
+
+Prepare a verified map of Sports domain data relationships and ownership boundaries so future multi-tenant work can be planned after EOP transfer is complete. This is not an authorization implementation and not a replacement IAM.
+
+### B2. Source inventory
+
+Inspect Sports source and applied migration history for:
+- Player / PlayerSportProfile;
+- PlayerRating / RatingEvent / RatingAdjustment;
+- Venue / Court;
+- Session / SessionParticipant / SessionCourt;
+- Match / MatchParticipant;
+- MatchPlan / MatchPlanParticipant;
+- SessionFinance / participant payments / shuttle items;
+- SessionAudit;
+- TurnCall;
+- PlayerPushSubscription;
+- participant personal access tokens;
+- notification and operational records referencing the above.
+
+For each table/entity record:
+- current PK and FK;
+- relationship cardinality;
+- current unique indexes and constraints;
+- parent/source of truth;
+- data lifecycle;
+- API and background-job consumers;
+- whether current code assumes global visibility;
+- candidate ownership boundary as a hypothesis only;
+- unresolved ambiguity;
+- source path and migration version evidence.
+
+### B3. Player / Rating / history analysis
+
+- Identify how Player is linked to Sessions and Match history.
+- Identify whether a Player can appear in Sessions that would later belong to different operators/venues.
+- Identify Rating input dependencies and ordering.
+- Identify RatingAdjustment records that lack an auditable owner.
+- Identify what would be required to split Player profiles without losing completed Match history.
+- Do not calculate or invent Workspace assignment.
+- Do not replay or modify production Rating.
+- Do not infer identity from phone, display name, PlayerCode, UUID, sequence or creation time.
+
+### B4. Finance and audit analysis
+
+- Map FinancePayment to SessionParticipant and Session.
+- Map shuttle and settlement records to their parent Session.
+- Identify any global queries or exports that could expose cross-operator financial data in a future tenant model.
+- Identify audit actor fields and missing attribution.
+- Do not change Finance behavior or data.
+
+### B5. Venue and Court analysis
+
+- Map Venue owner assumptions and Court relationship.
+- Identify whether Session can currently reference a Venue/Court without proving a common owner.
+- Identify what a future own-Venue vs borrowed-Venue model would require, but do not implement grants.
+- Record active Session effects of a future Court/Venue ownership model.
+
+### B6. Team C dependency
+
+Team C is changing the Match call-to-court lifecycle. Team B must:
+- inspect current TurnCall and MatchParticipant relations;
+- list any affected ownership/foreign-key assumptions;
+- mark proposed Team C state/schema as pending until PM accepts it;
+- not edit Team C files or branch.
+
+### B7. Deliverables
+
+Create an audit package on a dedicated documentation branch only if needed:
+1. SPORTS_DATA_RESOURCE_INVENTORY.md
+2. SPORTS_PLAYER_RATING_HISTORY_MAP.md
+3. SPORTS_FINANCE_AUDIT_MAP.md
+4. SPORTS_VENUE_COURT_RELATIONSHIP_MAP.md
+5. SPORTS_TENANT_BOUNDARY_RISKS.md
+6. CROSS_TEAM_DEPENDENCIES.md
+
+Each finding must be VERIFIED / INFERRED / UNKNOWN and cite source file, method, migration and line references.
+
+### B8. Restrictions and acceptance
+
+- READ ONLY: no Sports source modifications.
+- No EOP source access or changes.
+- No IAM implementation or replacement login.
+- No Workspace schema, tenant_id, Flyway V19 or database migration.
+- No PR #100 commits; keep PR #100 frozen.
+- No production database access.
+- No merge/deployment.
+
+Acceptance:
+- all listed resources inventoried;
+- Player/Rating history relationships explained;
+- Finance and Venue ownership assumptions documented;
+- Team C dependency listed;
+- no guessed ownership;
+- complete source evidence and handover.
+
+---
+
+## 6. TEAM C — SPORTS-NOTIFY-04 Call-to-Court Acknowledgement Gate
+
+**GitHub task:** [Issue #105](https://github.com/vonghiazzz/sports-session-platform/issues/105)  
+**Owner:** Team C  
+**Mode:** Isolated implementation; database migration requires separate PM approval.
+
+### C1. Root cause
+
+Current Match start flow moves Match to PLAYING before all four players have acknowledged. The TurnCall reminder query suppresses reminders when Match is PLAYING, causing only the first notification or an incomplete reminder sequence.
+
+The corrected behavior is to separate:
+- Host initiating the call;
+- per-player notification and acknowledgement;
+- official Match start after 4/4 acknowledgement.
+
+### C2. Match and reservation lifecycle
+
+At Host's initial Start action:
+- initiate CALLING / WAITING_ACK;
+- do not set Match to official PLAYING;
+- create four independent TurnCalls;
+- reserve the selected Court and four participants so they cannot be allocated to another Match;
+- expose 0/4 acknowledgement state to Host and Player.
+
+At 4/4:
+- backend atomically transitions Match, Court and participants to official PLAYING;
+- publish MatchStarted once;
+- stop all pending notifications/reminders.
+
+Team C must inspect the existing Match/Court/Participant state model and propose the smallest safe persisted lifecycle. Do not assume simply keeping Court AVAILABLE and participants WAITING is safe if it permits conflicting allocations.
+
+### C3. Player acknowledgement
+
+Two actions:
+1. `ĐÃ THẤY`: set acknowledged_at only.
+2. `ĐÃ THẤY VÀ VÀO SÂN`: set acknowledged_at and arrived_at.
+
+ARRIVED implies ACKNOWLEDGED. Each Player can only update their own TurnCall.
+
+### C4. Host acknowledgement
+
+For each participant:
+1. Host confirms `ĐÃ THẤY`.
+2. Host confirms `ĐÃ THẤY VÀO SÂN`.
+
+Host may only confirm after direct verification. Each action records actor type, actor reference where available, timestamp, participant and Match. One Host action updates only one participant.
+
+Reuse trusted Host access. Do not create a public Session-UUID-only authorization endpoint. If current Host actor identity cannot be proven, stop and report the gap.
+
+### C5. Exactly three automatic notifications
+
+Per unacknowledged participant, per call cycle:
+- T0: first notification.
+- T+10 seconds: second notification.
+- T+20 seconds: third notification.
+- T+30 seconds: OVERDUE display state only.
+- No automatic fourth push.
+- No automatic Match start.
+
+After the third notification, the Match remains in CALLING if any participant is unacknowledged. Host may explicitly resend to pending participants. Resend creates a new audited notification generation and starts a fresh three-attempt schedule. Already acknowledged participants are excluded.
+
+This exactly-three-attempt rule supersedes any earlier instruction to continue automatic reminders indefinitely.
+
+### C6. Individual stop rules
+
+Stop the selected participant's pending/future notifications when:
+- Player acknowledges;
+- Host acknowledges on behalf;
+- participant is replaced;
+- Match is cancelled/completed;
+- call is explicitly cancelled.
+
+A participant acknowledgement never stops the other three.
+
+### C7. Database migration gate
+
+Known existing V10.1 constraints:
+- expires_at = created_at + 30 seconds;
+- reminder_count BETWEEN 0 AND 6;
+- next_reminder_at < expires_at.
+
+Team C must inspect exact current main schema and propose how a new call lifecycle and notification generation fit those constraints.
+
+Before adding an executable migration:
+1. Submit exact DDL.
+2. Explain lock/transaction behavior and index changes.
+3. Explain backfill/default behavior for existing TurnCalls.
+4. Explain rollback/forward recovery.
+5. Test on disposable PostgreSQL of the supported major version.
+6. Wait for PM written approval.
+
+Never edit V10.1 or any applied migration. Do not assume a migration version. No production database access.
+
+### C8. Sound
+
+- One consistent foreground chime, approximately the existing 2.4 seconds unless evidence supports change.
+- Deduplicate by TurnCall ID + notification generation + attempt number.
+- Do not play the same event through AudioContext and Service Worker.
+- Visible Player page should use page-delivered event/foreground sound; otherwise use native Web Push where supported.
+- Background sound remains OS-controlled.
+- Refresh/reconnect must not replay an already handled event.
+
+### C9. Source scope
+
+Inspect and modify only the Match/TurnCall/Player notification area:
+- MatchService create/start flows;
+- MatchController and Match state;
+- Court/Participant reservation state;
+- MatchStarted and call-initiated lifecycle;
+- TurnCallRepository/Service/Controller;
+- TurnCallLifecycleListener;
+- TurnCallReminderScheduler;
+- PlayerTurnPushDeliveryService;
+- Player notification hooks/components;
+- Host TurnCall panel;
+- Service Worker;
+- relevant tests.
+
+Do not modify IAM/tenant files or Team A release-gate files.
+
+### C10. Required tests
+
+Business:
+- Host initiates call without official PLAYING.
+- Four distinct TurnCalls created.
+- 0/4 through 3/4 remain non-PLAYING.
+- 4/4 transitions once.
+- Player ACK updates only own participant.
+- Player ARRIVED sets ACK + arrival.
+- Host ACK/ARRIVED updates only selected participant and records audit.
+- Replacement cancels old call and requires new acknowledgement.
+- Cancel/complete stops pending calls.
+- Court and participants cannot be double-allocated while calling.
+
+Notifications:
+- T0/T10/T20 exactly three automatic attempts.
+- No fourth automatic attempt at/after T+30.
+- ACK before T+10 suppresses later attempts for that player.
+- ACK between T+10 and T+20 suppresses the third attempt.
+- Other participants continue independently.
+- Explicit Host resend creates a new generation only for pending participants.
+- Worker restart preserves schedule and generation.
+- Multiple workers cannot double-send one attempt.
+- Delivery failure behavior is deterministic and idempotent.
+
+Concurrency:
+- simultaneous fourth acknowledgements;
+- duplicate ACK;
+- ACK racing with reminder claim;
+- ACK racing with cancellation;
+- replacement racing with ACK;
+- duplicate call initiation;
+- competing Court/Participant allocation.
+
+Frontend/PWA:
+- foreground sound once;
+- background notification once;
+- no double sound;
+- hidden-to-visible recovery;
+- refresh/reconnect persistence;
+- notification click remains Player View;
+- iPhone PWA route regression.
+
+Full regression:
+- Queue and MatchPlan;
+- planned/recommended/manual Match;
+- participant replacement;
+- Finance/settlement;
+- Host and Player;
+- SSE and Web Push.
+
+### C11. Handover
+
+One PR, dedicated branch, exact base/head SHA, changed files, DDL approval reference, backend/frontend test counts, concurrency evidence, browser/PWA evidence, exact-head CI and known limitations. No merge/deployment.
+
+---
+
+## 7. Parallel dependency and conflict rules
+
+| Dependency | Rule |
+|---|---|
+| A ↔ C Session lifecycle | A designs release fence around Session lifecycle; C owns Match call state. C must not redefine Session IN_PROGRESS semantics. |
+| B ↔ C TurnCall/Match | B inventories existing relationship; C owns changes. B records proposed schema as pending until PM acceptance. |
+| B ↔ EOP transfer | EOP work remains paused. B must not edit PR #100 or EOP source. |
+| A ↔ B shared docs | Do not edit root Master Plan concurrently. Each team uses its own docs/issue. PM consolidates. |
+| A ↔ C shared source | No shared-file edits. If unavoidable, stop and ask PM for a coordinated patch boundary. |
+| All teams ↔ production | No deployment or provider settings changes. |
+
+---
+
+## 8. Required status reporting
+
+Each team posts a short progress comment in its GitHub issue at:
+- start;
+- first blocker;
+- design/DDL ready for PM review;
+- each implementation milestone;
+- final handover.
+
+Use these states:
+- NOT_STARTED
+- IN_PROGRESS
+- BLOCKED
+- READY_FOR_PM_REVIEW
+- CHANGES_REQUESTED
+- ACCEPTED
+- COMPLETE
+
+A team must report blockers immediately. Do not wait until the whole task is complete.
+
+## 9. PM review gates
+
+### Gate 1 — Design and source inventory
+- A: CR-16B design and race analysis.
+- B: Sports data boundary inventory.
+- C: call-state/reservation design and exact proposed DDL.
+
+### Gate 2 — PM decisions
+PM separately accepts or requests changes for A, B and C. C cannot create an executable migration before written DDL approval.
+
+### Gate 3 — Implementation and regression
+- A: only after design approval, if implementation is separately authorized.
+- B: read-only audit only; no tenant implementation.
+- C: implement approved Match/TurnCall changes and run regression.
+
+### Gate 4 — Security and compatibility
+Verify Host identity, per-player capability isolation, cross-player denial, concurrency, queue/finance compatibility, PWA and notification behavior.
+
+### Gate 5 — Merge and release
+PM checks PR exact head, CI, migration, Vercel/Render impact, deployment quota and release gate. Teams never merge/deploy independently.
+
+---
+
+## 10. Explicit non-goals
+
+This plan does not:
+- transfer EOP repository;
+- modify EOP source;
+- integrate Sports with EOP;
+- create a replacement IAM in Sports;
+- create Workspace/tenant schema or V19;
+- infer legacy Workspace ownership;
+- change Vercel or Render settings;
+- solve Vercel deployment quota;
+- expose shared Host management links;
+- merge PR #99, #100 or #101 automatically;
+- deploy to production;
+- perform real-player UAT without a separate approved plan.
+
+---
+
+## 11. Current control board
+
+| Work item | Owner | Status |
+|---|---|---|
+| PR #99 CR-16A-02 | PM / Team A | Implementation accepted; merge held for deployment/quota impact |
+| PR #101 CR-16B design | Team A | In progress |
+| PR #100 IAM-02A.1 | Team B | Frozen due EOP transfer decision |
+| Team B Sports data boundary audit | Team B | Authorized read-only |
+| SPORTS-NOTIFY-04 | Team C | Authorized implementation; DDL gated |
+| EOP repository transfer | Owner / authorized local operator | Preflight required; not verified |
+| Codex EOP remediation | Codex | Paused |
+| Production release | PM | Not authorized |
+
+**Plan status:** `A_B_C_PARALLEL_EXECUTION_AUTHORIZED / EOP_TRANSFER_HOLD / TEAM_B_SPORTS_READ_ONLY / TEAM_C_NOTIFY_IMPLEMENTATION_DDL_GATED / NO_MERGE / NO_PRODUCTION_DEPLOYMENT`.
