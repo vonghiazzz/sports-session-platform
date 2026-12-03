@@ -208,7 +208,7 @@ export function SessionSetupPage() {
           <strong>{storageError ? 'Chưa lưu được bản nháp' : journalError || journal?.pending ? 'Cần kiểm tra kết quả ghi dữ liệu' : savingBlocked ? 'Đang xử lý bản nháp…' : journal ? 'Đang xác nhận phiên' : draft.revision > 0 ? 'Đã lưu nháp trên thiết bị này' : 'Phiên nháp mới'}</strong>
           {draft.updatedAt && <small>Lưu gần nhất: <time dateTime={draft.updatedAt}>{formatVietnamDateTime(draft.updatedAt)}</time></small>}
         </div>
-        <p>Người chơi, sân và địa điểm mới chỉ lưu tạm. Chỉ các mục đã chọn được ghi lên hệ thống khi xác nhận tạo phiên. Không đồng bộ giữa thiết bị.</p>
+        <p>Nháp này chỉ lưu trên thiết bị hiện tại. Nếu cần nhiều host cùng quản lý, hãy dùng “Đăng phiên dùng chung (chưa bắt đầu)” để lưu thiết lập lên hệ thống; sau đó chia sẻ link quản lý của phiên cho host còn lại.</p>
         {storageError && <p role="alert">{storageError}</p>}
         {journalError && <p role="alert">Không đọc được nhật ký xác nhận. Không gửi lại yêu cầu; kiểm tra dữ liệu trước.</p>}
         {journal?.pending && <p role="alert">Có yêu cầu chưa rõ kết quả: {journal.pending}. Không gửi lại; kiểm tra hệ thống.</p>}
@@ -747,7 +747,7 @@ export function SessionSetupPage() {
         </button>
         {!journal && execution.sessionId === null && !execution.unknownCreateOutcome && (
           <button type="button" className="draft-action draft-action-secondary" disabled={bulkBusy || Boolean(storageError) || journalError || execution.isPending}
-            onClick={() => handleExecute(false)}>Tạo phiên (chưa bắt đầu)</button>
+            onClick={() => handleExecute(false)}>Đăng phiên dùng chung (chưa bắt đầu)</button>
         )}
         </div>
       </CollapsibleSection>
