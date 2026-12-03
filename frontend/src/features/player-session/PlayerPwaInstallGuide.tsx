@@ -7,10 +7,10 @@ export function PlayerPwaInstallGuide() {
 
   return (
     <section className="player-pwa-guide" aria-labelledby="player-pwa-guide-title">
-      <p className="eyebrow">iPhone — cài Player View</p>
-      <h2 id="player-pwa-guide-title">Giữ Player View và nhận thông báo</h2>
+      <p className="eyebrow">iPhone — cài màn hình Người chơi</p>
+      <h2 id="player-pwa-guide-title">Giữ màn hình Người chơi và nhận thông báo</h2>
       <ol>
-        <li>Mở Player View bằng QR của host.</li>
+        <li>Mở màn hình Người chơi bằng QR của người quản lý.</li>
         <li>
           Nhấn nút Chia sẻ trong {environment.isChromeIos ? 'Chrome' : 'Safari'}.
         </li>
@@ -20,8 +20,8 @@ export function PlayerPwaInstallGuide() {
         <li>Chọn Cho phép.</li>
       </ol>
       <p>
-        Nếu iPhone không khôi phục được dữ liệu của web app sau khi cài, mở lại
-        QR của host một lần để xác minh lại người chơi.
+        Nếu iPhone không khôi phục được dữ liệu của ứng dụng sau khi cài, mở lại
+        QR của người quản lý một lần để xác minh lại người chơi.
       </p>
     </section>
   )
