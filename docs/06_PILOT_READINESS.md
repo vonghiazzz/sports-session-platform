@@ -324,7 +324,7 @@ Do not require phone numbers or secrets in feedback.
 
 ### Paid pilot / billing remains NO-GO until
 
-- CR-13 pricing design is accepted;
+- CR-13A pricing design is complete, but a final commercial model and package entitlements are accepted only after pilot/cost evidence;
 - actual CR-11 provider costs needed for the decision are known;
 - pilot evidence supports the business assumptions;
 - security/tenant gates are met;
@@ -340,4 +340,4 @@ Do not require phone numbers or secrets in feedback.
 - 10k load: **NOT PROVEN; production load test prohibited**.
 - Unknown provider/account costs: remain **UNKNOWN**, not zero.
 
-Next evidence-backed work after CR-12A should come from the remaining readiness roadmap without reopening completed CRs.
+CR-13A now provides the next pricing-decision framework in `docs/07_BUSINESS_MODEL_AND_PRICING.md`; this still does not authorize a pilot or billing.

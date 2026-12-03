@@ -1,5 +1,21 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-13A design acceptance — 2026-12-03
+
+Policy assertions:
+- 99k/199k/299k are hypotheses, not approved offers;
+- no fixed Session entitlement is invented from absent pilot data;
+- unknown provider/account costs remain unknown;
+- CR-11A is reused for unit economics;
+- trial/pay-per-Session/credits/monthly/hybrid options are compared;
+- billing/payment gateway/credit ledger/enforcement remain unimplemented;
+- paid/multi-Host launch remains blocked by pilot/security/economic gates;
+- exact-head Compatibility and DR must PASS before merge.
+
+No runtime test is added because CR-13A changes documentation only; the unchanged repository regression gate still protects integration.
+
+
+
 ## CR-12A readiness acceptance — 2026-12-03
 
 CR-12A changes documentation only. Its acceptance test is policy completeness plus the unchanged shared repository regression gate.

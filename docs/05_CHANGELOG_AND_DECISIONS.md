@@ -1,5 +1,18 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-03 — CR-13A business model/pricing design prepared
+
+- Audited CR-13 and found no dedicated pricing spec or billing implementation.
+- Added `docs/07_BUSINESS_MODEL_AND_PRICING.md`.
+- Compared controlled free evaluation, pay-per-Session, prepaid credits, monthly tiers and a future hybrid.
+- Kept 99k/199k/299k as validation hypotheses only; no 20/50/etc. Session quota is approved without pilot usage evidence.
+- Reused CR-11A as the unit-economics source and preserved unknown provider costs as unknown.
+- Preliminary validation order favors simple monthly hypotheses after pilot evidence, with pay-per-Session as an alternative; credit-ledger complexity is deferred.
+- No billing, gateway, entitlement, migration, EOP/IAM or paid-pilot implementation is authorized.
+- Exact-head CI/DR remains required before merge; docs-only deployment skipping remains required.
+
+
+
 ## 2026-12-03 — CR-12A controlled pilot readiness prepared
 
 - Roadmap audit selected CR-12 preparation because CR-06 requires isolated capacity, CR-07 requires a physical iPhone, and CR-11 remaining actual costs require provider/account facts.

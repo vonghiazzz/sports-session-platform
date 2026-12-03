@@ -1,5 +1,36 @@
 # Sports Session Platform — Master Plan
 
+## CR-13A business model and pricing decision framework — 2026-12-03
+
+Status: **DESIGN_COMPLETE / BILLING_NOT_AUTHORIZED**
+
+Audit:
+- no dedicated CR-13 pricing spec existed;
+- CR-11A already models 99k/199k/299k as scenario inputs but explicitly blocks complete break-even output while Supabase/domain/monitoring/backup costs are unknown;
+- CR-12A prepares pilot operations but launches none;
+- there is no billing ledger, payment gateway or subscription enforcement to preserve.
+
+Implementation:
+- add `docs/07_BUSINESS_MODEL_AND_PRICING.md`;
+- compare controlled free evaluation, pay-per-Session, prepaid credits, monthly tiers and a future hybrid;
+- keep 99k/199k/299k as validation hypotheses, not approved products;
+- do not hard-code 20/50/etc. Session quotas until real usage distribution exists;
+- reuse CR-11A economics instead of creating a second cost engine;
+- define commercial/security/pilot GO/NO-GO gates.
+
+Decision:
+- validate monthly tiers first after pilot evidence because they are simpler to communicate and already fit the CR-11 scenario model;
+- retain pay-per-Session as an alternative for low-frequency Hosts;
+- defer credit-ledger/hybrid complexity;
+- no final price, quota, billing, gateway or paid launch is authorized.
+
+Acceptance:
+- exact-head shared CI + DR PASS;
+- docs-only branch/merge produces no runtime deployment;
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+
+
+
 ## CR-12A controlled pilot readiness package — 2026-12-03
 
 Status: **PREPARATION_COMPLETE / REAL_MULTI_HOST_PILOT_BLOCKED**
@@ -82,7 +113,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 - The P0–P2 release roadmap is complete. Do **not** invent a P2.5 item.
 - Next gate: **Sports Independent Readiness**. EOP/IAM integration is explicitly deferred to a separate workstream and does not block independent Sports hardening.
 - IAM architecture remains **DESIGN / UNVERIFIED** and is marked `DEFERRED_EOP_INTEGRATION`. Do not build replacement Authentication/User/Role/Permission in Sports.
-- Current independent execution: **CR-12A controlled pilot-readiness preparation**. This prepares operations only; it does not launch a pilot. Real multi-Host remains blocked by `DEFERRED_EOP_INTEGRATION`.
+- Current independent execution: **CR-13A business-model/pricing design** after CR-12A preparation. No billing implementation or paid pilot is authorized; EOP/IAM remains deferred.
 - Vercel affected-project deployment skipping was enabled after P2.4 to reduce non-frontend deployment noise; verify it on the next natural docs/backend-only change rather than creating a synthetic deployment.
 
 ## Current status matrix
@@ -127,7 +158,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 | CR-10 Feedback / product analytics | CR-10A PRODUCTION_VERIFIED / QUALITATIVE_FEEDBACK_NOT_STARTED | P2 | privacy-minimized aggregate pilot usage gauges are live; QR-source attribution, Host satisfaction, feature requests and time-saved remain NOT_MEASURED | none | do not infer missing product metrics from runtime proxies; design a separate privacy-safe feedback/attribution slice only if it is the next evidence-backed priority |
 | CR-11 Infrastructure cost | CR-11A MERGED / VERIFIED | P2 | Repeatable VND cost model merged; Vercel Hobby and Render Free verified; Supabase/domain/monitoring/backup remain explicit unknowns | provider/account facts | Enter verified monthly inputs when available; never treat unknown provider costs as zero |
 | CR-12 Pilot readiness | CR-12A PREPARATION_COMPLETE / MULTI_HOST_BLOCKED | P2 | Controlled-pilot runbook, onboarding, support, incident, retention-decision and success-metric package prepared; no pilot launched | `DEFERRED_EOP_INTEGRATION` for real multi-host pilot | Keep multi-host NO-GO until EOP/tenant isolation passes; use `docs/06_PILOT_READINESS.md` for any later explicitly authorized controlled evaluation |
-| CR-13 Subscription / business model | DESIGN_ONLY | P3 | No billing implementation by design | pilot + CR-11; enforcement later may depend on EOP | Compare trial/pay-per-session/credits/monthly 99k/199k/299k; no gateway/enforcement yet |
+| CR-13 Subscription / business model | CR-13A DESIGN_COMPLETE / BILLING_BLOCKED | P3 | Trial/pay-per-Session/credits/monthly/hybrid decision framework prepared; 99k/199k/299k remain validation hypotheses; quotas TBD from pilot | pilot evidence + complete CR-11 inputs + security/tenant gate | Gather real usage/value/cost evidence; do not implement billing/gateway/enforcement without separate authorization |
 | EOP/IAM | DEFERRED_EOP_INTEGRATION | — | Architecture retained; no implementation in this stream | separate repository/workstream | Resume only when user declares EOP ready; then verify security/tenant boundaries |
 
 ### CR-11A — Infrastructure cost baseline and break-even model

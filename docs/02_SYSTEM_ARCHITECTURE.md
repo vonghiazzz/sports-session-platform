@@ -1,5 +1,17 @@
 # Sports Session Platform — System Architecture
 
+## CR-13A commercial architecture boundary — 2026-12-03
+
+- Pricing design is documentation only; runtime architecture is unchanged.
+- There is no Subscription, Credit Ledger, Invoice, Payment or Entitlement aggregate in Sports as a result of CR-13A.
+- CR-11A remains the single offline infrastructure-cost engine; CR-13A does not duplicate cost calculations.
+- 99k/199k/299k are scenario hypotheses and are not persisted product plans.
+- Any future multi-Host billing enforcement depends on verified tenant identity/authorization boundaries; EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+- Any future credit or payment ledger requires its own idempotency, audit, finance, security and migration design.
+- Detailed decision framework: `docs/07_BUSINESS_MODEL_AND_PRICING.md`.
+
+
+
 ## CR-12A pilot boundary — 2026-12-03
 
 - CR-12A is documentation/operations preparation only; it adds no runtime component, endpoint, schema, identity model, tenant model or provider.
