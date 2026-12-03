@@ -14,6 +14,11 @@ Production is blocked by default. The runner refuses these hosts unless an expli
 Do **not** set `ALLOW_PRODUCTION_LOAD_TEST=true` unless a separate production load test is explicitly approved.
 The intended workflow is local/staging/sandbox only.
 
+The current harness creates persistent synthetic Venue/Court/Player/Session data and has **no cleanup path**.
+Therefore a real run against any remote non-production host is also blocked by default. Use an ephemeral/resettable isolated database where possible. Only set `LOAD_ALLOW_PERSISTENT_FIXTURES=true` when fixture retention has been explicitly accepted for that isolated target.
+
+Use `LOAD_DRY_RUN=true` to inspect the exact scenario and fixture footprint without sending any HTTP request.
+
 ## Scenarios
 
 - `A`: 1 session × 50 players × 4 courts, polling baseline.
@@ -40,6 +45,11 @@ node scripts/load/session-load.mjs
 - `LOAD_BASE_URL` — backend origin, default `http://127.0.0.1:8080`.
 - `LOAD_SCENARIO` — `A`, `B`, `C`, or `D`.
 - `LOAD_SCALE` — positive multiplier, default `1`.
+- `LOAD_SESSIONS` — optional exact positive-integer Session override after scaling.
+- `LOAD_PLAYERS_PER_SESSION` — optional exact positive-integer players/Session override.
+- `LOAD_COURTS_PER_SESSION` — optional exact positive-integer Court override.
+- `LOAD_DRY_RUN=true` — print scenario + fixture footprint and exit without network or fixture creation.
+- `LOAD_ALLOW_PERSISTENT_FIXTURES=true` — permit a remote non-production run despite the current lack of cleanup; requires an explicitly accepted isolated target.
 - `LOAD_DURATION_SECONDS` — measured load window, default `30`.
 - `LOAD_POLL_INTERVAL_MS` — polling/mutation cadence, default `5000`.
 - `LOAD_FIXTURE_CONCURRENCY` — fixture creation concurrency, default `20`.
@@ -69,3 +79,36 @@ node --test scripts/load/load-core.test.mjs
 node --check scripts/load/session-load.mjs
 git diff --check
 ```
+
+
+## Exact ramp planning
+
+Do not infer exact total players from `LOAD_SCALE`, because scaling both Session count and players/Session changes total fixture size non-linearly. Prefer exact overrides for the Commercial Readiness ramp.
+
+| Target player entries | Sessions | Players / Session | Example courts |
+|---:|---:|---:|---:|
+| 100 | 2 | 50 | 4 |
+| 500 | 10 | 50 | 4 |
+| 1,000 | 20 | 50 | 4 |
+| 2,000 | 20 | 100 | 8 |
+| 5,000 | 50 | 100 | 8 |
+| 10,000 | 100 | 100 | 8 |
+
+Planning example only — this sends **zero** requests:
+
+```bash
+LOAD_BASE_URL=https://sports-session-platform-api-staging.onrender.com \
+LOAD_SCENARIO=C \
+LOAD_SESSIONS=100 \
+LOAD_PLAYERS_PER_SESSION=100 \
+LOAD_COURTS_PER_SESSION=8 \
+LOAD_DRY_RUN=true \
+node scripts/load/session-load.mjs
+```
+
+Before any real remote run:
+1. verify the backend is built from the intended current release;
+2. verify its database is isolated and disposable/resettable, or explicitly accept persistent fixture retention;
+3. start with the smallest ramp point;
+4. record latency/errors/CPU/memory/DB/SSE and recovery before increasing load;
+5. never point the harness at production.

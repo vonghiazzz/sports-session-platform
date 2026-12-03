@@ -1,5 +1,26 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-06A harness safety acceptance — 2026-12-03
+
+Required harness tests:
+- production target remains blocked without the explicit production override;
+- localhost fixture creation remains allowed;
+- remote non-production fixture creation is blocked without `LOAD_ALLOW_PERSISTENT_FIXTURES=true`;
+- exact overrides produce a deterministic 10,000-player footprint;
+- invalid zero/negative exact counts fail;
+- remote dry-run exits successfully, reports 10,000 planned players and sends no network request;
+- `session-load.mjs` syntax check PASS.
+
+Shared CI now executes:
+```bash
+node --test scripts/load/load-core.test.mjs
+node --check scripts/load/session-load.mjs
+```
+
+CR-06A does not claim load-capacity PASS. It verifies harness safety/planning only; hosted load evidence remains pending suitable isolated infrastructure.
+
+
+
 ## CR-13A design acceptance — 2026-12-03
 
 Policy assertions:

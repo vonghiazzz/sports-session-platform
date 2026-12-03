@@ -1,5 +1,17 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-03 — CR-06A load-harness safety hardening
+
+- Audited the existing P0.5 harness before attempting the requested Commercial Readiness ramp.
+- Found that production was already blocked correctly, but remote staging could create persistent synthetic fixtures with no cleanup.
+- Found current Render staging services run older feature branches, so they cannot prove CR-14/current-release capacity.
+- Added explicit remote fixture-retention approval, dry-run footprint, exact Session/player/Court overrides and 100→10k ramp planning.
+- Added load harness tests to shared CI.
+- **No load was executed** and no 10k result is claimed.
+- Next CR-06 evidence requires a current-release isolated resettable environment; production remains forbidden.
+
+
+
 ## 2026-12-03 — CR-13A business model/pricing design prepared
 
 - Audited CR-13 and found no dedicated pricing spec or billing implementation.
