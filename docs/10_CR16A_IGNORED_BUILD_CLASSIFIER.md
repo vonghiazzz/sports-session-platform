@@ -106,12 +106,16 @@ The classifier is a build-work optimization only. It is not a deployment-quota o
 
 ## Test evidence
 
-- Exact-head GitHub Actions run [47131661106](https://github.com/vonghiazzz/sports-session-platform/actions/runs/47131661106) on `d7796b6645115fc8ab5794a13a0ca8d065cb27cb`: **PASS**.
+- Final implementation PR head: `e8718b2322783c071fe6a2a9d74b7a3f7d65b852`.
+- Exact-head GitHub Actions [47131857573](https://github.com/vonghiazzz/sports-session-platform/actions/runs/47131857573): **SUCCESS**, event `pull_request`, run `head_sha` = `e8718b2322783c071fe6a2a9d74b7a3f7d65b852`.
+- **PR head vs synthetic merge-ref checkout:** the workflow log shows checkout of `refs/remotes/pull/99/merge` at synthetic merge commit `ba74731731e293d27d724cba666be7adeb4d9aab`, with message `Merge e8718b2322783c071fe6a2a9d74b7a3f7d65b852 into d52adf6eafb76027a32e5c1238024e48305f452f`. The feature branch PR head remains `e8718...`; `ba747...` is GitHub's temporary integration checkout used to test the PR against base `d52adf6...`, not the branch head and not a merge of PR #99 into main.
+- PR #99 was verified OPEN / UNMERGED after this run.
 - Offline Git fixture suite: **11 passed, 0 failed, 0 skipped** (8 existing + 3 new).
 - New tests cover `frontend/vite.config.ts`, `frontend/package-lock.json`, and simulated `git diff` exit 2 -> classifier fails open with exit code 1.
 - `node --check scripts/deployment/vercel-ignored-build.mjs`: PASS.
 - `node --check scripts/deployment/vercel-ignored-build.test.mjs`: PASS.
 - `git diff --check origin/main...HEAD`: PASS.
+- The earlier run [47131661106](https://github.com/vonghiazzz/sports-session-platform/actions/runs/47131661106) on `d7796b...` is retained as historical evidence and superseded by the final implementation-head run above.
 
 ## Explicitly out of scope
 
