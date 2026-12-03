@@ -2,10 +2,10 @@
 
 **REVIEW ONLY — NOT AN EXECUTABLE MIGRATION**
 
-**Task:** SPORTS-EOP-PARALLEL-02 / Issue #103  
-**PR:** #101  
-**Baseline:** PostgreSQL schema V18; source main `d52adf6eafb76027a32e5c1238024e48305f452f`  
-**Decision:** A small additive operational schema is proposed. No Flyway file has been created and no database has been changed.
+- **Task:** SPORTS-EOP-PARALLEL-02 / Issue #103
+- **PR:** #101
+- **Baseline:** PostgreSQL schema V18; source main `d52adf6eafb76027a32e5c1238024e48305f452f`
+- **Decision:** A small additive operational schema is proposed. No Flyway file has been created and no database has been changed.
 
 ## 1. Why a database object is required
 
