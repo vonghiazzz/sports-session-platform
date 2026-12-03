@@ -33,16 +33,17 @@
 .draft-list-toolbar label { display: grid; gap: 0.3rem; min-width: 0; flex: 1 1 12rem; }
 .draft-list-toolbar input { width: 100%; min-height: 2.75rem; min-width: 0; border: 1px solid #aebdb8; border-radius: 0.65rem; padding: 0.55rem; background: var(--surface); color: #172033; font: inherit; }
 .draft-list-toolbar input:focus-visible { outline: 3px solid #8dd7c7; outline-offset: 2px; }
-.draft-list .draft-list-card { align-items: start; flex-wrap: wrap; gap: 0.75rem; min-width: 0; }
-.draft-card-info { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.draft-list .draft-list-card { align-items: stretch; flex-direction: column; flex-wrap: nowrap; gap: 0.75rem; min-width: 0; }
+.draft-card-info { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .draft-card-info p { margin: 0.25rem 0; font-size: 0.85rem; }
 .draft-card-status { color: var(--accent-strong); font-weight: 750; font-size: 0.75rem; }
-.draft-card-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: flex-end; min-width: 0; }
+.draft-card-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; justify-content: flex-start; min-width: 0; }
+.draft-list .draft-card-actions a.draft-action { margin: 0; }
 .draft-delete-note { flex-basis: 100%; font-size: 0.8rem; margin: 0; }
 .draft-list-error { color: var(--danger-text); }
 .draft-list-pagination { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.7rem; margin-top: 0.75rem; }
 @media(max-width: 44rem) {
   .draft-header-actions { justify-items: stretch; width: 100%; }
-  .draft-card-actions { justify-content: flex-start; flex: 1 1 100%; }
+  .draft-card-actions { justify-content: flex-start; }
   .draft-publish-actions > * { flex-basis: 100%; }
 }
