@@ -169,6 +169,7 @@ function renderPage() {
 
 describe('SessionSetupPage', () => {
   beforeEach(() => {
+    localStorage.clear()
     vi.resetAllMocks()
     arrangeHooks()
   })
@@ -265,22 +266,16 @@ describe('SessionSetupPage', () => {
     await user.type(screen.getByLabelText('Địa chỉ hoặc mô tả (không bắt buộc)'), 'Quận 7')
     await user.click(screen.getByRole('button', { name: 'Tạo địa điểm' }))
 
-    expect(createVenueMock).toHaveBeenCalledWith({
-      name: 'Nhà thi đấu mới',
-      locationText: 'Quận 7',
-      active: true,
-    })
+    expect(createVenueMock).not.toHaveBeenCalled()
+    expect(screen.getByRole('option', { name: /Nhà thi đấu mới.*Nháp/ })).toBeInTheDocument()
 
     await user.selectOptions(screen.getByLabelText('Chọn địa điểm'), 'venue-1')
     await user.click(screen.getByRole('button', { name: '+ Thêm sân' }))
     await user.type(screen.getByLabelText('Tên sân'), 'Sân mới')
     await user.click(screen.getByRole('button', { name: 'Thêm sân' }))
 
-    expect(createCourtMock).toHaveBeenCalledWith('venue-1', {
-      name: 'Sân mới',
-      sport: 'BADMINTON',
-      active: true,
-    })
+    expect(createCourtMock).not.toHaveBeenCalled()
+    expect(screen.getByRole('checkbox', { name: 'Sân mới (Nháp)' })).toBeChecked()
   })
 
   it('requires an explicit Skill when creating a new Player', async () => {
@@ -314,7 +309,8 @@ describe('SessionSetupPage', () => {
     await user.click(screen.getByLabelText('Đây là người khác, vẫn tạo hồ sơ mới'))
     createPlayerMock.mockResolvedValue({ ...players[0], id: 'new-duplicate' })
     await user.click(screen.getByRole('button', { name: 'Tạo người chơi' }))
-    expect(createPlayerMock).toHaveBeenCalledOnce()
+    expect(createPlayerMock).not.toHaveBeenCalled()
+    expect(screen.getByText('Đã chọn 2 người chơi.')).toBeInTheDocument()
   })
 
   it('creates a missing Player with the backend Skill enum and selects its ID', async () => {
@@ -330,11 +326,8 @@ describe('SessionSetupPage', () => {
     await user.selectOptions(screen.getByLabelText('Trình độ'), 'GOOD')
     await user.click(screen.getByRole('button', { name: 'Tạo người chơi' }))
 
-    expect(createPlayerMock).toHaveBeenCalledWith({
-      displayName: 'Lê Chi',
-      sport: 'BADMINTON',
-      skillLevel: 'GOOD',
-    })
+    expect(createPlayerMock).not.toHaveBeenCalled()
+    expect(screen.getByRole('checkbox', { name: /Nháp · Lê Chi/ })).toBeChecked()
     expect(screen.getByText('Đã chọn 1 người chơi.')).toBeInTheDocument()
   })
 
@@ -423,6 +416,8 @@ describe('SessionSetupPage', () => {
       },
       courtIds: ['court-1'],
       playerIds: ['player-1'],
+      draftRevision: expect.any(Number),
+      startImmediately: true,
     })
   })
 

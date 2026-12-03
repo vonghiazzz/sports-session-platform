@@ -362,3 +362,8 @@
 .bulk-roster-row small { color: var(--muted-text); font-size: 0.78rem; }
 .bulk-roster-row .bulk-roster-warning { grid-column: 1 / -1; color: var(--danger-text); }
 @media (max-width: 44rem) { .bulk-roster-row { grid-template-columns: 1fr; } .bulk-roster-toolbar > * { max-width: 100%; } }
+
+.setup-draft-notice { padding: 0.85rem; border: 1px solid var(--border); border-radius: 0.75rem; background: var(--surface); color: var(--accent-strong); }
+.setup-draft-notice p { margin: 0.35rem 0; color: var(--muted-text); font-size: 0.85rem; overflow-wrap: anywhere; }
+.setup-draft-notice [role="alert"] { color: var(--danger-text); }
+.setup-review > .section-disclosure-content > .secondary-setup-button { margin-top: 0.6rem; }

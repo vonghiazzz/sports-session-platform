@@ -1,5 +1,7 @@
-import { lazy, Suspense } from 'react'
-import { Link, Route, Routes } from 'react-router-dom'
+import { lazy, Suspense, useState } from 'react'
+import { Link, Navigate, Route, Routes, useParams } from 'react-router-dom'
+import { newDraftId } from './features/session-setup/draftWorkspace'
+import { SessionDraftList } from './features/session-setup/SessionDraftList'
 import './App.css'
 import { SessionDiscoveryList } from './features/session-discovery/SessionDiscoveryList'
 
@@ -59,6 +61,7 @@ export function HomePage() {
         </div>
       </header>
 
+      <SessionDraftList />
       <SessionDiscoveryList />
     </main>
   )
@@ -84,12 +87,22 @@ function NotFoundPage() {
   )
 }
 
+function NewDraftRoute() {
+  const [id] = useState(newDraftId)
+  return <Navigate replace to={'/sessions/drafts/' + id} />
+}
+function DraftRoute() {
+  const { draftId = '' } = useParams()
+  return <SessionSetupPage key={draftId} />
+}
+
 function App() {
   return (
     <Suspense fallback={<RouteLoadingFallback />}>
       <Routes>
         <Route path="/" element={<HomePage />} />
-        <Route path="/sessions/new" element={<SessionSetupPage />} />
+        <Route path="/sessions/new" element={<NewDraftRoute />} />
+        <Route path="/sessions/drafts/:draftId" element={<DraftRoute />} />
         <Route path="/player-session/:token" element={<PlayerSessionAccessPage />} />
         <Route path="/player-app" element={<PlayerPwaLaunchPage />} />
         <Route
