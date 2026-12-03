@@ -1,54 +1,38 @@
 # IAM-02A.1 — Workspace Membership, Invitation Lifecycle & RBAC
 
-**Status:** PROPOSED DESIGN / PM APPROVAL REQUIRED  
+**Status:** PRIMARY ROLE + OVERRIDES ACCEPTED / DETAIL REFINEMENT SUBMITTED  
 **Classification:** DESIGN ONLY  
 **EOP dependency:** IAM-01R.1–1.4 BLOCKED
 
-## 1. Decision
+## 1. Accepted model
 
-Select one Primary Role per Workspace Membership, combined with explicit permission overrides.
+Exactly one Primary Role per active Workspace Membership plus explicit ALLOW/DENY permission overrides is APPROVED by PM.
 
-Do not support multiple simultaneous primary role assignments in v1.
+v1 does not support multiple simultaneous role assignments. A member with multiple duties has one Primary Role and receives explicit additional permission overrides.
 
-This keeps the authorization state auditable and prevents accidental permission unions. A member who performs more than one function receives one primary role and explicit additional permissions.
+This is a fixed Sports domain authorization model, not a replacement IAM engine.
 
-This is a limited Sports domain authorization model, not a replacement IAM engine.
+## 2. Fixed Primary Role catalog
 
-## 2. Comparison
+**Status: ACCEPTED**
 
-| Criterion | One primary role + overrides | Multiple role assignments |
-|---|---|---|
-| Effective role state | One clear role | Union of multiple roles |
-| Auditability | One role change plus explicit permission events | Must explain which role supplied each permission |
-| Revocation | Revoke/deny one permission or change primary role | Remove one role but permission may remain from another |
-| Host + Finance combination | Explicit Finance grant | Assign Host and Finance roles |
-| Conflict risk | Explicit DENY can override role baseline | Overlapping roles create implicit unions |
-| Implementation | Smaller fixed catalog | More assignment lifecycle and precedence logic |
-| Customization | Sparse exceptions only | Role composition and role assignment complexity |
-| v1 recommendation | SELECT | NOT SELECTED |
-
-**Selected model: one primary role plus per-permission overrides. Status: PROPOSED.**
-
-## 3. Role catalog
-
-Exactly one active primary role is stored on each active Workspace Membership.
-
-| Role code | Intended use |
+| Role | Purpose |
 |---|---|
-| WORKSPACE_OWNER | Owns Workspace administration and all permitted Workspace business actions |
-| HOST_MANAGER | Creates and operates Sessions, manages roster and Matches |
-| OPERATIONS_STAFF | Check-in and limited Session operations |
-| FINANCE_MANAGER | Finance and settlement actions |
-| READ_ONLY | Read-only access to permitted Workspace business information |
+| WORKSPACE_OWNER | Workspace administration, ownership transfer and all permitted Workspace business actions |
+| HOST_MANAGER | Session creation/operation, roster and Match management |
+| OPERATIONS_STAFF | Check-in and limited operational tasks |
+| FINANCE_MANAGER | Finance and settlement operations |
+| READ_ONLY | Read-only access to permitted Workspace projections |
 
-No platform support role is included in the Workspace role catalog. Any platform support access is a separate, audited break-glass process and is not inherited from EOP global administration.
+Exactly one role is active per membership. Multiple Workspace Owner memberships are allowed, but a Workspace must never have zero ACTIVE Owners.
 
-## 4. Permission catalog
+## 3. Fixed permission catalog
 
-The following is a proposed fixed Sports permission catalog. Codes use the three-segment module.resource.action shape observed in the EOP IAM-01 report, but their provisioning and effective permission contract remain BLOCKED until IAM-01R.3–1.4. These are not claims that the codes already exist in EOP. The catalog is not a user-editable permission engine.
+**Status: PROPOSED CATALOG / EOP PROVISIONING BLOCKED**
+
+Codes use the three-segment module.resource.action shape observed in the EOP IAM discovery. These names are proposed Sports permission identifiers; this document does not claim they already exist in EOP.
 
 ### Workspace and membership
-
 - sports.workspace.read
 - sports.member.read
 - sports.member.invite
@@ -56,9 +40,9 @@ The following is a proposed fixed Sports permission catalog. Codes use the three
 - sports.member.revoke
 - sports.permission.grant
 - sports.permission.revoke
+- sports.workspace.transfer
 
 ### Venue and Court
-
 - sports.venue.read
 - sports.venue.manage
 - sports.venue_grant.manage
@@ -67,7 +51,6 @@ The following is a proposed fixed Sports permission catalog. Codes use the three
 - sports.court.allocate
 
 ### Player and Rating
-
 - sports.player.read
 - sports.player.create
 - sports.player_identity.manage
@@ -75,7 +58,6 @@ The following is a proposed fixed Sports permission catalog. Codes use the three
 - sports.rating.read
 
 ### Session and operations
-
 - sports.session.read
 - sports.session.create
 - sports.session.manage
@@ -91,7 +73,6 @@ The following is a proposed fixed Sports permission catalog. Codes use the three
 - sports.audit.read
 
 ### Finance
-
 - sports.finance.read
 - sports.finance_summary.read
 - sports.finance.edit
@@ -99,18 +80,19 @@ The following is a proposed fixed Sports permission catalog. Codes use the three
 - sports.finance.close
 - sports.finance.export
 
-Finance permissions are separate. No generic Host permission implicitly grants Finance access.
+No custom permission codes or user-defined role builder are supported.
 
-## 5. Role baseline matrix
+## 4. Role baseline matrix
 
-A = allowed by role baseline; D = denied by default; G = requires explicit ALLOW override.
+A = allowed by role baseline; D = denied by default; G = explicit ALLOW override required.
 
 | Permission group | Owner | Host Manager | Operations Staff | Finance Manager | Read Only |
 |---|---:|---:|---:|---:|---:|
 | Workspace read | A | A | A | A | A |
-| Membership read | A | D | D | D | D |
+| Member read | A | D | D | D | D |
 | Invite/change/revoke members | A | D | D | D | D |
 | Grant/revoke permission overrides | A | D | D | D | D |
+| Workspace transfer | A | D | D | D | D |
 | Venue/Court read | A | A | A | A | A |
 | Venue/Court manage | A | D | D | D | D |
 | Venue grant manage | A | D | D | D | D |
@@ -120,76 +102,108 @@ A = allowed by role baseline; D = denied by default; G = requires explicit ALLOW
 | Rating read | A | A | D | D | A |
 | Session read | A | A | A | A | A |
 | Session create/manage/lifecycle | A | A | D | D | D |
-| Participant read | A | A | A | D | A |
+| Full participant read | A | A | D | D | D |
 | Participant manage | A | A | D | D | D |
-| Participant check-in | A | A | A | D | D |
-| Match/MatchPlan read | A | A | A | D | A |
+| Participant check-in projection/action | A | A | A | D | D |
+| Match/MatchPlan read | A | A | C | D | A |
 | Match/MatchPlan manage | A | A | D | D | D |
-| Matchmaking run | A | A | D | D | D |
+| Matchmaking | A | A | D | D | D |
 | Audit read | A | D | D | D | D |
 | Finance read | A | D | D | A | D |
-| Finance participant summary | A | D | D | A | D |
+| Finance settlement summary | A | D | D | A | D |
 | Finance edit | A | D | D | A | D |
-| Finance payment record | A | D | D | A | D |
+| Payment recording | A | D | D | A | D |
 | Finance close | A | D | D | G | D |
 | Finance export | A | D | D | A | D |
 
-Finance Manager receives no Player directory, Rating or full roster permission. The Finance participant summary is a deliberately narrow view of names and settlement amounts for participants in the Finance Manager's own Workspace Session. It must not expose phone, skill, Rating or another Workspace's roster.
+C means the exact limited projection is separately granted and does not include general Player or Finance access.
 
-A Host Manager may receive an explicit Finance grant if the Workspace Owner chooses to delegate it. The grant is visible and auditable; it is not implied by HOST_MANAGER.
+A HOST_MANAGER may receive explicit Finance ALLOW overrides for selected Finance permissions. This does not create a second role. FINANCE_MANAGER does not receive sports.participant.read, Player directory access or Rating access.
 
-## 6. Override model
+## 5. Permission override semantics
 
-One active override per (workspace_membership_id, permission_code).
+**Status: ACCEPTED**
 
-Fields:
-- workspace_id
-- membership_id
-- permission_code
-- effect: ALLOW or DENY
-- status: ACTIVE, REVOKED or EXPIRED
-- valid_from
-- expires_at, optional
-- granted_by_membership_id
-- revoked_by_membership_id
-- reason
-- created_at
-- revoked_at
-- version
+At most one active override exists for each workspace_membership_id and permission_code.
 
-### Semantics
+| Action | Result |
+|---|---|
+| ALLOW | Grants one named permission beyond role baseline |
+| DENY | Blocks one named permission even if role baseline allows it |
+| RESET | Revokes the active override and returns to role baseline |
 
-1. An active DENY overrides the primary role baseline.
-2. An active ALLOW grants the permission when no active DENY exists.
-3. With no active override, the primary role baseline applies.
-4. If the role baseline denies and no ALLOW exists, access is denied.
-5. RESET revokes the active override and returns the membership to its role baseline.
-6. A grant or revoke action never changes the membership's primary role.
-7. The fixed permission catalog cannot be expanded by Workspace members.
+Rules:
+1. Active DENY takes precedence over role baseline and local ALLOW for the same permission.
+2. If no override exists, use Primary Role baseline.
+3. If baseline denies and no ALLOW exists, deny.
+4. Grant/revoke/reset requires actor, timestamp and reason.
+5. Expiry is authoritative by timestamp; a background job is not required for authorization.
+6. If IAM-01R later proves an authoritative EOP DENY applies, a Sports ALLOW must not override it. Cross-system precedence is BLOCKED until evidence exists.
 
-If IAM-01R proves that EOP supplies an authoritative applicable DENY, that denial must not be overridden by a Sports-local ALLOW. The exact cross-system precedence remains BLOCKED until the EOP contract is verified.
+## 6. Owner-only permission delegation and last-Owner lockout
 
-## 7. Permission administration safeguards
+**Status: OWNER-ONLY REQUIREMENT ACCEPTED / TRANSACTION DESIGN PROPOSED**
 
-- Only WORKSPACE_OWNER may invite members, change primary roles, grant/revoke overrides and revoke memberships.
-- A Workspace Owner cannot grant EOP global IAM administration permissions.
-- A Workspace Owner cannot create a role or permission code.
-- Owner cannot grant platform support or global administration.
-- At least one ACTIVE WORKSPACE_OWNER must remain in each ACTIVE Workspace.
-- Revoking or demoting the last active Owner is rejected.
-- Ownership transfer requires promoting another accepted member to WORKSPACE_OWNER before the previous Owner can be demoted or revoked.
-- Role and override changes require an audit reason.
-- Finance close is a separately controlled permission even for Finance Manager.
-- No request-supplied role or permission list is trusted.
+### 6.1. Non-delegable permission set
 
-## 8. Invitation lifecycle
+The following permissions are protected Owner-only permissions:
 
-### 8.1. Invitation record
+- sports.member.invite
+- sports.member.role_change
+- sports.member.revoke
+- sports.permission.grant
+- sports.permission.revoke
+- sports.workspace.transfer
+- sports.venue_grant.manage for a Venue owned by that Workspace
+
+They are never grantable to non-Owners through ALLOW override. They are not removable from WORKSPACE_OWNER through DENY override or RESET.
+
+A Workspace Owner may delegate ordinary operational or Finance permissions, but cannot delegate the ability to administer Workspace membership, change Primary Roles, grant/revoke permissions, transfer Workspace ownership or administer Venue grants.
+
+A non-Owner request to ALLOW any protected permission is rejected. A DENY override targeting a protected Owner permission is rejected.
+
+### 6.2. Last active Owner invariant
+
+A Workspace must retain at least one membership with:
+- status ACTIVE; and
+- primary_role_code WORKSPACE_OWNER.
+
+The invariant applies to:
+- Role change/demotion.
+- Membership suspension.
+- Membership revocation.
+- Identity-link correction that disables the last usable Owner binding.
+
+A transaction that would leave zero active Owners is rejected.
+
+### 6.3. Transfer protocol
+
+Proposed transaction:
+1. Lock the Workspace row FOR UPDATE.
+2. Lock the current Owner Membership rows in stable ID order.
+3. Validate the acting Owner is active and authorized.
+4. Promote the accepted successor to WORKSPACE_OWNER.
+5. Increment the successor membership_version.
+6. Verify at least one ACTIVE Owner exists.
+7. Demote/revoke the previous Owner if requested.
+8. Recheck the invariant.
+9. Write audit and authorization outbox events.
+10. Commit atomically.
+
+The previous Owner cannot be demoted before the successor promotion is committed in the same transaction.
+
+If an Owner is the last active Owner, role change, suspension and revocation are denied. A recovery case involving a disabled/lost EOP identity requires a separately audited platform recovery process; no global EOP IAM permission is granted to the Workspace.
+
+## 7. Invitation lifecycle
+
+**Status: SINGLE-USE / 7-DAY POLICY ACCEPTED; RECIPIENT PROOF CONDITIONAL**
+
+### 7.1. Invitation record
 
 Logical fields:
 - invitation_id
 - workspace_id
-- normalized_invitee_email
+- normalized_invitee_email (delivery address only, not identity key)
 - invited_primary_role
 - invitation_token_hash
 - status
@@ -200,109 +214,165 @@ Logical fields:
 - accepted_membership_id
 - revoked_at
 - revoked_by_membership_id
-- decline_reason, if supplied
 
-### 8.2. Create invitation
+### 7.2. Creation
 
-1. Inviter must have sports.member.invite.
-2. Inviter must be an active Workspace Owner in the target Workspace.
-3. Role must be one of the five supported primary roles.
-4. Owner role invitations require explicit Owner confirmation.
-5. Create a cryptographically random, single-use token.
-6. Store only the token hash.
-7. Set status PENDING.
-8. Proposed default expiry: 7 days.
-9. A new invitation is required after expiry; extending an old bearer token is not recommended.
-10. Do not expose pending invitations as memberships or grant access.
+1. Inviter must be an active WORKSPACE_OWNER.
+2. Invitation must be for one of the five fixed roles.
+3. Owner-role invitation requires explicit Owner confirmation.
+4. Generate a cryptographically random single-use token.
+5. Store only its hash.
+6. Set PENDING and expires_at = created_at + 7 days.
+7. PENDING invitation grants no access.
+8. A new invitation is required after expiry; do not extend the old token.
 
-Invitation delivery transport is not specified here. It must use an approved delivery mechanism; no provider or EOP endpoint is assumed.
-
-### 8.3. Acceptance
+### 7.3. Acceptance
 
 Acceptance requires:
-- An authenticated EOP subject.
-- A valid, unexpired, unrevoked invitation token.
-- Explicit acceptance by the invitee.
-- Proof that the authenticated subject is entitled to accept the intended invitation.
+- Authenticated EOP subject.
+- Valid, unexpired, unrevoked invitation token.
+- Explicit acceptance.
+- Verified recipient proof binding the authenticated subject to the intended recipient.
 
-The final proof method is BLOCKED until IAM-01R confirms whether EOP provides an authoritative verified-email or equivalent identity claim. Do not assume that email or phone is a JWT claim. If no supported verified claim exists, a separately approved challenge is required.
+The exact proof claim/method is BLOCKED pending IAM-01R.1–1.4. Do not assume email or phone is a JWT claim. If EOP does not provide an authoritative verified claim, a separately approved challenge is required.
 
-Acceptance is transactional:
-1. Lock the invitation row.
-2. Recheck PENDING and expires_at.
-3. Verify invitation token hash.
-4. Verify invitee identity and recipient proof.
-5. Insert Workspace Membership with the invited role and status ACTIVE.
-6. Mark invitation ACCEPTED and bind accepted_membership_id.
-7. Increment Workspace authorization version.
+Transactional acceptance:
+1. Lock invitation row.
+2. Recheck PENDING and current time < expires_at.
+3. Verify token hash and recipient proof.
+4. Insert ACTIVE Workspace Membership with invited Primary Role.
+5. Mark invitation ACCEPTED and bind accepted_membership_id.
+6. Initialize membership_version.
+7. Write audit/outbox event.
 8. Commit.
-9. Repeated acceptance is idempotent only for the same accepted membership; a different subject is denied.
 
-### 8.4. Expiry
+Acceptance is idempotent only for the same already-accepted membership. A different subject cannot reuse the invitation.
 
-- expires_at is authoritative even if a background job has not updated status.
-- Once now >= expires_at, invitation cannot be accepted.
-- A background process may mark it EXPIRED for reporting, but authorization does not depend on that process.
-- Expiry creates an audit event.
+### 7.4. Expiry and revocation
 
-### 8.5. Revocation
-
+- expires_at is authoritative even if status has not yet been updated by a job.
+- At now >= expires_at, acceptance is denied.
 - Owner may revoke a PENDING invitation.
-- Revocation locks the invitation row and sets REVOKED, revoked_at and revoked_by.
-- A revoked token can never be accepted.
-- Accepted invitations cannot be revoked as invitations; the resulting membership must be revoked separately.
+- Revocation is soft-state and audited.
+- Accepted invitation is historical; revoke the resulting membership separately.
 
-### 8.6. Membership revocation
+## 8. Membership revocation and version validation
 
-- Owner sets membership status REVOKED; no hard delete.
-- membership_version increments.
-- Current requests re-resolve membership and deny subsequent operations.
-- Host SSE subscriptions for that membership are closed.
-- Frontend Workspace cache and drafts are invalidated on membership revocation or Workspace switch.
-- Historical actor references remain resolvable in audit.
-- The last active Owner cannot be revoked.
+**Status: SOFT REVOCATION + MONOTONIC VERSION ACCEPTED; CROSS-INSTANCE DELIVERY DESIGN PROPOSED**
 
-## 9. Membership version and cache invalidation
+### 8.1. Version increments
 
-membership_version increments on:
-- Invitation acceptance/activation.
-- Primary role change.
+workspace_memberships.membership_version is authoritative and monotonically increases on:
+- Primary Role change.
 - Permission ALLOW/DENY/RESET.
-- Membership suspension/reactivation.
-- Membership revocation.
-- Any identity binding correction approved by the identity contract.
+- Membership ACTIVE/SUSPENDED/REVOKED transition.
+- Approved identity binding correction.
 
-workspace_authorization_version increments on Workspace-wide suspension or security policy changes.
+Workspace-wide suspension/security changes may additionally increment sports_workspaces.authorization_version.
 
-Cache entries must include Workspace ID, membership ID, EOP issuer/subject reference, membership_version and relevant EOP authorization/policy version after IAM-01R defines them. A cache keyed only by EOP user ID is insufficient.
+### 8.2. Sensitive mutation validation
 
-Membership revocation or version change must invalidate:
-- Request authorization context.
-- Host SSE subscriptions.
-- Workspace-specific frontend query caches.
-- Local selected Workspace state.
-- Any pending mutation authorization snapshot.
+Every sensitive mutation must:
+1. Resolve the verified EOP identity through the contract eventually approved by IAM-01R.
+2. Begin the Sports mutation transaction.
+3. Read the current Workspace row and Membership row from the authoritative Sports database.
+4. Lock Membership FOR SHARE and read its current status, Primary Role, membership_version and active overrides in the same transaction.
+5. Reject if Membership is not ACTIVE.
+6. Resolve effective permission from current role baseline and overrides.
+7. Check resource ownership/grant.
+8. Execute the mutation before releasing the lock.
+9. Fail closed if the authoritative read/lock is unavailable.
 
-No stale cache may authorize a mutation.
+Permission grant/revoke and role changes lock the same Membership FOR UPDATE, update the permission/role/status, increment membership_version and write the outbox event in the same transaction. This serializes authorization changes against sensitive mutations.
 
-## 10. EOP boundary
+A local cache entry keyed by membership_version is not sufficient by itself. The current authoritative version must be checked for every sensitive mutation.
 
-EOP remains the authentication and credential authority. Sports membership does not create EOP users, passwords, refresh tokens or a general EOP role system.
+### 8.3. Cross-instance invalidation
 
-The exact EOP application entitlement and permission-context integration remains BLOCKED pending IAM-01R.1–1.4. No OIDC contract, audience, SPORTS_WEB client, API DTO or key rotation behavior is defined by this document.
+Proposed:
+- Transactional outbox row is written atomically with each version change.
+- Every application instance has a durable consumer cursor and consumes every authorization event.
+- PostgreSQL notification may wake consumers, but the outbox/cursor is the durable source.
+- Event contains Workspace ID, Membership ID, new membership_version and change type; it contains no token or unnecessary PII.
+- Each instance invalidates cached entries with lower versions.
+- Each instance terminates Host SSE subscriptions for the changed Membership.
+- Each instance catches up from its last durable cursor after restart/disconnect.
+- Sensitive mutations still query authoritative version; outbox delivery is not the authorization source.
 
-## 11. Decision register
+### 8.4. SSE and frontend cache
+
+- Host SSE connection is bound to Workspace ID, Membership ID and the version at subscription.
+- On invalidation event, close that Membership's Host SSE streams.
+- On heartbeat and before sending a privileged Host event, recheck current Membership status/version; close on mismatch.
+- Frontend clears Workspace-scoped query cache, selected Workspace state and local pending mutations after membership revocation/version change, Workspace switch or 401/403.
+- Browser BroadcastChannel may coordinate tabs, but is not a security authority.
+
+Read cache TTL and outbox transport tuning remain implementation decisions. No EOP or Redis behavior is assumed.
+
+## 9. Finance Manager Session projection
+
+**Status: PROPOSED SECURITY PROJECTION REQUIRED BY PM REVIEW**
+
+FINANCE_MANAGER has sports.session.read and Finance permissions but does not receive sports.participant.read.
+
+Therefore, sports.session.read must not return the generic full Session/roster projection to Finance Manager.
+
+Proposed separate FinanceSessionProjection:
+- sessionId
+- title
+- plannedStartAt / plannedEndAt
+- Session status
+- Venue display label and allocated Court labels only when the Finance view is authorized to read those labels
+- Finance totals needed for settlement
+
+Its participant settlement rows contain only:
+- sessionParticipantId (reference needed for payment recording)
+- participantCode
+- displayName
+- amountOwed
+- amountPaid
+- settlement status
+
+The existing SessionFinanceResponse.ParticipantPaymentResponse already contains these settlement fields. The new authorization boundary must expose them only through the Finance projection.
+
+Never include:
+- Player ID or PlayerCode
+- Phone or phoneLast4
+- SkillLevel or Rating
+- Match history
+- Buddy pair
+- Check-in, pause, waiting or leave history
+- Personal access token
+- Push endpoint or keys
+- Host notes or unrelated Player fields
+
+Generic Session reads for Finance Manager return only the safe Session shell. Full roster requires sports.participant.read, which FINANCE_MANAGER does not have by default. Finance summary permission does not imply general participant read.
+
+## 10. Decision register
 
 | Decision | Status |
 |---|---|
-| One primary role per Workspace Membership | PROPOSED |
-| Five fixed primary roles | PROPOSED |
-| ALLOW/DENY permission overrides | PROPOSED |
-| No multi-role composition in v1 | PROPOSED |
-| Pending invitation grants no access | PROPOSED |
-| Seven-day invitation expiry | PROPOSED |
-| Authenticated acceptance plus recipient proof | PROPOSED / EOP PROOF BLOCKED |
-| Soft membership revocation | PROPOSED |
-| Monotonic membership_version | PROPOSED |
-| Last active Owner protection | PROPOSED |
+| Exactly one Primary Role per Membership | ACCEPTED |
+| Five fixed Primary Roles | ACCEPTED |
+| Explicit ALLOW/DENY overrides | ACCEPTED |
+| No multiple-role composition in v1 | ACCEPTED |
+| Protected Owner-only delegation permissions | ACCEPTED REQUIREMENT |
+| Last active Owner cannot be demoted/revoked/suspended | ACCEPTED REQUIREMENT |
+| Workspace-row locking for owner transfer | PROPOSED |
+| Single-use hash-stored invitation | ACCEPTED |
+| 7-day default invitation expiry | ACCEPTED |
+| Verified recipient proof on acceptance | ACCEPTED CONDITION / METHOD BLOCKED |
+| Soft Membership revocation | ACCEPTED |
+| Monotonic membership_version | ACCEPTED |
+| Authoritative current-version check for sensitive mutations | ACCEPTED |
+| Transactional outbox/per-instance cursor | PROPOSED |
+| Host SSE termination and frontend cache invalidation | ACCEPTED REQUIREMENT / DELIVERY DESIGN PROPOSED |
+| Finance-specific Session projection | PROPOSED |
 | EOP cross-system DENY precedence | BLOCKED |
+| EOP permission provisioning/response DTO | BLOCKED |
+
+## 11. Cross-document references
+
+- ADR and status register: [IAM-02A.1_ADR_RECONCILIATION.md](./IAM-02A.1_ADR_RECONCILIATION.md)
+- Candidate keys/FKs: [IAM-02A.1_TENANT_ERD.md](./IAM-02A.1_TENANT_ERD.md)
+- Venue grant concurrency: [IAM-02A.1_VENUE_GRANTS.md](./IAM-02A.1_VENUE_GRANTS.md)

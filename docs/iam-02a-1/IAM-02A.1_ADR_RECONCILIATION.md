@@ -2,247 +2,294 @@
 
 **Team:** TEAM B — Sports EOP Integration & Multi-Tenant  
 **Task:** IAM-02A.1  
-**Status:** DESIGN REFINEMENT COMPLETE / INDEPENDENT PM APPROVAL REQUIRED  
+**Status:** REVISED DESIGN PACKAGE / FINAL PM REVIEW REQUIRED  
 **Classification:** DESIGN ONLY  
 **Date:** 2026-12-03  
 **Sports baseline:** main / d52adf6eafb76027a32e5c1238024e48305f452f  
-**EOP discovery baseline:** develop / 877acbb30076639ea62b8f6134e0ec0152973ddf
+**EOP discovery baseline:** develop / 877acbb30076639ea62b8f6134e0ec0152973ddf  
+**PM review addressed:** PR #100 comment 7382528062
 
 ## 1. Document control
 
-This is a revised architecture version. It supplements IAM-02A and does not overwrite, delete, or retroactively change its historical decisions.
+This is a revised version of IAM-02A.1. It supplements IAM-02A and the earlier IAM-02A.1 submission. It does not overwrite the historical IAM-02A report or erase earlier decision history.
 
-- IAM-02A remains the original architecture reconciliation record.
-- IAM-02A.1 refines membership/RBAC, integrity, Venue grants, Player linking, Rating migration and rollback.
-- PM-accepted architecture decisions are carried forward as ACCEPTED.
-- New implementation details remain PROPOSED unless this document explicitly records them as accepted by PM.
-- EOP integration details that depend on Codex IAM-01R.1–1.4 remain BLOCKED.
-- No source, database, migration, test, deployment or EOP changes are part of this task.
+- Original IAM-02A is preserved.
+- PR #100 remains the review vehicle.
+- This revision addresses PM comment 7382528062.
+- No source, EOP, database, Flyway, test or deployment changes are included.
+- All EOP integration contract details not verified by IAM-01R.1–1.4 remain BLOCKED.
 
 ## 2. Decision status vocabulary
 
 | Status | Meaning |
 |---|---|
 | ACCEPTED | Explicitly accepted by PM |
-| PROPOSED | TEAM B design recommendation awaiting PM approval |
-| REJECTED | Conflicts with an accepted decision or violates a stated boundary |
+| PROPOSED | TEAM B design detail awaiting PM approval |
+| REJECTED | Conflicts with an accepted decision or violates a security boundary |
 | BLOCKED | Cannot be finalized without missing evidence or a separate decision |
 
-## 3. Architecture baseline
-
-### 3.1. Accepted architecture
+## 3. Accepted architecture and PM decisions
 
 | ID | Decision | Status |
 |---|---|---|
-| A01 | Sports Workspace is the tenant and data-isolation boundary | ACCEPTED |
-| A02 | EOP owns authenticated identity and credential/session lifecycle | ACCEPTED |
-| A03 | Sports owns Workspace membership and Sports resource authorization, subject to IAM-01R evidence | ACCEPTED |
-| A04 | Player profiles are Workspace-local | ACCEPTED |
-| A05 | Rating state and history are Workspace-local | ACCEPTED |
-| A06 | Phone is non-unique contact data and never an automatic merge key | ACCEPTED |
-| A07 | Venue has exactly one owner Workspace | ACCEPTED |
-| A08 | Cross-Workspace Venue use requires an explicit grant | ACCEPTED |
-| A09 | Session has exactly one owning Workspace | ACCEPTED |
-| A10 | Cross-Workspace Session sharing is excluded from v1 | ACCEPTED |
-| A11 | Roster and Finance visibility across Workspaces is denied | ACCEPTED |
-| A12 | Finance permissions are granular and separate from generic Host access | ACCEPTED |
-| A13 | Legacy ownership is unresolved; no blind migration | ACCEPTED |
-| A14 | Rating reconstruction follows Option B | ACCEPTED |
-| A15 | System Shuttle presets are read-only; custom presets are Workspace-owned | ACCEPTED |
+| A01 | Sports Workspace is the tenant and data-isolation boundary; not automatically an EOP Organization | ACCEPTED |
+| A02 | EOP owns authenticated identity, credentials, token signing and Auth Session lifecycle | ACCEPTED |
+| A03 | Sports owns Workspace membership and Sports resource authorization, subject to IAM-01R contract evidence | ACCEPTED |
+| A04 | One Primary Role per active Workspace Membership plus explicit ALLOW/DENY permission overrides | ACCEPTED |
+| A05 | Fixed roles: WORKSPACE_OWNER, HOST_MANAGER, OPERATIONS_STAFF, FINANCE_MANAGER, READ_ONLY | ACCEPTED |
+| A06 | Player profiles and Rating state/history are Workspace-local | ACCEPTED |
+| A07 | Phone is non-unique contact data; no automatic merge | ACCEPTED |
+| A08 | Venue has exactly one owner Workspace; cross-Workspace use requires explicit grant | ACCEPTED |
+| A09 | Session has exactly one owning Workspace; cross-Workspace Session sharing is excluded from v1 | ACCEPTED |
+| A10 | Roster and Finance visibility across Workspaces is denied | ACCEPTED |
+| A11 | Finance permissions are granular and separate from generic Host permissions | ACCEPTED |
+| A12 | System Shuttle presets are read-only; custom presets are Workspace-owned | ACCEPTED |
+| A13 | No blind legacy ownership migration | ACCEPTED |
+| A14 | Rating migration follows Option B | ACCEPTED |
+| A15 | Invitations are single-use, random, hash-stored, with a 7-day default expiry and no access while pending | ACCEPTED WITH CONDITIONS |
+| A16 | Soft membership revocation and monotonic membership_version | ACCEPTED |
+| A17 | Sensitive mutations must validate current membership/permission version against authoritative Sports storage and fail closed if unavailable | ACCEPTED |
+| A18 | Venue grant default validity 90 days; maximum validity 365 days | ACCEPTED |
+| A19 | On Venue grant revocation, PLANNED Session cannot start; IN_PROGRESS may finish on already allocated Courts, with no new allocation or extension beyond the previously authorized interval | ACCEPTED |
+| A20 | Optional EOP identity-to-Player linking is future-only, consent/proof-based, with no profile merge or data synchronization | ACCEPTED WITH CONDITIONS |
+| A21 | No unapproved loss of Finance/payment records or completed Match results | ACCEPTED POLICY |
+| A22 | Numeric RPO/RTO and data-loss allowance | BLOCKED |
 
-### 3.2. Explicitly rejected legacy alternatives
+## 4. Canonical ADRs
 
-| ID | Alternative | Status | Reason |
-|---|---|---|---|
-| R01 | Automatically equate EOP Company/Organization with Sports Workspace | REJECTED | PM explicitly rejected automatic equivalence |
-| R02 | Global Player plus unrestricted cross-Workspace membership visibility | REJECTED | Violates Workspace-local Player profiles |
-| R03 | One global Rating reused by all Workspace profiles | REJECTED | Leaks match outcomes and skill data across tenants |
-| R04 | Unique phone as Player identity | REJECTED | Phone may be shared by people and profiles |
-| R05 | Automatic Player merge by phone, name or code | REJECTED | No verified person-equivalence evidence |
-| R06 | Cross-Workspace Session sharing in v1 | REJECTED | Explicitly deferred |
-| R07 | Venue grant implies access to owner Sessions, roster, Rating or Finance | REJECTED | Venue usage is not data tenancy |
-| R08 | Workspace Owner receives global EOP IAM administration permissions | REJECTED | Creates privilege escalation and crosses bounded contexts |
-| R09 | JWT roles or permissions are assumed to exist as claims | REJECTED | Codex IAM-01 says roles and permissions are loaded outside the JWT |
-| R10 | Copy the legacy global Rating snapshot into every Workspace profile | REJECTED | Carries mixed-tenant match history into isolated profiles |
-
-## 4. ADR refinements
-
-### ADR-01 — Workspace is the tenant boundary
+### ADR-01 — Sports Workspace is the tenant boundary
 
 **Status: ACCEPTED**
 
-Each tenant-owned Sports resource resolves to one Sports Workspace. EOP Organization, Company, Department and Branch are not Workspace aliases unless a separately approved mapping is established after IAM-01R.
+Each tenant-owned Sports resource resolves to one Sports Workspace. EOP Organization, Company, Department and Branch are not Workspace aliases. Any future mapping requires separate evidence and approval.
 
-A user may have active memberships in multiple Workspaces. Each request operates in one resolved Workspace context. A client-provided Workspace ID is a selector only and is never proof of membership or authority.
+A user may have active memberships in multiple Workspaces. Each request operates in one resolved Workspace context. A client-provided Workspace ID is a selector only, never proof of membership or authority.
 
-### ADR-02 — Identity and authorization boundary
+### ADR-02 — EOP identity and Sports authorization boundary
 
-**Status: ACCEPTED PRINCIPLE / INTEGRATION CONTRACT BLOCKED**
+**Status: ACCEPTED PRINCIPLE / EOP CONTRACT BLOCKED**
 
-EOP authenticates the person and owns credentials, access-token signing, refresh lifecycle, Auth Session validity, account disablement and revocation.
+EOP owns authenticated identity and account/session lifecycle. Sports resolves the verified subject to a Workspace Membership and enforces Sports resource ownership and domain permissions.
 
-Sports resolves the authenticated subject to an active Workspace Membership and enforces Sports resource ownership and domain permissions.
+The exact subject key, issuer semantics, runtime validation contract, client binding, audience and permission exchange remain BLOCKED pending Codex IAM-01R.1–1.4. No OIDC, audience, SPORTS_WEB, runtime API or permission DTO is assumed by this ADR.
 
-The exact external subject key, runtime validation contract, client binding and permission exchange remain BLOCKED pending IAM-01R.1–1.4. The pair issuer/subject is a candidate identity reference, not yet a frozen contract.
+### ADR-03 — One Primary Role plus permission overrides
 
-### ADR-03 — Membership role model
+**Status: ACCEPTED**
 
-**Status: PROPOSED**
+Each active Workspace Membership has exactly one Primary Role. v1 does not compose multiple simultaneous roles.
 
-Select one Primary Role per active Workspace Membership, plus explicit per-permission ALLOW/DENY overrides.
-
-Do not compose multiple primary roles on one membership in v1.
-
-Supported primary roles:
-
+The five fixed roles are:
 - WORKSPACE_OWNER
 - HOST_MANAGER
 - OPERATIONS_STAFF
 - FINANCE_MANAGER
 - READ_ONLY
 
-A Host Manager who needs Finance access receives explicit Finance permissions without receiving a second role. A Finance Manager who needs a limited operational action receives only that action as an explicit grant.
+Additional duties are delegated through explicit permission overrides. For example, a HOST_MANAGER may receive selected Finance permissions without being assigned a second role.
 
-Permission codes and role defaults are a fixed Sports application catalog. No user-defined role builder, nested role inheritance, policy DSL or general-purpose IAM engine is proposed.
-
-### ADR-04 — Override semantics
-
-**Status: PROPOSED**
-
-For a membership and permission code, at most one active override exists.
-
-- ALLOW grants the named permission beyond the primary role baseline.
-- DENY explicitly blocks the named permission even if the primary role normally allows it.
-- RESET closes the active override and restores the primary role baseline.
-- No role baseline and no ALLOW means default deny.
-- If IAM-01R later establishes an authoritative EOP DENY applicable to Sports, Sports must not override it with a local ALLOW.
-
-Grant, revoke and reset actions are separately audited. A revocation of a permission is represented by a DENY override; reset is a distinct operation.
-
-### ADR-05 — Membership lifecycle
-
-**Status: PROPOSED**
-
-Membership is created only after an invitation is accepted by an authenticated EOP subject and the invitation recipient proof is verified.
-
-Pending invitations confer no access.
-
-Membership revocation is soft-state, increments membership_version and takes effect on subsequent authorization checks. Historical membership and audit records remain.
-
-### ADR-06 — Venue access grant
-
-**Status: ACCEPTED PRINCIPLE / DETAILED POLICY PROPOSED**
-
-Venue has one owner Workspace. A grantee Workspace receives only the explicit Venue/Court permissions listed on the grant. It does not receive access to owner Sessions, Player roster, Rating, Finance or audit records.
-
-Venue-wide and selected-Court grant scopes are supported in the proposed model.
-
-### ADR-07 — Session ownership and revocation
-
-**Status: ACCEPTED SESSION OWNERSHIP / ACTIVE-SESSION RULE PROPOSED**
-
-A Session is owned by the Workspace that created it. A borrowed Venue does not change Session ownership.
-
-Cross-Workspace Session sharing is not available in v1.
-
-Proposed revocation behavior:
-- New Session creation and new Court allocations stop immediately.
-- A PLANNED Session that has not started cannot start after its required Venue grant is revoked or expired.
-- An IN_PROGRESS Session may finish using Courts already allocated before revocation.
-- No new Court can be added to that IN_PROGRESS Session after revocation.
-- The grantee retains access to its own Session, roster, Matches and Finance; the Venue owner does not gain that data.
-
-### ADR-08 — Player and Rating ownership
+### ADR-04 — ALLOW/DENY override semantics
 
 **Status: ACCEPTED**
 
-Each Player profile, PlayerSportProfile, PlayerRating, RatingEvent and RatingAdjustment belongs to one Workspace-local Player profile. No cross-Workspace Player search or Rating aggregation exists in v1.
+- ALLOW grants one named permission beyond the role baseline.
+- DENY blocks one named permission even when the role baseline allows it.
+- RESET revokes the active override and returns to the role baseline.
+- No baseline and no ALLOW means default deny.
+- One active override exists per membership and permission code.
+- All changes require an actor and audit reason.
 
-### ADR-09 — Optional Player identity linking
+Owner-only administration permissions are non-delegable and protected from DENY override. A local ALLOW cannot override an authoritative EOP DENY if IAM-01R later proves such a denial applies to the Sports request. Exact cross-system precedence remains BLOCKED until the EOP contract is verified.
 
-**Status: PROPOSED / FUTURE ONLY**
+### ADR-05 — Invitation and Membership lifecycle
 
-An EOP account is not automatically a Player. Linking requires explicit verified claim and consent. One EOP account may link multiple Workspace-local Player profiles. Linking does not merge profiles or synchronize display names, skill, Rating, Match history, notes or Finance.
+**Status: ACCEPTED WITH CONDITIONS**
 
-No linking implementation is authorized by IAM-02A.1.
+Invitation:
+- Cryptographically random, single-use token.
+- Store token hash only.
+- Default expiry: 7 days.
+- PENDING invitation grants no Workspace access.
+- Acceptance requires an authenticated EOP subject and verified recipient proof.
+- Exact recipient proof claim/method is BLOCKED pending IAM-01R evidence.
 
-### ADR-09A — Optional EOP account to Player profile linking
+Membership:
+- Created ACTIVE only after successful acceptance.
+- Soft states: ACTIVE, SUSPENDED, REVOKED.
+- Revocation is not a hard delete.
+- Historical membership and audit references remain.
 
-**Status: PROPOSED / FUTURE ONLY**
+### ADR-06 — Membership version and cross-instance authorization
 
-An EOP account is not automatically a Player. A Player profile remains a Workspace-local business record even when it is linked to an authenticated EOP account.
+**Status: ACCEPTED POLICY / DELIVERY MECHANISM PROPOSED**
 
-Proposed link lifecycle:
-1. The person authenticates through the approved EOP identity contract.
-2. The person explicitly selects a Player profile within a Workspace they are authorized to access; no global Player search is offered.
-3. The person completes a separately approved claim proof for that exact profile.
-4. The UI presents the profile and linking consequences and obtains explicit consent.
-5. Sports records the verified link, proof method/reference, consent version and timestamp.
-6. The person may revoke the link; revocation removes the association, not the Player profile or its business history.
+membership_version is authoritative in the Sports database. It increments on Primary Role changes, permission override grant/revoke/reset, membership status changes and approved identity binding corrections.
 
-Proposed logical link key:
-- One active EOP identity may link to multiple Player profiles across different Workspaces.
-- One Player profile may have at most one active EOP identity link.
-- Uniqueness is Workspace-local; there is no global Player identity directory.
-- The external identity pair is not frozen until IAM-01R confirms issuer/subject stability.
+Every sensitive mutation must read the current membership row and current effective overrides from the authoritative store inside the mutation transaction. It must fail closed if the authoritative check is unavailable. A cache key containing membership_version alone is not sufficient.
 
-Verification constraints:
-- A phone OTP alone proves control of a phone number, not that two Player profiles represent the same person.
-- A Player capability token may prove control of a particular SessionParticipant context, but is not by itself proof of civil identity.
-- A Host-assisted claim requires an auditable confirmation process.
-- The exact accepted proof methods are BLOCKED pending a separate security/product decision.
+Proposed cross-instance mechanism:
+- Persist a membership authorization change event in a transactional outbox in the same transaction as the version change.
+- Every application instance consumes the outbox through a durable per-instance cursor.
+- An event identifies Workspace, Membership and new version.
+- Instances invalidate older membership/permission cache entries and terminate Host SSE subscriptions for that membership.
+- A missed event cannot authorize a mutation because every sensitive mutation still revalidates the authoritative version.
+- SSE heartbeat and before-send checks revalidate current membership/version; close the stream on mismatch.
+- Frontend clears Workspace-scoped query caches and local selected-Workspace state after revocation/version change or 401/403.
 
-Linking never:
-- Merges Player profiles.
-- Synchronizes display name, phone, skill level or notes.
-- Copies Rating, RatingEvents, Match history or Finance.
-- Grants access to another Workspace.
-- Changes Workspace ownership.
+Outbox transport, polling interval and cache TTL are implementation choices and remain PROPOSED. No Redis, broker or EOP cache behavior is assumed.
 
-### ADR-10 — Rating reconstruction
+### ADR-07 — Owner-only delegation and last-Owner protection
 
-**Status: ACCEPTED OPTION B / EXECUTION BLOCKED**
+**Status: ACCEPTED REQUIREMENT / TRANSACTION DESIGN PROPOSED**
 
-Use an owner-confirmed baseline for each Workspace-local Player profile and replay only that Workspace's eligible completed Matches. Do not fan out historical global RatingAdjustments. Do not copy a global Rating snapshot. Profiles without a trustworthy baseline remain UNVERIFIED and have no published numeric Rating.
+Workspace membership administration and ownership transfer are Owner-only and non-delegable. ALLOW overrides cannot grant these permissions to non-Owners. DENY overrides cannot remove the protected minimum administration/transfer permissions from an Owner.
 
-### ADR-11 — Legacy ownership and migration
+A Workspace must always retain at least one ACTIVE WORKSPACE_OWNER. Demotion, suspension or revocation of an Owner is rejected if it would leave zero active Owners. Ownership transfer promotes and confirms the successor before demoting/revoking the previous Owner in one transaction.
 
-**Status: ACCEPTED NO-BLIND-MIGRATION**
+The exact row-lock protocol is defined in IAM-02A.1_RBAC.md and remains a design proposal until implementation review.
 
-No legacy Venue, Session or Player is assigned to a Workspace using phone, display name, UUID, sequence number, creation time or assumed Host ownership. Unresolved records remain quarantined.
+### ADR-08 — Venue ownership and sharing
 
-### ADR-12 — EOP integration details
+**Status: ACCEPTED**
+
+Each Venue has exactly one owner Workspace. Courts inherit ownership from Venue. Cross-Workspace use requires an explicit grant.
+
+Approved grant policy:
+- Venue-wide or Selected-Court scope.
+- Separate VENUE_READ, COURT_READ, SESSION_CREATE and COURT_ALLOCATE permissions.
+- Mandatory expiry, default 90 days and maximum 365 days.
+- Venue grants never expose the owner's Sessions, roster, Player, Rating, Finance or Session audit.
+- Grant revocation follows ADR-10 active-Session rules.
+
+### ADR-09 — Optional EOP identity-to-Player linking
+
+**Status: ACCEPTED FUTURE-ONLY / PROOF METHOD BLOCKED**
+
+An EOP account is not automatically a Player. Linking is optional and future-only.
+
+- Explicit claim and consent are required.
+- One EOP account may link multiple Workspace-local Player profiles.
+- No global Player search is introduced.
+- One Player profile is not merged with another profile.
+- Linking never synchronizes phone, display name, skill, Rating, Match history, notes or Finance.
+- Linking grants no access to another Workspace.
+- A phone OTP alone is not proof that two profiles represent the same person.
+- Exact proof methods and external subject semantics remain BLOCKED.
+
+This is the single canonical Player-linking ADR. The former duplicate ADR-09A is removed.
+
+### ADR-10 — Session ownership and Venue grant revocation
+
+**Status: ACCEPTED**
+
+A Session belongs to exactly one Workspace. The Session owner may use:
+- Its own Workspace-owned Venue without a Venue grant; or
+- Another Workspace's Venue through an active explicit grant.
+
+A Venue grant does not change Session ownership. Cross-Workspace Session sharing is excluded from v1.
+
+After grant revocation/expiry:
+- A PLANNED Session cannot start.
+- An IN_PROGRESS Session may finish on Courts already allocated before revocation.
+- No new Court allocation is allowed.
+- Session extension beyond the previously authorized interval is not allowed.
+- Completed/Cancelled Session history remains visible only to its owning Workspace.
+
+### ADR-11 — Player and Rating ownership
+
+**Status: ACCEPTED**
+
+Player, PlayerSportProfile, PlayerRating, RatingEvent and RatingAdjustment are Workspace-local. No cross-Workspace Player search or Rating aggregation exists in v1.
+
+### ADR-12 — Rating reconstruction Option B
+
+**Status: ACCEPTED POLICY / REPLAY VERIFICATION BLOCKED**
+
+Use an owner-confirmed baseline per Workspace-local Player profile. Replay only eligible completed Matches from that Workspace. Do not copy the global Rating snapshot or fan out historical RatingAdjustments. Quarantine uncertain dependency chains. A profile without a trustworthy baseline remains UNVERIFIED and has no numeric Rating.
+
+weng-lin-pl-v1 is a candidate algorithm only until deterministic replay and source compatibility are verified.
+
+### ADR-13 — Legacy ownership and migration
+
+**Status: ACCEPTED NO-BLIND-MIGRATION / DATA MAPPING BLOCKED**
+
+No Venue, Session or Player is assigned to a Workspace using phone, display name, UUID, PlayerCode, sequence number, creation date or assumed Host ownership. Unresolved records remain quarantined.
+
+### ADR-14 — Participant capability token migration
+
+**Status: ACCEPTED SECURITY REQUIREMENT / CUTOVER EXECUTION BLOCKED**
+
+Source inspection verified that V8 stores a raw UUID bearer token in session_participants.personal_access_token; V8 makes it globally unique. SessionService generates UUID.randomUUID(). The Host personal-access endpoint returns the token. Player routes use it for Player access, snapshot, SSE, phone update and Push registration; TurnCall endpoints also use it. V8 has no token expiry or revocation fields.
+
+Therefore:
+- Preserve SessionParticipant IDs and participant codes.
+- Do not copy raw bearer tokens into migration artifacts, logs, reports or exports.
+- Rotate all participant capability tokens at tenant cutover and invalidate the old tokens.
+- Reissue QR links and require installed Player PWA clients to rebind/rescan.
+- Prefer a future hash-only token verifier with explicit expiry/revocation; exact TTL is not decided here.
+- Push subscription secrets are separate credentials and must remain in the private schema; do not export endpoint/p256dh/auth values into migration artifacts. Re-register Push if their secure continuity cannot be verified.
+
+The exact cutover is blocked until a separately approved implementation and player communication plan exist.
+
+### ADR-15 — Rollback and data loss
+
+**Status: ACCEPTED DATA-PRESERVATION POLICY / NUMERIC RPO-RTO BLOCKED**
+
+No unapproved loss of Finance/payment records or completed Match results is permitted. Pre-cutover snapshot restore and post-cutover forward recovery are separate strategies. Numeric RPO/RTO, data-loss allowance and production restore authorization remain BLOCKED pending backup/restore rehearsal and PM approval.
+
+### ADR-16 — EOP integration contract
 
 **Status: BLOCKED**
 
-Do not finalize OIDC, runtime context API, audience, SPORTS_WEB, permission response DTO, service authentication, or key rotation behavior until Codex supplies verified IAM-01R.1–1.4 evidence.
+Do not invent or finalize:
+- OIDC contract.
+- Runtime context/introspection API.
+- Audience.
+- SPORTS_WEB Auth Client.
+- Permission response DTO.
+- External service authentication.
+- Key rotation overlap or behavior.
+- EOP Organization scope mapping.
 
-## 5. Existing source conflicts and reconciliation
+All depend on Codex IAM-01R.1–1.4 verified evidence.
 
-The historical Sports architecture proposal in docs/02_SYSTEM_ARCHITECTURE.md describes a global Player plus organization membership and a global Player Rating. Those recommendations are REJECTED for the accepted v1 model.
+## 5. Rejected historical alternatives
 
-The historical COMPANY-to-Workspace and BRANCH-to-Venue mapping is not accepted as a default. A future mapping may be considered only if IAM-01R evidence and a separate PM decision establish a safe relationship.
+| Alternative | Status | Reason |
+|---|---|---|
+| Automatically equate EOP Company/Organization with Workspace | REJECTED | PM rejected automatic equivalence |
+| Global Player with unrestricted cross-Workspace membership visibility | REJECTED | Violates local profiles |
+| Global Rating reused by all Workspaces | REJECTED | Cross-tenant history leakage |
+| Unique phone as Player identity | REJECTED | Shared phone is possible |
+| Automatic Player merge by phone/name/code | REJECTED | No verified identity equivalence |
+| Cross-Workspace Session sharing in v1 | REJECTED | Explicitly deferred |
+| Venue grant exposes owner Sessions/roster/Finance | REJECTED | Venue usage is not data tenancy |
+| Workspace Owner receives global EOP IAM administration | REJECTED | Privilege escalation |
+| Copy global Rating snapshot into each Workspace | REJECTED | Mixed-tenant history |
 
-Sports source baseline is V1–V18. Existing migrations must not be rewritten. Any future schema change must be forward-only and separately approved.
-
-## 6. Dependencies and gates
+## 6. Dependencies and blocked decisions
 
 | Dependency | Status |
 |---|---|
-| Codex IAM-01R.1 subject/issuer semantics | BLOCKED |
-| Codex IAM-01R.2 token validation/runtime contract | BLOCKED |
-| Codex IAM-01R.3 audience/client binding | BLOCKED |
-| Codex IAM-01R.4 permissions/scopes/key lifecycle evidence | BLOCKED |
-| Legacy Venue/Session ownership evidence | BLOCKED |
+| EOP issuer/subject stability | BLOCKED — IAM-01R.1 |
+| EOP runtime validation and revocation contract | BLOCKED — IAM-01R.2 |
+| EOP audience and SPORTS_WEB binding | BLOCKED — IAM-01R.3 |
+| EOP permission/scoped grant response and key lifecycle | BLOCKED — IAM-01R.4 |
+| Invitation recipient proof claim/method | BLOCKED — IAM-01R evidence |
+| Legacy Venue/Session ownership | BLOCKED |
 | Legacy Player multi-Workspace population | BLOCKED |
-| Rating baseline attestation | BLOCKED |
+| Owner-attested Rating baselines | BLOCKED |
 | Historical RatingAdjustment attribution | BLOCKED |
+| Capability token cutover and rebind plan | BLOCKED |
+| Numeric RPO/RTO and acceptable data loss | BLOCKED |
 
-## 7. Approval request
+## 7. Cross-document references
 
-PM approval is requested for the PROPOSED membership model, invitation lifecycle, permission override semantics, detailed Venue grant behavior, Player identity-linking policy and Rating reconstruction execution rules.
-
-ACCEPTED decisions above are carried forward and are not reopened by this refinement.
+- Membership/RBAC and version protocol: [IAM-02A.1_RBAC.md](./IAM-02A.1_RBAC.md)
+- Exact candidate keys and FK tuples: [IAM-02A.1_TENANT_ERD.md](./IAM-02A.1_TENANT_ERD.md)
+- Player, Rating and capability token migration: [IAM-02A.1_PLAYER_RATING_MIGRATION.md](./IAM-02A.1_PLAYER_RATING_MIGRATION.md)
+- Venue grants and concurrency: [IAM-02A.1_VENUE_GRANTS.md](./IAM-02A.1_VENUE_GRANTS.md)
+- Recovery and rollback: [IAM-02A.1_ROLLBACK.md](./IAM-02A.1_ROLLBACK.md)
 
 ## 8. Execution boundary
 
@@ -250,7 +297,6 @@ ACCEPTED decisions above are carried forward and are not reopened by this refine
 - EOP changes: NONE
 - Flyway V19: NOT CREATED
 - Database changes: NONE
-- Tests: NOT RUN, as prohibited by task
-- Deployment: NONE
-- Existing IAM-02A report: PRESERVED
-- Historical PR #98: NOT MODIFIED BY THIS DOCUMENT PACKAGE
+- Tests: NOT RUN
+- Production data access: NONE
+- Merge/deployment: NOT PERFORMED

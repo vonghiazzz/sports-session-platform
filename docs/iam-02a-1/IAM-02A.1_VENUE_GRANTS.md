@@ -1,63 +1,82 @@
-# IAM-02A.1 — Venue Ownership & Cross-Workspace Grant Policy
+# IAM-02A.1 — Venue Ownership, Access Grants & Concurrency
 
-**Status:** OWNERSHIP POLICY ACCEPTED / DETAILED GRANT MODEL PROPOSED  
+**Status:** CORE POLICY ACCEPTED / DETAILED TRANSACTION DESIGN SUBMITTED  
 **Classification:** DESIGN ONLY
 
-## 1. Policy
+## 1. Accepted policy
 
-A Venue has exactly one owning Sports Workspace.
+- Each Venue has exactly one owner Workspace.
+- Courts inherit ownership from Venue.
+- Cross-Workspace use requires an explicit Venue Access Grant.
+- Session belongs to exactly one Workspace.
+- Cross-Workspace Session sharing is excluded from v1.
+- Venue grant never exposes the owner's Sessions, roster, Player, Rating, Finance or Session audit.
+- Grant validity is mandatory.
+- Default validity is 90 days; maximum validity is 365 days.
 
-Courts inherit ownership from Venue. A Court cannot be transferred independently from its Venue.
+The grantee creates and owns its own Session, roster, Matches, MatchPlans, Rating activity and Finance.
 
-A different Workspace may use the Venue only through an explicit Venue Access Grant.
+## 2. Own-Venue and borrowed-Venue Session paths
 
-A Venue grant never exposes:
-- Owner Workspace Sessions.
-- Owner Workspace Player roster.
-- Owner Workspace Player profiles or Ratings.
-- Owner Workspace Finance or settlement.
-- Owner Workspace audit history.
-- Owner Workspace Host membership.
+### 2.1. Own Venue
 
-The grantee creates and owns its own Sessions, roster, Matches, MatchPlans, Rating activity and Finance.
+When Session Workspace equals Venue owner Workspace:
+- Session stores workspace_id = venue_owner_workspace_id.
+- venue_access_grant_id is NULL.
+- No grant is created or required.
+- Normal Workspace Venue/Court permissions apply.
 
-## 2. Grant scopes
+### 2.2. Borrowed Venue
 
-Two grant scopes are supported in the proposed model.
+When Session Workspace differs from Venue owner:
+- Session Workspace is the grantee.
+- venue_owner_workspace_id is resolved from the persisted Venue.
+- venue_access_grant_id is mandatory.
+- Grant must identify that Venue owner and that Session Workspace as grantee.
+- Session is owned only by the grantee Workspace.
+- Grant permissions and Court scope are checked transactionally.
 
-### 2.1. Venue-wide grant
+The two paths are mutually exclusive. See exact Session and SessionCourt invariants in IAM-02A.1_TENANT_ERD.md.
 
-A Venue-wide grant applies to all active Courts in the Venue at grant activation and to Courts subsequently added while the grant remains active.
+## 3. Grant scope types
 
-When a new Court is created, the system must add the Court to each active Venue-wide grant's authorized Court set in the same transaction as Court creation.
+### 3.1. Venue-wide
 
-Venue-wide does not grant Venue management or access to the owner's Sessions.
+A Venue-wide grant applies to:
+- All current Courts included at grant activation.
+- All Courts subsequently created while the grant remains active.
 
-### 2.2. Selected-Court grant
+When a Court is created, the transaction adds it to every active Venue-wide grant for that Venue. This is serialized against grant creation/update/revocation.
 
-A selected-Court grant lists the exact Court IDs the grantee may use.
+Venue-wide scope does not grant Venue management or access to owner Sessions.
 
-- Only listed Courts are readable/allocatable according to the grant permissions.
+### 3.2. Selected-Court
+
+A Selected-Court grant lists exact Court IDs:
+- Only listed Courts are in scope.
 - New Courts are not automatically included.
-- Adding or removing a Court requires an owner-authorized grant update.
-- Court IDs must belong to the granted Venue.
+- Adding/removing a Court requires an Owner-authorized grant update.
+- Every Court must belong to the granted Venue.
 
-## 3. Permission catalog
+## 4. Independent grant permissions
 
-Permissions are independent. A grant may contain one or more of these codes.
+**Status: PERMISSION SEPARATION ACCEPTED**
 
 | Permission | Allows | Does not allow |
 |---|---|---|
 | VENUE_READ | Read permitted Venue metadata | Edit Venue; view owner Sessions |
-| COURT_READ | Read metadata for authorized Courts | Edit Court; view other Workspace allocations |
-| SESSION_CREATE | Create a new Session owned by the grantee Workspace at the Venue | Read or manage owner Sessions |
-| COURT_ALLOCATE | Allocate authorized Courts into the grantee's own Sessions | Modify physical Court configuration or owner Session state |
+| COURT_READ | Read metadata for authorized Courts | Edit Court; view owner allocations |
+| SESSION_CREATE | Create a Session owned by grantee Workspace at this Venue | Read/manage owner Sessions |
+| COURT_ALLOCATE | Allocate authorized Courts into grantee-owned Sessions | Modify physical Court configuration or owner Session state |
 
-SESSION_CREATE and COURT_ALLOCATE are separate. A Workspace may receive Venue/Court read access without the right to create Sessions or allocate Courts.
+Rules:
+- SESSION_CREATE does not imply COURT_ALLOCATE.
+- VENUE_READ does not imply COURT_READ.
+- COURT_READ does not imply COURT_ALLOCATE.
+- COURT_ALLOCATE does not grant Venue or Court management.
+- No grant permission grants access to owner Workspace business data.
 
-VENUE_READ does not imply COURT_READ. COURT_READ does not imply COURT_ALLOCATE.
-
-## 4. Grant record
+## 5. Grant record and audit fields
 
 Logical fields:
 - grant_id
@@ -65,7 +84,7 @@ Logical fields:
 - owner_workspace_id
 - grantee_workspace_id
 - scope_kind: VENUE_WIDE or SELECTED_COURTS
-- status: ACTIVE, SUSPENDED, EXPIRED, REVOKED
+- status: PENDING, ACTIVE, SUSPENDED, EXPIRED, REVOKED
 - valid_from
 - valid_until
 - revoked_at
@@ -80,132 +99,153 @@ Child records:
 - venue_access_grant_permissions(grant_id, permission_code)
 - venue_access_grant_courts(grant_id, venue_id, court_id)
 
-The owner Workspace is derived from the persisted Venue and is not accepted from the grantee request.
+The owner Workspace is derived from the Venue row, not supplied by the grantee. Grant rows and historical Court scope are retained after revocation because Sessions may reference the grant/version used at creation.
 
-Grant rows and Court-scope history are retained after expiry or revocation because Sessions may reference the grant used at creation.
+## 6. Create, activate and expiry
 
-## 5. Creation and approval
+1. Only an active WORKSPACE_OWNER of the Venue owner Workspace may create/manage the grant.
+2. Owner selects grantee Workspace.
+3. Owner selects Venue-wide or Selected-Court scope.
+4. Owner selects each permission independently.
+5. Selected Courts are validated against the Venue.
+6. valid_from and valid_until are mandatory.
+7. Default validity is 90 days.
+8. Maximum validity is 365 days.
+9. Grant activation and its permission/Court scope rows commit atomically.
+10. Expiry is enforced by timestamp even if a background job has not marked status EXPIRED.
 
-1. Only an active Venue Owner Workspace member with the grant-management permission may create a grant.
-2. The owner selects the grantee Workspace.
-3. The owner selects Venue-wide or Selected-Court scope.
-4. The owner selects permissions independently.
-5. For Selected-Court scope, every Court ID is validated as belonging to the Venue.
-6. A validity period is mandatory.
-7. The owner confirms the grant summary before activation.
-8. The grant and its permissions/Court list are committed atomically.
-9. The grantee receives only the granted Venue/Court capabilities.
+A grant is usable only when:
+- status = ACTIVE;
+- valid_from <= current transaction time < valid_until;
+- revoked_at IS NULL; and
+- required permission and Court scope are present.
 
-No grant is created merely because a Session request references a Venue ID.
+Renewal creates an audited revision/new validity period. It must not silently extend an expired or revoked grant.
 
-## 6. Expiry
+## 7. Revocation and existing Sessions
 
-- valid_from and valid_until are stored in UTC.
-- valid_until must be greater than valid_from.
-- Grant is usable only when status is ACTIVE and valid_from <= now < valid_until.
-- Expiry denies new Session creation and Court allocations even if a background expiry job has not run.
-- A background process may mark status EXPIRED for reporting; it is not the source of authorization truth.
-- Renewal creates a new validity period or an audited grant revision; it must not silently extend an already expired grant.
-
-Proposed default expiry is 90 days. Proposed maximum validity is 365 days. Both are PROPOSED product controls requiring PM approval; the invariant that grants have an explicit expiry is the recommended security baseline.
-
-## 7. Revocation
-
-Only the Venue Owner Workspace may revoke or suspend its grant.
+Only the Venue owner Workspace may revoke or suspend its grant.
 
 Revocation:
-- Locks the grant row.
-- Sets status REVOKED and records revoked_at, actor membership and reason.
+- Locks the Venue first, then the grant row.
+- Sets REVOKED and records actor/time/reason.
 - Increments grant_version.
+- Invalidates grant decisions.
 - Prevents new Session creation.
 - Prevents new Court allocation.
-- Invalidates cached grant decisions.
-- Does not delete the grant or its child Court records.
+- Retains grant and scope rows for historical references.
 
-### 7.1. Existing Session behavior after revocation
+### 7.1. Accepted active-Session behavior
 
-Proposed v1 policy:
-
-| Session state at revocation | Behavior |
+| Session state at revocation/expiry | Behavior |
 |---|---|
-| No Session exists | No new Session can be created using the grant |
-| PLANNED, not started | Cannot start after revocation/expiry; grantee must obtain a valid grant or use another Venue |
-| IN_PROGRESS | May continue to completion/cancellation using Courts already allocated before revocation |
-| COMPLETED/CANCELLED | Historical record remains accessible only to the owning Workspace |
+| No Session exists | No new Session can be created using this grant |
+| PLANNED, not started | Cannot start; must obtain a valid grant or use another Venue |
+| IN_PROGRESS | May finish on Courts already allocated before revocation |
+| IN_PROGRESS, new Court requested | Denied |
+| IN_PROGRESS, extension beyond previously authorized interval | Denied |
+| COMPLETED/CANCELLED | Historical record remains visible only to owning Workspace |
 
-For an IN_PROGRESS Session:
-- Existing SessionCourt allocations remain valid for that Session's lifecycle.
-- No additional Court can be added after revocation.
-- The Session cannot be extended beyond the previously authorized planned interval without a new grant.
-- The Venue Owner cannot view the Session roster, Match results or Finance merely because it owns the physical Venue.
+For an IN_PROGRESS Session, already allocated Courts may remain in use only until the previously authorized Session interval. No new Court is added after revocation. The Venue Owner does not gain access to grantee Session details.
 
-This is a proposed continuity policy. An emergency safety override for physical Venue incidents requires a separate operational decision and must not silently grant access to Session business data.
+## 8. Venue-wide Court creation/revocation concurrency
 
-## 8. Transactional authorization
+**Status: TRANSACTION DESIGN PROPOSED**
 
-Foreign keys prove that:
-- The Venue belongs to the recorded owner Workspace.
-- The grant names the grantee Workspace.
-- The Court belongs to the Venue.
-- The Session belongs to the grantee Workspace.
-- The SessionCourt references a Court included in the grant's Court set.
+Use one universal lock order for all operations touching Venue scope:
 
-Foreign keys cannot prove that a grant is active at the current instant.
+1. Venue row.
+2. Relevant VenueAccessGrant rows in ascending grant ID.
+3. Session row, if needed.
+4. SessionCourt row.
 
-Session creation and Court allocation therefore require a transaction:
+Every operation must use the same order:
+- Create Court.
+- Create/activate/update/revoke Venue grant.
+- Add/remove Court from Selected-Court grant.
+- Allocate Court to Session.
+- Start a borrowed-Venue PLANNED Session.
 
-1. Resolve the caller's active Workspace Membership.
-2. Load the persisted Venue.
-3. Resolve the owner Workspace from Venue.
-4. Load the exact grant for (Venue, grantee Workspace).
-5. Lock the grant row.
-6. Verify status, validity window, revocation and required permission.
-7. Verify selected Court membership or Venue-wide scope.
-8. Verify Session planned interval fits within the grant validity.
-9. Create Session/SessionCourt and store the grant reference.
-10. Commit atomically.
+### Court creation transaction
 
-Revocation locks the same grant row. This serializes grant revocation against concurrent Session creation and Court allocation.
+1. Lock Venue.
+2. Verify Venue owner and permission.
+3. Insert Court.
+4. Enumerate ACTIVE Venue-wide grants ordered by grant ID.
+5. Lock those grant rows in that order.
+6. Add the new Court to each active Venue-wide grant's Court scope.
+7. Commit Court and scope rows atomically.
 
-A request-supplied grant ID or Venue ID is never sufficient authorization evidence.
+### Grant activation transaction
 
-## 9. Audit attribution
+1. Lock Venue.
+2. Lock grant.
+3. For Venue-wide scope, add all current Courts.
+4. Activate grant and increment grant_version.
+5. Commit.
 
-Every grant lifecycle event records:
+### Grant revocation transaction
+
+1. Lock Venue.
+2. Lock grant.
+3. Mark REVOKED and increment grant_version.
+4. Commit.
+
+All grant create/revoke/scope update operations lock the Venue row first. This prevents a Court creation transaction from missing a concurrent new Venue-wide grant. If Court creation wins, it adds the Court before revocation; if revocation wins, the Court is not added to the revoked grant.
+
+## 9. Borrowed Session and Court transaction
+
+For borrowed Session creation:
+1. Resolve caller's active Workspace Membership.
+2. Lock Venue.
+3. Load Venue owner from persisted Venue.
+4. Load exact grant for Venue, owner Workspace and grantee Workspace.
+5. Lock grant.
+6. Verify ACTIVE, valid window, not revoked and SESSION_CREATE.
+7. Verify planned Session interval does not exceed grant validity.
+8. Create Session with its own Workspace owner and grant ID/version snapshot.
+9. Commit.
+
+For Court allocation:
+1. Follow Venue-first lock order.
+2. Resolve the Session's persisted Venue owner and grant.
+3. Verify COURT_ALLOCATE.
+4. Verify the Court belongs to the Venue and is in the grant scope.
+5. Verify the grant is active and valid for a new allocation.
+6. Insert SessionCourt with grant ID/version at allocation.
+7. Commit.
+
+For an own-Venue Session, the grant check is skipped only when Session Workspace equals Venue owner Workspace and grant ID is NULL. The exactly-one-path invariant prevents a borrowed Session from using the own-Venue bypass.
+
+## 10. Audit attribution
+
+Each grant event records:
 - owner_workspace_id
 - grantee_workspace_id
 - venue_id
 - grant_id
-- action: CREATED, PERMISSION_CHANGED, COURT_SCOPE_CHANGED, SUSPENDED, REACTIVATED, EXPIRED, REVOKED
+- action: CREATED, ACTIVATED, PERMISSION_CHANGED, COURT_SCOPE_CHANGED, SUSPENDED, REACTIVATED, EXPIRED, REVOKED
 - actor Workspace Membership ID
-- external EOP issuer/subject reference when verified
+- verified external identity reference only after IAM-01R contract approval
 - timestamp
-- previous and new permissions
-- previous and new Court scope
-- previous and new validity
+- previous/new permissions
+- previous/new Court scope
+- previous/new validity
 - reason
 - request/correlation ID
 
+A grantee Session records its own Workspace, Venue owner Workspace, grant ID, grant version and actor membership at creation.
+
 No raw JWT, refresh token or Player capability token is stored.
 
-Session creation by a grantee records:
-- Session owning Workspace.
-- Venue owner Workspace.
-- Grant ID used.
-- Grant version at creation.
-- Actor membership.
-- Creation timestamp.
-
-The Venue Owner's audit view may show grant lifecycle events and usage counts, but not grantee Session titles, roster, Player identities, Matches, Ratings or Finance.
-
-## 10. Data visibility matrix
+## 11. Data visibility
 
 | Data | Venue Owner Workspace | Grantee Workspace |
 |---|---|---|
-| Venue metadata | Full owner control | Only if VENUE_READ |
-| Court metadata | Full owner control | Only if COURT_READ |
+| Venue metadata | Full owner control | If VENUE_READ |
+| Court metadata | Full owner control | If COURT_READ |
 | Court configuration | Manage | No |
-| Grant configuration | Manage | Read own grant summary |
+| Grant configuration | Manage | Own grant summary only |
 | Owner Sessions | Own only | Never |
 | Grantee Sessions | Never by grant alone | Own only |
 | Owner roster/Players | Own only | Never |
@@ -215,20 +255,28 @@ The Venue Owner's audit view may show grant lifecycle events and usage counts, b
 | Owner Finance | Own only | Never |
 | Grantee Finance | Never by grant alone | Own only |
 | Owner Session audit | Own only | Never |
-| Grant audit | Owner | Limited grant status/permissions |
+| Grant lifecycle audit | Owner | Limited grant status/permissions |
 
-## 11. Decision register
+## 12. Decision register
 
 | Decision | Status |
 |---|---|
 | Venue has one owner Workspace | ACCEPTED |
 | Cross-Workspace usage requires explicit grant | ACCEPTED |
-| Venue-wide and Selected-Court grant types | PROPOSED |
-| Separate VENUE_READ, COURT_READ, SESSION_CREATE and COURT_ALLOCATE | PROPOSED |
-| Venue-wide grant includes future Courts | PROPOSED |
-| Mandatory expiry | PROPOSED |
-| Default 90-day / maximum 365-day validity | PROPOSED |
-| Revoke blocks new Session and Court allocation | PROPOSED |
-| IN_PROGRESS Session may finish on existing Courts | PROPOSED |
-| PLANNED Session cannot start after revocation | PROPOSED |
-| Venue grant never exposes owner Sessions, roster, Rating or Finance | ACCEPTED |
+| Venue-wide and Selected-Court scopes | ACCEPTED IN PRINCIPLE |
+| Separate VENUE_READ, COURT_READ, SESSION_CREATE and COURT_ALLOCATE | ACCEPTED |
+| Mandatory expiry | ACCEPTED |
+| 90-day default / 365-day maximum | ACCEPTED |
+| Revoke blocks new Session/Court operations | ACCEPTED |
+| PLANNED Session cannot start after revocation | ACCEPTED |
+| IN_PROGRESS Session may finish on allocated Courts only | ACCEPTED |
+| Owner never sees grantee Session/roster/Rating/Finance | ACCEPTED |
+| Venue-first lock ordering and grant-row serialization | PROPOSED |
+| Venue-wide grant auto-includes future Courts | PROPOSED |
+| Emergency physical safety override | BLOCKED / separate operational policy |
+
+## 13. Cross-document references
+
+- ADR decisions: IAM-02A.1_ADR_RECONCILIATION.md
+- Exact Session/SessionCourt own/borrowed FKs: IAM-02A.1_TENANT_ERD.md
+- Membership/owner authorization: IAM-02A.1_RBAC.md

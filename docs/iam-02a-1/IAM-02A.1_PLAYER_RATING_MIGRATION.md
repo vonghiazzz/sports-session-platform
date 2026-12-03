@@ -1,51 +1,50 @@
-# IAM-02A.1 — Player Identity & Rating Migration
+# IAM-02A.1 — Player Identity, Capability Tokens & Rating Migration
 
-**Status:** OPTION B ACCEPTED / DATA PREFLIGHT BLOCKED  
+**Status:** OPTION B ACCEPTED / DATA PREFLIGHT AND CUTOVER BLOCKED  
 **Classification:** DESIGN ONLY  
 **Sports baseline:** Flyway V18 / d52adf6eafb76027a32e5c1238024e48305f452f
 
-## 1. Purpose
+## 1. Purpose and accepted decisions
 
-Define how existing global Player and Rating data can be partitioned into Workspace-local Player profiles without cross-Workspace history leakage or fabricated skill levels.
+- Player profiles are Workspace-local.
+- Rating state/history is Workspace-local.
+- Phone is nullable, non-unique contact data.
+- No automatic Player merge by phone, name or PlayerCode.
+- Optional EOP account-to-Player linking is future-only, explicit and consent-based.
+- Rating migration follows Option B.
+- No production data was queried or changed by this task.
 
-No production database was queried for this design. Actual counts, overlap and data quality remain unknown.
+## 2. Verified legacy Player/Rating model
 
-## 2. Verified legacy model
-
-Current schema evidence:
+Current migration/source evidence:
 
 - V1 creates players and player_sport_profiles.
 - V2 creates sessions and session_participants; each participant references a Player.
 - V3 creates matches and match_participants.
 - V4 creates player_ratings and rating_events.
-- V9 adds globally generated PlayerCode.
+- V9 adds PlayerCode.
 - V9.1 expands skill levels and Rating recalibration.
-- V11 adds a global partial unique phone index.
-- V15 records Session audit events.
-- Current migration path is V18.
+- V11 creates a global partial unique phone index.
+- Current schema head is V18.
 
-Current constraints:
-- player_sport_profiles is unique by (player_id, sport_code).
-- player_ratings is unique by (player_id, sport_code, match_format).
-- rating_events references player_rating_id and match_id.
-- A Match belongs to one Session.
-- A MatchParticipant references a SessionParticipant.
-- A SessionParticipant references a global Player.
+Current uniqueness:
+- player_sport_profiles: (player_id, sport_code).
+- player_ratings: (player_id, sport_code, match_format).
 
-Current Rating is therefore one global Player/Sport/MatchFormat stream, not a Workspace-local stream.
+Current Rating is one global stream per Player/Sport/MatchFormat. Match belongs to Session; MatchParticipant references SessionParticipant; SessionParticipant references global Player. Therefore, a legacy Player who participated in Sessions that later belong to different Workspaces has a mixed-Workspace Rating stream.
 
-## 3. Critical cross-Workspace scenario
+## 3. Cross-Workspace history scenario
 
-Legacy Player P may have played:
-- Session A1 owned by future Workspace A.
-- Session B1 owned by future Workspace B.
-- Session A2 owned by future Workspace A.
+Legacy Player P:
+- Session A1 → future Workspace A.
+- Session B1 → future Workspace B.
+- Session A2 → future Workspace A.
 
-The legacy Rating for P contains outcomes from A1, B1 and A2 in one ordered state.
+The legacy global Rating contains A1 + B1 + A2. Copying that final snapshot to both Workspaces would disclose outcomes from the other Workspace.
 
-It is invalid to copy that final state into both A and B. Doing so would expose B's match outcomes in A's Rating and A's outcomes in B's Rating.
+This is REJECTED.
 
-The accepted model creates one Player profile per distinct pair:
+The target creates one tenant-local Player profile per distinct pair:
 
     (legacy_player_id, confirmed_workspace_id)
 
@@ -55,252 +54,257 @@ Example:
       Workspace A -> Player PA -> Rating stream A
       Workspace B -> Player PB -> Rating stream B
 
-The restricted migration mapping is not exposed to tenant APIs.
+The legacy mapping is restricted migration evidence and is never exposed to tenant APIs.
 
 ## 4. Ownership mapping prerequisites
 
 Before partitioning:
+1. Every Venue has one owner Workspace confirmed by an authorized business owner.
+2. Every Session has exactly one owner Workspace confirmed.
+3. Every borrowed-Venue Session has a verified grant/usage basis where evidence exists.
+4. Every SessionParticipant maps to the Player profile for that Session Workspace.
+5. Unreferenced Players are explicitly assigned or quarantined.
+6. No mapping is inferred from phone, display name, PlayerCode, UUID, sequence, date or assumed Host ownership.
 
-1. Every Venue must have one owner Workspace confirmed by an authorized business owner.
-2. Every Session must have one owner Workspace confirmed.
-3. Every Session must reference a Venue it was authorized to use under the approved legacy mapping.
-4. Every SessionParticipant must resolve to the Player profile for that Session Workspace.
-5. Unreferenced Players must be explicitly assigned or quarantined.
-6. No mapping may be inferred from phone, display name, PlayerCode, UUID, date or presumed Host ownership.
-
-Logical migration artifacts:
+Logical migration artifacts (not created):
 - legacy_venue_workspace_map
 - legacy_session_workspace_map
 - legacy_player_workspace_map
 - legacy_rating_replay_baseline
 - legacy_rating_replay_exceptions
 
-These are design artifacts, not created tables.
-
 ## 5. Player profile partitioning
 
 For each legacy Player:
-
 1. Collect all SessionParticipant rows.
-2. Resolve each participant's Session Workspace from the owner-approved Session map.
-3. Derive the distinct Workspace set for the legacy Player.
+2. Resolve each Session's owner Workspace from the approved mapping.
+3. Derive the distinct Workspace set for that legacy Player.
 4. Create one tenant-local Player profile per Workspace.
-5. Preserve Player UUID only where the owner-approved mapping is unambiguous and there is exactly one resulting profile.
-6. If a legacy Player spans multiple Workspaces, allocate new Player UUIDs for each tenant-local profile. Keep the old ID only in the restricted migration mapping; do not choose a primary Workspace automatically.
-7. Create one PlayerSportProfile per tenant-local Player using an owner-confirmed baseline.
-8. Rewire SessionParticipant.player_id to the profile belonging to that Session's Workspace.
-9. Preserve SessionParticipant IDs, participant codes and personal access tokens.
-10. Reconcile denormalized TurnCall.player_id from the referenced SessionParticipant after rewiring.
-11. Do not merge Players because their phone numbers or names match.
+5. Preserve the original Player UUID only if there is exactly one unambiguous resulting Workspace profile and PM approves the mapping.
+6. If the Player spans multiple Workspaces, allocate distinct new Player IDs. Keep the old ID only in the restricted migration ledger; do not choose a primary Workspace automatically.
+7. Create one PlayerSportProfile per local profile from an owner-confirmed baseline.
+8. Rewire each SessionParticipant.player_id to the profile for its Session Workspace.
+9. Preserve SessionParticipant IDs and participant codes.
+10. Reconcile denormalized TurnCall Player references from the final SessionParticipant mapping.
+11. Never merge profiles because phone/name/code matches.
 
-PlayerSportProfile.skill_level is currently global. It must not be copied into every Workspace profile without owner confirmation.
+PlayerSportProfile.skill_level is global in the legacy schema. It must not be copied into every Workspace profile without owner attestation.
 
 ## 6. Preserve Match history
 
-A Match belongs to a Session and a Session has exactly one Workspace. This provides the authoritative partition boundary for Match history.
+A Match belongs to one Session, and a Session belongs to exactly one Workspace. The Session is the history partition boundary.
 
 Preserve:
 - Session IDs.
 - Match IDs.
 - Match result version.
 - Winner and scores.
-- Match completed timestamp.
+- completed_at.
 - MatchParticipant IDs and team slots.
-- SessionParticipant IDs.
-- Participant capability tokens.
+- SessionParticipant IDs and participant codes.
+- Finance/payment rows through Session ownership.
+- Audit rows through Session ownership.
 
-For each Match, its four participants must resolve to Player profiles in the Match's Session Workspace. The Match record is not duplicated across Workspaces because Session sharing is excluded in v1.
-
-A multi-Workspace legacy Player appears as different local Player IDs in different Sessions after the participant rewiring. The Match history remains attached to its original Session and does not move between Workspaces.
+After rewiring, every MatchParticipant must resolve to Player profiles from the Match's Session Workspace. The Match is not duplicated across Workspaces.
 
 ## 7. Approved Rating migration direction — Option B
 
-Option B is the accepted direction:
+**Status: ACCEPTED**
 
 - Owner-confirmed baseline per Workspace-local Player profile.
-- Rebuild Rating independently using only that Workspace's eligible completed Matches.
-- Do not copy the global legacy Rating snapshot.
+- Replay only eligible completed Matches belonging to that Workspace.
+- Do not copy legacy global Rating snapshots.
 - Do not automatically fan out historical RatingAdjustments.
-- Preserve legacy adjustment records in a restricted archive.
-- Mark profiles UNVERIFIED where no trustworthy baseline can be attested.
+- Preserve ambiguous global adjustments in a restricted legacy archive.
+- Mark profiles UNVERIFIED when baseline/evidence cannot be trusted.
+- No numeric Rating is published for an UNVERIFIED profile.
 
 ### 7.1. Baseline modes
 
-A baseline must include:
+Each baseline records:
 - Workspace ID.
 - Tenant-local Player profile ID.
 - Owner-confirmed SkillLevel.
-- Effective baseline timestamp.
+- Effective timestamp.
 - Baseline mode.
-- Approving Workspace Owner membership.
+- Approving Workspace Owner Membership.
 - Attestation timestamp and reason.
 
-Two supported proposed modes:
+REPLAY_FROM_HISTORY:
+- Owner attests the skill level effective before the first included Match.
+- Replay starts at the first eligible completed Match after the attested baseline.
+- Current global skill is not proof of historical starting skill.
 
-**REPLAY_FROM_HISTORY**
-- Owner attests the initial skill level effective before the first included Match.
-- Replay begins at the first eligible completed Match after that baseline.
-- The attestation must not be inferred from the current global skill level.
+CUTOVER_ONLY:
+- Owner attests the profile's skill at cutover.
+- Historical Matches remain visible in that Workspace's Match history but are excluded from the new Rating calculation.
+- Rating starts at zero rated matches from the cutover baseline and progresses only with new eligible results.
 
-**CUTOVER_ONLY**
-- Owner attests a starting skill level at the migration cutover.
-- Historical Matches remain visible in the Workspace's history but are not included in the new Rating calculation.
-- The Rating starts with zero rated matches at cutover and progresses only from new eligible results.
+If neither baseline is trustworthy, profile remains UNVERIFIED.
 
-If neither baseline can be attested, status is UNVERIFIED and no numeric Rating is published.
+## 8. Deterministic Rating replay
 
-## 8. Deterministic replay
+Verified source candidate:
+- WengLinPlackettLuceRatingEngine.ALGORITHM_VERSION = weng-lin-pl-v1.
+- RatingInitializer maps SkillLevel to the initial state.
+- RatingNumericNormalizer normalizes values to decimal scale 9.
+- RatingProcessingService currently supports result version 1, BADMINTON and DOUBLES.
+- A completed doubles Match expects either zero or exactly four RatingEvents; four distinct PlayerRatings are required.
 
-Candidate existing algorithm:
-- algorithm_version: weng-lin-pl-v1
-- Engine: WengLinPlackettLuceRatingEngine
-- Initial state: RatingInitializer using the owner-confirmed SkillLevel.
-- Numeric normalization: existing decimal normalization to scale 9.
+weng-lin-pl-v1 is a candidate, not yet approved as the migration algorithm. Exact source/version compatibility and deterministic replay must be verified in a later isolated rehearsal.
 
-Replay input:
-- Completed Match only.
-- Match belongs to the target Workspace Session.
-- Exactly four distinct, valid MatchParticipants for doubles.
-- Current authoritative final result version.
-- Valid winner/result evidence.
-- Every participant maps to one Player profile in the target Workspace.
-
-Ordering:
+Replay order:
 1. completed_at ascending.
 2. match_id ascending as deterministic tie-breaker.
-3. result_version is the selected authoritative version for that Match, not a second chronological event stream.
+3. Use the authoritative final result_version for each Match; do not replay corrected historical versions as separate Matches.
 
-Do not replay multiple historical result versions as separate Matches. If a Match has been corrected, the approved final result version is the input; earlier versions remain in the restricted legacy evidence archive.
+Input requirements:
+- Completed Match only.
+- Confirmed Session Workspace.
+- Exactly four distinct valid participants for doubles.
+- Supported result version and Match format.
+- Valid winner/result evidence.
+- Every participant maps to a Player profile in that Workspace.
+- Owner-confirmed baseline exists for every affected PlayerRating.
 
-A future algorithm change requires a new algorithm version and a separately approved replay plan. Do not silently use a newer algorithm for old history.
+## 9. Missing/partial RatingEvents and dependency quarantine
 
-## 9. RatingEvent handling
-
-The existing RatingProcessingService expects either zero or four RatingEvents for a completed doubles result and validates four distinct PlayerRating identities.
-
-Migration handling:
-
-| Legacy state | Proposed action |
+| Legacy evidence | Proposed handling |
 |---|---|
-| Zero RatingEvents, complete valid Match evidence | Rebuild from Match evidence |
-| Exactly four consistent RatingEvents | Preserve as comparison evidence; rebuild tenant-local events from approved baseline and Match evidence |
-| One to three RatingEvents | Quarantine the Match and affected Rating streams |
-| Four events but duplicate PlayerRating IDs | Quarantine |
-| Events refer to wrong Players or Match | Quarantine |
-| Missing MatchParticipant or unresolved SessionParticipant | Quarantine |
-| Unsupported result version or algorithm | Quarantine pending explicit compatibility decision |
+| Zero RatingEvents, complete valid Match evidence | Eligible for replay from approved baseline |
+| Exactly four consistent RatingEvents | Preserve as comparison evidence; rebuild from approved baseline and Match evidence |
+| One to three RatingEvents | Quarantine Match and affected Rating streams |
+| Four events with duplicate PlayerRating IDs | Quarantine |
+| Event references wrong Player/Match | Quarantine |
+| Missing MatchParticipant/SessionParticipant | Quarantine |
+| Unsupported result version/format/algorithm | Quarantine pending explicit compatibility decision |
 | Missing completed_at or invalid result | Quarantine |
 
-### 9.1. Downstream dependency propagation
+Rating is sequential. An invalid Match can affect all four Player streams and later Matches involving those streams.
 
-Rating is sequential. If a Player's Rating state becomes uncertain at one Match, later Matches involving that Player may affect the Rating state of the other participants too.
-
-Therefore:
-- Identify the earliest invalid Match in each Workspace.
-- Mark the four affected Player streams UNVERIFIED from that point.
-- Propagate the affected set through later chronological Matches involving any affected Player.
-- Any later Match whose Rating inputs depend on an affected stream is also quarantined for Rating replay.
-- Continue only for independent Player/Match components with no dependency on the quarantined streams.
-- Do not publish a partial numerical Rating as if it were complete.
-
-An owner-approved manual reconciliation may restore a stream only with documented evidence and a new replay report.
+Quarantine procedure:
+1. Find the earliest invalid Match in each Workspace.
+2. Mark its four affected Player streams UNVERIFIED from that point.
+3. Propagate the affected set through later chronological Matches involving any affected Player.
+4. Quarantine any later Match whose Rating input depends on an affected stream.
+5. Continue only independent Player/Match components with no dependency on quarantined streams.
+6. Do not publish partial Rating as complete.
+7. Re-enable a stream only after evidence-backed reconciliation and a new replay report.
 
 ## 10. Historical RatingAdjustments
 
-Current RatingAdjustment rows do not contain Workspace ownership, Session attribution or authenticated actor attribution sufficient to distribute them safely.
+Current RatingAdjustment records do not contain sufficient Workspace, Session or authenticated actor attribution to distribute them safely.
 
-Option B therefore does not automatically apply them to all derived profiles.
-
-Rules:
-- Keep original adjustment records in a restricted legacy archive.
-- Do not expose unattributed global adjustments in tenant-facing history.
-- Do not infer which Workspace owns an adjustment from timestamp, current Player skill or phone.
-- An Owner may attest a baseline that already reflects a known skill level, but this is a new baseline attestation, not an imported historical adjustment.
-- If no reliable baseline exists, mark UNVERIFIED or use CUTOVER_ONLY.
+Option B therefore:
+- Does not automatically apply historical global adjustments to all local profiles.
+- Keeps original adjustment records in a restricted legacy archive.
+- Does not expose unattributed global adjustments in tenant-facing history.
+- Does not infer adjustment ownership from timestamp, current skill, phone or Player name.
+- Allows an Owner to attest a new baseline, but this is a new attestation, not an imported historical adjustment.
+- Uses UNVERIFIED or CUTOVER_ONLY if a reliable historical baseline cannot be established.
 
 No historical skill level may be fabricated.
 
 ## 11. Unverified profile behavior
 
-A profile with no approved baseline or unresolved Rating dependency:
+A Player profile with no approved baseline or unresolved Rating dependency:
 - Remains a valid Player profile.
 - Can join Sessions and appear in operational rosters.
 - May participate in manually arranged Matches.
-- Shows Rating status UNVERIFIED / UNRATED.
+- Shows UNVERIFIED / UNRATED.
 - Does not display a fabricated numeric Rating.
-- Is excluded from Rating-dependent automated matchmaking unless the product explicitly supports a safe unrated/manual fallback.
-- Becomes eligible for Rating replay only after baseline attestation and evidence reconciliation.
+- Is excluded from Rating-dependent automatic matchmaking unless a separately approved unrated/manual fallback is used.
 
-No neutral/default Rating value is invented to make the profile appear rated.
+## 12. Participant capability token security review
 
-## 12. Comparison report
+### 12.1. Verified current storage and scope
 
-Each isolated rehearsal must produce a report with:
+Source evidence:
+- V8 adds session_participants.personal_access_token UUID NOT NULL and a global UNIQUE constraint.
+- V8 backfills tokens with gen_random_uuid().
+- SessionService.addParticipant generates UUID.randomUUID().
+- SessionParticipantEntity maps the UUID directly to the database column.
+- SessionParticipantPersonalAccessResponse returns the raw UUID to the Host.
+- PlayerSessionAccessController resolves the token and exposes Player access, snapshot, SSE, phone-number update and Push registration routes.
+- TurnCallRepository uses the same token to list/acknowledge participant TurnCalls.
+- V8 has no expires_at, revoked_at or token version column.
+
+The token is scoped to one SessionParticipant, but it is a bearer capability that grants more than read-only access. Current storage is the raw token UUID, not a digest. It has no database expiry or revocation state.
+
+### 12.2. Migration decision
+
+**Status: ACCEPTED SECURITY REQUIREMENT / CUTOVER EXECUTION BLOCKED**
+
+- Preserve SessionParticipant IDs and participant codes.
+- Do not preserve/copy raw personal_access_token values into migration artifacts, logs, reports or exports.
+- Rotate every participant capability token at tenant cutover and invalidate the old token.
+- Reissue QR links.
+- Installed Player PWA clients using old token bindings must re-scan/rebind.
+- Never use Player phone as a token recovery key.
+- Future token storage should be hash-only, with explicit issued/expiry/revocation metadata. Exact TTL and token format require a separate security decision.
+- Existing Push subscriptions are separate secrets. They remain in the private schema only if participant association and secure handling are verified; otherwise require re-registration.
+
+This is a deliberate compatibility change: old QR/PWA bearer links stop working after rotation. Player IDs remain stable. The user-facing rebind plan must be approved before cutover.
+
+## 13. Comparison report and tolerance
+
+Every isolated rehearsal produces:
 
 ### Ownership
 - Legacy Player count.
-- Distinct Workspace count per legacy Player.
-- Player profiles created per Workspace.
-- Sessions with confirmed/unresolved owner.
+- Distinct Workspace count per Player.
+- Local profiles created per Workspace.
+- Sessions/Venues confirmed and unresolved.
 - Unreferenced Players.
 - Duplicate phone groups (report only; no merge).
 
 ### Match history
 - Completed Match count by Workspace.
-- Match count per tenant-local Player.
-- Four-participant evidence validity.
-- Match result version and timestamp coverage.
+- Match count per local Player.
+- Participant/result-version/timestamp coverage.
 - SessionParticipant rewiring count.
-- TurnCall player reference reconciliation count.
+- TurnCall Player reference reconciliation count.
 
 ### Rating
-- Baseline mode and attestation reference.
-- Algorithm version.
+- Baseline mode and attestation.
+- Candidate algorithm version and source commit.
 - Replay input hash.
 - Eligible Match count.
-- Expected RatingEvent count: four per eligible doubles Match.
-- Quarantined Match count and reason.
-- Final mu, sigma and rated_matches per profile.
+- Expected four RatingEvents per eligible doubles Match.
+- Quarantined Match count/reason.
+- Final mu, sigma and rated_matches per local profile.
 - Event-by-event before/after comparison.
-- Old global Rating comparison classification.
+- Legacy global Rating comparison classification.
 
-### Comparison tolerance
-- Match counts, participant counts, outcomes, result versions and rated_matches must match exactly.
-- With identical baseline and ordered input under the same algorithm version, normalized mu/sigma should match exactly after scale-9 normalization.
-- If comparison is performed across different runtime/normalization contexts, proposed numeric tolerance is absolute error <= 0.000000001 for mu and sigma.
-- The legacy global Rating is not an expected target for a Player whose Match history spans multiple Workspaces.
-- Differences caused by excluding other Workspace Matches or unattributed adjustments are expected and must be explained, not hidden.
-
-## 13. Migration artifacts and auditability
-
-Proposed restricted records:
-- legacy_player_workspace_map
-- rating_replay_baselines
-- rating_replay_runs
-- rating_replay_exceptions
-- legacy_rating_adjustment_archive_reference
-
-Record source snapshot ID, algorithm version, baseline attestation, input hash, replay timestamp, result counts and operator identity. Do not store secrets or expose migration mappings to Workspace users.
+### Acceptance comparison
+- Match counts, participant counts, results, result versions and rated_matches must match exactly.
+- With identical baseline and ordered input under the same verified algorithm/source/runtime, normalized mu/sigma should match exactly at scale 9.
+- Cross-runtime comparison may use a proposed absolute tolerance <= 0.000000001 for mu and sigma, subject to PM approval.
+- Legacy global Rating is not an expected target for Players with cross-Workspace history.
+- Differences from excluding other Workspace Matches or unattributed adjustments are expected and must be explained.
 
 ## 14. Decision register
 
 | Decision | Status |
 |---|---|
-| Player profile per (legacy Player, Workspace) | ACCEPTED |
-| Match history partition by confirmed Session Workspace | PROPOSED |
-| Preserve Player UUID where only one unambiguous profile exists | PROPOSED |
-| Allocate new UUIDs for multi-Workspace split profiles | PROPOSED |
-| Preserve SessionParticipant IDs and capability tokens | PROPOSED |
+| One Player profile per (legacy Player, Workspace) | ACCEPTED |
+| Match history partitioned by confirmed Session Workspace | PROPOSED |
+| Preserve original Player UUID only for one unambiguous profile | PROPOSED |
+| Allocate new IDs for multi-Workspace split profiles | PROPOSED |
+| Preserve SessionParticipant IDs/codes | ACCEPTED REQUIREMENT |
+| Rotate/revoke raw participant capability tokens at cutover | ACCEPTED SECURITY REQUIREMENT |
 | Option B independent Rating replay | ACCEPTED |
-| Owner-confirmed baseline per Workspace profile | PROPOSED |
-| REPLAY_FROM_HISTORY and CUTOVER_ONLY modes | PROPOSED |
-| No automatic historical RatingAdjustment fan-out | PROPOSED |
-| Quarantine incomplete Rating evidence | PROPOSED |
-| UNVERIFIED profile has no numeric Rating | PROPOSED |
-| Exact production profile counts and overlaps | BLOCKED |
-| Baseline attestation population | BLOCKED |
+| Owner-confirmed baseline per Workspace profile | ACCEPTED REQUIREMENT |
+| REPLAY_FROM_HISTORY / CUTOVER_ONLY modes | PROPOSED |
+| No automatic RatingAdjustment fan-out | ACCEPTED |
+| Quarantine incomplete evidence/dependency chains | ACCEPTED REQUIREMENT |
+| UNVERIFIED profile has no numeric Rating | ACCEPTED REQUIREMENT |
+| weng-lin-pl-v1 as final migration engine | BLOCKED pending deterministic replay verification |
+| Actual multi-Workspace Player counts | BLOCKED |
+| Owner baseline attestations | BLOCKED |
 | Legacy adjustment ownership | BLOCKED |
+| Token TTL/hash format and rebind schedule | BLOCKED |
 
 ## 15. Non-execution
 
-No production data was read, changed or exported. No migration, test, replay or deployment was performed. This is a design specification only.
+No production data was read, exported or changed. No Player partition, Rating replay, token rotation, migration, test or deployment was performed.
