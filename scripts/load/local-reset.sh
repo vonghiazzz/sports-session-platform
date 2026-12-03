@@ -16,7 +16,7 @@ load_assert_backend_target
 db_container="$(load_container_id db)"
 volume_name="$LOAD_PROJECT"_capacity_pgdata
 actual_volume="$(
-  docker inspect -f '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql/data"}}{{.Name}}{{end}}{{end}}' "$db_container"
+  docker inspect -f '{{range .Mounts}}{{if eq .Destination "/var/lib/postgresql"}}{{.Name}}{{end}}{{end}}' "$db_container"
 )"
 [[ "$actual_volume" == "$volume_name" ]] ||
   load_fail "Unexpected PostgreSQL volume: expected=$volume_name actual=${actual_volume:-missing}"

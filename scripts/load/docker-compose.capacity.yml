@@ -18,7 +18,7 @@ services:
       io.sports-session.platform.environment: capacity-test
       io.sports-session.platform.database: sports_load_test
     volumes:
-      - capacity_pgdata:/var/lib/postgresql/data
+      - capacity_pgdata:/var/lib/postgresql
     networks:
       - capacity_net
 
