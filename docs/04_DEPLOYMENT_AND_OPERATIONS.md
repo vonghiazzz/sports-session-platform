@@ -1,5 +1,33 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-06B local capacity operations — 2026-12-03
+
+Primary commands:
+
+```bash
+bash scripts/load/local-up.sh
+bash scripts/load/local-verify.sh
+
+LOAD_RESET_ACK=RESET_SPORTS_LOAD_TEST_ONLY \
+  bash scripts/load/local-reset.sh
+
+LOAD_RESET_ACK=RESET_SPORTS_LOAD_TEST_ONLY \
+  bash scripts/load/run-local-stage.sh 100 sse 20
+```
+
+Reset safety:
+- fixed Compose project `sports-capacity`;
+- DB container must carry `capacity-test` + `sports_load_test` labels;
+- live `current_database()` must equal `sports_load_test`;
+- backend JDBC must equal `jdbc:postgresql://db:5432/sports_load_test`;
+- named volume must carry matching labels;
+- explicit destructive reset ACK is mandatory;
+- any mismatch fails closed before `docker compose down -v`.
+
+No CR-06 load command targets production. No Vercel/Render deployment or provider upgrade is required for local capacity work.
+
+
+
 ## CR-06A isolated load operations — 2026-12-03
 
 Before a real remote load run:

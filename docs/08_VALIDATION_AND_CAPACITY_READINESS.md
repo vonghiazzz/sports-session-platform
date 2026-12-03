@@ -1,0 +1,257 @@
+# Sports Session Platform — Validation & Capacity Readiness
+
+Last updated: 2026-12-03
+
+## 1. CR-06B — Isolated local/sandbox environment
+
+Status: **IMPLEMENTED / EXACT-HEAD VALIDATION PENDING**
+
+The environment is intentionally independent from Vercel, Render and production Supabase.
+
+Safety contract:
+
+- backend source must be byte-for-byte unchanged under `backend/` relative to application release `136eaa60ccdf2acfeba2009f57f6c4b3b269a03c`;
+- PostgreSQL is a dedicated Docker volume named for project `sports-capacity`;
+- database is exactly `sports_load_test`;
+- PostgreSQL port is not published to the host;
+- Docker runtime network is `internal`, blocking outbound runtime traffic;
+- Web Push is disabled;
+- test credentials are fixed test-only values and must never be reused for production;
+- Flyway must reach V18 before any load run;
+- reset is fail-closed and requires `LOAD_RESET_ACK=RESET_SPORTS_LOAD_TEST_ONLY`;
+- reset verifies Compose project/container/volume labels, database name and backend JDBC target before deleting the test volume.
+
+Local startup:
+
+```bash
+git checkout main
+git pull --ff-only
+
+bash scripts/load/local-up.sh
+```
+
+Expected local backend: `http://127.0.0.1:18080`.
+
+Verify:
+
+```bash
+bash scripts/load/local-verify.sh
+```
+
+Reset between runs:
+
+```bash
+LOAD_RESET_ACK=RESET_SPORTS_LOAD_TEST_ONLY \
+  bash scripts/load/local-reset.sh
+```
+
+Stop without deleting the DB volume:
+
+```bash
+bash scripts/load/local-down.sh
+```
+
+## 2. CR-06C — Capacity sequence
+
+A stage creates synthetic Player rows first. That is **not** the same as simultaneous connected clients.
+
+Evidence fields:
+
+- `scenario.sessions * scenario.playersPerSession` = synthetic Player rows created for the run;
+- `metrics.sse.connected` = successful concurrent SSE streams actually opened by scenario D;
+- HTTP request totals/latencies describe generated requests, not unique users;
+- load-generator Docker CPU/RAM is recorded separately to detect generator saturation.
+
+Required progression:
+
+| Stage | Sessions | Players/session | Total synthetic Players | Next stage |
+|---:|---:|---:|---:|---|
+| 100 | 2 | 50 | 100 | only after evidence review |
+| 500 | 10 | 50 | 500 | only after evidence review |
+| 1,000 | 20 | 50 | 1,000 | only after evidence review |
+| 2,000 | 20 | 100 | 2,000 | only after evidence review |
+| 5,000 | 50 | 100 | 5,000 | only after evidence review |
+| 10,000 | 100 | 100 | 10,000 | final isolated target only |
+
+Run 100 SSE first:
+
+```bash
+LOAD_RESET_ACK=RESET_SPORTS_LOAD_TEST_ONLY \
+  bash scripts/load/run-local-stage.sh 100 sse 20
+```
+
+Do not run 500 automatically even when 100 passes. Review:
+
+- `.load-artifacts/.../evaluation.json`;
+- `docker-stats.tsv`;
+- `postgres-stats.tsv`;
+- `report.json`;
+- `loadgen.log`.
+
+Initial stage acceptance thresholds are based on the existing isolated baseline and the current observability alert boundary:
+
+- HTTP error rate <= 1%;
+- p95 <= 1,500 ms hard gate; preferred 100-player baseline target <= 500 ms;
+- p99 <= 2,500 ms;
+- SSE mode must connect at least all Player streams plus one Host stream per Session;
+- Hikari pending peak <= 5 for SSE/TurnCall modes, <= 25 for polling fallback;
+- no backend/DB/load-generator restart or OOM;
+- process CPU > 85% is a headroom warning;
+- load-generator CPU/RAM saturation is a stop condition;
+- database deadlocks > 0 are a stop condition;
+- no larger stage starts automatically.
+
+These thresholds are local/sandbox acceptance thresholds, **not a claim of production capacity**.
+
+### CR-06C test modes still required after environment validation
+
+Each scale should be evidence-driven, not one giant mixed run:
+
+1. SSE steady-state.
+2. SSE reconnect/churn.
+3. Polling fallback.
+4. Host concurrent writes across multiple Sessions.
+5. Match start/finish.
+6. TurnCall/notification workload using a non-production test sink; current CR-06B keeps Web Push disabled, so this remains a CR-06C harness task.
+7. Traffic spike.
+8. Recovery after spike.
+
+The 100-player GitHub-hosted smoke validates the environment + SSE baseline only. It does not close the eight-mode CR-06C matrix.
+
+## 3. CR-06D — Bottleneck optimization evidence template
+
+Do not open an optimization task without a reproduced bottleneck.
+
+For every optimization record:
+
+- stage/mode/hardware/container limits;
+- before p50/p95/p99/error/CPU/RAM/JVM/GC/Hikari/DB/SSE evidence;
+- concrete root cause;
+- code/query/index/config change;
+- regression tests;
+- same-stage after evidence;
+- measurable delta;
+- rollback risk.
+
+Candidate areas are investigated only when evidence points there: indexes, slow/N+1 queries, pool saturation, transaction contention, SSE fan-out, threads, allocation/GC, cache behavior or polling amplification.
+
+Horizontal scaling remains out of scope until shared rate limiting, scheduling, SSE fan-out and notification idempotency are ready.
+
+## 4. CR-07 — Physical device acceptance
+
+Status remains **UNVERIFIED_DEVICE** until observed on real hardware.
+
+For iPhone and Android, use a permitted test Session:
+
+- [ ] Scan Host QR and land on the expected Player View.
+- [ ] Add to Home Screen; relaunch opens Player View, not Host View.
+- [ ] Grant notification permission through the supported user flow.
+- [ ] Lock/background the phone and receive the turn notification.
+- [ ] Tap the notification and return to the correct Player/session.
+- [ ] Tap `Đã thấy`; Host/Player state reconciles correctly.
+- [ ] Without tapping `Đã thấy`, start the Match; Player/Host show `Đang thi đấu` and old reminder action disappears.
+- [ ] Replace the Player; new Player receives the correct state/ack path and old Player cannot act.
+- [ ] Use QR rescan.
+- [ ] Deny then recover camera permission; verify photo/manual recovery where available.
+- [ ] Go offline, reconnect and verify authoritative state restores without duplicate action.
+
+Record device model, OS version, browser/PWA mode, release SHA and PASS/FAIL per item. Chromium/WebKit simulation is supporting automation only.
+
+## 5. CR-14 — Real-user production UAT
+
+Current status:
+
+- automated/release state: **PRODUCTION_SMOKE_PASS / PRODUCTION_VERIFIED**;
+- human validation state: **REAL_USER_UAT_PENDING**.
+
+Use only a permitted production test Session. Do not touch a real Session accidentally.
+
+- [ ] Male/female participant: `Thu đủ` uses the actual amount owed.
+- [ ] Record a partial payment, then use `Thu đủ`; total does not double count.
+- [ ] Reload and confirm collected/outstanding values persist.
+- [ ] Delete a shuttle preset using the confirmation flow.
+- [ ] Confirm historical Session cost snapshot remains unchanged.
+- [ ] Start a Match while the Player has not tapped `Đã thấy`.
+- [ ] Host shows `Đang thi đấu`.
+- [ ] Previous reminder/ACK action is no longer actionable; no fake ACK is created.
+- [ ] Walk the Host/Player operational flow and note any unnecessary English/technical wording or mobile overflow.
+- [ ] Tap `Nhật ký hoạt động`; it opens and scrolls to the section, including repeated tap, without sticky-header obstruction.
+
+If a real-user issue is reproduced: capture release SHA + Session/Match IDs as needed, add a regression test, identify root cause, fix locally, then use the normal full-regression/exact-head/release policy.
+
+## 6. CR-02 — Actual backup verification inputs
+
+Repository tooling already supports logical backup, isolated restore, row-count/schema comparison and Flyway verification.
+
+If Sports Supabase/provider access is not connected here, the operator needs to obtain locally:
+
+- database host;
+- port;
+- database name;
+- database user;
+- SSL mode/CA requirement;
+- provider plan;
+- managed-backup/PITR status and retention shown by provider;
+- region;
+- approximate DB size.
+
+Do **not** send database passwords, connection strings containing passwords, access tokens, dumps or PII to chat/GitHub.
+
+Safe logical backup is run locally with credentials in environment variables only. The resulting dump stays outside Git:
+
+```bash
+export PGHOST='<provider-db-host>'
+export PGPORT='5432'
+export PGDATABASE='<sports-db-name>'
+export PGUSER='<read-capable-backup-user>'
+export PGPASSWORD='<set only in your Terminal>'
+export PGSSLMODE='require'
+
+bash scripts/dr/backup-logical.sh "$PWD/.dr-artifacts"
+```
+
+Restore only to an isolated PostgreSQL target using the existing `restore-isolated.sh` guard. Then run `verify-restore.sh` to compare row counts, schema signature and Flyway head. Measure elapsed backup/restore time separately as observed RPO/RTO evidence; do not advertise an RPO/RTO guarantee from a single drill.
+
+## 7. CR-11 — Missing cost inputs
+
+Keep using `scripts/cost/infrastructure-cost.mjs`.
+
+Still required before the model is complete:
+
+- Supabase monthly plan charge and relevant database/storage/egress/backup add-ons;
+- domain annual renewal cost converted to a monthly equivalent for modeling;
+- paid monitoring cost, if any;
+- backup-storage/retention cost, if any.
+
+Also record Vercel and Render usage/plan evidence even when their verified base plan charge is currently zero, because overage or plan changes must not be silently ignored.
+
+Do not send provider passwords/tokens. Screenshots or copied billing line items without secrets are enough.
+
+Once all required monthly VND values are verified:
+
+```bash
+node scripts/cost/infrastructure-cost.mjs \
+  --supabase-vnd=<monthly-vnd> \
+  --domain-vnd=<annual-domain-vnd-divided-by-12> \
+  --monitoring-vnd=<monthly-vnd> \
+  --backup-vnd=<monthly-vnd>
+```
+
+Unknown values remain UNKNOWN, never zero. Pricing and Session quotas remain hypotheses after the cost model completes.
+
+## 8. Residual TURN_CALL_OVERDUE=2
+
+Evidence checked on 2026-12-03:
+
+- one warning at backend startup reported `TURN_CALL_OVERDUE=2`;
+- that interval had 0 requests, 0 5xx, 0 DB pending, 0 push failures, 0 SSE rejections and 0 frontend runtime errors;
+- no later warning or error was found in the checked post-start window.
+
+The aggregate metric does not expose TurnCall IDs, so current evidence cannot truthfully classify the two rows as actionable, historical, stale metric or implementation error.
+
+Decision:
+
+- do not delete/mutate production data;
+- do not open a bug from the count alone;
+- if the warning recurs, use a read-only production query or an authorized operational endpoint to inspect the two TurnCalls against Match status, expiry, ACK/ARRIVED state and reminder timestamps;
+- open a fix only if an actionable stale reminder/business-state error is reproduced.

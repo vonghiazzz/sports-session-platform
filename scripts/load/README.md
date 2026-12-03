@@ -112,3 +112,33 @@ Before any real remote run:
 3. start with the smallest ramp point;
 4. record latency/errors/CPU/memory/DB/SSE and recovery before increasing load;
 5. never point the harness at production.
+
+
+## CR-06B local isolated Docker environment
+
+The preferred current-release capacity environment is local/sandbox Docker, not production and not necessarily Render staging.
+
+```bash
+bash scripts/load/local-up.sh
+bash scripts/load/local-verify.sh
+```
+
+The scripts enforce backend parity with application release `136eaa60ccdf2acfeba2009f57f6c4b3b269a03c`, use PostgreSQL 18 on the internal `sports-capacity` Docker network, keep Web Push disabled, expose only the backend on localhost port 18080, and require Flyway V18.
+
+Destructive reset is fail-closed:
+
+```bash
+LOAD_RESET_ACK=RESET_SPORTS_LOAD_TEST_ONLY \
+  bash scripts/load/local-reset.sh
+```
+
+Run the first capacity stage only:
+
+```bash
+LOAD_RESET_ACK=RESET_SPORTS_LOAD_TEST_ONLY \
+  bash scripts/load/run-local-stage.sh 100 sse 20
+```
+
+The runner never advances to 500 automatically. It records the generated Player count separately from actual SSE connections plus Docker/PostgreSQL samples under `.load-artifacts/`.
+
+CR-06B intentionally keeps real Web Push disabled. TurnCall + notification-worker workload with a non-production sink remains a CR-06C task; do not use real push endpoints for capacity testing.

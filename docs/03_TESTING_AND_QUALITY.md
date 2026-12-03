@@ -1,5 +1,31 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-06B / CR-06C validation gate — 2026-12-03
+
+CR-06B exact-head validation includes:
+- shell syntax checks for local up/verify/reset/down/run scripts;
+- load-core/session/evaluator Node checks;
+- Docker build of the current application-release backend;
+- PostgreSQL 18 isolated startup and Flyway V18 verification;
+- Actuator CPU/Hikari metric availability;
+- exactly one 100-player SSE environment smoke on hosted CI;
+- artifact capture for report/evaluation/container/DB samples;
+- no automatic 500-player stage.
+
+100-player initial hard gate:
+- HTTP error rate <= 1%;
+- p95 <= 1,500 ms, with preferred <=500 ms baseline target;
+- p99 <= 2,500 ms;
+- all Player SSE plus one Host SSE per Session connected;
+- Hikari pending peak <= 5 for SSE;
+- no OOM/restart/deadlock.
+
+CPU >85%, generator saturation or weak memory headroom is an advisory stop before a larger stage even when request thresholds pass.
+
+The complete CR-06C matrix (reconnect, polling fallback, concurrent writes, Match lifecycle, notification test sink, spike/recovery) remains separate evidence. A 100 SSE PASS does not close CR-06C.
+
+
+
 ## CR-06A harness safety acceptance — 2026-12-03
 
 Required harness tests:

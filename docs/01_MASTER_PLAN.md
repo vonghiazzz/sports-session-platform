@@ -1,5 +1,46 @@
 # Sports Session Platform — Master Plan
 
+## Validation & Capacity Readiness — CR-06B/06C/06D, CR-07, CR-14 — 2026-12-03
+
+Current focus: **CR-06B isolated local/sandbox capacity environment**.
+
+CR-06B implementation:
+- Docker Compose builds the unchanged `backend/` corresponding to application release `136eaa60ccdf2acfeba2009f57f6c4b3b269a03c`;
+- PostgreSQL 18 is private to an internal Docker network and Flyway must reach V18;
+- Web Push is disabled and no production provider is contacted;
+- reset is fail-closed: explicit ACK + Compose/container/volume labels + DB identity + backend JDBC target are verified before deleting the test volume;
+- load generator is a separate container with its own CPU/RAM limit;
+- exact 100/500/1k/2k/5k/10k stages remain manual; no auto-ramp;
+- GitHub hosted validation runs **only 100-player SSE** as an environment smoke, not as a production-capacity claim.
+
+CR-06C remains evidence-driven:
+- 100 must be reviewed before 500;
+- distinguish synthetic Player rows from concurrent SSE/client connections;
+- complete matrix still requires SSE steady/reconnect, polling fallback, concurrent writes, multi-Session, Match start/finish, notification test sink, spike and recovery;
+- local/sandbox PASS never means 10k production users are supported.
+
+CR-06D:
+- no optimization without before evidence + root cause + same-stage after evidence.
+
+CR-07:
+- physical iPhone/Android checklist is in `docs/08_VALIDATION_AND_CAPACITY_READINESS.md`;
+- physical iPhone remains `UNVERIFIED_DEVICE`.
+
+CR-14:
+- release state remains `PRODUCTION_VERIFIED / PRODUCTION_SMOKE_PASS`;
+- human state is `REAL_USER_UAT_PENDING` until the production checklist is performed on an authorized test Session.
+
+CR-02/CR-11:
+- exact operator inputs and safe local commands are recorded in `docs/08_VALIDATION_AND_CAPACITY_READINESS.md`;
+- credentials/dumps/PII stay outside Git and chat;
+- unknown costs remain unknown.
+
+Residual `TURN_CALL_OVERDUE=2`:
+- one startup warning only in the checked window; no later warning/error;
+- count alone cannot classify the rows, so no production mutation or bug task is opened without read-only/reproduction evidence.
+
+
+
 ## CR-06A load-harness safety and exact-ramp planning — 2026-12-03
 
 Status: **HARNESS_SAFETY_HARDENED / REMOTE_LOAD_NOT_RUN**
@@ -143,7 +184,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 - The P0–P2 release roadmap is complete. Do **not** invent a P2.5 item.
 - Next gate: **Sports Independent Readiness**. EOP/IAM integration is explicitly deferred to a separate workstream and does not block independent Sports hardening.
 - IAM architecture remains **DESIGN / UNVERIFIED** and is marked `DEFERRED_EOP_INTEGRATION`. Do not build replacement Authentication/User/Role/Permission in Sports.
-- Current independent execution: **CR-06A load-harness safety hardening**. No remote load is executed until current-release isolated/resettable infrastructure is verified; production load remains prohibited.
+- Current independent execution: **CR-06B isolated Docker capacity environment**, followed by the 100-player evidence gate. No production load, Vercel deployment, Render upgrade, EOP/IAM or billing work.
 - Vercel affected-project deployment skipping was enabled after P2.4 to reduce non-frontend deployment noise; verify it on the next natural docs/backend-only change rather than creating a synthetic deployment.
 
 ## Current status matrix
@@ -181,8 +222,8 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 | CR-03 Security hardening | PRODUCTION_VERIFIED — CR-03A/CR-03B/CR-03C/CR-03D/CR-03E verified | P0 | Independent security hardening is live: capability validation/redaction, headers/no-store, bounded rate limits, SpringDoc default-off | Host auth/RBAC/tenant isolation deferred to EOP; multi-instance limiter needs shared store before horizontal scale | Re-audit residual independent security gaps; if none P0, advance to CR-04 Monitoring & Alerting |
 | CR-04 Monitoring / alerting | INDEPENDENT_BASELINE_COMPLETE | P1 | P0.4 + CR-04A cover backend/app/frontend signals, thresholds and incident triage; Render provides CPU/memory/limit time series; Prometheus/JVM/Hikari are opt-in | none | no CR-04B: external alert transport is provider/operations configuration, not a missing Sports subsystem; revisit only with a concrete alert destination/SLA |
 | CR-05 Performance | CR-05A + CR-05B1 + CR-05B2 PRODUCTION_VERIFIED | P1 | route split solved >500 kB; Player Detail render state cleaned; shared Player/Venue/Court cache policy aligned; terminal Check-In polling stops | none | no further CR-05 slice without a fresh measurable render/request/query finding |
-| CR-06 Load / scalability | CR-06A HARNESS_SAFETY_HARDENED / LOAD_NOT_RUN | P2 | Production blocked; remote persistent-fixture guard + dry-run footprint + exact ramp overrides added; existing staging is on old branches and harness has no cleanup | current-release isolated resettable test infra | Align staging SHA + disposable/resettable DB, then ramp 100→500→1k→2k→5k→10k; never infer 10k evidence from dry-run |
-| CR-07 Mobile / QR / PWA / notification | PARTIAL | P1 | Chromium/WebKit automated gates and prior Android Chrome native UAT PASS; physical iPhone remains UNVERIFIED_DEVICE | physical devices | Preserve iPhone features; real-device checklist for install, lock/background notification, routing, camera/torch/photo/manual/reconnect |
+| CR-06 Load / scalability | CR-06B LOCAL_ENV_IMPLEMENTED / 100-SSE-CI_PENDING | P2 | Local Docker backend + PostgreSQL 18 + fail-closed reset + separated loadgen prepared; application-release backend parity enforced | exact-head CI + evidence review | Validate environment, run only 100 SSE first, then implement/execute remaining CR-06C modes; never auto-ramp or load-test production |
+| CR-07 Mobile / QR / PWA / notification | PHYSICAL_UAT_CHECKLIST_READY / UNVERIFIED_DEVICE | P1 | Automation + prior Android evidence retained; concise iPhone/Android checklist prepared | physical devices | Run `docs/08_VALIDATION_AND_CAPACITY_READINESS.md` checklist; do not infer device PASS from Chromium/WebKit |
 | CR-08 Finance / data integrity | CR-08A + CR-08B MERGED / VERIFIED | P1 | V16–V18 integrity plus explicit regression for settlement preservation, DB overpayment, HALF_UP rounding, Session-row lock serialization and immutable shuttle snapshots | none | no further finance slice without a concrete evidence-backed gap |
 | CR-09 Host / Player UX | CR-09A PRODUCTION_VERIFIED | P2 | Session Setup direct retry/pending feedback is live; Live Session and Player routes already expose retry/error states | none | run a fresh evidence-driven Host/Player journey audit before opening another UX slice; no Host account management |
 | CR-10 Feedback / product analytics | CR-10A PRODUCTION_VERIFIED / QUALITATIVE_FEEDBACK_NOT_STARTED | P2 | privacy-minimized aggregate pilot usage gauges are live; QR-source attribution, Host satisfaction, feature requests and time-saved remain NOT_MEASURED | none | do not infer missing product metrics from runtime proxies; design a separate privacy-safe feedback/attribution slice only if it is the next evidence-backed priority |

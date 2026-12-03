@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+LOAD_ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+LOAD_COMPOSE_FILE="$LOAD_ROOT_DIR/scripts/load/docker-compose.capacity.yml"
+LOAD_PROJECT="sports-capacity"
+LOAD_DB_NAME="sports_load_test"
+LOAD_DB_USER="sports_load"
+LOAD_DB_PASSWORD="sports-load-test-only"
+LOAD_EXPECTED_APPLICATION_RELEASE_SHA="${EXPECTED_APPLICATION_RELEASE_SHA:-136eaa60ccdf2acfeba2009f57f6c4b3b269a03c}"
+LOAD_EXPECTED_FLYWAY_VERSION="${EXPECTED_FLYWAY_VERSION:-18}"
+LOAD_BACKEND_PORT="${LOAD_BACKEND_PORT:-18080}"
+
+load_fail() {
+  printf 'ERROR: %s\n' "$*" >&2
+  exit 1
+}
+
+load_require_command() {
+  command -v "$1" >/dev/null 2>&1 || load_fail "Required command not found: $1"
+}
+
+load_compose() {
+  docker compose -p "$LOAD_PROJECT" -f "$LOAD_COMPOSE_FILE" "$@"
+}
+
+load_require_docker() {
+  load_require_command docker
+  docker info >/dev/null 2>&1 || load_fail "Docker daemon is not available"
+  docker compose version >/dev/null 2>&1 || load_fail "Docker Compose v2 is required"
+}
+
+load_container_id() {
+  local service="$1"
+  load_compose ps -q "$service" 2>/dev/null | head -n 1
+}
+
+load_label() {
+  local container="$1"
+  local key="$2"
+  docker inspect -f "{{ index .Config.Labels \"$key\" }}" "$container"
+}
+
+load_env_value() {
+  local container="$1"
+  local key="$2"
+  docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$container" |
+    awk -F= -v key="$key" '$1 == key {sub(/^[^=]*=/, ""); print; exit}'
+}
+
+load_assert_backend_release_parity() {
+  load_require_command git
+  git -C "$LOAD_ROOT_DIR" cat-file -e "$LOAD_EXPECTED_APPLICATION_RELEASE_SHA^{commit}" 2>/dev/null ||
+    load_fail "Application release commit is unavailable locally: $LOAD_EXPECTED_APPLICATION_RELEASE_SHA"
+  if ! git -C "$LOAD_ROOT_DIR" diff --quiet "$LOAD_EXPECTED_APPLICATION_RELEASE_SHA" -- backend/; then
+    load_fail "backend/ differs from application release $LOAD_EXPECTED_APPLICATION_RELEASE_SHA; do not use this environment as current-release capacity evidence"
+  fi
+}
+
+load_assert_db_target() {
+  local db_container
+  db_container="$(load_container_id db)"
+  [[ -n "$db_container" ]] || load_fail "capacity-test db container is not running"
+  [[ "$(load_label "$db_container" io.sports-session.platform.environment)" == "capacity-test" ]] ||
+    load_fail "db container is missing capacity-test marker"
+  [[ "$(load_label "$db_container" io.sports-session.platform.database)" == "$LOAD_DB_NAME" ]] ||
+    load_fail "db container marker does not match $LOAD_DB_NAME"
+  [[ "$(load_env_value "$db_container" POSTGRES_DB)" == "$LOAD_DB_NAME" ]] ||
+    load_fail "db container POSTGRES_DB does not match $LOAD_DB_NAME"
+
+  local actual_db
+  actual_db="$(load_compose exec -T db psql -U "$LOAD_DB_USER" -d "$LOAD_DB_NAME" -qAt     -c 'select current_database()' 2>/dev/null || true)"
+  [[ "$actual_db" == "$LOAD_DB_NAME" ]] ||
+    load_fail "database identity check failed: expected=$LOAD_DB_NAME actual=${actual_db:-unavailable}"
+}
+
+load_assert_backend_target() {
+  local backend_container
+  backend_container="$(load_container_id backend)"
+  [[ -n "$backend_container" ]] || load_fail "capacity-test backend container is not running"
+  [[ "$(load_label "$backend_container" io.sports-session.platform.environment)" == "capacity-test" ]] ||
+    load_fail "backend container is missing capacity-test marker"
+  [[ "$(load_label "$backend_container" io.sports-session.platform.application-release)" == "$LOAD_EXPECTED_APPLICATION_RELEASE_SHA" ]] ||
+    load_fail "backend application-release marker does not match expected release"
+
+  local jdbc push_enabled
+  jdbc="$(load_env_value "$backend_container" SPRING_DATASOURCE_URL)"
+  push_enabled="$(load_env_value "$backend_container" APP_WEB_PUSH_ENABLED)"
+  [[ "$jdbc" == "jdbc:postgresql://db:5432/$LOAD_DB_NAME" ]] ||
+    load_fail "backend JDBC target is not the isolated capacity database: $jdbc"
+  [[ "$push_enabled" == "false" ]] ||
+    load_fail "Web Push must remain disabled in the capacity environment"
+}
+
+load_wait_for_db() {
+  for _ in $(seq 1 90); do
+    if load_compose exec -T db pg_isready -U "$LOAD_DB_USER" -d "$LOAD_DB_NAME" >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 1
+  done
+  load_compose logs db >&2 || true
+  load_fail "PostgreSQL readiness timeout"
+}
+
+load_wait_for_backend() {
+  load_require_command curl
+  for _ in $(seq 1 180); do
+    if curl --fail --silent --max-time 2 "http://127.0.0.1:$LOAD_BACKEND_PORT/api/health" |
+      grep -Fq '"UP"'; then
+      return 0
+    fi
+    sleep 1
+  done
+  load_compose logs backend >&2 || true
+  load_fail "backend readiness timeout"
+}
