@@ -147,3 +147,72 @@ Emergency override does not waive test/provenance, integrity, backup requirement
 6. The main branch was observed unprotected. Required status checks/approval policy must be handled in a separate PM-approved repository governance change.
 
 **No source changes or runtime guarantees are introduced by this design document.**
+
+
+---
+
+# Revision 2 finalization — normative state and release matrix
+
+This section is authoritative where earlier shorthand differs.
+
+## 1. Call-to-court pending state (Team C dependency)
+
+The Host's initial Start action initiates the call-to-court phase, not official Match play. During 0/4 through 3/4 distinct participant acknowledgements:
+- Match is not officially PLAYING.
+- Court and participants are reserved against conflicting Match allocation under Team C's accepted design.
+- The parent Session remains IN_PROGRESS and is therefore counted as one active Session.
+- Acknowledging one participant stops only that participant's reminder cycle; it does not make the Session safe to deploy.
+- At 4/4, Team C atomically transitions Match/Court/Participants to official playing state.
+
+Team A does not invent Team C's new enum/table names and does not edit Team C files. When Team C's schema is accepted, pending-call/reservation rows must be included in the generic write barrier and parent/child anomaly checks.
+
+## 2. Parent/child consistency rules
+
+| Parent Session | Child Match/Participant/Court | Count | Anomaly / decision |
+|---|---|---:|---|
+| IN_PROGRESS | no PLAYING child; queue/waiting/call pending | 1 | Valid active Session; NO-GO for risky release |
+| IN_PROGRESS | one or many PLAYING children | 1 | Valid active Session; NO-GO for risky release |
+| PLANNED | any PLAYING child | 1 defensively | Inconsistent; UNKNOWN/NO-GO until reconciled |
+| COMPLETED | any PLAYING child | 1 defensively | Inconsistent; UNKNOWN/NO-GO until reconciled |
+| CANCELLED | any PLAYING child | 1 defensively | Inconsistent; UNKNOWN/NO-GO until reconciled |
+| COMPLETED/CANCELLED | no active child | 0 | Terminal; persisted history/Finance remain protected |
+
+A Team C pending-call/reserved state under a terminal parent must also be an anomaly after the new schema is approved. Never map it to zero merely because Match is not PLAYING.
+
+## 3. Six release classes — decision matrix
+
+| Class | Active count = 0 | Active count > 0 | UNKNOWN / anomaly |
+|---|---|---|---|
+| Safe frontend-only | GO if exact artifact/CI and backend compatibility pass; no forced reload | GO if static frontend-only and active Host/Player tabs continue without forced reload or dirty-state loss | Conditional GO only if proven frontend-only; otherwise NO-GO |
+| Backward-compatible backend | Current Render: conditional GO after quiesce/write drain/readiness. Future rolling topology: GO with active Sessions only after zero-downtime proof | Current one-instance Render: WAIT until zero; future multi-instance: conditional on proof | NO-GO |
+| Risky backend | GO after quiesce, fresh count, zero anomalies, write drain and PM approval | WAIT while existing Sessions finish; do not deploy | NO-GO |
+| Expand migration | Current startup-Flyway path: GO only after zero + drain; separate online migration job may be considered after lock/compatibility proof | Current topology: WAIT; online only with separately proven expand design | NO-GO |
+| Contract/destructive migration | Still requires backup/restore, old-code retirement, integrity review and explicit approval | NO-GO | NO-GO |
+| Emergency security | GO with known state, two distinct approvers, incident, exact SHA/digest and audit | May bypass zero-count only; still fence new starts and drain in-flight writes | NO-GO, even for emergency |
+
+## 4. Gate state and allowed actions
+
+| Gate mode | New Session start | Existing Session work | New business mutations | Deployment |
+|---|---|---|---|---|
+| OPEN | Allow | Allow | Allow | Safe frontend or approved release sequence only |
+| QUIESCE_REQUESTED | Reject/retry | Allow to finish, including Queue/Match/Finance | Allow while active Sessions drain | Wait |
+| DRAINING | Reject | No active Session should remain | Reject after in-flight write barrier drains | Wait for confirmed barrier then deploy |
+| DEPLOYING | Reject | Reads may be available; mutations rejected | Reject | Exact approved SHA only |
+| VERIFYING | Reject | Mutations remain rejected | Reject | Verify health/schema/smoke |
+| RECOVERY_REQUIRED | Reject | Fail closed for uncertain mutations | Reject | NO-GO until manual reconciliation |
+| EMERGENCY_DEPLOYING | Reject new starts | Active Session interruption is explicitly risk-accepted; persisted state remains DB authority | Reject during replacement after write drain | Only audited emergency artifact |
+
+## 5. Finance nuance
+
+- An open Finance ledger on a COMPLETED Session is not an active sports Session by itself.
+- Any in-flight Finance save/close transaction must finish before DRAINING completes.
+- Once DRAINING is active, Finance mutation returns retryable maintenance response; Host form stays dirty and does not show success.
+- Finance reads/history remain persisted and must not be rebuilt from browser state.
+
+## 6. PR #97 / CR-15E state
+
+CR-15E is **PRODUCTION_VERIFIED / REAL_UAT_PENDING** based on PR #97 exact-head run 47079291054, merge SHA d52adf6, Vercel deployment dpl_mWLXL24n791pDHb7BRWQHDr4PG6G READY and Render deployment dep-dc8jm74s728c7388mal0 LIVE. Flyway schema remained V18; no migration was needed. Generic external HTTP smoke was unavailable and remains a stated limitation. Shared management URL remains trusted-operator-only, not a credential; no Host IAM/tenant authorization exists.
+
+PR #99 remains OPEN/UNMERGED due the deployment/quota hold. Ignored Build Step does not save deployment quota. CR-16A audit in PR #95 is not repeated.
+
+See [source-to-requirement map](./CR16B_SOURCE_REQUIREMENT_MAP.md), [implementation plan](./CR16B_IMPLEMENTATION_PLAN.md), and [review-only migration proposal](./CR16B_MIGRATION_PROPOSAL.md).
