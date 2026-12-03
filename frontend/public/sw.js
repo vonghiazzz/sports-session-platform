@@ -2,7 +2,7 @@
 // No fetch handler is installed, so the SPA keeps its normal network behavior.
 const playerAppPath = '/player-app'
 const playerBootstrapPath = /^\/player-session\/[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$/
-const playerTurnTag = /^player-turn:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}:\\d+:\\d+$/
+const playerTurnTag = /^player-turn:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}:\d+:\d+$/
 
 function sameOrigin(url) {
   return url.origin === self.location.origin

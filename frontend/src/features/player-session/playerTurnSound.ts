@@ -54,7 +54,7 @@ function playChime(): void {
       const notes = [880, 1174, 1397, 1174]
       const startAt = context.currentTime + 0.03
       notes.forEach((frequency, index) => {
-        const start = startAt + index * 0.56
+        const start = startAt + index * 0.64
         const oscillator = context.createOscillator()
         const gain = context.createGain()
         oscillator.type = 'sine'
