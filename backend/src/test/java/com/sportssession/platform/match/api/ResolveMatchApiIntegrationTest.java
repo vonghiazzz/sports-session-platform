@@ -760,7 +760,7 @@ class ResolveMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
 
     private ResultActions start(UUID matchId) throws Exception {
         ResultActions result = mockMvc.perform(post("/api/matches/{matchId}/start", matchId));
-        MvcResult response = result.andReturn();
+        var response = result.andReturn();
         if (response.getResponse().getStatus() == 200) {
             UUID sessionId = match(matchId).sessionId();
             for (TurnCall call : turnCallService.listForSession(sessionId)) {
