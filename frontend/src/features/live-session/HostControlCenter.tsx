@@ -76,8 +76,7 @@ export function HostControlCenter({
         <span className={`control-center-health${hasException ? ' attention' : ''}`}>
           {hasException ? 'Cần chú ý' : 'Ổn định'}
         </span>
-      </div}>
->
+      </div>}>
 
       <div className="control-center-metrics" aria-label="Tóm tắt vận hành">
         <article>

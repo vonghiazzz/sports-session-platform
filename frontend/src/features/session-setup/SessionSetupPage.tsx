@@ -204,8 +204,7 @@ export function SessionSetupPage() {
             <h2 id="session-info-title">Thông tin phiên</h2>
             <p>Thời gian nhập theo múi giờ Việt Nam.</p>
           </div>
-        </div}>
->
+        </div>}>
         <div className="setup-form-grid">
           <label className="setup-field setup-field-wide">
             <span>Tiêu đề phiên</span>
@@ -258,8 +257,7 @@ export function SessionSetupPage() {
             <h2 id="venue-title">Địa điểm</h2>
             <p>Chọn một địa điểm đang hoạt động.</p>
           </div>
-        </div}>
->
+        </div>}>
         <label className="setup-field">
           <span>Chọn địa điểm</span>
           <select
@@ -357,8 +355,7 @@ export function SessionSetupPage() {
             <h2 id="courts-title">Sân</h2>
             <p>Chọn nhiều sân cầu lông cho phiên.</p>
           </div>
-        </div}>
->
+        </div>}>
         {venueId.length === 0 ? (
           <p className="setup-note">Hãy chọn địa điểm trước.</p>
         ) : data.courtsLoading ? (
@@ -447,8 +444,7 @@ export function SessionSetupPage() {
             <h2 id="players-title">Người chơi</h2>
             <p>Đã chọn {selectedPlayerIds.length} người chơi.</p>
           </div>
-        </div}>
->
+        </div>}>
         {!draftLocked && (
           <BulkRosterImport
             players={data.players}
@@ -646,8 +642,7 @@ export function SessionSetupPage() {
             <h2 id="review-title">Xem lại</h2>
             <p>Đây có đúng là phiên bạn sắp tạo không?</p>
           </div>
-        </div}>
->
+        </div>}>
         <dl className="review-details">
           <div><dt>Tiêu đề</dt><dd>{title.trim() || '—'}</dd></div>
           <div>

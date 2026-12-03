@@ -207,8 +207,7 @@ export function PlayerSessionScreen({
                 : 'Trận trong hàng đợi'}
             </h2>
             {queuedMatch && <p>Vị trí hàng chờ: {queuedMatch.position}</p>}
-          </div}>
->
+          </div>}>
           <dl className="player-session-details">
             <div>
               <dt>Sân</dt>

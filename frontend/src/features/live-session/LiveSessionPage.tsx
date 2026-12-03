@@ -673,7 +673,14 @@ function PeoplePanel({
           </div>
           <span>{model.participantCount} người chơi</span>
         </div>}>
-        <div className="people-heading"></div>>
+        <div className="people-heading">
+          <LiveAddPlayer
+            sessionId={sessionId}
+            sessionStatus={model.header.status}
+            players={players}
+            participants={participants}
+          />
+        </div>
       <label className="people-search">
         <span>Tìm người chơi</span>
         <input
@@ -1100,7 +1107,7 @@ export function LiveSessionScreen({
             >
               Lịch sử sắp trận ({state.data.matchPlans.length + model.createdMatches.length})
             </button>
->
+          </div>
         <LiveAddCourt
           sessionId={state.data.session.id}
           sessionStatus={model.header.status}

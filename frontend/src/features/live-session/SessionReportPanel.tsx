@@ -306,8 +306,7 @@ export function SessionReportPanel({
         heading={<div className="session-report-section-heading">
             <h3 id="session-report-rating-heading">Thay đổi điểm xếp hạng</h3>
             {ratingHistoryPending && <span>Đang tải lịch sử điểm xếp hạng…</span>}
-          </div}>
->
+          </div>}>
           {ratingHistoryError && (
             <p className="action-feedback" role="status">
               Một phần lịch sử điểm xếp hạng không tải được; các dòng thiếu dữ liệu được để trống.

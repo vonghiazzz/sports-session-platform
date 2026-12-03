@@ -50,8 +50,7 @@ export function FairPlayAnalyticsPanel({
           <small>Điểm công bằng</small>
           <strong>{scoreText(analytics.fairnessScore)}</strong>
         </span>
-      </div}>
->
+      </div>}>
 
       <div className="fair-play-kpis" aria-label="Tóm tắt công bằng">
         <article>

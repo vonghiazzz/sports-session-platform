@@ -28,8 +28,7 @@ export function SessionDiscoveryList() {
         {sessionsQuery.isFetching && !sessionsQuery.isPending ? (
           <span role="status">Đang cập nhật…</span>
         ) : null}
-      </div}>
->
+      </div>}>
 
       {sessionsQuery.isPending ? (
         <p className="session-discovery-state" role="status">
