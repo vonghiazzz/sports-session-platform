@@ -21,6 +21,19 @@ Shared release gate remains unchanged:
 
 No production DB, billing provider, EOP/IAM or real-payment path is exercised by CR-11A.
 
+## CR-14 production verification — 2026-12-03
+
+- Final synchronized PR head `9c0d067d295d2abb59ae9a805871e352ac9c0aab`: Player PWA Compatibility #191 / `47019976692` PASS; CR DR Restore Drill #68 / `47019976778` PASS.
+- Exact-head backend: **770/770 PASS**; frontend audits/lint/full tests/build/CR-11 cost tests PASS; Chromium + WebKit PASS.
+- Code-head regression remains **1,320 tests PASS** total: frontend 550 + backend 770; targeted PostgreSQL Start Match 23/23 PASS.
+- One Preview only: `dpl_2RCTpbHfjsfUAa2cqFi5KDfB9vaP` READY, read-only Host/Player/PWA smoke PASS.
+- PR #72 merged as `136eaa60ccdf2acfeba2009f57f6c4b3b269a03c`.
+- Vercel Production `dpl_BpnKovPZrYCnCjMXQcNXc1xajTvG` READY; production routes/manifest returned HTTP 200 and runtime-error scan returned 0.
+- Render `dep-dc8d8um7bikc73aomev0` LIVE; build/startup succeeded; Flyway validated 20 migrations and confirmed schema V18 with no migration necessary; deployment-window error logs: 0.
+- One operational warning remained: `TURN_CALL_OVERDUE=2`; it was not treated as a release failure because CR-14 intentionally preserves overdue calls that are still actionable and only excludes PLAYING Matches.
+- No destructive production Finance/preset/Match fixture was created. Direct external `/api/health` HTTP body was not independently captured from this executor; Render LIVE + successful Spring startup/no errors is the backend availability evidence.
+- Physical iPhone UAT remains `UNVERIFIED_DEVICE`.
+
 ## CR-14 local release gate — 2026-12-03
 
 Frontend targeted gate:
@@ -47,7 +60,7 @@ Full local regression:
 
 The first full backend run found one stale metrics assertion expecting overdue alerts for `PLAYING` Matches. The assertion now pins the intended CR-14C contract (`CREATED` included, `PLAYING` excluded) and its focused rerun passed 2/2 before the 770-test clean verify. Tests were not removed or weakened to obtain PASS.
 
-Chromium/WebKit and hosted exact-head CI were required code-head PR gates and are complete; final docs-only exact-head CI remains before merge.
+Chromium/WebKit and hosted exact-head CI are complete; CR-14 is merged and production verified.
 
 Hosted code-head evidence:
 
@@ -57,7 +70,7 @@ Hosted code-head evidence:
 - Player manifest retains Vietnamese metadata, `start_url=/player-app` and `display=standalone`; CSP, HSTS, no-sniff, DENY framing and permissions policy remain present;
 - Host lazy bundle contains the CR-14 operational markers; Player lazy bundles contain the playing-state and Vietnamese Player-page markers.
 
-After CR-11A merged, PR #72 was synchronized with `main@1d0c0b424a6be8afb97f9eadc5f0ad0f63366f78` via merge commit `ae271f367dbd11637160a8c0d61a1c568559a4fb`. The synchronization adds only CR-11A scripts/workflow/docs plus conflict resolution; CR-14 runtime code remains the verified `8309ec16` code state. This final documentation correction head requires exact-head hosted CI before merge; no second Preview is required. This post-sync documentation commit is intentionally non-runtime and exists to attach the required hosted workflows to the synchronized PR head.
+After CR-11A merged, PR #72 synchronized with `main@1d0c0b424a6be8afb97f9eadc5f0ad0f63366f78`; runtime files remained identical to code head `8309ec16`. Final docs head `9c0d067d` then passed Compatibility #191 and DR #68 before merge.
 
 ## CR-10A production verification — 2026-12-02
 

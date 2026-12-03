@@ -21,6 +21,19 @@
 - CR-11A is now MERGED / VERIFIED within its cost-model scope; unknown Supabase/domain/monitoring/backup costs remain unknown, not zero.
 - EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
 
+## 2026-12-03 — CR-14 production verified
+
+- Final synchronized head `9c0d067d295d2abb59ae9a805871e352ac9c0aab` passed Player PWA Compatibility #191 (`47019976692`) and CR DR Restore Drill #68 (`47019976778`).
+- PR #72 merged as application release `136eaa60ccdf2acfeba2009f57f6c4b3b269a03c`.
+- One CR-14 Preview only: `dpl_2RCTpbHfjsfUAa2cqFi5KDfB9vaP` READY; no duplicate Preview.
+- Vercel Production `dpl_BpnKovPZrYCnCjMXQcNXc1xajTvG` READY; canonical Host/Player/PWA routes returned 200; runtime-error scan found 0.
+- Render Production `dep-dc8d8um7bikc73aomev0` LIVE; build/startup clean; 20 Flyway migrations validated; schema remained V18; error logs 0.
+- A `TURN_CALL_OVERDUE=2` warning remains as operational state, not a release blocker or a reason to mutate production data.
+- CR-14A/B/C/D/E are `PRODUCTION_VERIFIED` within the non-destructive release boundary. Finance/preset/Match mutations were accepted via isolated tests rather than production fixtures.
+- Physical iPhone acceptance remains `UNVERIFIED_DEVICE`; CSV machine headers remain unchanged; pre-start TurnCall lifecycle redesign remains outside CR-14.
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+- Next action: audit remaining Commercial Readiness items and continue only the highest evidence-backed independent task.
+
 ## 2026-12-03 — CR-14 local full regression verified
 
 - Continued the existing `feature/cr-14-host-operational-ux` branch rather than duplicating CR-14A/B/C/E work.

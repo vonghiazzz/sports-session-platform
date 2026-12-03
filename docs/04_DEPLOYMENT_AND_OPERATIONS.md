@@ -34,6 +34,22 @@ Policy:
 - do not upgrade Vercel/Render/Supabase or buy monitoring/backup services as part of CR-11A;
 - no frontend Preview or production redeploy is required for this offline scripts/docs/workflow batch.
 
+## CR-14 production release evidence — 2026-12-03
+
+- PR #72 merge/application release: `136eaa60ccdf2acfeba2009f57f6c4b3b269a03c`.
+- Final exact-head CI: Compatibility #191 `47019976692` PASS; DR #68 `47019976778` PASS.
+- Single Preview: `dpl_2RCTpbHfjsfUAa2cqFi5KDfB9vaP` READY. No second Preview was created.
+- Automatic Vercel Production: `dpl_BpnKovPZrYCnCjMXQcNXc1xajTvG` READY on the exact merge SHA; no manual redeploy.
+- Automatic Render Production: `dep-dc8d8um7bikc73aomev0` LIVE on the exact merge SHA; no manual redeploy.
+- Production frontend smoke: Host root, Player app, Player manifest and Host deep link HTTP 200; Player manifest remains `/player-app` + standalone; security headers retained.
+- Production Vercel runtime-error scan: 0.
+- Render startup: build SUCCESS; Spring Boot started; 20 migrations validated; schema V18; no migration necessary; error logs 0.
+- Render warning: one actionable `TURN_CALL_OVERDUE=2` observability alert; do not clear it merely for release cosmetics.
+- Direct external `/api/health` body was not independently captured from this executor; Render LIVE and successful startup are the recorded backend availability gate.
+- No destructive production Finance, shuttle-preset or Match mutation smoke was executed.
+- The release used the existing Hobby/Free resources and created no manual paid resource. Workspace deployment history showed 71 Vercel records in the inspected ~24-hour window after release; this is an observed record count, not an authoritative remaining-quota counter.
+- For documentation-only follow-up commits, include Render's supported `[skip render]` phrase and rely on Vercel affected-project skipping so release evidence does not cause another runtime deployment.
+
 ## CR-14 release policy — 2026-12-03
 
 - Batch changes both frontend and backend; Flyway remains V18 and no production database mutation is required.
@@ -43,11 +59,11 @@ Policy:
 - Production smoke must cover Host root/Live Session lazy asset, Player app/manifest, health, Render startup, PostgreSQL/Flyway V18, absence of runtime errors, and the non-destructive visible CR-14 labels.
 - Do not execute destructive payment/preset/Match fixtures against production. Mutation behavior is accepted through isolated PostgreSQL and Preview/local tests.
 - No hosting upgrade, multi-host pilot, cloud expansion, EOP/IAM or Sports authentication work is authorized by CR-14.
-- Local release gate is complete: dependency audits clean, frontend 550/550, backend 770/770, build/JAR PASS, fresh PostgreSQL 18.4 through Flyway V18 PASS. Code-head hosted gates and Preview are complete; final docs-only PR CI remains before merge.
+- Release gate is complete: dependency audits clean, frontend 550/550, backend 770/770, build/JAR PASS, PostgreSQL/Flyway V18 PASS, final exact-head CI PASS, one Preview PASS, Vercel READY and Render LIVE.
 - Code-head hosted gates are complete. Preview `dpl_2RCTpbHfjsfUAa2cqFi5KDfB9vaP` is the single useful CR-14 Preview; do not create or redeploy another Preview for this batch.
 - Preview URL: `sports-session-platform-mamn3sliy-nghias-projects-6f5417e1.vercel.app`; exact Git SHA `8309ec16b02c0b8546f211b8e6d32b3b52c0d075`; status READY.
 - Preview smoke: Host root, Player app, Player manifest, Host deep link and referenced lazy assets HTTP 200; security headers and PWA contract retained. No mutation smoke was run.
-- PR #72 synchronized CR-11A from `main@1d0c0b424a6be8afb97f9eadc5f0ad0f63366f78` through merge commit `ae271f367dbd11637160a8c0d61a1c568559a4fb`; no CR-14 runtime file changed in that synchronization. Run exact-head CI again, but do not create a second Preview.
+- PR #72 synchronized CR-11A from `main@1d0c0b424a6be8afb97f9eadc5f0ad0f63366f78`; no CR-14 runtime file changed after code head `8309ec16`. Final head `9c0d067d` passed exact-head CI before merge.
 
 ## CR-10A production release evidence — 2026-12-02
 
