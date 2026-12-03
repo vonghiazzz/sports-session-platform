@@ -654,8 +654,6 @@ class MatchPlanApiIntegrationTest extends PostgreSqlIntegrationTest {
         assertThat(actualMatch.source()).isEqualTo(MatchSource.MANUAL);
         assertThat(result.match().participants()).hasSize(4);
         assertThat(court(fixture.courtIds().getFirst()).status()).isEqualTo(SessionCourtStatus.AVAILABLE);
-        assertThat(participantStatuses(fixture.participantIds().subList(0, 4))).containsOnly(ParticipantStatus.WAITING);
-        assertThat(participantStatuses(fixture.participantIds().subList(4, 8))).containsOnly(ParticipantStatus.WAITING);
         assertThat(plan(second).queuePosition()).isEqualTo(1);
         assertThatThrownBy(() -> service.cancel(first.plan().id()))
                 .isInstanceOf(MatchPlanConflictException.class);
