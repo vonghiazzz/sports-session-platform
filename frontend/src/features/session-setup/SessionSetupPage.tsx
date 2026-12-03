@@ -73,8 +73,9 @@ export function SessionSetupPage() {
   const duplicateConfirmed = confirmedDuplicateKey === duplicateKey
   const execution = useSessionSetupExecution(draftId)
   let journal = null
-  try { journal = readJournal(draftId) } catch { /* execution reports corrupt journal */ }
-  const draftLocked = execution.isPending || execution.sessionId !== null || execution.unknownCreateOutcome || journal !== null
+  let journalError = false
+  try { journal = readJournal(draftId) } catch { journalError = true }
+  const draftLocked = journalError || execution.isPending || execution.sessionId !== null || execution.unknownCreateOutcome || journal !== null
 
   const selectedVenue = allVenues.find((venue) => venue.id === venueId)
   const eligibleCourts = allCourts.filter(
@@ -147,7 +148,7 @@ export function SessionSetupPage() {
   }
 
   function handleExecute(startImmediately = true) {
-    if (bulkBusy || execution.isPending || storageError || execution.unknownCreateOutcome) return
+    if (bulkBusy || execution.isPending || storageError || journalError || journal?.pending || execution.unknownCreateOutcome) return
     const validation = validateSessionSetupDraft(draft)
     setValidationErrors(validation.errors)
     if (validation.request !== null) {
@@ -178,6 +179,7 @@ export function SessionSetupPage() {
         <strong>{storageError ? 'Chưa lưu được bản nháp' : draft.revision > 0 ? 'Đã lưu nháp trên thiết bị này' : 'Phiên nháp mới'}</strong>
         <p>Người chơi, sân và địa điểm mới chỉ lưu tạm. Chỉ các mục đã chọn được ghi lên hệ thống khi xác nhận tạo phiên. Không đồng bộ giữa thiết bị.</p>
         {storageError && <p role="alert">{storageError}</p>}
+        {journalError && <p role="alert">Không đọc được nhật ký xác nhận. Không gửi lại yêu cầu; kiểm tra dữ liệu trước.</p>}
         {journal?.pending && <p role="alert">Có yêu cầu chưa rõ kết quả: {journal.pending}. Không gửi lại; kiểm tra hệ thống.</p>}
         {journal?.sessionId && <Link to={'/sessions/' + journal.sessionId}>Mở phiên đã tạo</Link>}
       </div>
@@ -648,6 +650,26 @@ export function SessionSetupPage() {
           </div>
         </dl>
 
+        {!draftLocked && (draft.players.length > 0 || draft.courts.length > 0) && (
+          <div className="setup-draft-resources">
+            <h3>Hồ sơ mới đang lưu tạm</h3>
+            <p className="setup-note">Bỏ chọn hoặc xóa mục không cần; chưa thay đổi database.</p>
+            {draft.players.map(player => (
+              <div key={player.id}>
+                <span>{player.request.displayName} · {skillLevelLabel(player.request.skillLevel)}</span>
+                <button type="button" className="setup-link-button" disabled={bulkBusy}
+                  onClick={() => update(current => ({ players: current.players.filter(item => item.id !== player.id), playerIds: current.playerIds.filter(id => id !== player.id) }))}>Xóa nháp {player.request.displayName}</button>
+              </div>
+            ))}
+            {draft.courts.map(court => (
+              <div key={court.id}>
+                <span>{court.request.name}</span>
+                <button type="button" className="setup-link-button" disabled={bulkBusy}
+                  onClick={() => update(current => ({ courts: current.courts.filter(item => item.id !== court.id), courtIds: current.courtIds.filter(id => id !== court.id) }))}>Xóa nháp {court.request.name}</button>
+              </div>
+            ))}
+          </div>
+        )}
         {validationErrors.length > 0 && (
           <div className="validation-summary" role="alert">
             <strong>Hãy hoàn tất thông tin:</strong>
@@ -669,7 +691,7 @@ export function SessionSetupPage() {
         <button
           className="primary-setup-button"
           type="button"
-          disabled={bulkBusy || Boolean(storageError) || execution.isPending || execution.unknownCreateOutcome || Boolean(journal?.pending)}
+          disabled={bulkBusy || Boolean(storageError) || journalError || execution.isPending || execution.unknownCreateOutcome || Boolean(journal?.pending)}
           onClick={() => handleExecute(true)}
         >
           {execution.isPending
@@ -679,7 +701,7 @@ export function SessionSetupPage() {
               : 'Tạo và bắt đầu phiên'}
         </button>
         {!journal && execution.sessionId === null && !execution.unknownCreateOutcome && (
-          <button type="button" className="secondary-setup-button" disabled={bulkBusy || Boolean(storageError) || execution.isPending}
+          <button type="button" className="secondary-setup-button" disabled={bulkBusy || Boolean(storageError) || journalError || execution.isPending}
             onClick={() => handleExecute(false)}>Tạo phiên (chưa bắt đầu)</button>
         )}
         <Link to="/">Lưu và thoát</Link>

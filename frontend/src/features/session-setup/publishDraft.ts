@@ -86,9 +86,12 @@ async function publishLocked(id: string, revision: number, startImmediately: boo
   progress('Đang đối chiếu phiên đã tạo…', sessionId)
   const current = await getSetupSession(sessionId)
   if (current.status !== 'PLANNED' && current.status !== 'IN_PROGRESS') throw new Error('Phiên đã thay đổi trạng thái. Mở phiên để kiểm tra.')
+  const [courts, participants] = await Promise.all([getSetupSessionCourts(sessionId), getSetupSessionParticipants(sessionId)])
+  const allocated = new Set(courts.map(c => c.courtId)), registered = new Set(participants.map(p => p.playerId))
+  if (current.status === 'IN_PROGRESS' && (draft.courtIds.map(resolve).some(value => !allocated.has(value)) || draft.playerIds.map(resolve).some(value => !registered.has(value)))) {
+    throw new Error('Phiên đã bắt đầu nhưng còn thiếu sân/người chơi. Mở phiên để kiểm tra; không tự tạo lại.')
+  }
   if (current.status === 'PLANNED') {
-    const [courts, participants] = await Promise.all([getSetupSessionCourts(sessionId), getSetupSessionParticipants(sessionId)])
-    const allocated = new Set(courts.map(c => c.courtId)), registered = new Set(participants.map(p => p.playerId))
     for (const courtId of new Set(draft.courtIds.map(resolve))) {
       if (!allocated.has(courtId)) { progress('Đang thêm sân vào phiên…', sessionId); await addSessionCourt(sessionId, { courtId }) }
     }
