@@ -1,18 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
-import type { TurnCallResponse } from '../../api/contracts'
-import {
-  getSessionTurnCalls,
-  replaceMatchParticipant,
-} from '../../api/liveSessionApi'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { replaceMatchParticipant } from '../../api/liveSessionApi'
 import type { ParticipantView, TeamMemberView } from './liveSessionModel'
-import { LIVE_SESSION_POLL_INTERVAL_MS } from './useLiveSessionData'
-
-function notificationLabel(status: TurnCallResponse['status']) {
-  return status === 'ACKNOWLEDGED' || status === 'ARRIVED'
-    ? 'Đã thấy'
-    : 'Chưa thấy'
-}
 
 export function HostTurnCallPanel({
   sessionId,
@@ -26,15 +15,9 @@ export function HostTurnCallPanel({
   readonly replacementCandidates: readonly ParticipantView[]
 }) {
   const queryClient = useQueryClient()
-  const queryKey = ['sessionTurnCalls', sessionId] as const
   const [replacementByParticipant, setReplacementByParticipant] = useState<
     Readonly<Record<string, string>>
   >({})
-  const calls = useQuery({
-    queryKey,
-    queryFn: ({ signal }) => getSessionTurnCalls(sessionId, signal),
-    refetchInterval: LIVE_SESSION_POLL_INTERVAL_MS,
-  })
   const replacement = useMutation({
     mutationFn: ({
       replacedSessionParticipantId,
@@ -50,10 +33,6 @@ export function HostTurnCallPanel({
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({
-          queryKey: ['sessionTurnCalls', sessionId],
-          exact: true,
-        }),
-        queryClient.invalidateQueries({
           queryKey: ['sessionMatches', sessionId],
           exact: true,
         }),
@@ -65,34 +44,15 @@ export function HostTurnCallPanel({
     },
   })
 
-  const callByParticipantId = useMemo(
-    () => new Map(
-      (calls.data ?? [])
-        .filter((call) => call.matchId === matchId)
-        .map((call) => [call.sessionParticipantId, call]),
-    ),
-    [calls.data, matchId],
-  )
-
-  if (calls.isPending) {
-    return <p className="turn-call-loading">Đang tải trạng thái thông báo…</p>
-  }
-  if (calls.isError) {
-    return <p className="action-feedback" role="status">Không thể tải trạng thái thông báo.</p>
-  }
-
   return (
     <section className="host-turn-calls" aria-labelledby={`turn-calls-${matchId}`}>
-      <h4 id={`turn-calls-${matchId}`}>Trạng thái thông báo</h4>
+      <h4 id={`turn-calls-${matchId}`}>Đang thi đấu</h4>
       <p className="turn-call-note">
-        Có thể đổi bất kỳ người đang chơi nào, không phụ thuộc trạng thái “Đã thấy” hay “Chưa thấy”.
+        Trạng thái trận đấu là nguồn sự thật. Lịch sử “Đã thấy/Chưa thấy” vẫn được giữ để audit nhưng không còn là hành động bắt buộc khi trận đã bắt đầu.
       </p>
       <ul>
         {matchMembers.map((member) => {
           const participantId = member.sessionParticipantId
-          const call = participantId === null
-            ? undefined
-            : callByParticipantId.get(participantId)
           const selected = participantId === null
             ? ''
             : replacementByParticipant[participantId] ?? ''
@@ -102,14 +62,8 @@ export function HostTurnCallPanel({
               <span className="turn-call-player">
                 <strong>{member.slotLabel}</strong> {member.displayName}
               </span>
-              <span
-                className={`turn-call-badge ${
-                  call && (call.status === 'ACKNOWLEDGED' || call.status === 'ARRIVED')
-                    ? 'turn-call-seen'
-                    : 'turn-call-unseen'
-                }`}
-              >
-                {call ? notificationLabel(call.status) : 'Chưa thấy'}
+              <span className="turn-call-badge turn-call-seen">
+                Đang thi đấu
               </span>
               {participantId !== null && (
                 <div className="turn-call-replacement">
