@@ -498,7 +498,7 @@ describe('LiveSessionScreen', () => {
     const panel = within(participantPanel as HTMLElement)
     expect(
       panel.queryByRole('button', {
-        name: /Điểm danh|Tạm nghỉ|Trở lại|Rời phiên/,
+        name: /^(?:Điểm danh|Tạm nghỉ|Trở lại|Rời phiên|Đang điểm danh…|Đang tạm nghỉ…|Đang đưa trở lại…|Đang rời phiên…)$/,
       }),
     ).not.toBeInTheDocument()
     expect(panel.getByRole('button', { name: '+ Thêm người chơi' })).toBeEnabled()
@@ -757,9 +757,25 @@ describe('LiveSessionScreen', () => {
     expect(people.getByText('#5').closest('strong')).toHaveTextContent('#5 Giang Vo')
     expect(
       people.queryByRole('button', {
-        name: /Điểm danh|Tạm nghỉ|Trở lại|Rời phiên|\+ Thêm người chơi/,
+        name: /^(?:Điểm danh|Tạm nghỉ|Trở lại|Rời phiên|Đang điểm danh…|Đang tạm nghỉ…|Đang đưa trở lại…|Đang rời phiên…|\+ Thêm người chơi)$/,
       }),
     ).not.toBeInTheDocument()
+  })
+
+  it('reopens a collapsed court board through the quick navigation', async () => {
+    const user = userEvent.setup()
+    const scrollIntoView = vi.fn()
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scrollIntoView,
+    })
+    renderScreen(readyState())
+    await user.click(screen.getByRole('button', { name: 'Thu gọn Bảng sân' }))
+    expect(screen.getByRole('heading', { name: 'Bảng sân' })).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Court One' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Bảng sân', exact: true }))
+    expect(screen.getByRole('heading', { name: 'Court One' })).toBeVisible()
+    expect(scrollIntoView).toHaveBeenCalled()
   })
 
   it('opens and scrolls to the audit log only from an explicit Host action', async () => {
