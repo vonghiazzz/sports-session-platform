@@ -1,0 +1,73 @@
+name: CR-06B Local Capacity Environment
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'scripts/load/**'
+      - '.github/workflows/cr06-local-capacity-smoke.yml'
+      - 'docs/03_TESTING_AND_QUALITY.md'
+      - 'docs/04_DEPLOYMENT_AND_OPERATIONS.md'
+      - 'docs/05_CHANGELOG_AND_DECISIONS.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-docker-100-sse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      EXPECTED_APPLICATION_RELEASE_SHA: 136eaa60ccdf2acfeba2009f57f6c4b3b269a03c
+      EXPECTED_BACKEND_TREE_SHA: 17829156f7615508005a392cda0435e42f177738
+      LOAD_RESET_ACK: RESET_SPORTS_LOAD_TEST_ONLY
+      LOAD_BACKEND_CPUS: "1.5"
+      LOAD_BACKEND_MEMORY: 1536m
+      LOAD_DB_CPUS: "1.0"
+      LOAD_DB_MEMORY: 1024m
+      LOAD_GENERATOR_CPUS: "1.0"
+      LOAD_GENERATOR_MEMORY: 768m
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Load harness unit and syntax checks
+        run: |
+          node --test scripts/load/load-core.test.mjs
+          node --check scripts/load/session-load.mjs
+          node --check scripts/load/evaluate-stage.mjs
+          bash -n scripts/load/common.sh
+          bash -n scripts/load/local-up.sh
+          bash -n scripts/load/local-verify.sh
+          bash -n scripts/load/local-reset.sh
+          bash -n scripts/load/local-down.sh
+          bash -n scripts/load/run-local-stage.sh
+      - name: Build and verify isolated Docker environment
+        run: bash scripts/load/local-up.sh
+      - name: Run only the 100-player SSE environment smoke
+        run: bash scripts/load/run-local-stage.sh 100 sse 15
+      - name: Print 100-player evidence
+        if: always()
+        run: |
+          find .load-artifacts -maxdepth 2 -type f -print 2>/dev/null || true
+          cat .load-artifacts/*/evaluation.json 2>/dev/null || true
+          cat .load-artifacts/*/environment.txt 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cr06b-local-capacity-100-sse
+          path: .load-artifacts/
+          if-no-files-found: warn
+          retention-days: 7
+          include-hidden-files: true
+      - name: Isolated Docker logs
+        if: failure()
+        run: docker compose -p sports-capacity -f scripts/load/docker-compose.capacity.yml logs --no-color || true
+      - name: Tear down isolated environment
+        if: always()
+        run: docker compose -p sports-capacity -f scripts/load/docker-compose.capacity.yml down -v --remove-orphans || true

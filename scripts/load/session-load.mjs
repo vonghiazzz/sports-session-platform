@@ -402,6 +402,8 @@ const report = {
     hikariActive: await readOptionalMetric('hikaricp.connections.active'),
     hikariPending: await readOptionalMetric('hikaricp.connections.pending'),
     httpRequests: await readOptionalMetric('http.server.requests'),
+    jvmMemoryMax: await readOptionalMetric('jvm.memory.max'),
+    gcPause: await readOptionalMetric('jvm.gc.pause'),
   },
   turnCall: {
     createdCalls: turnCall.createdCalls,

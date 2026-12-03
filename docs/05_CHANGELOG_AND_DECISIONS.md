@@ -1,5 +1,18 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-03 — CR-06B local capacity environment + validation checklists
+
+- Selected Docker local/sandbox rather than creating another Render staging service.
+- Added isolated PostgreSQL 18 + current-release backend + separated load-generator topology.
+- Added fail-closed reset/verification scripts and per-stage evidence capture.
+- Added an isolated hosted 100-player SSE smoke; it validates environment/initial baseline only and cannot auto-advance.
+- Web Push remains disabled in CR-06B; notification workload with a non-production sink stays a CR-06C requirement.
+- Added physical iPhone/Android CR-07 checklist and real-user CR-14 production UAT checklist.
+- Recorded CR-02 live-backup inputs, CR-11 missing cost inputs and residual `TURN_CALL_OVERDUE=2` evidence policy.
+- No production load, Vercel deployment, Render upgrade, EOP/IAM or billing work is part of this slice.
+
+
+
 ## 2026-12-03 — CR-06A load-harness safety hardening
 
 - Audited the existing P0.5 harness before attempting the requested Commercial Readiness ramp.

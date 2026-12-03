@@ -1,5 +1,18 @@
 # Sports Session Platform — System Architecture
 
+## CR-06B isolated-capacity topology — 2026-12-03
+
+- `sports-capacity` Docker Compose contains PostgreSQL, backend and a separate load-generator container.
+- The runtime network is Docker `internal`; PostgreSQL publishes no host port and backend Web Push is disabled.
+- Backend source must match application release `136eaa60ccdf2acfeba2009f57f6c4b3b269a03c` under `backend/`; scripts/docs may be newer.
+- PostgreSQL database identity is fixed to `sports_load_test` with test-only credentials.
+- Only backend localhost port 18080 is published for operator health/metrics checks.
+- Load generator calls `http://backend:8080` over the internal network and writes evidence to `.load-artifacts/`.
+- No Vercel, Render, Supabase production or external Push service is part of the topology.
+- Notification test-sink workload is intentionally deferred to CR-06C rather than weakening outbound-provider validation in production code.
+
+
+
 ## CR-06A load-test boundary — 2026-12-03
 
 - Load tooling remains under `scripts/load/` and is not part of frontend/backend runtime.
