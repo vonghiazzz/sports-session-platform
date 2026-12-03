@@ -1,96 +1,19 @@
 # Sports Session Platform — Validation & Capacity Readiness
 
-## CR-06D O(1) admission experiment
+## CR-06D O(1) admission result
 
-The 1,000-player failure is now tied to a concrete source-level hot path rather than a guessed resource setting.
+Status: **IMPROVEMENT_VERIFIED / 1K_FAIL**
 
-Before:
-- every Player SSE connection performed one indexed token lookup, then entered `PlayerSessionRealtimeBroker.subscribe()`;
-- inside the synchronized admission section, the broker scanned all existing subscriptions to count connections for the same participant;
-- at N simultaneous distinct participants this produces O(N²) participant comparisons during admission.
+Same-workload before → after:
+- p50 **1,498 → 1,429 ms** (-4.6%);
+- p95 **2,489 → 2,268 ms** (-8.9%, still above 1,500 ms);
+- p99 **3,257 → 2,355 ms** (-27.7%, now below 2,500 ms);
+- Hikari pending **81 → 55** (-32.1%, still above <=5);
+- streams **1,020/1,020 → 1,020/1,020**;
+- request errors **0% → 0%**.
 
-Fix under test:
-- per-participant admission counts are maintained in O(1);
-- global/per-participant caps are unchanged;
-- cleanup remains idempotent;
-- the after run keeps 1.5 backend CPU, Hikari10, DB/loadgen/memory limits and the exact 1,000-player workload unchanged.
+The O(N²) synchronized subscription scan was a real contributor, but not the only connection-storm bottleneck. 2,000 is blocked. Do not interpret this optimization as a 1k capacity PASS.
 
-Acceptance remains the existing hard gate: p95 <=1,500 ms, p99 <=2,500 ms, Hikari pending <=5, 1,020 streams connected, <=1% errors, no OOM/restart/deadlock. A PASS here still does not authorize 2,000 automatically.
-
-
-
-Last updated: 2026-12-03
-
-## 1. CR-06B — Isolated local/sandbox environment
-
-Status: **VERIFIED — PR #77 / merge `a2297f6f0a4867efdb1856d31e9e8ed41895b838`**
-
-The environment is intentionally independent from Vercel, Render and production Supabase.
-
-Safety contract:
-
-- backend source must be byte-for-byte unchanged under `backend/` relative to application release `136eaa60ccdf2acfeba2009f57f6c4b3b269a03c`;
-- PostgreSQL is a dedicated Docker volume named for project `sports-capacity`;
-- database is exactly `sports_load_test`;
-- PostgreSQL port is not published to the host;
-- Docker runtime network is `internal`, blocking outbound runtime traffic;
-- Web Push is disabled;
-- test credentials are fixed test-only values and must never be reused for production;
-- Flyway must reach V18 before any load run;
-- reset is fail-closed and requires `LOAD_RESET_ACK=RESET_SPORTS_LOAD_TEST_ONLY`;
-- reset verifies Compose project/container/volume labels, database name and backend JDBC target before deleting the test volume.
-
-Local startup:
-
-```bash
-git checkout main
-git pull --ff-only
-
-bash scripts/load/local-up.sh
-```
-
-Backend is intentionally not published to the host; health/metrics probes run through the isolated load-generator container.
-
-Verify:
-
-```bash
-bash scripts/load/local-verify.sh
-```
-
-Reset between runs:
-
-```bash
-LOAD_RESET_ACK=RESET_SPORTS_LOAD_TEST_ONLY \
-  bash scripts/load/local-reset.sh
-```
-
-Stop without deleting the DB volume:
-
-```bash
-bash scripts/load/local-down.sh
-```
-
-## 1.1 CR-06B verified 100-player baseline
-
-Exact-head evidence:
-- CR-06B #10 / run `47029180021`: PASS;
-- Compatibility #205 / `47029180103`: PASS;
-- DR #82 / `47029180049`: PASS;
-- Flyway V18, 20 successful migrations;
-- no Vercel/Render runtime deployment was created by the branch.
-
-100 SSE:
-- synthetic Player rows: **100**;
-- actual connected SSE streams: **102**;
-- error rate: **0%**;
-- HTTP/SSE handshake p50/p95/p99: **178.9 / 256.9 / 262.8 ms**;
-- SSE event p95: **5 ms**;
-- Hikari pending peak: **0**;
-- backend memory max: **311 MiB / 1536 MiB**;
-- DB max connections: **11**, temp files **0**, deadlocks **0**;
-- load generator remained well below its CPU/RAM limits.
-
-Decision: 100 is accepted for progression to a separately reviewed **500 SSE** gate. This is not a production-capacity claim.
 
 ## 2. CR-06C — Capacity sequence
 

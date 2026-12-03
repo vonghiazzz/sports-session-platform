@@ -1,17 +1,8 @@
 name: CR-06D SSE Admission O1 Validation
 
 on:
-  pull_request:
-    branches:
-      - main
-    paths:
-      - 'backend/**'
-      - 'scripts/load/**'
-      - '.github/workflows/cr06d-sse-admission-o1.yml'
-      - 'docs/01_MASTER_PLAN.md'
-      - 'docs/03_TESTING_AND_QUALITY.md'
-      - 'docs/05_CHANGELOG_AND_DECISIONS.md'
-      - 'docs/08_VALIDATION_AND_CAPACITY_READINESS.md'
+  # Historical after-measurement workflow. Re-run only by explicit operator
+  # dispatch; the verified measurement is recorded in canonical docs.
   workflow_dispatch:
 
 permissions:

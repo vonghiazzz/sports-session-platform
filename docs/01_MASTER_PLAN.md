@@ -2,108 +2,41 @@
 
 ## CR-06D — O(1) Player SSE admission optimization — 2026-12-03
 
-Status: **IMPLEMENTED / AFTER_EVIDENCE_PENDING**
+Status: **MEASURABLE_IMPROVEMENT_VERIFIED / 1K_CAPACITY_STILL_FAIL / 2K_BLOCKED**
 
 Before evidence at 1,000 Players:
-- baseline: 1,020/1,020 SSE and 0% request errors, but p95 **2,489 ms**, p99 **3,257 ms**, Hikari pending **81**;
-- Hikari 10→20 improved p95 to **1,602 ms** and pending to **22**, but still failed;
-- Hikari20 + backend CPU 2.0 removed pending wait but p95 regressed to **2,293 ms**;
-- staggered 50 connections / 100 ms reduced pending to **2**, but p95 still **2,147 ms**;
-- steady-state event p95 remained **15–23 ms**, DB/loadgen/memory were not saturated.
+- baseline run `47030668456`: 1,020/1,020 SSE, 0% errors, p50 **1,498 ms**, p95 **2,489 ms**, p99 **3,257 ms**, Hikari pending **81**;
+- Hikari20 reduced p95 to **1,602 ms** and pending to **22**, but still failed;
+- Hikari20 + CPU2 removed pending wait but p95 remained **2,293 ms**;
+- staggered 50/100 ms reduced pending to **2**, but p95 remained **2,147 ms**;
+- steady-state event latency stayed low and DB/load-generator/memory were not saturated.
 
-Concrete root cause from source:
-- `PlayerSessionRealtimeBroker.subscribe()` admits each new Player SSE inside a synchronized section;
-- for every new connection it scanned all existing subscriptions to count that participant's current connections;
-- the admission path therefore performed O(N²) participant comparisons during a connection storm.
-
-Implementation:
-- maintain the per-participant connection count alongside subscription admission/removal;
-- admission check becomes O(1) while preserving the existing global 1,000 Player-SSE cap and 3-connections-per-participant cap;
-- cleanup decrements the count only when the subscription was actually removed, preserving idempotence across completion/timeout/error callbacks;
-- add regression coverage that releases a participant slot after connection completion.
-
-Validation plan:
-- targeted `PlayerSessionRealtimeBrokerTest`;
-- full backend regression through shared Compatibility;
-- same isolated 1,000-player / 1,020-stream workload, **same 1.5 CPU / Hikari10 / memory/DB/loadgen limits**;
-- do not run 2,000 unless the exact after run passes hard thresholds and resource evidence is reviewed.
-
-No horizontal scaling, production load or provider upgrade is part of this optimization.
-
-
-
-## Validation & Capacity Readiness — CR-06B/06C/06D, CR-07, CR-14 — 2026-12-03
-
-Current focus: **CR-06C reviewed capacity ramp — 500-player SSE gate**.
-
-CR-06B status: **VERIFIED** — PR #77 merged as `a2297f6f0a4867efdb1856d31e9e8ed41895b838`.
-
-100-player SSE baseline:
-- 100 synthetic Player rows; **102 actual SSE streams** (100 Player + 2 Host);
-- HTTP/SSE handshake error rate **0%**; p50 **178.9 ms**, p95 **256.9 ms**, p99 **262.8 ms**;
-- SSE event p95 **5 ms**; Hikari pending peak **0**;
-- backend Docker CPU avg **23.41%**, peak **122.78%** of a 1.5-CPU cgroup; memory max **311 MiB / 1536 MiB**;
-- DB CPU avg **4.68%**, max **19.32%**; memory max **71.75 MiB / 1024 MiB**; max DB connections **11**, temp files **0**, deadlocks **0**;
-- load generator CPU avg **2.31%**, peak **6.28%**; memory max **43.64 MiB / 768 MiB**;
-- backend process-CPU peak remained an advisory short peak; no sustained DB/load-generator/memory saturation was observed;
-- local/sandbox result does **not** establish production capacity.
-
-CR-06C remains evidence-driven:
-- 100 was reviewed and accepted for progression; 500 SSE is now the only active capacity stage;
-- distinguish synthetic Player rows from concurrent SSE/client connections;
-- complete matrix still requires SSE steady/reconnect, polling fallback, concurrent writes, multi-Session, Match start/finish, notification test sink, spike and recovery;
-- local/sandbox PASS never means 10k production users are supported.
-
-CR-06D:
-- no optimization without before evidence + root cause + same-stage after evidence.
-
-CR-07:
-- physical iPhone/Android checklist is in `docs/08_VALIDATION_AND_CAPACITY_READINESS.md`;
-- physical iPhone remains `UNVERIFIED_DEVICE`.
-
-CR-14:
-- release state remains `PRODUCTION_VERIFIED / PRODUCTION_SMOKE_PASS`;
-- human state is `REAL_USER_UAT_PENDING` until the production checklist is performed on an authorized test Session.
-
-CR-02/CR-11:
-- exact operator inputs and safe local commands are recorded in `docs/08_VALIDATION_AND_CAPACITY_READINESS.md`;
-- credentials/dumps/PII stay outside Git and chat;
-- unknown costs remain unknown.
-
-Residual `TURN_CALL_OVERDUE=2`:
-- one startup warning only in the checked window; no later warning/error;
-- count alone cannot classify the rows, so no production mutation or bug task is opened without read-only/reproduction evidence.
-
-
-
-## CR-06A load-harness safety and exact-ramp planning — 2026-12-03
-
-Status: **HARNESS_SAFETY_HARDENED / REMOTE_LOAD_NOT_RUN**
-
-Audit findings:
-- existing harness correctly blocks production, but remote staging was previously allowed by default;
-- fixture bootstrap creates persistent synthetic Venue/Court/Player/Session data and has no cleanup path;
-- existing Render staging services are isolated/free but point to older feature branches rather than the current CR-14 application release;
-- `LOAD_SCALE` scales both Sessions and players/Session, so it is not an exact 100→500→1k→2k→5k→10k player ramp.
+Root cause:
+- `PlayerSessionRealtimeBroker.subscribe()` admitted each connection inside a synchronized section;
+- every new Player SSE scanned all existing subscriptions to count connections for the same participant;
+- connection admission therefore had O(N²) participant-comparison work during a cold connection storm.
 
 Implementation:
-- block real remote non-production fixture creation unless `LOAD_ALLOW_PERSISTENT_FIXTURES=true` is explicitly supplied;
-- keep localhost/local isolated runs allowed by default;
-- add exact Session/player/Court overrides;
-- add `LOAD_DRY_RUN=true` to print footprint with zero network requests;
-- add deterministic fixture-footprint calculation and a 100→10k planning table;
-- add load harness unit/syntax checks to shared CI.
+- maintain per-participant connection counts in O(1);
+- preserve global 1,000 Player-SSE and 3-per-participant limits;
+- decrement only when a subscription is actually removed so repeated completion/error callbacks are idempotent;
+- regression test verifies a completed SSE releases its participant slot.
 
-Release boundary:
-- **no load test is executed by CR-06A**;
-- current staging cannot be used as current-release capacity evidence until code SHA and DB reset/cleanup policy are aligned;
-- production load remains prohibited by default.
+After evidence — same 1.5 CPU / Hikari10 / DB/memory/loadgen limits:
+- run `47036654082`: targeted broker regression PASS and 1,020/1,020 SSE with 0% request errors;
+- p50 **1,429 ms** (**4.6% better**);
+- p95 **2,268 ms** (**8.9% better**) — still FAIL vs 1,500 ms gate;
+- p99 **2,355 ms** (**27.7% better**) — now PASS vs 2,500 ms gate;
+- Hikari pending peak **55** (**32.1% lower**) — still FAIL vs <=5 gate;
+- event p95 **26 ms**; backend CPU avg **66.86%**, peak **152.78%** of 1.5 CPU; DB max connections **11**, temp files **0**, deadlocks **0**;
+- memory/loadgen/DB did not saturate.
 
-Next:
-- provision or identify a current-release isolated resettable target without new unapproved cost;
-- run 100 first, inspect metrics/recovery, then ramp only when the prior stage is healthy;
-- 10k remains `NOT_PROVEN`.
-
+Decision:
+- O(N²) admission removal is retained because it has a concrete root cause, regression coverage and measurable improvement;
+- it does **not** establish 1,000-player readiness;
+- **do not run 2,000**;
+- next capacity work must investigate remaining connection-time DB/pool/thread contention with new evidence rather than increase resources blindly;
+- local/sandbox evidence is not a production-capacity claim.
 
 
 ## CR-13A business model and pricing decision framework — 2026-12-03

@@ -6,7 +6,7 @@
 - Hikari20, CPU2 and staggered connection experiments did not meet the p95 gate.
 - Source inspection identified O(N²) per-participant counting inside synchronized Player SSE admission.
 - Implemented O(1) per-participant connection accounting with idempotent cleanup and regression coverage.
-- Same-workload after measurement is required before merge; no 2,000 stage is authorized yet.
+- Same-workload after run `47036654082` improved p50 4.6%, p95 8.9%, p99 27.7% and Hikari pending 32.1%, but 1,000 still failed p95/pending hard gates. The O(N²) fix is measurable and retained; 2,000 remains blocked.
 
 
 

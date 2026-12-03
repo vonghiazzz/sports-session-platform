@@ -2,12 +2,7 @@
 
 ## CR-06D O(1) SSE admission regression — 2026-12-03
 
-Required exact-head evidence:
-- targeted `PlayerSessionRealtimeBrokerTest` PASS, including participant-slot release after completion;
-- shared Compatibility full backend/frontend/browser regression PASS;
-- isolated CR-06D 1,000 SSE after-run on unchanged resources;
-- compare against baseline p50/p95/p99, Hikari pending, CPU, memory, DB and load-generator evidence;
-- 2,000 remains blocked unless the after-run passes and is reviewed.
+Evidence: targeted `PlayerSessionRealtimeBrokerTest` PASS; after-run `47036654082` produced measurable p50/p95/p99/Hikari improvement but still failed the p95 and Hikari hard gates. Full exact-head Compatibility/DR remain required before merge. 2,000 is blocked.
 
 
 
