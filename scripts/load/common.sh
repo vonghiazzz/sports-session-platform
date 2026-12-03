@@ -8,6 +8,7 @@ LOAD_DB_NAME="sports_load_test"
 LOAD_DB_USER="sports_load"
 LOAD_DB_PASSWORD="sports-load-test-only"
 LOAD_EXPECTED_APPLICATION_RELEASE_SHA="${EXPECTED_APPLICATION_RELEASE_SHA:-136eaa60ccdf2acfeba2009f57f6c4b3b269a03c}"
+LOAD_EXPECTED_BACKEND_TREE_SHA="${EXPECTED_BACKEND_TREE_SHA:-17829156f7615508005a392cda0435e42f177738}"
 LOAD_EXPECTED_FLYWAY_VERSION="${EXPECTED_FLYWAY_VERSION:-18}"
 LOAD_BACKEND_PORT="${LOAD_BACKEND_PORT:-18080}"
 
@@ -50,11 +51,13 @@ load_env_value() {
 
 load_assert_backend_release_parity() {
   load_require_command git
-  git -C "$LOAD_ROOT_DIR" cat-file -e "$LOAD_EXPECTED_APPLICATION_RELEASE_SHA^{commit}" 2>/dev/null ||
-    load_fail "Application release commit is unavailable locally: $LOAD_EXPECTED_APPLICATION_RELEASE_SHA"
-  if ! git -C "$LOAD_ROOT_DIR" diff --quiet "$LOAD_EXPECTED_APPLICATION_RELEASE_SHA" -- backend/; then
-    load_fail "backend/ differs from application release $LOAD_EXPECTED_APPLICATION_RELEASE_SHA; do not use this environment as current-release capacity evidence"
-  fi
+  local current_tree backend_status
+  current_tree="$(git -C "$LOAD_ROOT_DIR" rev-parse HEAD:backend 2>/dev/null || true)"
+  [[ "$current_tree" == "$LOAD_EXPECTED_BACKEND_TREE_SHA" ]] ||
+    load_fail "backend tree differs from application release $LOAD_EXPECTED_APPLICATION_RELEASE_SHA: expected=$LOAD_EXPECTED_BACKEND_TREE_SHA actual=${current_tree:-missing}"
+  backend_status="$(git -C "$LOAD_ROOT_DIR" status --porcelain -- backend/)"
+  [[ -z "$backend_status" ]] ||
+    load_fail "backend/ has local changes; capacity evidence requires the pinned application-release backend tree"
 }
 
 load_assert_db_target() {
