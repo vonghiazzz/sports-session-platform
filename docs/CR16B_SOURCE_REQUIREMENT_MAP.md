@@ -1,10 +1,10 @@
 # CR-16B — Source-to-Requirement Map
 
-**Task:** SPORTS-EOP-PARALLEL-02 / Issue #103  
-**PR:** #101 (existing PR; no duplicate)  
-**Mode:** DESIGN FINALIZATION ONLY  
-**Source baseline:** `main@d52adf6eafb76027a32e5c1238024e48305f452f`  
-**Audit date:** 2026-12-03
+- **Task:** SPORTS-EOP-PARALLEL-02 / Issue #103
+- **PR:** #101 (existing PR; no duplicate)
+- **Mode:** DESIGN FINALIZATION ONLY
+- **Source baseline:** `main@d52adf6eafb76027a32e5c1238024e48305f452f`
+- **Audit date:** 2026-12-03
 
 ## Evidence labels
 
