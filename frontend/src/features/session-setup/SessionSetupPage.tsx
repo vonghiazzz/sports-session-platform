@@ -2,7 +2,7 @@ import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useDraftWorkspace } from './useDraftWorkspace'
-import { newDraftId, temporaryId, isTemporaryId, previewVenue, previewCourt, previewPlayer, readJournal } from './draftWorkspace'
+import { newDraftId, temporaryId, isTemporaryId, previewVenue, previewCourt, previewPlayer, readJournal, type PublishJournal } from './draftWorkspace'
 import type { CreatePlayerRequest } from '../../api/contracts'
 import {
   normalizedIdentityName,
@@ -72,7 +72,7 @@ export function SessionSetupPage() {
   const duplicateKey = duplicateConfirmationKey(playerName, duplicateCandidates)
   const duplicateConfirmed = confirmedDuplicateKey === duplicateKey
   const execution = useSessionSetupExecution(draftId)
-  let journal = null
+  let journal: PublishJournal | null = null
   let journalError = false
   try { journal = readJournal(draftId) } catch { journalError = true }
   const draftLocked = journalError || execution.isPending || execution.sessionId !== null || execution.unknownCreateOutcome || journal !== null

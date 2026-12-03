@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from '../../api/sessionSetupApi'
-import { emptyDraft, readDraft, readJournal, saveDraft } from './draftWorkspace'
+import { emptyDraft, previewPlayer, readDraft, readJournal, saveDraft } from './draftWorkspace'
 import { publishDraft } from './publishDraft'
 vi.mock('../../api/sessionSetupApi')
 const realVenue = { id: 'v1', name: 'Địa điểm', active: true } as Awaited<ReturnType<typeof api.createVenue>>
 const realCourt = { id: 'c1', venueId: 'v1', name: 'Sân', active: true, sport: 'BADMINTON' } as Awaited<ReturnType<typeof api.createCourt>>
-const realPlayer = { id: 'p1', displayName: 'An', sportProfiles: [{ sport: 'BADMINTON', skillLevel: 'WEAK' }] } as Awaited<ReturnType<typeof api.createPlayer>>
+const realPlayer = { ...previewPlayer({ id: 'p1', request: { displayName: 'An', sport: 'BADMINTON', skillLevel: 'WEAK' }, knownMatches: [] }), playerCode: 'P000001' }
 const session = { id: 's1', status: 'PLANNED' } as Awaited<ReturnType<typeof api.createSession>>
 function prepare() {
   return saveDraft(emptyDraft('d1'), {
