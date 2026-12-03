@@ -12,6 +12,15 @@ Status: **MERGED / VERIFIED** — PR #71 → `1d0c0b424a6be8afb97f9eadc5f0ad0f63
 - Package prices 99k/199k/299k are scenario inputs, not implemented subscriptions.
 - EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
 
+## CR-14 production architecture checkpoint — 2026-12-03
+
+- Application release SHA: `136eaa60ccdf2acfeba2009f57f6c4b3b269a03c`; frontend Vercel `dpl_BpnKovPZrYCnCjMXQcNXc1xajTvG` READY; backend Render `dep-dc8d8um7bikc73aomev0` LIVE.
+- Runtime topology is unchanged: Vite frontend on Vercel, Spring Boot backend on Render, PostgreSQL on the existing provider; Flyway remains V18.
+- CR-14 introduced no new endpoint, schema migration, auth subsystem, tenant boundary, payment gateway or provider dependency.
+- Production preserves the dedicated Player PWA manifest contract (`id=/player-app`, `start_url=/player-app`, standalone) and existing security headers.
+- Mutation acceptance remains isolated-test evidence; production verification is intentionally non-destructive.
+- Physical iPhone acceptance remains `UNVERIFIED_DEVICE`; EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+
 ## CR-14 operational-state contracts — 2026-12-03
 
 - Finance “Thu đủ” is a persisted mutation, not an optimistic cosmetic toggle. It reuses the authoritative Session Finance save contract and refreshes the React Query cache from the response.

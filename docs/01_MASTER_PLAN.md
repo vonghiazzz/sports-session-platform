@@ -2,15 +2,15 @@
 
 ## CR-14 operational UX batch — 2026-12-03
 
-Status: **CR-11A_SYNCED / FINAL_EXACT_HEAD_CI_PENDING** on PR #72, based on `main@1d0c0b424a6be8afb97f9eadc5f0ad0f63366f78`.
+Status: **PRODUCTION_VERIFIED** — PR #72 merged as `136eaa60ccdf2acfeba2009f57f6c4b3b269a03c`; Vercel and Render production verified; Flyway V18.
 
 | Slice | Status | Acceptance evidence |
 |---|---|---|
-| CR-14A | DONE LOCALLY | “Thu đủ” persists the full finance request before showing the saved state; zero/already-paid rows stay disabled |
-| CR-14B | DONE LOCALLY | deleting a shuttle preset is a soft deactivation through the existing update API; historical Session Finance snapshots remain immutable |
-| CR-14C | DONE LOCALLY | PLAYING Match state supersedes stale TurnCall acknowledgement badges in Host/Player UI; Control Center ignores stale playing-match alerts; first call remains deliverable but no reminder retry is scheduled |
-| CR-14D | DONE LOCALLY | visible Host/Player operational terms are Vietnamese; protocol/domain identifiers remain unchanged |
-| CR-14E | DONE LOCALLY | opening an already-visible or newly-opened audit panel scrolls to it; reduced-motion preference uses instant scrolling |
+| CR-14A | PRODUCTION_VERIFIED | “Thu đủ” persists the full finance request before showing the saved state; zero/already-paid rows stay disabled |
+| CR-14B | PRODUCTION_VERIFIED | deleting a shuttle preset is a soft deactivation through the existing update API; historical Session Finance snapshots remain immutable |
+| CR-14C | PRODUCTION_VERIFIED | PLAYING Match state supersedes stale TurnCall acknowledgement badges in Host/Player UI; Control Center ignores stale playing-match alerts; first call remains deliverable but no reminder retry is scheduled |
+| CR-14D | PRODUCTION_VERIFIED | visible Host/Player operational terms are Vietnamese; protocol/domain identifiers remain unchanged |
+| CR-14E | PRODUCTION_VERIFIED | opening an already-visible or newly-opened audit panel scrolls to it; reduced-motion preference uses instant scrolling |
 
 Targeted evidence: frontend **136/136 PASS across 14 files**; PostgreSQL 18.4 `StartMatchApiIntegrationTest` **23/23 PASS** after correcting the CR-14C `timestamptz` SQL cast.
 
@@ -18,17 +18,27 @@ Full local gate: frontend dependency audits report **0 vulnerabilities**, lint P
 
 Code-head gate `8309ec16b02c0b8546f211b8e6d32b3b52c0d075`: Player PWA Compatibility `47018476602` PASS, including frontend audits/lint/550 tests/build, backend full regression and Chromium/WebKit; CR DR Restore Drill `47018476457` PASS. Exactly one Preview `dpl_2RCTpbHfjsfUAa2cqFi5KDfB9vaP` is READY and passed non-destructive Host/Player/manifest/lazy-asset smoke.
 
-Post-CR-11 sync merge `ae271f367dbd11637160a8c0d61a1c568559a4fb` brought PR #72 onto `main@1d0c0b424a6be8afb97f9eadc5f0ad0f63366f78` without changing CR-14 runtime code. The single exact-code Preview remains authoritative for runtime smoke. Next gate: exact-head CI on the final documentation head, then merge, one automatic Production release and production smoke. Do not create another CR-14 Preview. EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+Production evidence:
+- PR #72 merged as `136eaa60ccdf2acfeba2009f57f6c4b3b269a03c`.
+- Final synchronized head `9c0d067d295d2abb59ae9a805871e352ac9c0aab`: Player PWA Compatibility #191 / `47019976692` PASS; CR DR Restore Drill #68 / `47019976778` PASS; backend **770/770** PASS; frontend full gate, audits, build and Chromium/WebKit PASS.
+- CR-14 code head `8309ec16b02c0b8546f211b8e6d32b3b52c0d075`: one Preview `dpl_2RCTpbHfjsfUAa2cqFi5KDfB9vaP` READY with read-only Host/Player/PWA smoke PASS.
+- Vercel Production `dpl_BpnKovPZrYCnCjMXQcNXc1xajTvG`: READY on exact merge SHA; canonical Host root, Player app, Player manifest and Host deep link return HTTP 200; Player manifest remains `id=/player-app`, `start_url=/player-app`, standalone; recent Vercel runtime-error scan returned 0.
+- Render Production `dep-dc8d8um7bikc73aomev0`: LIVE on exact merge SHA; build SUCCESS; Spring Boot started; 20 Flyway migrations validated; current schema V18; no migration necessary; checked deployment window contains 0 error logs.
+- Render observability emitted one `TURN_CALL_OVERDUE=2` warning with 0 interval 5xx, push failures, SSE rejection and frontend runtime errors. This is retained as operational data rather than mutated away in production.
+- Production mutation smoke for Finance, preset deletion and Match lifecycle was intentionally not run against real data; those acceptance paths are covered by isolated PostgreSQL/component/full regression.
+- Direct external `/api/health` response could not be independently captured from this execution environment; Render LIVE plus successful Spring startup/no error logs is the production backend availability evidence recorded here.
+- Known limitations: physical iPhone UAT remains `UNVERIFIED_DEVICE`; CR-14 does not redesign TurnCall creation before Match start; CSV machine headers remain stable for compatibility.
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
 
-Source baseline: main f4587fa911f5d0ee8f888e61bcc3d7d9cf175f91 after CR-10A production verification. Historical records below are dated snapshots; current task status belongs in this Master Plan.
+Source baseline: application release main `136eaa60ccdf2acfeba2009f57f6c4b3b269a03c` after CR-14 production verification. Historical records below are dated snapshots; current task status belongs in this Master Plan.
 
 
 Last updated: 2026-12-03
 Source of truth for optimization execution after Player PWA, TurnCall, finance, match planning, and QR rescan reached production.
 
-## Current checkpoint — 2026-12-02 (P0–P2 production verified; Sports Independent Readiness active)
+## Current checkpoint — 2026-12-03 (CR-14 production verified; Sports Independent Readiness continues)
 
-- Current application release baseline: `f4587fa911f5d0ee8f888e61bcc3d7d9cf175f91` (PR #69); CR-10A is **PRODUCTION_VERIFIED** on Render `dep-dc8465psrm7s73b0jbl0`; Vercel created no frontend deployment for this backend/docs-only merge; Flyway remains V18. Documentation-only follow-ups may move repository `main` without changing this application release baseline.
+- Current application release baseline: `136eaa60ccdf2acfeba2009f57f6c4b3b269a03c` (PR #72); CR-14A/B/C/D/E are **PRODUCTION_VERIFIED**. Vercel `dpl_BpnKovPZrYCnCjMXQcNXc1xajTvG` is READY; Render `dep-dc8d8um7bikc73aomev0` is LIVE; Flyway remains V18.
 - P0.6 remains **PRODUCTION_VERIFIED** from PR #37 / merge `6aad85ac529973db44558818400464e8d31fd9ab`.
 - P2.3 remains **PRODUCTION_VERIFIED** from PR #38 / merge `75f8b1f25bdf3fe98853d81422660322e3ba68b5`; physical iPhone camera/torch/photo-library acceptance remains **UNVERIFIED-DEVICE**.
 - P2.4 PR #39 merged as `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`.
@@ -40,7 +50,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 - The P0–P2 release roadmap is complete. Do **not** invent a P2.5 item.
 - Next gate: **Sports Independent Readiness**. EOP/IAM integration is explicitly deferred to a separate workstream and does not block independent Sports hardening.
 - IAM architecture remains **DESIGN / UNVERIFIED** and is marked `DEFERRED_EOP_INTEGRATION`. Do not build replacement Authentication/User/Role/Permission in Sports.
-- Current independent execution: **CR-14 Host Operational UX release** after CR-11A merge verification. Keep one CR-14 release batch; EOP/IAM remains deferred.
+- Current independent execution: **post-CR-14 Commercial Readiness audit**. Do not reopen completed CR-14 slices; select the next evidence-backed independent item from CR-06/CR-07/CR-11/CR-12/CR-13 while keeping EOP/IAM deferred.
 - Vercel affected-project deployment skipping was enabled after P2.4 to reduce non-frontend deployment noise; verify it on the next natural docs/backend-only change rather than creating a synthetic deployment.
 
 ## Current status matrix
