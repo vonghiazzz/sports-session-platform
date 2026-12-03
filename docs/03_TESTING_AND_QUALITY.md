@@ -1,5 +1,10 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-14G — Player identity duplicate advisory — 2026-12-03
+
+Status: **IMPLEMENTED / CI_PENDING**. Keep duplicate display names allowed and all UUID-based history/ratings intact. Setup/live create show normalized full-name candidates, allow selection by existing UUID and require explicit confirmation for intentional duplicates. Candidate/Check-in UI shows global code and masked phone suffix; search supports masked suffix where reference data is already loaded. Host identity edit warns only on matching four-digit suffix, using existing list API without sending the entered number in a search query. Exact phone matching, cross-tenant identity and authoritative duplicate prevention remain deferred pending a private authenticated IAM boundary; no automatic merge. Test normal create, existing selection, intentional duplicate, suffix/exclusion and existing behavior. Frontend-only, no API/schema change, CI/production pending.
+
+
 ## CR-06D production verification — 2026-12-03
 
 - final PR head `a57eec1f5236c105d71e34b45b287315614ed8de`;

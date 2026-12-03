@@ -8,6 +8,7 @@ export interface CheckInParticipantView {
   readonly sessionParticipantId: string
   readonly participantCode: number
   readonly displayName: string
+  readonly playerCode: string | null
   readonly phoneLast4: string | null
   readonly status: SessionParticipantResponse['status']
   readonly checkedInAt: string | null
@@ -34,6 +35,7 @@ export function composeCheckInParticipants(
         participantCode: participant.participantCode,
         displayName: player?.displayName ?? 'Không có dữ liệu người chơi',
         phoneLast4: player?.phoneLast4 ?? null,
+        playerCode: player?.playerCode ?? null,
         status: participant.status,
         checkedInAt: participant.checkedInAt,
         playerDataUnavailable: player === undefined,
@@ -59,13 +61,15 @@ export function filterCheckInParticipants(
   if (codeMatch !== null) {
     const participantCode = Number(codeMatch[1])
     return participants.filter(
-      (participant) => participant.participantCode === participantCode,
+      (participant) => participant.participantCode === participantCode ||
+        (!trimmedSearch.startsWith('#') && /^\d{4}$/.test(trimmedSearch) && participant.phoneLast4 === trimmedSearch),
     )
   }
 
   const normalizedSearch = normalizePlayerSearch(trimmedSearch)
   return participants.filter((participant) =>
-    normalizePlayerSearch(participant.displayName).includes(normalizedSearch),
+    normalizePlayerSearch(participant.displayName).includes(normalizedSearch) ||
+    (participant.playerCode?.toLowerCase().includes(normalizedSearch) ?? false),
   )
 }
 

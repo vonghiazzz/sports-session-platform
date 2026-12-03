@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import type { PlayerResponse, SkillLevel } from '../../api/contracts'
 import { HttpError } from '../../api/http'
+import { phoneSuffixCandidates, playerIdentityLabel } from '../../lib/playerIdentity'
 import { BADMINTON_INITIAL_RATING } from '../../lib/badmintonSkillLevels'
 import {
   formatVietnamDateTime,
@@ -20,6 +21,7 @@ import {
 import {
   usePlayerDetail,
   usePlayerIdentityUpdate,
+  usePlayerList,
   usePlayerRatingHistory,
   usePlayerSkillLevelUpdate,
 } from './usePlayerManagement'
@@ -47,6 +49,10 @@ export function PlayerDetailPage() {
           newPhoneNumber: '',
           clearPhoneNumber: false,
         }
+
+  const checkPhone = !identityDraft.clearPhoneNumber && identityDraft.newPhoneNumber.replace(/\D/g, '').length >= 10
+  const referencePlayers = usePlayerList('', checkPhone)
+  const phoneCandidates = checkPhone ? phoneSuffixCandidates(referencePlayers.data ?? [], identityDraft.newPhoneNumber, playerId) : []
 
   function updateIdentityDraft(
     patch: Partial<Pick<
@@ -201,6 +207,15 @@ export function PlayerDetailPage() {
               updateIdentityDraft({ newPhoneNumber: event.target.value })
             }
           />
+          {checkPhone && referencePlayers.isPending && <p className="rating-note" role="status">Đang kiểm tra 4 số cuối SĐT…</p>}
+          {checkPhone && referencePlayers.isError && <p className="rating-note" role="status">Không kiểm tra được hồ sơ có cùng 4 số cuối SĐT.</p>}
+          {phoneCandidates.length > 0 && (
+            <div className="rating-note" role="status">
+              <strong>Có hồ sơ trùng 4 số cuối SĐT (chưa xác nhận trùng số điện thoại).</strong>
+              <ul>{phoneCandidates.map(candidate => <li key={candidate.id}>{playerIdentityLabel(candidate)}</li>)}</ul>
+              Kiểm tra trước khi lưu. Không tự động gộp hồ sơ.
+            </div>
+          )}
           {player.phoneLast4 != null && (
             <label className="rating-note">
               <input

@@ -85,6 +85,17 @@ describe('checkInDeskModel', () => {
     )
   })
 
+  it('distinguishes explicit session codes from global codes and masked phone suffixes', () => {
+    const input = createLiveSessionInput()
+    const rows = composeCheckInParticipants(input.participants.slice(0, 2), [
+      { ...input.players[0], phoneLast4: '1234' },
+      { ...input.players[1], phoneLast4: '5678' },
+    ])
+    expect(filterCheckInParticipants(rows, '1234')[0]?.sessionParticipantId).toBe(input.participants[0].id)
+    expect(filterCheckInParticipants(rows, '#1234')).toEqual([])
+    expect(filterCheckInParticipants(rows, input.players[1].playerCode)[0]?.sessionParticipantId).toBe(input.participants[1].id)
+  })
+
   it('derives checked-in history from checkedInAt and never assumes every LEFT participant checked in', () => {
     const input = createLiveSessionInput()
     const registered = input.participants[2]

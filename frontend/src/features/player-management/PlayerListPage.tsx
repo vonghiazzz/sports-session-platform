@@ -50,7 +50,7 @@ export function PlayerListPage() {
               <input
                 id="player-search-input"
                 value={searchDraft}
-                placeholder="Nhập tên cần tìm"
+                placeholder="Nhập tên hoặc mã người chơi"
                 onChange={(event) => setSearchDraft(event.target.value)}
               />
               <button disabled={playersQuery.isFetching}>

@@ -244,6 +244,23 @@ describe('SessionSetupPage', () => {
     expect(screen.getByRole('button', { name: 'Tạo người chơi' })).toBeEnabled()
   })
 
+  it('requires confirmation for a similar name and allows selecting the existing UUID', async () => {
+    const { user } = renderPage()
+    await user.type(screen.getByLabelText('Tìm người chơi'), 'nguyen an')
+    await user.click(screen.getByRole('button', { name: '+ Tạo người chơi mới' }))
+    await user.selectOptions(screen.getByLabelText('Trình độ'), 'GOOD')
+    expect(screen.getByRole('button', { name: 'Tạo người chơi' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Dùng P000001' }))
+    expect(createPlayerMock).not.toHaveBeenCalled()
+    expect(screen.getByText('Đã chọn 1 người chơi.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '+ Tạo người chơi mới' }))
+    await user.selectOptions(screen.getByLabelText('Trình độ'), 'GOOD')
+    await user.click(screen.getByLabelText('Đây là người khác, vẫn tạo hồ sơ mới'))
+    createPlayerMock.mockResolvedValue({ ...players[0], id: 'new-duplicate' })
+    await user.click(screen.getByRole('button', { name: 'Tạo người chơi' }))
+    expect(createPlayerMock).toHaveBeenCalledOnce()
+  })
+
   it('creates a missing Player with the backend Skill enum and selects its ID', async () => {
     createPlayerMock.mockResolvedValue({
       ...players[0],

@@ -3,7 +3,11 @@ import { Link } from 'react-router-dom'
 import {
   matchesPlayerIdentitySearch,
   playerIdentityLabel,
+  playerPhoneLabel,
+  possibleDuplicatePlayers,
+  duplicateConfirmationKey,
 } from '../../lib/playerIdentity'
+import { DuplicatePlayerNotice } from '../player-management/DuplicatePlayerNotice'
 import type { SkillLevel } from '../../api/contracts'
 import { BADMINTON_SKILL_LEVELS } from '../../lib/badmintonSkillLevels'
 import {
@@ -43,9 +47,13 @@ export function SessionSetupPage() {
   const [courtName, setCourtName] = useState('')
   const [showPlayerForm, setShowPlayerForm] = useState(false)
   const [playerName, setPlayerName] = useState('')
+  const [confirmedDuplicateKey, setConfirmedDuplicateKey] = useState('')
   const [skillLevel, setSkillLevel] = useState<SkillLevel | ''>('')
 
   const data = useSessionSetupData(venueId)
+  const duplicateCandidates = possibleDuplicatePlayers(data.players, playerName)
+  const duplicateKey = duplicateConfirmationKey(playerName, duplicateCandidates)
+  const duplicateConfirmed = confirmedDuplicateKey === duplicateKey
   const execution = useSessionSetupExecution()
   const draftLocked = execution.sessionId !== null || execution.unknownCreateOutcome
 
@@ -120,7 +128,9 @@ export function SessionSetupPage() {
     if (
       displayName.length === 0 ||
       skillLevel === '' ||
-      data.playerCreationPending
+      data.playerCreationPending || data.playersLoading || data.playersError ||
+      (data.issue?.kind === 'player' && data.issue.unknownOutcome) ||
+      (duplicateCandidates.length > 0 && !duplicateConfirmed)
     ) {
       return
     }
@@ -425,7 +435,7 @@ export function SessionSetupPage() {
           <input
             type="search"
             value={playerSearch}
-            placeholder="Nhập tên người chơi"
+            placeholder="Tên, mã hoặc 4 số cuối SĐT"
             disabled={draftLocked}
             onChange={(event) => setPlayerSearch(event.target.value)}
           />
@@ -464,7 +474,7 @@ export function SessionSetupPage() {
                       )
                     }
                   />
-                  <span>{playerIdentityLabel(player)}</span>
+                  <span>{playerIdentityLabel(player)}<small className="player-phone-hint">{playerPhoneLabel(player)}</small></span>
                   <small>{profile ? skillLevelLabel(profile.skillLevel) : '—'}</small>
                 </label>
               )
@@ -481,6 +491,7 @@ export function SessionSetupPage() {
             onClick={() => {
               setShowPlayerForm((current) => !current)
               setPlayerName(playerSearch.trim())
+              setConfirmedDuplicateKey('')
               data.clearIssue()
             }}
           >
@@ -497,6 +508,7 @@ export function SessionSetupPage() {
                 required
                 onChange={(event) => {
                   setPlayerName(event.target.value)
+                  setConfirmedDuplicateKey('')
                   data.clearIssue()
                 }}
               />
@@ -518,9 +530,24 @@ export function SessionSetupPage() {
                 ))}
               </select>
             </label>
+            <DuplicatePlayerNotice
+              candidates={duplicateCandidates}
+              selected={player => selectedPlayerIds.includes(player.id)}
+              canSelect={player => player.sportProfiles.some(profile => profile.sport === 'BADMINTON')}
+              onSelect={player => {
+                setSelectedPlayerIds(current => current.includes(player.id) ? current : [...current, player.id])
+                setShowPlayerForm(false)
+                setConfirmedDuplicateKey('')
+              }}
+              confirmed={duplicateConfirmed}
+              onConfirm={checked => setConfirmedDuplicateKey(checked ? duplicateKey : '')}
+              disabled={data.playerCreationPending || data.playersLoading || data.playersError || (data.issue?.kind === 'player' && data.issue.unknownOutcome)}
+            />
             <button
               className="secondary-setup-button"
               disabled={
+                data.playersLoading || data.playersError ||
+                (duplicateCandidates.length > 0 && !duplicateConfirmed) ||
                 skillLevel === '' ||
                 data.playerCreationPending ||
                 (data.issue?.kind === 'player' && data.issue.unknownOutcome)

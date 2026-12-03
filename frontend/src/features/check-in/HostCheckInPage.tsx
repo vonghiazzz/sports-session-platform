@@ -37,6 +37,7 @@ function CheckInParticipantRow({
     <li className="check-in-participant-row" aria-label={participantLabel}>
       <div className="check-in-participant-details">
         <strong>{participantLabel}</strong>
+        {participant.playerCode && <small>{participant.playerCode}</small>}
         <small>
           {participant.phoneLast4 === null
             ? 'Chưa có SĐT'
@@ -214,7 +215,7 @@ function HostCheckInReadyScreen({
           <input
             type="search"
             value={search}
-            placeholder="Ví dụ: #12 hoặc Nguyễn An"
+            placeholder="Tên, #12, mã P hoặc 4 số cuối SĐT"
             onChange={(event) => onSearchChange(event.target.value)}
           />
         </label>
