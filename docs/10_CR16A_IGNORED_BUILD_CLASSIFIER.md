@@ -32,7 +32,7 @@ A previous docs-only commit `031f840bc20c771fd556ebca1057b01cf783625a` also prod
 
 ## Proposed classifier
 
-Vercel documents `VERCEL_GIT_PREVIOUS_SHA` as the SHA of the last successful deployment for the project and branch. It can be empty for a branch's first deployment and is exposed when an Ignored Build Step is configured. Use it as the comparison baseline, not `VERCEL_GIT_COMMIT_SHA^`.
+Vercel documents `VERCEL_GIT_PREVIOUS_SHA` as the SHA of the last successful deployment for the project and branch. It can be empty for a branch's first deployment and is exposed when an Ignored Build Step is configured. Use it as the comparison baseline, not `VERCEL_GIT_COMMIT_SHA^`. This baseline prevents a later docs-only tip commit from hiding an earlier frontend change in a multi-commit push.
 
 Implementation in `scripts/deployment/vercel-ignored-build.mjs`:
 
@@ -63,6 +63,9 @@ The test suite uses disposable local Git repositories and a local bare origin; i
 | Missing local baseline history but exact SHA fetch succeeds | Classify full range |
 | Fetch failure | Fail open; build |
 | Missing previous SHA / first deployment | Fail open; build |
+| Vite build configuration (`frontend/vite.config.ts`) change | Build |
+| Frontend dependency lockfile (`frontend/package-lock.json`) change | Build |
+| `git diff` exits with an unexpected error | Fail open; build (exit code 1) |
 
 ## Baseline comparison proposal
 
@@ -77,14 +80,36 @@ The changed-path allowlist must include all inputs capable of changing the Vite 
 - Do not create a synthetic production deployment to test it.
 - After PM review, the project owner may apply the command in the intended Vercel project's Ignored Build Step setting.
 - Validate on the next natural docs-only commit and the next natural frontend change. Verify the build log explicitly shows the classifier decision and deployment outcome.
-- A canceled build record is not assumed to consume zero quota.
+- **Deployment quota: no savings.** Vercel creates the deployment before running the Ignored Build Step. If the command exits 0, Vercel cancels that deployment, but explicitly counts canceled Ignored Build Step builds as full deployments against deployment quota.
+- **Concurrent build slots: no slot-count exemption.** Vercel explicitly says these canceled builds still count toward concurrent build slots. The classifier itself runs in the build phase and therefore occupies a slot while it checks; cancellation can stop subsequent application build work, but does not make the deployment/slot accounting disappear.
+- **Build-work savings only:** a successful skip can avoid the later full Vite application build and its associated build work/time. It does not avoid deployment creation or the quota charge. Keep the classifier fast to limit the time spent in the build slot.
+- Do not claim this classifier solves or materially increases the Hobby limit of 100 deployments per 24 hours. Vercel's published limits page lists 100 deployments/day for Hobby; Ignored Build Step cancellations count toward that quota.
+- Vercel's separate Skip Unaffected Projects capability is documented as not occupying concurrent build slots, but it is a different mechanism and has not been enabled or evaluated for this project.
 - Render configuration remains unchanged. Existing Render behavior ignored frontend/docs commits and deployed backend changes; this task does not alter it.
+
+## Vercel quota and build-slot semantics — VERIFIED FROM OFFICIAL DOCUMENTATION
+
+Vercel's [Project Settings — Ignored Build Step](https://vercel.com/docs/project-configuration/project-settings) states that the command runs when a deployment enters `BUILDING`; exit code 0 aborts the build and marks the deployment `CANCELED`. The same page explicitly states that canceled builds initiated by this feature count as full deployments against deployment quotas and concurrent build slots.
+
+Vercel's [Builds documentation](https://vercel.com/docs/builds) separately says Ignored Build Step cancellation still counts toward concurrent build limits, while the distinct Skip Unaffected Projects feature avoids occupying concurrent build slots. The [Limits page](https://vercel.com/docs/limits) lists 100 deployments created per day for Hobby (and 32 builds/hour); actual project/team plan and current account counters must be verified in Vercel. This classifier does not solve the 100 deployments/24h limit.
+
+Keep these outcomes separate:
+
+| Resource | Effect of this classifier |
+|---|---|
+| Later full Vite build work | Can be avoided when no frontend build input changed |
+| Deployment quota | Not saved; canceled deployment still counts as a full deployment |
+| Concurrent build slots | Not exempt; the Ignored Build Step runs in the build phase and counts toward slots |
+| Slot duration | May be shorter than a full application build if the check is fast; not eliminated |
+
+The classifier is a build-work optimization only. It is not a deployment-quota optimization and must not be presented as a fix for the Hobby 100 deployments/day limit.
 
 ## Test evidence
 
-- Local isolated Git fixture suite: 8 tests, 8 passed, 0 failed, 0 skipped.
-- `node --check` passed for classifier and test module.
-- Exact-head GitHub Actions is required on this PR; not yet claimed here.
+- Local isolated Git fixture suite target: 11 tests (8 existing + 3 new), all must pass.
+- New tests cover `frontend/vite.config.ts`, `frontend/package-lock.json`, and `git diff` failure -> fail-open exit code 1.
+- `node --check` must pass for classifier and test module.
+- Exact-head GitHub Actions is required on this PR; do not claim it passed until the new head's workflow is complete.
 
 ## Explicitly out of scope
 
