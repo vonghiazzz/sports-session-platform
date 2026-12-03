@@ -1,3 +1,4 @@
+import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -196,14 +197,15 @@ export function SessionSetupPage() {
         <Link to="/">Về trang chủ</Link>
       </header>
 
-      <section className="setup-panel" aria-labelledby="session-info-title">
-        <div className="setup-section-title">
+      <CollapsibleSection className="setup-panel" labelledBy="session-info-title" label="Thông tin phiên"
+        heading={<div className="setup-section-title">
           <span>1</span>
           <div>
             <h2 id="session-info-title">Thông tin phiên</h2>
             <p>Thời gian nhập theo múi giờ Việt Nam.</p>
           </div>
-        </div>
+        </div}>
+>
         <div className="setup-form-grid">
           <label className="setup-field setup-field-wide">
             <span>Tiêu đề phiên</span>
@@ -247,16 +249,17 @@ export function SessionSetupPage() {
           <span>{sportLabel('BADMINTON')}</span>
           <span>{matchFormatLabel('DOUBLES')}</span>
         </div>
-      </section>
+      </CollapsibleSection>
 
-      <section className="setup-panel" aria-labelledby="venue-title">
-        <div className="setup-section-title">
+      <CollapsibleSection className="setup-panel" labelledBy="venue-title" label="Địa điểm"
+        heading={<div className="setup-section-title">
           <span>2</span>
           <div>
             <h2 id="venue-title">Địa điểm</h2>
             <p>Chọn một địa điểm đang hoạt động.</p>
           </div>
-        </div>
+        </div}>
+>
         <label className="setup-field">
           <span>Chọn địa điểm</span>
           <select
@@ -345,16 +348,17 @@ export function SessionSetupPage() {
         {data.issue?.kind === 'venue' && (
           <p className="setup-error" role="alert">{data.issue.message}</p>
         )}
-      </section>
+      </CollapsibleSection>
 
-      <section className="setup-panel" aria-labelledby="courts-title">
-        <div className="setup-section-title">
+      <CollapsibleSection className="setup-panel" labelledBy="courts-title" label="Sân"
+        heading={<div className="setup-section-title">
           <span>3</span>
           <div>
             <h2 id="courts-title">Sân</h2>
             <p>Chọn nhiều sân cầu lông cho phiên.</p>
           </div>
-        </div>
+        </div}>
+>
         {venueId.length === 0 ? (
           <p className="setup-note">Hãy chọn địa điểm trước.</p>
         ) : data.courtsLoading ? (
@@ -434,16 +438,17 @@ export function SessionSetupPage() {
         {data.issue?.kind === 'court' && (
           <p className="setup-error" role="alert">{data.issue.message}</p>
         )}
-      </section>
+      </CollapsibleSection>
 
-      <section className="setup-panel" aria-labelledby="players-title">
-        <div className="setup-section-title">
+      <CollapsibleSection className="setup-panel" labelledBy="players-title" label="Người chơi"
+        heading={<div className="setup-section-title">
           <span>4</span>
           <div>
             <h2 id="players-title">Người chơi</h2>
             <p>Đã chọn {selectedPlayerIds.length} người chơi.</p>
           </div>
-        </div>
+        </div}>
+>
         {!draftLocked && (
           <BulkRosterImport
             players={data.players}
@@ -632,16 +637,17 @@ export function SessionSetupPage() {
         {data.issue?.kind === 'player' && (
           <p className="setup-error" role="alert">{data.issue.message}</p>
         )}
-      </section>
+      </CollapsibleSection>
 
-      <section className="setup-panel setup-review" aria-labelledby="review-title">
-        <div className="setup-section-title">
+      <CollapsibleSection className="setup-panel setup-review" labelledBy="review-title" label="Xem lại"
+        heading={<div className="setup-section-title">
           <span>5</span>
           <div>
             <h2 id="review-title">Xem lại</h2>
             <p>Đây có đúng là phiên bạn sắp tạo không?</p>
           </div>
-        </div>
+        </div}>
+>
         <dl className="review-details">
           <div><dt>Tiêu đề</dt><dd>{title.trim() || '—'}</dd></div>
           <div>
@@ -694,7 +700,7 @@ export function SessionSetupPage() {
               ? 'Tiếp tục thiết lập'
               : 'Tạo và bắt đầu phiên'}
         </button>
-      </section>
+      </CollapsibleSection>
     </main>
   )
 }

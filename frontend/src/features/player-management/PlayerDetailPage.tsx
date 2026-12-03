@@ -1,3 +1,4 @@
+import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import type { PlayerResponse, SkillLevel } from '../../api/contracts'
@@ -172,8 +173,9 @@ export function PlayerDetailPage() {
         <Link to="/players">Về danh sách</Link>
       </header>
 
-      <section className="player-panel" aria-labelledby="identity-title">
-        <h2 id="identity-title">Thông tin nhận diện</h2>
+      <CollapsibleSection className="player-panel" labelledBy="identity-title" label="Thông tin nhận diện"
+        heading={<h2 id="identity-title">Thông tin nhận diện</h2>}>
+
         <dl className="player-details">
           <div>
             <dt>Số điện thoại hiện tại</dt>
@@ -250,7 +252,7 @@ export function PlayerDetailPage() {
               : 'Không thể cập nhật thông tin người chơi.'}
           </p>
         )}
-      </section>
+      </CollapsibleSection>
 
       {profile === undefined ? (
         <section className="player-panel">
@@ -258,8 +260,9 @@ export function PlayerDetailPage() {
         </section>
       ) : (
         <div className="player-detail-grid">
-          <section className="player-panel" aria-labelledby="profile-title">
-            <h2 id="profile-title">Trình độ do người tổ chức đánh giá</h2>
+          <CollapsibleSection className="player-panel" labelledBy="profile-title" label="Trình độ do người tổ chức đánh giá"
+        heading={<h2 id="profile-title">Trình độ do người tổ chức đánh giá</h2>}>
+
             <dl className="player-details">
               <div><dt>Môn</dt><dd>{sportLabel(profile.sport)}</dd></div>
               <div><dt>Trình hiện tại</dt><dd>{skillLevelLabel(profile.skillLevel)}</dd></div>
@@ -336,10 +339,11 @@ export function PlayerDetailPage() {
                 )}
               </div>
             )}
-          </section>
+          </CollapsibleSection>
 
-          <section className="player-panel" aria-labelledby="rating-title">
-            <h2 id="rating-title">Điểm xếp hạng hiện tại</h2>
+          <CollapsibleSection className="player-panel" labelledBy="rating-title" label="Điểm xếp hạng hiện tại"
+        heading={<h2 id="rating-title">Điểm xếp hạng hiện tại</h2>}>
+
             <p className="rating-value">
               {formatPlayerRating(profile.rating.ratingValue)}
             </p>
@@ -369,16 +373,14 @@ export function PlayerDetailPage() {
               độ bất định được mở lại để hệ thống học nhanh hơn; số trận và lịch
               sử kết quả không bị xóa.
             </p>
-          </section>
+          </CollapsibleSection>
         </div>
       )}
 
       {profile !== undefined && (
-        <section
-          className="player-panel player-rating-history"
-          aria-labelledby="rating-history-title"
-        >
-          <h2 id="rating-history-title">Lịch sử điểm xếp hạng</h2>
+        <CollapsibleSection className="player-panel player-rating-history" labelledBy="rating-history-title" label="Lịch sử điểm xếp hạng"
+        heading={<h2 id="rating-history-title">Lịch sử điểm xếp hạng</h2>}>
+
           <p className="rating-note">
             Lịch sử này ghi lại thay đổi điểm xếp hạng sau các trận đã được hệ
             thống xử lý. Điểm xếp hạng có thể được cập nhật sau thời điểm trận
@@ -456,7 +458,7 @@ export function PlayerDetailPage() {
               </ol>
             </>
           )}
-        </section>
+        </CollapsibleSection>
       )}
     </main>
   )

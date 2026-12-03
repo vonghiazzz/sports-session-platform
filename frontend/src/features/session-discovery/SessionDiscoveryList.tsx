@@ -1,3 +1,4 @@
+import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { Link } from 'react-router-dom'
 import type { SessionStatus } from '../../api/contracts'
 import { formatVietnamDateTime, statusLabel } from '../../lib/presentation'
@@ -18,8 +19,8 @@ export function SessionDiscoveryList() {
   const sessionsQuery = useSessionDiscovery()
 
   return (
-    <section className="session-discovery" aria-labelledby="session-discovery-title">
-      <div className="session-discovery-heading">
+    <CollapsibleSection className="session-discovery" labelledBy="session-discovery-title" label="Phiên gần đây"
+        heading={<div className="session-discovery-heading">
         <div>
           <p className="eyebrow">Quản lý phiên</p>
           <h2 id="session-discovery-title">Phiên gần đây</h2>
@@ -27,7 +28,8 @@ export function SessionDiscoveryList() {
         {sessionsQuery.isFetching && !sessionsQuery.isPending ? (
           <span role="status">Đang cập nhật…</span>
         ) : null}
-      </div>
+      </div}>
+>
 
       {sessionsQuery.isPending ? (
         <p className="session-discovery-state" role="status">
@@ -65,6 +67,6 @@ export function SessionDiscoveryList() {
           ))}
         </div>
       )}
-    </section>
+    </CollapsibleSection>
   )
 }

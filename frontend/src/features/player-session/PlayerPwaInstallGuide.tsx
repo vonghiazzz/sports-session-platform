@@ -1,3 +1,4 @@
+import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { getPlayerPwaEnvironment } from '../../lib/playerPwaEnvironment'
 
 export function PlayerPwaInstallGuide() {
@@ -6,9 +7,10 @@ export function PlayerPwaInstallGuide() {
   if (!environment.isIos || environment.isStandalone) return null
 
   return (
-    <section className="player-pwa-guide" aria-labelledby="player-pwa-guide-title">
-      <p className="eyebrow">iPhone — cài trang người chơi</p>
-      <h2 id="player-pwa-guide-title">Giữ trang người chơi và nhận thông báo</h2>
+    <CollapsibleSection className="player-pwa-guide" labelledBy="player-pwa-guide-title" label="Hướng dẫn cài trang người chơi"
+        heading={<><p className="eyebrow">iPhone — cài trang người chơi</p>
+      <h2 id="player-pwa-guide-title">Giữ trang người chơi và nhận thông báo</h2></>}>
+
       <ol>
         <li>Mở trang người chơi bằng QR của người tổ chức.</li>
         <li>
@@ -23,6 +25,6 @@ export function PlayerPwaInstallGuide() {
         Nếu iPhone không khôi phục được dữ liệu của ứng dụng web sau khi cài, mở lại
         QR của người tổ chức một lần để xác minh lại người chơi.
       </p>
-    </section>
+    </CollapsibleSection>
   )
 }
