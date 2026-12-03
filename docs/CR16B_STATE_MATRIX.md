@@ -216,3 +216,152 @@ CR-15E is **PRODUCTION_VERIFIED / REAL_UAT_PENDING** based on PR #97 exact-head 
 PR #99 remains OPEN/UNMERGED due the deployment/quota hold. Ignored Build Step does not save deployment quota. CR-16A audit in PR #95 is not repeated.
 
 See [source-to-requirement map](./CR16B_SOURCE_REQUIREMENT_MAP.md), [implementation plan](./CR16B_IMPLEMENTATION_PLAN.md), and [review-only migration proposal](./CR16B_MIGRATION_PROPOSAL.md).
+
+
+---
+
+# PM-required correction set — complete V18 inventory and state integrity
+
+This section is authoritative for the 21 mutable V18 business tables and supersedes any earlier partial table inventory.
+
+## 1. Complete mutable V18 business-table inventory
+
+All 21 tables below are protected by the proposed generic transaction write barrier. "Protected" means a DML transaction takes the shared barrier lock and is rejected after DRAINING commits. The barrier is not limited to currently active Sessions; global master data, rating and operational tables are included so no business mutation races a backend restart/migration.
+
+| # | Schema.table | Introduced / changed by | Data class | Indirect write / cascade | Barrier |
+|---:|---|---|---|---|---|
+| 1 | `public.players` | V1, V9, V11 | Global Player master/contact | Player deletes may cascade to profile/rating relationships where declared | YES |
+| 2 | `public.player_sport_profiles` | V1, V9.1 | Player sport profile | FK to Player | YES |
+| 3 | `public.venues` | V1 | Global Venue master | Parent of Courts/Sessions | YES |
+| 4 | `public.courts` | V1 | Global Court master | FK to Venue; referenced by SessionCourt/TurnCall | YES |
+| 5 | `public.sessions` | V2 | Session lifecycle | V15 status audit; cascades to Finance/audit rows where declared | YES + admission fence |
+| 6 | `public.session_participants` | V2, V5–V8, V16 | Session roster/runtime | V15 audit; cascades to PushSubscription and FinancePayment where declared | YES |
+| 7 | `public.session_courts` | V2, V5 | Session Court allocation/runtime | V15 audit | YES |
+| 8 | `public.matches` | V3 | Match/result lifecycle | V15 audit; cascades to TurnCalls on Match delete | YES |
+| 9 | `public.match_participants` | V3 | Match roster/history | V15 audit on updates | YES |
+| 10 | `public.player_ratings` | V4, V9.1 | Rating projection/current state | Written by scheduled rating reconciliation | YES |
+| 11 | `public.rating_events` | V4 | Rating history | Written by scheduled rating reconciliation | YES |
+| 12 | `public.match_plans` | V5, V12 | Pre-arranged Match/queue state | V15 audit on insert/update | YES |
+| 13 | `public.match_plan_participants` | V5 | MatchPlan roster | FK to MatchPlan and SessionParticipant | YES |
+| 14 | `public.rating_adjustments` | V9.1 | Rating adjustment history | FK to PlayerRating | YES |
+| 15 | `public.session_finances` | V13, V16 | Finance aggregate/closeout | V15 audit; cascades from Session | YES |
+| 16 | `public.session_finance_shuttle_items` | V13, V14, V18 | Shuttle cost/inventory snapshots | V15 audit; cascades from Finance | YES |
+| 17 | `public.session_audit_events` | V15 | Business audit log | Inserted indirectly by V15/V16 trigger functions; cascades from Session | YES; runtime direct DML denied |
+| 18 | `public.session_finance_participant_payments` | V16 | Participant settlement | V16 audit trigger; cascades from Finance/Participant | YES |
+| 19 | `public.shuttle_catalog_presets` | V17 | Global Finance catalog | Separate create/update API | YES |
+| 20 | `sports_private.player_push_subscriptions` | V10 | Private Web Push transport credentials | FK to SessionParticipant; cascades on participant delete | YES; private schema |
+| 21 | `sports_private.turn_calls` | V10.1 | Player call/ack/reminder state | Async scheduler/worker; cascades from Match delete | YES; private schema |
+
+Additional mutable database object:
+- `public.players_player_code_seq` (V9) — sequence, not a table. Runtime receives only required USAGE/SELECT; no UPDATE/ALTER/OWNERSHIP. A rejected Player INSERT may consume a sequence value before trigger rejection; gaps are acceptable.
+
+## 2. Indirect write inventory
+
+| Source DML | Existing trigger | Indirect target | Barrier requirement |
+|---|---|---|---|
+| Session UPDATE | V15 `trg_audit_sessions` | `public.session_audit_events` | Source and target covered |
+| SessionParticipant UPDATE | V15 `trg_audit_session_participants` | `public.session_audit_events` | Source and target covered |
+| SessionCourt INSERT/UPDATE | V15 `trg_audit_session_courts` | `public.session_audit_events` | Source and target covered |
+| Match UPDATE | V15 `trg_audit_matches` | `public.session_audit_events` | Source and target covered |
+| MatchParticipant UPDATE | V15 `trg_audit_match_participants` | `public.session_audit_events` | Source and target covered |
+| MatchPlan INSERT/UPDATE | V15 `trg_audit_match_plans` | `public.session_audit_events` | Source and target covered |
+| SessionFinance INSERT/UPDATE | V15 `trg_audit_session_finances` | `public.session_audit_events` | Source and target covered |
+| Finance shuttle INSERT/UPDATE/DELETE | V15 `trg_audit_session_finance_shuttles` | `public.session_audit_events` | Source and target covered |
+| Finance participant payment INSERT/UPDATE/DELETE | V16 `trg_audit_session_finance_participant_payments` | `public.session_audit_events` | Source and target covered |
+| Rating reconciliation | Scheduled service every 5 seconds by default | `player_ratings`, `rating_events` | Both tables covered |
+| TurnCall reminder worker | Scheduled when Web Push enabled | `sports_private.turn_calls` | Covered; Team C owns worker code |
+| Push subscription API | Player Push subscription service | `sports_private.player_push_subscriptions` | Covered |
+
+The source and indirect target writes execute in one PostgreSQL transaction. The shared transaction lock is held until that transaction commits/rolls back. V15/V16 audit functions currently use invoker security; future role separation requires narrowly scoped SECURITY DEFINER audit functions owned by a NOLOGIN audit role if runtime direct INSERT on the audit table is revoked.
+
+## 3. Explicit exclusions from the business-table barrier
+
+| Object | Exclusion reason | Protection |
+|---|---|---|
+| `flyway_schema_history` | Migration metadata, not Sports business state | Separate migrator only; no runtime DML; coordinator permits migration only during approved DEPLOYING |
+| PostgreSQL `pg_catalog`, `information_schema`, stats/system views | Platform metadata/observability | PostgreSQL/provider privileges |
+| `public.players_player_code_seq` | Sequence, not a table | USAGE/SELECT only for runtime; no UPDATE/ALTER/ownership |
+| Proposed `sports_ops.release_gate_state` | Gate control-plane state, not V18 business data | Transition functions only; no direct app/job DML |
+| Proposed `sports_ops.release_gate_audit` | Release-control audit, not V18 business audit | Append-only; coordinator INSERT through audited transition function; no runtime DML |
+
+There are **no mutable V18 business tables explicitly excluded** from the write-barrier inventory.
+
+## 4. Admission and write-barrier lock matrix
+
+| Operation | Trigger / lock | Gate modes allowed | Result otherwise |
+|---|---|---|---|
+| INSERT Session with status IN_PROGRESS | Generic write-barrier shared lock, then admission shared lock | OPEN only | Reject with `SPORTS_SESSION_START_BLOCKED_BY_RELEASE_GATE` |
+| UPDATE Session into IN_PROGRESS | Generic write-barrier shared lock, then admission shared lock | OPEN only | Reject |
+| INSERT Session PLANNED | Generic write-barrier shared lock | OPEN, QUIESCE_REQUESTED | Reject in DRAINING+ |
+| Other business INSERT/UPDATE/DELETE | Generic write-barrier shared lock | OPEN, QUIESCE_REQUESTED | Reject in DRAINING+ |
+| Gate OPEN→QUIESCE_REQUESTED | Admission exclusive lock | OPEN only | No state transition |
+| Gate QUIESCE_REQUESTED→DRAINING | Write-barrier exclusive lock, then fresh count/anomaly recheck | QUIESCE_REQUESTED with count 0/anomaly 0 | Keep waiting or NO-GO |
+| TRUNCATE business table | Runtime privilege denied; BEFORE TRUNCATE statement trigger defense | Never allowed for runtime | Permission/trigger rejection |
+| ALTER/DROP/disable trigger | Owner/migration role only | Outside runtime gate | Runtime permission denied |
+
+Generic write trigger name sorts before Session-start trigger name for the same BEFORE event. The gate never holds the admission exclusive lock while waiting for the write-barrier exclusive lock; it commits QUIESCE_REQUESTED first, then drains in a separate transaction.
+
+## 5. Active-state observation — one snapshot
+
+One SQL statement returns active count and anomaly count from the primary PostgreSQL writer using the same READ COMMITTED statement snapshot.
+
+Active Session IDs are the UNION of:
+- Session rows with status IN_PROGRESS;
+- parent Session IDs of Match rows with status PLAYING;
+- parent Session IDs of SessionParticipant rows with status PLAYING;
+- parent Session IDs of SessionCourt rows with status PLAYING.
+
+Count is COUNT(DISTINCT session_id), not number of Matches, Courts, Participants, tabs or SSE emitters.
+
+The same statement checks `pg_is_in_recovery() = false` and the session-runtime reference graph:
+- Session→Venue;
+- Participant→Session/Player;
+- SessionCourt→Session/Court/Venue;
+- Match→Session/SessionCourt;
+- MatchParticipant→Match/Participant with same Session;
+- MatchPlan→Session/SessionCourt/started Match with same Session;
+- MatchPlanParticipant→Plan/Participant with same Session;
+- Finance→Session;
+- ShuttleItem→Finance;
+- FinancePayment→Finance/Participant with same Session;
+- TurnCall→Session/Match/Participant/Player/Court with consistent Session/Player relationships;
+- PushSubscription→Participant;
+- SessionAuditEvent→Session;
+- RatingEvent→Match/PlayerRating/participating Player where applicable.
+
+Any missing parent or inconsistent reference in this graph returns UNKNOWN/NO-GO and active_count NULL. Query failure, timeout, replica source or inability to prove primary also returns UNKNOWN. Team C CALLING/reservation status is included only after its schema is accepted; no speculative V18 enum is assumed.
+
+## 6. Finance-specific state
+
+| Operation | Current verified path | Transaction/idempotency | Drain requirement |
+|---|---|---|---|
+| Finance read | GET `/api/sessions/{id}/finance` | Read-only | Does not block DRAINING |
+| Finance save | PUT same route → `SessionFinanceService.save` | Transaction + parent Session FOR UPDATE; aggregate upsert; shuttle replace; optional payment replace | Wait for every table and V15/V16 audit write |
+| Finance close | POST `/close` → `SessionFinanceService.close` | Transaction + parent Session FOR UPDATE; `closed_at=COALESCE(closed_at, now)` | Wait for Finance update/insert and audit write |
+| Shuttle preset create/update | ShuttleCatalogPresetService | Separate transactional global write | Protect `shuttle_catalog_presets` |
+| Retry same payment payload | Participant payment composite PK; absolute amount_owed/amount_paid values | No additive increment; same PUT does not double amount | Explicit retry after 503; no blind auto-replay |
+
+A gate rejection must roll back the entire Finance transaction and map the stable gate error token to HTTP 503 + bounded Retry-After. Keep the Host form dirty; do not show success or clear values. Current GlobalExceptionHandler has no gate-specific 503 mapping, so this is future implementation work.
+
+## 7. Role and privilege matrix
+
+| Capability | app runtime | job runtime | migration | gate coordinator | NOLOGIN gate/audit owner |
+|---|---:|---:|---:|---:|---:|
+| Required business SELECT/DML | Yes, explicit grants | Yes, explicit grants | Yes as needed | No direct business DML | Minimal read/function privileges |
+| Session-start trigger | Cannot bypass | Cannot bypass | Can alter only during approved migration | Cannot bypass | Owns guard function only |
+| TRUNCATE | Denied | Denied | Controlled maintenance only | Denied | No |
+| CREATE/ALTER/DROP/disable trigger | Denied | Denied | Yes, isolated migration job | Denied | Owns only its objects |
+| SET ROLE to owner/migrator | Denied | Denied | Controlled membership | Denied | NOLOGIN |
+| SUPERUSER/REPLICATION/BYPASSRLS | No | No | No superuser; owner membership only | No | No login |
+| Gate row direct UPDATE | Denied | Denied | Migration only for schema changes | Denied; transition EXECUTE only | Yes |
+| Gate audit UPDATE/DELETE/TRUNCATE | Denied | Denied | No normal mutation | Denied | Denied by append-only policy |
+
+Actual Render DB role attributes/memberships/grants remain UNVERIFIED. `application.yml` currently enables startup Flyway using the application datasource and has a `postgres` fallback username; a separate migration job/credential is required before runtime role separation can be claimed.
+
+## 8. State evidence classification
+
+- **VERIFIED CURRENT SOURCE:** 21 table inventory, V15/V16 trigger definitions, Finance API/service/repository paths, rating scheduler (default 5s), TurnCall scheduler (when Web Push enabled), Flyway startup config.
+- **VERIFIED PROVIDER CONFIG:** Render autoDeploy=yes, one instance, healthCheckPath empty.
+- **PROPOSED / NOT EXECUTED:** all gate locks, triggers, role grants, one-statement active-state query, HTTP 503 behavior, TRUNCATE rejection and emergency transition.
+- **PRODUCTION EVIDENCE:** CR-15E PR #97 deployment evidence only; it does not prove CR-16B gate behavior.
+
