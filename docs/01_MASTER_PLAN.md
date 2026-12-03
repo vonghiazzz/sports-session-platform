@@ -4,6 +4,8 @@
 
 Status: **IMPLEMENTED / CI_PENDING / NOT_RELEASED**. Bulk roster import now recognizes the common shorthand `TBK` as the existing `UPPER_INTERMEDIATE` skill level displayed as `TB-Khá`. Vietnamese roster identity validation now preserves accents, so distinct names such as `Hưng` and `Hùng` are not collapsed into the same `hung` key. Accent-insensitive matching remains advisory for candidate discovery, but automatic existing-profile selection requires an accent-preserving exact name match. This avoids blocking valid pasted rosters and avoids silently binding a differently accented Vietnamese name to an existing profile. No new skill enum, rating value, schema, backend contract, or existing-player skill mutation is introduced. Parser regressions cover `Sỹ TBK` and `Hưng`/`Hùng`; the setup hint explicitly documents `TBK (TB-Khá)`. Branch: `fix/bulk-roster-tbk-alias`, PR #96. Exact-head CI is required before merge/release; keep the one-production-release policy.
 
+CI correction: run `47073555649` on `362f910b02ec2b02418b760c002e380b8dbf8505` exposed one stale test expectation (`Test Á` vs `test a`) from the former accent-stripping duplicate rule. Production logic for `Hưng`/`Hùng` behaved as intended; the test fixture is corrected to retain case-insensitive duplicate coverage with the same accented name (`Test Á` vs `test á`). That run is retained as FAIL evidence and must not be used as a release gate. A fresh exact-head CI run is required.
+
 
 ## CR-15F/G — PR #94 reconciliation — 2026-12-03
 
