@@ -1,5 +1,17 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-03 — CR-12A controlled pilot readiness prepared
+
+- Roadmap audit selected CR-12 preparation because CR-06 requires isolated capacity, CR-07 requires a physical iPhone, and CR-11 remaining actual costs require provider/account facts.
+- Added `docs/06_PILOT_READINESS.md` as the controlled-pilot operational runbook.
+- Added explicit Host/Player onboarding, severity/incident handling, evidence template, retention/privacy decision boundary, success-metric dictionary, Host feedback template and expansion GO/NO-GO rules.
+- Multi-Host remains **NO-GO** until EOP/IAM tenant isolation is integrated and verified.
+- No pilot is launched, no billing is implemented, no new PII is collected, no retention period/SLA is invented and no paid infrastructure is authorized.
+- Physical iPhone remains `UNVERIFIED_DEVICE`; 10k capacity remains unproven; unknown provider costs remain unknown.
+- CR-12A is documentation-only and must pass shared CI/DR before merge without creating a runtime deployment.
+
+
+
 
 ## 2026-12-02 — CR-11A infrastructure cost model started
 

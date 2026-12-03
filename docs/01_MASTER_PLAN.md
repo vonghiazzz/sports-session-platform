@@ -1,5 +1,37 @@
 # Sports Session Platform — Master Plan
 
+## CR-12A controlled pilot readiness package — 2026-12-03
+
+Status: **PREPARATION_COMPLETE / REAL_MULTI_HOST_PILOT_BLOCKED**
+
+Audit result:
+- no dedicated pilot-readiness runbook existed; CR-12 appeared only as a roadmap row;
+- CR-06 cannot be advanced safely without suitable isolated load infrastructure;
+- CR-07 cannot close without physical iPhone evidence;
+- CR-11A is merged but provider/account costs remain explicit unknowns;
+- CR-12 preparation is independent of EOP as long as it does not launch a real multi-Host pilot.
+
+Implementation:
+- add `docs/06_PILOT_READINESS.md` with Host/Player onboarding, entry gates, support severity, incident evidence/triage, data/privacy/retention boundary, metric dictionary, Host feedback template and GO/NO-GO rules;
+- define no invented SLA or retention period;
+- distinguish authoritative telemetry from qualitative metrics that remain `NOT_MEASURED`;
+- keep physical iPhone `UNVERIFIED_DEVICE`, 10k load unproven, provider unknown costs unknown;
+- prohibit billing, paid infrastructure, destructive production fixtures, replacement IAM and multi-Host launch in this slice.
+
+Acceptance:
+- preparation package is actionable without runtime/schema/provider changes;
+- real multi-Host pilot remains blocked until EOP/IAM tenant isolation and security verification;
+- paid pilot remains blocked pending CR-13/business/security gates;
+- exact-head shared CI + DR must PASS before merge;
+- docs-only branch/merge must not create a Render runtime deploy; Vercel affected-project build should skip/cancel.
+
+Next after CR-12A:
+- do not launch a pilot automatically;
+- next independent design candidate is CR-13 pricing/business-model analysis using CR-11A with unknown costs preserved;
+- CR-07 stays device-blocked and CR-06 stays isolated-infrastructure-only.
+
+
+
 ## CR-14 operational UX batch — 2026-12-03
 
 Status: **PRODUCTION_VERIFIED** — PR #72 merged as `136eaa60ccdf2acfeba2009f57f6c4b3b269a03c`; Vercel and Render production verified; Flyway V18.
@@ -50,7 +82,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 - The P0–P2 release roadmap is complete. Do **not** invent a P2.5 item.
 - Next gate: **Sports Independent Readiness**. EOP/IAM integration is explicitly deferred to a separate workstream and does not block independent Sports hardening.
 - IAM architecture remains **DESIGN / UNVERIFIED** and is marked `DEFERRED_EOP_INTEGRATION`. Do not build replacement Authentication/User/Role/Permission in Sports.
-- Current independent execution: **post-CR-14 Commercial Readiness audit**. Do not reopen completed CR-14 slices; select the next evidence-backed independent item from CR-06/CR-07/CR-11/CR-12/CR-13 while keeping EOP/IAM deferred.
+- Current independent execution: **CR-12A controlled pilot-readiness preparation**. This prepares operations only; it does not launch a pilot. Real multi-Host remains blocked by `DEFERRED_EOP_INTEGRATION`.
 - Vercel affected-project deployment skipping was enabled after P2.4 to reduce non-frontend deployment noise; verify it on the next natural docs/backend-only change rather than creating a synthetic deployment.
 
 ## Current status matrix
@@ -94,7 +126,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 | CR-09 Host / Player UX | CR-09A PRODUCTION_VERIFIED | P2 | Session Setup direct retry/pending feedback is live; Live Session and Player routes already expose retry/error states | none | run a fresh evidence-driven Host/Player journey audit before opening another UX slice; no Host account management |
 | CR-10 Feedback / product analytics | CR-10A PRODUCTION_VERIFIED / QUALITATIVE_FEEDBACK_NOT_STARTED | P2 | privacy-minimized aggregate pilot usage gauges are live; QR-source attribution, Host satisfaction, feature requests and time-saved remain NOT_MEASURED | none | do not infer missing product metrics from runtime proxies; design a separate privacy-safe feedback/attribution slice only if it is the next evidence-backed priority |
 | CR-11 Infrastructure cost | CR-11A MERGED / VERIFIED | P2 | Repeatable VND cost model merged; Vercel Hobby and Render Free verified; Supabase/domain/monitoring/backup remain explicit unknowns | provider/account facts | Enter verified monthly inputs when available; never treat unknown provider costs as zero |
-| CR-12 Pilot readiness | PREPARATION_ALLOWED | P2 | UAT/release evidence exists; real multi-host data isolation is not verified | `DEFERRED_EOP_INTEGRATION` for real multi-host pilot | Prepare guides/checklists/support/incident/retention/success metrics now; do not open real multi-host pilot until EOP + tenant boundary passes |
+| CR-12 Pilot readiness | CR-12A PREPARATION_COMPLETE / MULTI_HOST_BLOCKED | P2 | Controlled-pilot runbook, onboarding, support, incident, retention-decision and success-metric package prepared; no pilot launched | `DEFERRED_EOP_INTEGRATION` for real multi-host pilot | Keep multi-host NO-GO until EOP/tenant isolation passes; use `docs/06_PILOT_READINESS.md` for any later explicitly authorized controlled evaluation |
 | CR-13 Subscription / business model | DESIGN_ONLY | P3 | No billing implementation by design | pilot + CR-11; enforcement later may depend on EOP | Compare trial/pay-per-session/credits/monthly 99k/199k/299k; no gateway/enforcement yet |
 | EOP/IAM | DEFERRED_EOP_INTEGRATION | — | Architecture retained; no implementation in this stream | separate repository/workstream | Resume only when user declares EOP ready; then verify security/tenant boundaries |
 

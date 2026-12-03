@@ -1,5 +1,17 @@
 # Sports Session Platform — System Architecture
 
+## CR-12A pilot boundary — 2026-12-03
+
+- CR-12A is documentation/operations preparation only; it adds no runtime component, endpoint, schema, identity model, tenant model or provider.
+- The application remains a single Sports runtime with existing Host/Player capability flows; those flows must not be represented as verified multi-tenant authorization.
+- A future real multi-Host pilot requires EOP/IAM integration plus dedicated tenant-isolation positive/negative tests.
+- Pilot feedback is intentionally separated from operational telemetry: authoritative aggregate usage may come from existing `sports.pilot.*` signals, while satisfaction, feature requests and time saved require deliberate manual collection.
+- Retention period remains `NOT_DEFINED`; architecture does not invent a deletion SLA or silently add data collection.
+- Pilot operations reference `docs/06_PILOT_READINESS.md`.
+- No billing/payment gateway or quota enforcement is introduced; CR-13 remains design-only.
+
+
+
 
 ## CR-11A cost-model boundary — 2026-12-02
 
