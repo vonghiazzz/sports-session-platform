@@ -106,7 +106,7 @@ export function BulkRosterImport({ players, disabled, refreshPlayers, createPlay
               value={text} placeholder={'1 Người chơi A Y\n2 Người chơi B TBY\n3 Người chơi C'}
               onChange={event => { setText(event.target.value); setRows([]); setMessage(''); onDirtyChange?.(Boolean(event.target.value.trim())) }} />
           </label>
-          <p className="setup-note">Hỗ trợ số thứ tự, Y-/Y/Y+, TBY-/TBY/TBY+, TB-/TB/TB+ và các trình hiện có. Không tự đổi trình của hồ sơ cũ. Danh sách chỉ được lưu vào nháp sau khi bấm thêm; văn bản chưa áp dụng chưa được lưu.</p>
+          <p className="setup-note">Hỗ trợ số thứ tự, Y-/Y/Y+, TBY-/TBY/TBY+, TB-/TB/TB+, TBK (TB-Khá) và các trình hiện có. Không tự đổi trình của hồ sơ cũ. Danh sách chỉ được lưu vào nháp sau khi bấm thêm; văn bản chưa áp dụng chưa được lưu.</p>
           <button type="button" className="secondary-setup-button" disabled={locked || !text.trim()} onClick={analyze}>Kiểm tra danh sách</button>
           {rows.length > 0 && (
             <>

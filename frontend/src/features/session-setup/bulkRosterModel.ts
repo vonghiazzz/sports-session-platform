@@ -10,6 +10,11 @@ const aliases = new Map<string, SkillLevel>(BADMINTON_SKILL_LEVELS.map(level => 
 aliases.set('y', 'WEAK')
 aliases.set('y-', 'WEAK_MINUS')
 aliases.set('y+', 'WEAK_PLUS')
+aliases.set('tbk', 'UPPER_INTERMEDIATE')
+
+function normalizedRosterName(value: string): string {
+  return value.trim().toLocaleLowerCase('vi-VN').normalize('NFC').replace(/\s+/g, ' ')
+}
 
 export type BulkRow = {
   readonly line: number
@@ -54,17 +59,19 @@ export function parseBulkRoster(text: string, players: readonly PlayerResponse[]
   })
   const counts = new Map<string, number>()
   for (const row of raw) {
-    const key = normalizedIdentityName(row.name)
+    const key = normalizedRosterName(row.name)
     counts.set(key, (counts.get(key) ?? 0) + 1)
   }
   return raw.map(row => {
     const candidates = possibleDuplicatePlayers(players, row.name)
-    const repeated = (counts.get(normalizedIdentityName(row.name)) ?? 0) > 1
+    const repeated = (counts.get(normalizedRosterName(row.name)) ?? 0) > 1
     const eligible = candidates.filter(player => badmintonSkill(player) !== undefined)
+    const exactEligible = eligible.filter(player =>
+      normalizedRosterName(player.displayName) === normalizedRosterName(row.name))
     const decision = repeated || !row.name || row.name.length > 120
       ? ''
-      : candidates.length === 1 && eligible.length === 1
-        ? 'id:' + eligible[0].id
+      : exactEligible.length === 1
+        ? 'id:' + exactEligible[0].id
         : candidates.length === 0 ? 'new' : ''
     return { ...row, candidates, decision, done: false }
   })
@@ -83,7 +90,7 @@ export function duplicateBulkDecision(rows: readonly BulkRow[]): boolean {
   const keys = new Set<string>()
   for (const row of rows) {
     if (row.decision === 'skip' || !row.decision) continue
-    const key = row.decision === 'new' ? 'new:' + normalizedIdentityName(row.name) : row.decision
+    const key = row.decision === 'new' ? 'new:' + normalizedRosterName(row.name) : row.decision
     if (keys.has(key)) return true
     keys.add(key)
   }
