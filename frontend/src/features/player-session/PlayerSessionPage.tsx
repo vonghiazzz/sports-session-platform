@@ -177,7 +177,7 @@ export function PlayerSessionScreen({
       <div className="player-session-turn-alert" aria-live="polite" aria-atomic="true">
         {alertedMatchId !== null && model.playingMatchId === alertedMatchId && (
           <>
-            <strong>Tới lượt bạn!</strong>
+            <strong>Đang thi đấu</strong>
             {model.activity && <span>{model.activity.courtName}</span>}
           </>
         )}
@@ -189,7 +189,7 @@ export function PlayerSessionScreen({
         )}
       </div>
 
-      {personalAccessToken && (
+      {personalAccessToken && model.displayState !== 'PLAYING' && (
         <PlayerTurnCallCard
           token={personalAccessToken}
           call={snapshotTurnCall}
