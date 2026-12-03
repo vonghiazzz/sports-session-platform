@@ -161,7 +161,7 @@ If a real-user issue is reproduced: capture release SHA + Session/Match IDs as n
 
 Repository tooling already supports logical backup, isolated restore, row-count/schema comparison and Flyway verification.
 
-If Sports Supabase/provider access is not connected here, the operator needs to obtain locally:
+The currently connected Supabase account exposes an active project whose migration history is WordSky, not Sports. Therefore Sports Supabase/provider access is still not connected/identified here. Do not infer Sports plan, backup or usage facts from the WordSky project. The operator needs to obtain locally:
 
 - database host;
 - port;
@@ -196,6 +196,7 @@ Keep using `scripts/cost/infrastructure-cost.mjs`.
 
 Still required before the model is complete:
 
+- identify/connect the Sports Supabase project or provide its non-secret billing/usage figures; the currently visible active Supabase project is WordSky and is not valid Sports evidence;
 - Supabase monthly plan charge and relevant database/storage/egress/backup add-ons;
 - domain annual renewal cost converted to a monthly equivalent for modeling;
 - paid monitoring cost, if any;
@@ -217,19 +218,23 @@ node scripts/cost/infrastructure-cost.mjs \
 
 Unknown values remain UNKNOWN, never zero. Pricing and Session quotas remain hypotheses after the cost model completes.
 
-## 8. Residual TURN_CALL_OVERDUE=2
+## 8. Residual TURN_CALL_OVERDUE evidence
 
-Evidence checked on 2026-12-03:
+Evidence rechecked after application release `32af4d0729c53e6c445e59f175931419bb6d8124`:
 
-- one warning at backend startup reported `TURN_CALL_OVERDUE=2`;
-- that interval had 0 requests, 0 5xx, 0 DB pending, 0 push failures, 0 SSE rejections and 0 frontend runtime errors;
-- no later warning or error was found in the checked post-start window.
+- the earlier CR-14 startup interval reported `TURN_CALL_OVERDUE=2`;
+- a later old-instance observability interval reported `turn_call_overdue=0`;
+- the new production instance after PR #80 also reports `turn_call_overdue=0`;
+- no production row was deleted or edited to force the metric down;
+- current deployment error-log scan contains 0 errors.
 
-The aggregate metric does not expose TurnCall IDs, so current evidence cannot truthfully classify the two rows as actionable, historical, stale metric or implementation error.
+Classification: the previous aggregate value 2 is **not currently reproduced**. The available aggregate evidence cannot prove whether those two rows were actionable, historical, or aged out through normal lifecycle/time progression, so it is not honest to label them as an implementation bug.
 
 Decision:
+- do not mutate production data;
+- do not open a TurnCall bug from the historical count alone;
+- if overdue recurs, inspect the identifiable TurnCall read-only against Match status, ACK/ARRIVED, expiry and reminder timestamps;
+- open a fix only when wrong actionable business state is reproduced.
 
-- do not delete/mutate production data;
-- do not open a bug from the count alone;
-- if the warning recurs, use a read-only production query or an authorized operational endpoint to inspect the two TurnCalls against Match status, expiry, ACK/ARRIVED state and reminder timestamps;
-- open a fix only if an actionable stale reminder/business-state error is reproduced.
+Separate production signal: one later interval raised `HTTP_P95_LATENCY` with 28 requests, p95 6710.9 ms, 0 5xx and DB pending 0. Track this independently; it does not make the historical TurnCall count stale by itself.
+

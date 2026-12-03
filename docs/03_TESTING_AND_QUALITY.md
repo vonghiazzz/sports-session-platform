@@ -8,7 +8,7 @@
 - targeted `PlayerSessionRealtimeBrokerTest`: PASS;
 - measured 1,000 after-run `47036654082`: improvement verified but p95/pending hard gates remain FAIL;
 - merge/application SHA `32af4d0729c53e6c445e59f175931419bb6d8124`;
-- Render `dep-dc8f83hsrm7s73cid0og`: LIVE; Flyway V18/no migration; checked post-LIVE error/warning logs 0;
+- Render `dep-dc8f83hsrm7s73cid0og`: LIVE; Flyway V18/no migration; checked post-LIVE error logs 0; a later `HTTP_P95_LATENCY` warning (28 requests, p95 6710.9 ms, 0 5xx, DB pending 0) is tracked separately;
 - Vercel frontend deployment correctly CANCELED;
 - 2,000 capacity stage remains blocked.
 

@@ -6,8 +6,9 @@
 - Automatic Render deploy: `dep-dc8f83hsrm7s73cid0og` LIVE; no manual redeploy.
 - Vercel record: `dpl_GCd6Tczaeg95Doaqii15N36WAGf1` CANCELED; frontend unchanged.
 - Startup: 20 Flyway migrations validated, current schema V18, no migration necessary, Spring Boot started.
-- Post-LIVE checked error logs: 0; warning logs: 0.
-- New-instance aggregate observability: `turn_call_overdue=0`, `db_pending=0`, `http_5xx=0`.
+- Post-LIVE checked error logs: 0.
+- Later monitoring produced one `HTTP_P95_LATENCY` warning: 28 requests, p95 6710.9 ms, 0 5xx, DB pending 0. Do not misclassify this as a TurnCall or migration failure.
+- New-instance aggregate observability: `turn_call_overdue=0`, `db_pending=0`, `push_failures=0`, `sse_rejected=0`.
 - No production load test was performed. Capacity remains an isolated-environment result.
 - 1,000-player capacity remains FAIL; do not run/claim 2,000+ until new evidence clears the current gate.
 
