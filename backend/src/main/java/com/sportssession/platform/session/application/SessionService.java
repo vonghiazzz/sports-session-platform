@@ -235,9 +235,11 @@ public class SessionService {
             SessionParticipantEntity entity =
                     SessionParticipantEntity.from(participant);
 
-            return participantRepository
+            SessionParticipant saved = participantRepository
                     .saveAndFlush(entity)
                     .toDomain();
+            publishParticipantChanged(command.sessionId(), saved.id(), now);
+            return saved;
 
         } catch (DataIntegrityViolationException exception) {
             if (violatesConstraint(
@@ -558,9 +560,15 @@ public class SessionService {
             SessionCourtEntity entity =
                     SessionCourtEntity.from(sessionCourt);
 
-            return sessionCourtRepository
+            SessionCourt saved = sessionCourtRepository
                     .saveAndFlush(entity)
                     .toDomain();
+            publishSessionChanged(
+                    command.sessionId(),
+                    PlayerSessionRealtimeReason.COURT_UPDATED,
+                    now
+            );
+            return saved;
 
         } catch (DataIntegrityViolationException exception) {
             if (violatesConstraint(
@@ -610,6 +618,11 @@ public class SessionService {
         entity.applyRuntimeState(updated);
 
         sessionCourtRepository.flush();
+        publishSessionChanged(
+                sessionId,
+                PlayerSessionRealtimeReason.COURT_UPDATED,
+                now
+        );
 
         return entity.toDomain();
     }
@@ -635,6 +648,11 @@ public class SessionService {
         entity.applyRuntimeState(updated);
 
         sessionCourtRepository.flush();
+        publishSessionChanged(
+                sessionId,
+                PlayerSessionRealtimeReason.COURT_UPDATED,
+                now
+        );
 
         return entity.toDomain();
     }
