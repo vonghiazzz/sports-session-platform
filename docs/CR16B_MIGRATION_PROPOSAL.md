@@ -1107,3 +1107,30 @@ The one-statement observation in section 5 must additionally check all remaining
 
 Although PostgreSQL FKs should prevent these orphans in normal operation, the gate must fail closed if constraints were disabled, data was imported incorrectly, or a privileged operator created inconsistent state. A single anomaly anywhere in the audited Session dependency graph returns UNKNOWN; do not publish a partial count as zero.
 
+
+
+## 13. Gate audit TRUNCATE and transition-function boundary
+
+The earlier append-only row trigger covers UPDATE/DELETE but not TRUNCATE. The future migration must also add a statement-level TRUNCATE rejection trigger and revoke TRUNCATE from all application, job and coordinator roles:
+
+```sql
+CREATE TRIGGER trg_release_gate_audit_no_truncate
+BEFORE TRUNCATE ON sports_ops.release_gate_audit
+FOR EACH STATEMENT
+EXECUTE FUNCTION sports_ops.reject_release_audit_mutation();
+
+REVOKE TRUNCATE ON sports_ops.release_gate_audit
+    FROM PUBLIC, sports_app_runtime, sports_job_runtime,
+         sports_release_coordinator;
+```
+
+Gate state is not directly writable by the release coordinator. The coordinator receives EXECUTE only on narrowly scoped SECURITY DEFINER transition functions owned by `sports_gate_owner` NOLOGIN. Those functions:
+- lock the singleton row FOR UPDATE;
+- validate legal previous→next mode and release_id/state_version;
+- validate required SHA/digest/incident/approver fields;
+- append the matching audit event in the same transaction;
+- increment state_version;
+- return the committed gate version/mode.
+
+Revoke direct INSERT/UPDATE/DELETE/TRUNCATE on gate state and audit from app runtime, job runtime and release coordinator. The coordinator must not be a member of the gate-owner role. The audit owner/transition function is the only normal append path; audit UPDATE/DELETE/TRUNCATE remains denied. Migration ownership is the only schema-maintenance path and must be held outside runtime.
+
