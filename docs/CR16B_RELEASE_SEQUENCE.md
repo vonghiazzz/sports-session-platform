@@ -288,3 +288,144 @@ The emergency path may interrupt live gameplay/connectivity, but it must not byp
 - CR-15E is PRODUCTION_VERIFIED / REAL_UAT_PENDING. Shared management URL is trusted-operator-only, not Host IAM authorization.
 
 Related detailed artifacts: [source map](./CR16B_SOURCE_REQUIREMENT_MAP.md), [bounded implementation plan](./CR16B_IMPLEMENTATION_PLAN.md), [review-only migration proposal](./CR16B_MIGRATION_PROPOSAL.md).
+
+
+---
+
+# PM-required correction set — operational bypass, transaction ordering and finance drain
+
+This section is authoritative where earlier release steps did not specify the external provider gate or the exact database lock sequence.
+
+## 1. Render auto-deploy is an external precondition
+
+Verified current Render backend state:
+- Auto Deploy: enabled (`autoDeploy=yes`) on branch `main`.
+- One instance.
+- Health check path empty.
+- Current deployment is single-instance and no zero-downtime restart guarantee has been proven.
+
+The application gate cannot protect the service if Render starts deployment before the new application code is running. A merge to main can therefore bypass the application gate.
+
+**Exact required operational control — separate PM-approved provider task, not performed here:**
+1. Set Render Auto-Deploy to Manual/Off (`autoDeploy=false` or the provider's equivalent).
+2. Restrict manual deploy and deploy-API authority to the release coordinator/explicit release operators. Routine app runtime credentials, background-job credentials and ordinary contributors must not be able to initiate production deploys.
+3. Remove/rotate any broadly shared deploy token and store the release-only credential in the controlled release workflow, not the application runtime.
+4. Require the release coordinator to verify no deploy is in progress, engage the DB gate, and only then trigger a deployment pinned to the approved commit/artifact.
+5. Verify Render's deployment metadata reports the exact approved SHA/artifact digest.
+6. If the provider path cannot pin or verify the artifact, remain NO-GO.
+
+Until steps 1–5 are separately approved and verified, **backend production release is NO-GO**, even after the application gate is implemented. Do not change Render settings in this PR.
+
+## 2. Database role and DDL bypass control
+
+The current `application.yml` enables Flyway at application startup and does not configure separate Flyway credentials. It falls back to the same datasource username, with `postgres` as the local default. The actual Render DB role and its grants/memberships are not visible; do not claim runtime role separation.
+
+Before implementation/release:
+- Run Flyway from a separate migration job/credential; disable startup Flyway in the application runtime.
+- Business tables are owned by a NOLOGIN schema owner; runtime/job logins are never owners or members of owner/migration/gate roles.
+- App/job roles have only required DML privileges; no TRUNCATE, CREATE, ALTER, DROP, TRIGGER, REFERENCES, ownership, SUPERUSER, CREATEROLE, REPLICATION, BYPASSRLS or role escalation.
+- Revoke PUBLIC schema/table/function defaults and deny CREATE on public/sports_private.
+- Add BEFORE TRUNCATE statement triggers as defense in depth; row triggers alone do not intercept TRUNCATE.
+- Protect `session_audit_events` against direct runtime writes. V15/V16 audit trigger functions become narrowly scoped SECURITY DEFINER functions with NOLOGIN owner, fixed search_path and minimal SELECT/INSERT.
+- Check all runtime and job roles, role memberships, table owners, sequence privileges, trigger enabled state and `session_replication_role` capability in the isolated DB before accepting the gate.
+
+A database superuser/provider administrator remains a break-glass boundary and must be controlled/audited outside the app.
+
+## 3. Exact transaction ordering
+
+All gate coordinator transactions use READ COMMITTED. Do not use REPEATABLE READ for the count-after-lock sequence. Initial proposed bounded settings (subject to load testing):
+- `lock_timeout = 5s` per lock attempt.
+- `statement_timeout = 10s` for active-state observation.
+- Write-barrier drain deadline: initial proposal 2 minutes, configurable.
+- Session quiesce wait: initial proposal 30 minutes, configurable; never kill a Session or DB transaction to meet the deadline.
+
+### Phase A — admission fence
+
+1. Verify provider auto-deploy bypass is closed and release metadata/PM approval is present.
+2. Start a short READ COMMITTED transaction.
+3. Set local lock/statement timeout.
+4. Acquire admission advisory lock exclusive `(16416, 2)`.
+5. Lock singleton gate row FOR UPDATE; require mode OPEN and no conflicting release.
+6. Set QUIESCE_REQUESTED, persist release ID/class/SHA/artifact digest/targets/reason/requester, append audit event in the same transaction.
+7. Commit. Only now is the zero-count observation valid.
+
+### Phase B — wait and one-statement observation
+
+- Poll the primary PostgreSQL writer.
+- One SQL statement must return active distinct Session count, session-runtime anomaly count, `pg_is_in_recovery()`, observed timestamp and DB identity from one statement snapshot.
+- Count > 0: WAIT; current Sessions continue normally.
+- Any missing parent, cross-session mismatch, malformed result, timeout, replica or unknown source: UNKNOWN/NO-GO.
+- Do not combine two independent queries or use cached/replica/metrics/SSE/tab counts.
+
+### Phase C — atomic write drain and final observation
+
+1. Start a new READ COMMITTED transaction.
+2. Acquire write-barrier advisory lock exclusive `(16416, 1)`. This waits for all in-flight business writes holding the shared lock, including Finance and V15/V16 audit trigger writes.
+3. While holding the exclusive lock, run the same one-statement active-count/anomaly observation again. This is the final zero proof.
+4. If count > 0 or anomaly/UNKNOWN, rollback to release the exclusive lock, remain QUIESCE_REQUESTED and return to WAIT/NO-GO. Do not set DRAINING.
+5. If count=0 and anomaly=0, lock gate row FOR UPDATE, require QUIESCE_REQUESTED, update DRAINING and append audit event in the same transaction.
+6. Commit. New DML obtains the shared lock, observes DRAINING and is rejected. No write can slip between final count and DRAINING commit.
+
+The advisory keys are proposed only. Repository source/migrations showed no existing advisory-lock usage in the audited paths, but database-wide collision review has not been run. Inspect `pg_locks` and all connected services/jobs before reserving keys; choose a different reviewed pair if collision exists.
+
+### Phase D — deploy and verify
+
+1. Mark readiness false and drain HTTP requests within bounded graceful-shutdown time.
+2. Send SSE draining notice if possible; close emitters. Host/Player reconnect to authoritative snapshots; Player polling fallback remains.
+3. Transition gate to DEPLOYING with exact SHA/digest and append audit.
+4. Trigger the provider only through restricted release coordinator.
+5. Verify provider-reported commit/artifact SHA exactly matches approved values.
+6. Verify DB schema, readiness, health, representative Session/Queue/Match/Finance reads and integrity.
+7. Transition VERIFYING then OPEN only after successful verification.
+8. Any mismatch, unknown provider response or failed health => RECOVERY_REQUIRED. Never auto-open.
+
+### Lock failure and deadlock policy
+
+- Lock timeout SQLSTATE 55P03: rollback current coordinator transaction; re-read state/version; bounded retry until deadline. If deadline reached, abort before deployment.
+- Deadlock 40P01 or serialization failure 40001: PostgreSQL aborts the entire transaction. Retry the idempotent gate transition in a new transaction at most three times with bounded jitter. If still failing, NO-GO / RECOVERY_REQUIRED.
+- Statement timeout 57014, DB connection failure or failover: active state UNKNOWN; no deployment.
+- Only a gate rejection with stable message token `SPORTS_RELEASE_GATE_CLOSED` maps to HTTP 503. Do not map generic 55P03 lock timeout to maintenance.
+
+## 4. Finance save/close exact handling
+
+Verified current API contract:
+- `GET /api/sessions/{sessionId}/finance`: read only.
+- `PUT /api/sessions/{sessionId}/finance`: transactional save.
+- `POST /api/sessions/{sessionId}/finance/close`: transactional close.
+
+Save path:
+- locks the parent Session;
+- upserts aggregate `session_finances`;
+- deletes/reinserts `session_finance_shuttle_items`;
+- when participantPayments is provided, deletes/reinserts rows keyed by `(session_id, session_participant_id)` using absolute `amount_owed`/`amount_paid`;
+- V15/V16 triggers append audit rows to `session_audit_events`.
+
+Close path:
+- locks the parent Session;
+- updates `closed_at = COALESCE(closed_at, now)` or inserts a closed zero ledger;
+- V15 audit trigger writes in the same transaction.
+
+Therefore, repeating the same PUT does not increment payment amounts; it replaces them with the same absolute values, and the composite PK prevents duplicate payment rows. Repeating close is state-idempotent. Audit events may be appended again on an ambiguous retry; if exact audit de-duplication is required, a request idempotency key is a separately reviewed API addition.
+
+After DRAINING:
+- database trigger rejects the first mutation and rolls back the complete Finance transaction;
+- API returns HTTP 503, stable code `SPORTS_RELEASE_GATE_CLOSED`, `Retry-After: 5` (initial proposed value);
+- Host form remains dirty, retains every field/row, and does not show save/close success;
+- no automatic POST/PUT replay; show maintenance state and let Host refetch/retry explicitly after gate OPEN;
+- if response outcome was ambiguous, refetch the Finance ledger before retrying.
+
+The current GlobalExceptionHandler has no gate-specific 503 handler; current pessimistic/optimistic lock conflicts are mapped to 409. This must be added in a later implementation task. No current runtime behavior is claimed.
+
+## 5. Emergency path after corrections
+
+Emergency security release:
+- requires incident ID, reason, exact source SHA + immutable artifact digest, fresh known count/anomaly result, and two distinct approvers;
+- fences new Session starts through QUIESCE_REQUESTED;
+- acquires the exclusive write barrier and waits for in-flight writes, including Finance and audit triggers;
+- records EMERGENCY_DEPLOYING before provider deploy;
+- may proceed with active count > 0 only because the incident approval accepts that active gameplay mutations will be temporarily rejected after DRAINING/EMERGENCY_DEPLOYING;
+- does not bypass unknown state, missing parents, artifact mismatch, write drain, approval or audit;
+- no destructive migration may be bundled.
+
+Active Session state remains persisted at its last committed point; Host/Player reconnect and refetch after recovery. No forced reload is used.
+
