@@ -26,7 +26,17 @@ Full local regression:
 
 The first full backend run found one stale metrics assertion expecting overdue alerts for `PLAYING` Matches. The assertion now pins the intended CR-14C contract (`CREATED` included, `PLAYING` excluded) and its focused rerun passed 2/2 before the 770-test clean verify. Tests were not removed or weakened to obtain PASS.
 
-Chromium/WebKit and hosted exact-head CI remain PR gates.
+Chromium/WebKit and hosted exact-head CI were required code-head PR gates and are complete; final docs-only exact-head CI remains before merge.
+
+Hosted code-head evidence:
+
+- Player PWA Compatibility `47018476602`: PASS on `8309ec16`; frontend-unit, backend-push and Player PWA Chromium/WebKit jobs all succeeded;
+- CR DR Restore Drill `47018476457`: PASS;
+- Preview `dpl_2RCTpbHfjsfUAa2cqFi5KDfB9vaP`: READY; `/`, `/player-app`, Player manifest and a Host Live Session deep link return HTTP 200;
+- Player manifest retains Vietnamese metadata, `start_url=/player-app` and `display=standalone`; CSP, HSTS, no-sniff, DENY framing and permissions policy remain present;
+- Host lazy bundle contains the CR-14 operational markers; Player lazy bundles contain the playing-state and Vietnamese Player-page markers.
+
+This documentation-only evidence commit requires final exact-head hosted CI before merge; no second Preview is required.
 
 ## CR-10A production verification — 2026-12-02
 
@@ -1010,5 +1020,5 @@ Existing finance invariants remain relevant for zero fees, closed settlement, ov
 
 Completed locally before release: targeted frontend/backend tests, full frontend regression/lint/build/audits, full backend Maven clean verify, and the existing TurnCall/SSE/polling/reconnect, finance/report, QR/PWA and audit suites.
 
-Remaining hosted gate: exact-head Chromium/WebKit simulation and GitHub Actions. No hosted result is claimed before the PR workflows finish.
+The exact code head completed Chromium/WebKit and GitHub Actions successfully. Only the final documentation-only head must repeat required PR workflows before merge.
 

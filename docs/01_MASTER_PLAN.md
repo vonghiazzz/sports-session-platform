@@ -2,7 +2,7 @@
 
 ## CR-14 operational UX batch — 2026-12-03
 
-Status: **LOCAL_FULL_REGRESSION_VERIFIED / PR_GATE_PENDING** on `feature/cr-14-host-operational-ux`, based on `main@f0a353d1af8e9ba0974066abc3e9a28e99cb6383`.
+Status: **CODE_HEAD_CI_AND_PREVIEW_VERIFIED / FINAL_DOCS_CI_PENDING** on PR #72, based on `main@f0a353d1af8e9ba0974066abc3e9a28e99cb6383`.
 
 | Slice | Status | Acceptance evidence |
 |---|---|---|
@@ -16,7 +16,9 @@ Targeted evidence: frontend **136/136 PASS across 14 files**; PostgreSQL 18.4 `S
 
 Full local gate: frontend dependency audits report **0 vulnerabilities**, lint PASS with two pre-existing warnings, **550/550 tests across 69 files**, and production build PASS; backend `mvn clean verify` reports **770/770 PASS**, fresh PostgreSQL 18.4 Flyway V1–V18 migration/validation, Hibernate startup and packaged JAR PASS. Total automated local regression: **1,320 tests**. No migration, production data, EOP or IAM change.
 
-Next gate: exact-head PR CI including Chromium/WebKit, exactly one useful Preview, merge, one automatic Production release and production smoke. EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+Code-head gate `8309ec16b02c0b8546f211b8e6d32b3b52c0d075`: Player PWA Compatibility `47018476602` PASS, including frontend audits/lint/550 tests/build, backend full regression and Chromium/WebKit; CR DR Restore Drill `47018476457` PASS. Exactly one Preview `dpl_2RCTpbHfjsfUAa2cqFi5KDfB9vaP` is READY and passed non-destructive Host/Player/manifest/lazy-asset smoke.
+
+Next gate: final docs-only exact-head CI, merge, one automatic Production release and production smoke. Do not create another CR-14 Preview. EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
 
 Source baseline: main f4587fa911f5d0ee8f888e61bcc3d7d9cf175f91 after CR-10A production verification. Historical records below are dated snapshots; current task status belongs in this Master Plan.
 
@@ -2258,7 +2260,7 @@ Branch: `feature/cr-14-host-operational-ux` from exact main `f0a353d1af8e9ba0974
 - Regression tests were added/updated for CR-14A/B/C/D/E.
 - Local targeted and full suites PASS: frontend 550/550, backend 770/770, dependency audits and builds PASS.
 - Hosted Chromium/WebKit and exact-head GitHub Actions remain required before merge.
-- Vercel Git project inspection on 2026-12-03 showed **0 Preview deployments** for this branch; no Production deployment was created by CR-14 development commits.
+- Git integration created no branch Preview, so exactly one manual exact-code Preview was created after CI and is READY; no Production deployment was created before merge.
 - Release policy remains: one final candidate → required tests/CI → at most one useful Preview → merge → one Production deployment → smoke.
 - EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
 

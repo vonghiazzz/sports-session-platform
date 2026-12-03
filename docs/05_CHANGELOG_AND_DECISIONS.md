@@ -14,6 +14,9 @@
 - Full regression found and corrected one stale observability test contract: overdue TurnCall telemetry now explicitly asserts `CREATED` and rejects `PLAYING`, matching CR-14C rather than weakening the assertion.
 - No migration, seed, production data, EOP or IAM change. `DEFERRED_EOP_INTEGRATION` remains unchanged.
 - Decision: hold Preview/Production until full regression and exact-head CI; one Preview and one Production per completed batch.
+- Code head `8309ec16` passed compatibility `47018476602` and DR `47018476457`, including Chromium/WebKit.
+- Exactly one Preview `dpl_2RCTpbHfjsfUAa2cqFi5KDfB9vaP` reached READY and passed read-only Host/Player/PWA/lazy-asset smoke; no second Preview is permitted.
+- Decision: push one documentation-only evidence commit, require its exact-head CI, then merge. Production remains untouched until that gate passes.
 
 ## 2026-12-02 — CR-10A production verified
 
@@ -1669,7 +1672,7 @@ Unit/component tests and Chromium/WebKit simulation validate browser logic and r
 - CR-14 branch created from exact main `f0a353d1af8e9ba0974066abc3e9a28e99cb6383`.
 - Source and regression tests updated for CR-14A/B/C/E.
 - Local execution: frontend 550/550 and backend 770/770 PASS; dependency audits/builds PASS. Hosted exact-head Chromium/WebKit and GitHub Actions remain pending before merge.
-- Preview: **NOT CREATED**; Vercel reported 0 branch Preview deployments.
+- Preview: **READY** — exactly one manual exact-code deployment `dpl_2RCTpbHfjsfUAa2cqFi5KDfB9vaP`; route/manifest/lazy-asset smoke PASS.
 - Production: **NOT DEPLOYED**.
 - EOP/IAM: **DEFERRED_EOP_INTEGRATION**.
 

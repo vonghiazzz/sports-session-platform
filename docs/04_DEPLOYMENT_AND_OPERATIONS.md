@@ -9,7 +9,10 @@
 - Production smoke must cover Host root/Live Session lazy asset, Player app/manifest, health, Render startup, PostgreSQL/Flyway V18, absence of runtime errors, and the non-destructive visible CR-14 labels.
 - Do not execute destructive payment/preset/Match fixtures against production. Mutation behavior is accepted through isolated PostgreSQL and Preview/local tests.
 - No hosting upgrade, multi-host pilot, cloud expansion, EOP/IAM or Sports authentication work is authorized by CR-14.
-- Local release gate is complete: dependency audits clean, frontend 550/550, backend 770/770, build/JAR PASS, fresh PostgreSQL 18.4 through Flyway V18 PASS. Hosted Chromium/WebKit, PR CI and Preview remain required before merge.
+- Local release gate is complete: dependency audits clean, frontend 550/550, backend 770/770, build/JAR PASS, fresh PostgreSQL 18.4 through Flyway V18 PASS. Code-head hosted gates and Preview are complete; final docs-only PR CI remains before merge.
+- Code-head hosted gates are complete. Preview `dpl_2RCTpbHfjsfUAa2cqFi5KDfB9vaP` is the single useful CR-14 Preview; do not create or redeploy another Preview for this batch.
+- Preview URL: `sports-session-platform-mamn3sliy-nghias-projects-6f5417e1.vercel.app`; exact Git SHA `8309ec16b02c0b8546f211b8e6d32b3b52c0d075`; status READY.
+- Preview smoke: Host root, Player app, Player manifest, Host deep link and referenced lazy assets HTTP 200; security headers and PWA contract retained. No mutation smoke was run.
 
 ## CR-10A production release evidence — 2026-12-02
 
@@ -793,7 +796,7 @@ P2.4 Preview quota incident:
 - Base main: `f0a353d1af8e9ba0974066abc3e9a28e99cb6383`.
 - GitHub Actions: no hosted run observed for the CR-14 exact head; do not bypass required CI.
 - Vercel project: `sports-session-platform-web`.
-- Vercel inspection found **0 Preview deployments** for the CR-14 branch, so iterative branch commits have not consumed Preview deployments.
+- Vercel Git integration created 0 automatic branch Previews; one manual exact-code Preview was created only after CI and is READY.
 - CR-14 has not created or promoted a Production deployment.
 - Recent Production history demonstrates that documentation-only main commits can still create/cancel deployment attempts; therefore CR-14 stays batched and must avoid repeated main pushes/redeploys.
 

@@ -10,6 +10,7 @@
 - Audit navigation is a UI concern: open the panel, then scroll its stable DOM target into view. `prefers-reduced-motion: reduce` changes smooth scrolling to immediate scrolling.
 - Vietnamese copy changes only presentation strings. API enums, metrics, route segments, CSV machine headers and persistence identifiers remain stable.
 - EOP/IAM remains `DEFERRED_EOP_INTEGRATION`; CR-14 adds no authentication, role, tenant or identity subsystem.
+- Exact-code Preview preserves the existing SPA/PWA architecture: Host and Player deep links return the correct entry document, Player manifest remains `/player-app` + standalone, and security headers remain unchanged.
 
 ## CR-10A pilot analytics boundary — 2026-12-02
 
