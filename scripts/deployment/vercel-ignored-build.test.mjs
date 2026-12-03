@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -49,7 +49,7 @@ function commitFile(repository, relativePath, content, message) {
   return git(repository, 'rev-parse', 'HEAD');
 }
 
-function runIgnoredBuild(repository, previousSha, currentSha) {
+function runIgnoredBuild(repository, previousSha, currentSha, extraEnv = {}) {
   const frontendRoot = path.join(repository, 'frontend');
   mkdirSync(frontendRoot, { recursive: true });
   return spawnSync(process.execPath, [scriptPath], {
@@ -59,8 +59,28 @@ function runIgnoredBuild(repository, previousSha, currentSha) {
       ...process.env,
       VERCEL_GIT_PREVIOUS_SHA: previousSha,
       VERCEL_GIT_COMMIT_SHA: currentSha,
+      ...extraEnv,
     },
   });
+}
+
+function createGitShim(directory) {
+  const shimDirectory = path.join(directory, 'git-shim');
+  mkdirSync(shimDirectory, { recursive: true });
+  const realGitPath = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
+  const shimPath = path.join(shimDirectory, 'git');
+  writeFileSync(
+    shimPath,
+    `#!/bin/sh
+if [ "$1" = "diff" ]; then
+  echo "simulated git diff failure" >&2
+  exit 2
+fi
+exec "${realGitPath}" "$@"
+`,
+  );
+  chmodSync(shimPath, 0o755);
+  return shimDirectory;
 }
 
 function cleanup(fixture) {
@@ -180,3 +200,59 @@ test('missing previous deployment SHA fails open and continues the first build',
     cleanup(fixture);
   }
 });
+
+test('vite.config.ts changes continue the frontend build', () => {
+  const fixture = createFixture();
+  try {
+    const currentSha = commitFile(
+      fixture.repository,
+      'frontend/vite.config.ts',
+      'export default { build: { sourcemap: true } };\\n',
+      'change Vite build configuration',
+    );
+    const result = runIgnoredBuild(fixture.repository, fixture.baselineSha, currentSha);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /changes detected/);
+  } finally {
+    cleanup(fixture);
+  }
+});
+
+test('frontend package-lock.json changes continue the frontend build', () => {
+  const fixture = createFixture();
+  try {
+    const currentSha = commitFile(
+      fixture.repository,
+      'frontend/package-lock.json',
+      '{"lockfileVersion":3,"packages":{"":{"devDependencies":{"vite":"changed"}}}}\\n',
+      'change frontend dependency lockfile',
+    );
+    const result = runIgnoredBuild(fixture.repository, fixture.baselineSha, currentSha);
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /changes detected/);
+  } finally {
+    cleanup(fixture);
+  }
+});
+
+test('git diff failure fails open with exit code 1', () => {
+  const fixture = createFixture();
+  try {
+    const currentSha = commitFile(
+      fixture.repository,
+      'backend/src/Service.java',
+      'class Service {}\\n',
+      'backend-only change before simulated diff failure',
+    );
+    const shimDirectory = createGitShim(fixture.directory);
+    const result = runIgnoredBuild(fixture.repository, fixture.baselineSha, currentSha, {
+      PATH: `${shimDirectory}${path.delimiter}${process.env.PATH || ''}`,
+    });
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /simulated git diff failure/);
+    assert.match(result.stderr, /fail open and continue build/);
+  } finally {
+    cleanup(fixture);
+  }
+});
+
