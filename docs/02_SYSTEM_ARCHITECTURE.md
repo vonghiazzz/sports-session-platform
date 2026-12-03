@@ -1,5 +1,14 @@
 # Sports Session Platform — System Architecture
 
+## CR-11A cost-model boundary — 2026-12-02
+
+- CR-11A is offline engineering/operations tooling under `scripts/cost/`; it does not change browser, API, domain, persistence or deployment topology.
+- Verified account-plan facts are kept separate from operator-entered monthly VND costs.
+- Unknown provider/account costs are represented as `null`/unknown, never silently replaced with zero.
+- Revenue and break-even calculations are projections only and are not persisted as Sports business state.
+- Package prices 99k/199k/299k are scenario inputs, not implemented subscriptions.
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+
 ## CR-10A pilot analytics boundary — 2026-12-02
 
 Status: **PRODUCTION_VERIFIED** — PR #69 / merge `f4587fa911f5d0ee8f888e61bcc3d7d9cf175f91`; Render `dep-dc8465psrm7s73b0jbl0` LIVE; Flyway V18; Vercel frontend skipped.
