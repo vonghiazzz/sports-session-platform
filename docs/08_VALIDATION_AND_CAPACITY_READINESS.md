@@ -1,5 +1,20 @@
 # Sports Session Platform — Validation & Capacity Readiness
 
+## Latest 1k capacity checkpoint — CPU2
+
+The reviewed sequence now shows:
+
+| Configuration | p95 | p99 | Hikari pending | Result |
+|---|---:|---:|---:|---|
+| O(1), Hikari10, CPU1.5 | 2268 ms | 2355 ms | 55 | FAIL |
+| O(1), Hikari20, CPU1.5 | 1628 ms | 1660 ms | 0 | FAIL p95 |
+| O(1), Hikari20, CPU2.0 | **1428 ms** | **1465 ms** | **0** | hard gate PASS / CPU headroom warning |
+
+The CPU2 run used 1,000 Player rows and 1,020 actual concurrent SSE streams. Backend CPU reached the configured 2-CPU ceiling, so **do not run 2k**.
+
+Next: collect CPU profiling/root-cause evidence on the same 1k workload. Do not infer production 1k support from this isolated PASS.
+
+
 ## Latest CR-06 capacity evidence — Hikari20 after O(1)
 
 Run `47042947724` confirms that Player rows and concurrent clients are distinct: 1,000 Player rows produced 1,020 actual SSE connections (1,000 Player + 20 Host).
