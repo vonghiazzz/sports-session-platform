@@ -511,6 +511,31 @@ class StartMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
     }
 
     @Test
+    void simultaneousFourthAcknowledgementsStartMatchExactlyOnce() throws Exception {
+        RuntimeFixture fixture = createFixture(1, 4);
+        UUID matchId = createMatchFor(fixture, 0, fixture.participantIds());
+        start(matchId).andExpect(status().isOk());
+        acknowledge(matchId, fixture.participantIds().get(0));
+        acknowledge(matchId, fixture.participantIds().get(1));
+        acknowledge(matchId, fixture.participantIds().get(2));
+
+        UUID fourthParticipant = fixture.participantIds().get(3);
+        List<Integer> statuses = runConcurrently(
+                () -> acknowledgeStatus(matchId, fourthParticipant),
+                () -> acknowledgeStatus(matchId, fourthParticipant)
+        );
+
+        assertThat(statuses).containsExactlyInAnyOrder(
+                HttpStatus.OK.value(), HttpStatus.OK.value()
+        );
+        assertThat(match(matchId).status()).isEqualTo(MatchStatus.PLAYING);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM session_audit_events
+                WHERE session_id = ? AND action = 'MATCH_STARTED' AND entity_id = ?
+                """, Integer.class, fixture.sessionId(), matchId)).isEqualTo(1);
+    }
+
+    @Test
     void concurrentStartsOfSameMatchCreateExactlyFourCallsWithoutStartingPlay() throws Exception {
         RuntimeFixture fixture = createFixture(1, 4);
         UUID matchId = createMatchFor(fixture, 0, fixture.participantIds());
@@ -659,6 +684,20 @@ class StartMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
                 "/api/player-session-access/{token}/turn-calls/{callId}/ack",
                 token, callId
         )).andExpect(status().isOk());
+    }
+
+    private int acknowledgeStatus(UUID matchId, UUID participantId) {
+        try {
+            UUID token = sessionParticipantRepository.findById(participantId)
+                    .orElseThrow().getPersonalAccessToken();
+            UUID callId = turnCallId(matchId, participantId);
+            return mockMvc.perform(post(
+                    "/api/player-session-access/{token}/turn-calls/{callId}/ack",
+                    token, callId
+            )).andReturn().getResponse().getStatus();
+        } catch (Exception exception) {
+            throw new AssertionError(exception);
+        }
     }
 
     private void acknowledgeAll(UUID matchId, List<UUID> participantIds) throws Exception {
