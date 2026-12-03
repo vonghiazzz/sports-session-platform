@@ -1,7 +1,7 @@
 # CR-16B — Release Sequence
 
-**Task:** SPORTS-CR16B-DESIGN-01  
-**Status:** DESIGN ONLY / PM REVIEW REQUIRED  
+**Task:** SPORTS-CR16B-DESIGN-01
+**Status:** DESIGN ONLY / PM REVIEW REQUIRED
 **Baseline:** `main@d52adf6eafb76027a32e5c1238024e48305f452f`
 
 ## 1. Core release rules
