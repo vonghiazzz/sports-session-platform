@@ -29,7 +29,12 @@ export function SessionDraftList() {
     return () => window.removeEventListener('storage', refresh)
   }, [])
   if (!state.drafts.length && !state.error && !actionError) return null
-  const filtered = state.drafts.filter(({ draft }) => normalizedIdentityName(draft.title || 'Phiên chưa đặt tên').includes(normalizedIdentityName(search)))
+  const query = normalizedIdentityName(search)
+  const filtered = state.drafts.filter(({ draft }) => [
+    draft.title || 'Phiên chưa đặt tên',
+    draft.date,
+    ...draft.players.map(player => player.request.displayName),
+  ].some(value => normalizedIdentityName(value).includes(query)))
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const currentPage = Math.min(page, pageCount)
   const start = (currentPage - 1) * PAGE_SIZE
@@ -41,7 +46,7 @@ export function SessionDraftList() {
       {state.error && <p role="alert" className="draft-list-error">{state.error}</p>}
       {actionError && <p role="alert" className="draft-list-error">{actionError}</p>}
       <div className="draft-list-toolbar">
-        <label>Tìm phiên nháp<input type="search" value={search} placeholder="Tên phiên" onChange={event => { setSearch(event.target.value); setPage(1); setConfirmId('') }} /></label>
+        <label>Tìm phiên nháp<input type="search" value={search} placeholder="Tên phiên, ngày hoặc tên người mới lưu tạm" onChange={event => { setSearch(event.target.value); setPage(1); setConfirmId('') }} /></label>
         <span role="status">{filtered.length ? `Hiển thị ${start + 1}–${Math.min(start + PAGE_SIZE, filtered.length)} / ${filtered.length} bản nháp` : 'Không có bản nháp phù hợp'}</span>
       </div>
       <div className="session-discovery-list">
