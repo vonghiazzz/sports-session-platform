@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type {
   SaveSessionFinanceRequest,
   ShuttleCatalogPresetResponse,
@@ -80,6 +80,31 @@ function paymentStatus(item: PaymentDraft): string {
   return 'Đã thu đủ'
 }
 
+const PAYMENT_PAGE_SIZE = 10
+
+function FinanceSection({ title, eyebrow, children }: {
+  readonly title: string
+  readonly eyebrow?: string
+  readonly children: ReactNode
+}) {
+  // Native disclosure stays usable in a disabled/closed-ledger fieldset.
+  // Keep children mounted: all controlled drafts survive collapsing.
+  const [expanded, setExpanded] = useState(true)
+  return (
+    <details className="finance-section finance-disclosure" open={expanded}
+      onToggle={event => setExpanded(event.currentTarget.open)}>
+      <summary>
+        <h3>
+          {eyebrow && <span className="eyebrow">{eyebrow}</span>}
+          <span>{title}</span>
+        </h3>
+        <span className="finance-disclosure-chevron" aria-hidden="true" />
+      </summary>
+      <div className="finance-disclosure-body">{children}</div>
+    </details>
+  )
+}
+
 export function SessionFinancePanel({
   sessionId,
   participants,
@@ -107,6 +132,17 @@ export function SessionFinancePanel({
   const [courtHourlyRate, setCourtHourlyRate] = useState(0)
   const [shuttles, setShuttles] = useState<readonly ShuttleDraft[]>([])
   const [payments, setPayments] = useState<readonly PaymentDraft[]>([])
+  const [paymentPage, setPaymentPage] = useState(1)
+  const paymentListRef = useRef<HTMLDivElement>(null)
+  const paymentPageCount = Math.max(1, Math.ceil(payments.length / PAYMENT_PAGE_SIZE))
+  const currentPaymentPage = Math.min(paymentPage, paymentPageCount)
+  const paymentStart = (currentPaymentPage - 1) * PAYMENT_PAGE_SIZE
+  const visiblePayments = payments.slice(paymentStart, paymentStart + PAYMENT_PAGE_SIZE)
+
+  function changePaymentPage(page: number) {
+    setPaymentPage(page)
+    if (paymentListRef.current) paymentListRef.current.scrollTop = 0
+  }
   const [initialized, setInitialized] = useState(false)
   const [showPresetCatalog, setShowPresetCatalog] = useState(false)
   const [presetName, setPresetName] = useState('')
@@ -513,13 +549,7 @@ export function SessionFinancePanel({
             )}
 
             <fieldset className="finance-fields" disabled={closed || busy}>
-              <section className="finance-section">
-                <div className="section-title">
-                  <div>
-                    <p className="eyebrow">Tiền người chơi</p>
-                    <h3>Nam / Nữ</h3>
-                  </div>
-                </div>
+              <FinanceSection eyebrow="Tiền người chơi" title="Nam / Nữ">
                 <div className="finance-grid finance-player-grid">
                   <label>
                     <span>Số người nam</span>
@@ -569,21 +599,20 @@ export function SessionFinancePanel({
                     Nữ: <strong>{money(totals.femaleRevenue)}</strong>
                   </div>
                 </div>
-              </section>
+              </FinanceSection>
+            </fieldset>
 
               {settlementSupported && (
-                <section className="finance-section">
-                  <div className="section-title">
-                    <div>
-                      <p className="eyebrow">Đối soát người chơi</p>
-                      <h3>Phải thu / đã thu</h3>
-                    </div>
-                  </div>
+                <FinanceSection eyebrow="Đối soát người chơi" title="Phải thu / đã thu">
                   {payments.length === 0 ? (
                     <p className="empty-panel">Phiên chưa có người chơi để đối soát.</p>
                   ) : (
-                    <div className="finance-payment-list">
-                    {payments.map((payment) => (
+                    <>
+                    <p className="finance-payment-range" role="status">Hiển thị {paymentStart + 1}–{Math.min(paymentStart + PAYMENT_PAGE_SIZE, payments.length)} / {payments.length} người chơi</p>
+                    <fieldset className="finance-fields" disabled={closed || busy}>
+                    <div className="finance-payment-list" id="finance-payment-page"
+                      ref={paymentListRef} role="region" aria-label="Danh sách đối soát người chơi" tabIndex={0}>
+                    {visiblePayments.map((payment) => (
                       <div
                         className="finance-payment-row"
                         key={payment.sessionParticipantId}
@@ -654,18 +683,28 @@ export function SessionFinancePanel({
                       </div>
                     ))}
                     </div>
+                    </fieldset>
+                    {paymentPageCount > 1 && (
+                      <nav className="finance-payment-pagination" aria-label="Phân trang đối soát">
+                        <button type="button" className="secondary-action-button" aria-controls="finance-payment-page"
+                          disabled={currentPaymentPage === 1} onClick={() => changePaymentPage(currentPaymentPage - 1)}>Trước</button>
+                        <span aria-live="polite">Trang {currentPaymentPage} / {paymentPageCount}</span>
+                        <button type="button" className="secondary-action-button" aria-controls="finance-payment-page"
+                          disabled={currentPaymentPage === paymentPageCount} onClick={() => changePaymentPage(currentPaymentPage + 1)}>Sau</button>
+                      </nav>
+                    )}
+                    </>
                   )}
                   <div className="finance-payment-summary" aria-label="Tổng đối soát">
                     <span>Phải thu: <strong>{money(paymentTotals.totalOwed)}</strong></span>
                     <span>Đã thu: <strong>{money(paymentTotals.totalPaid)}</strong></span>
                     <span>Còn thiếu: <strong>{money(paymentTotals.outstandingAmount)}</strong></span>
                   </div>
-                </section>
+                </FinanceSection>
               )}
 
-              <section className="finance-section">
-                <p className="eyebrow">Chi phí sân</p>
-                <h3>Tiền giờ của các sân</h3>
+            <fieldset className="finance-fields" disabled={closed || busy}>
+              <FinanceSection eyebrow="Chi phí sân" title="Tiền giờ của các sân">
                 <div className="finance-grid finance-court-grid">
                   <label>
                     <span>Số sân</span>
@@ -707,14 +746,10 @@ export function SessionFinancePanel({
                   {' = '}
                   <strong>{money(totals.courtCost)}</strong>
                 </p>
-              </section>
+              </FinanceSection>
 
-              <section className="finance-section">
+              <FinanceSection eyebrow="Chi phí cầu" title="Từng loại cầu sử dụng">
                 <div className="finance-shuttle-heading">
-                  <div>
-                    <p className="eyebrow">Chi phí cầu</p>
-                    <h3>Từng loại cầu sử dụng</h3>
-                  </div>
                   <div className="finance-shuttle-heading-actions">
                     <button
                       className="secondary-action-button"
@@ -1052,9 +1087,10 @@ export function SessionFinancePanel({
                     ))}
                   </div>
                 )}
-              </section>
+              </FinanceSection>
             </fieldset>
 
+            <FinanceSection title="Tổng kết tài chính">
             <section className="finance-summary" aria-label="Tổng kết tài chính">
               <div>
                 <span>Tổng thu dự kiến</span>
@@ -1073,7 +1109,9 @@ export function SessionFinancePanel({
                 <strong>{money(totals.netAmount)}</strong>
               </div>
             </section>
+            </FinanceSection>
 
+            <FinanceSection title="Phân tích chi phí cầu">
             <section
               className="finance-analytics"
               aria-label="Phân tích chi phí cầu"
@@ -1103,6 +1141,7 @@ export function SessionFinancePanel({
                 </strong>
               </div>
             </section>
+            </FinanceSection>
 
             <div className="finance-actions">
               <p>

@@ -1,5 +1,10 @@
 # Sports Session Platform — Changelog and Decisions
 
+## CR-14K — Compact finance settlement and disclosure — 2026-12-03
+
+Status: **IMPLEMENTED / INTEGRATED_CI_PENDING**. Finance settlement displays 10 participants per page in a bounded internal scroll area, with range/total and previous/next. All payment drafts, totals, save, close and CSV continue using the full roster. Six independent native disclosures (male/female fees, settlement, courts, shuttles, financial summary, shuttle analytics), initially expanded, collapse to title and chevron without losing drafts. Ledger navigation/disclosure remains usable read-only; save/close/export remain outside collapsed sections. Added 23-person pagination/draft/payload and read-only component regression, plus Chromium/WebKit disclosure and scroll assertions. Combined with CR-14J in PR #91 for one release; prior CR-14J head 8f8b085f CI PASS, new exact-head CI required. No backend/schema/EOP or capacity changes.
+
+
 ## CR-14J — Paste roster into new session — 2026-12-03
 
 Status: **IMPLEMENTED / CI_PENDING**. Host pastes up to 100 numbered or unnumbered lines, previews name and supported badminton skill aliases, chooses existing UUID or creates missing profiles, assigns missing skill individually or explicitly in bulk, and reviews unsupported aliases (Y++ is not a current enum). Preserve existing skill/Rating; exact normalized name suggestions only, ambiguous/repeated names require review, reject repeated UUID/new normalized name. Refresh roster before mutations; sequential existing create API, no blind retry after failure, preserve confirmed selections, block concurrent session creation while importing. No schema/backend/EOP changes, no production data mutation by engineering; CR-06 remains paused. Tests parser, review, matching, missing skills, stale roster and partial failure. Prior CR-14F/G/H/I release verified: main 0079e988, Compatibility 47051563744 PASS (771 backend/559 frontend), DR 47051563767 PASS, Vercel dpl_AQuzTGk4yxZCdYUAA17fT3iSgzjr READY, HTTP 3/3, UAT pending. New exact-head CI required.
