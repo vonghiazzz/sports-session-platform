@@ -13,7 +13,6 @@ export function useDraftWorkspace(id: string) {
     try {
       const previous = current.current
       const changes = typeof patch === 'function' ? patch(previous) : patch
-      if (Object.keys(changes).length === 0 && !storageError) return true
       const next = saveDraft(previous, changes)
       current.current = next
       setDraft(next); setStorageError('')

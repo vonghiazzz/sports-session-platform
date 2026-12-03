@@ -1,5 +1,5 @@
 import { CollapsibleSection } from '../../components/CollapsibleSection'
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useDraftWorkspace } from './useDraftWorkspace'
 import { newDraftId, temporaryId, isTemporaryId, previewVenue, previewCourt, previewPlayer, readJournal, type PublishJournal } from './draftWorkspace'
@@ -54,6 +54,7 @@ export function SessionSetupPage() {
   const [playerPage, setPlayerPage] = useState(1)
   const [playerPageSize, setPlayerPageSize] = useState<number>(20)
   const [bulkBusy, setBulkBusy] = useState(false)
+  const [bulkDirty, setBulkDirty] = useState(false)
   const [validationErrors, setValidationErrors] = useState<readonly string[]>([])
 
   const [showVenueForm, setShowVenueForm] = useState(false)
@@ -109,9 +110,18 @@ export function SessionSetupPage() {
   const pendingPlayerCount = selectedPlayerIds.filter(isTemporaryId).length
   const pendingCourtCount = selectedCourtIds.filter(isTemporaryId).length
   const savingBlocked = execution.isPending || bulkBusy
-  const formHasUnappliedText = (showVenueForm && Boolean(venueName.trim() || venueLocation.trim())) ||
+  const formHasUnappliedText = bulkDirty || (showVenueForm && Boolean(venueName.trim() || venueLocation.trim())) ||
     (showCourtForm && Boolean(courtName.trim())) || (showPlayerForm && Boolean(playerName.trim() || skillLevel))
   const [confirmExit, setConfirmExit] = useState(false)
+  useEffect(() => {
+    if (!storageError && !formHasUnappliedText && !savingBlocked) return
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [storageError, formHasUnappliedText, savingBlocked])
 
   function handleCreateVenue(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -459,8 +469,9 @@ export function SessionSetupPage() {
               return result.isSuccess ? [...result.data, ...draft.players.map(previewPlayer)] : null
             }}
             createPlayer={stagePlayer}
-            onSelect={player => selectedPlayerIds.includes(player.id) || update(current => current.playerIds.includes(player.id) ? {} : { playerIds: [...current.playerIds, player.id] })}
+            onSelect={player => update(current => current.playerIds.includes(player.id) ? {} : { playerIds: [...current.playerIds, player.id] })}
             onBusy={setBulkBusy}
+            onDirtyChange={setBulkDirty}
           />
         )}
         <label className="setup-field">

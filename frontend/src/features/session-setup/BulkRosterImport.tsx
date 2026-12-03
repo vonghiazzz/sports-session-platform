@@ -5,13 +5,14 @@ import { playerIdentityLabel, playerPhoneLabel, possibleDuplicatePlayers } from 
 import { skillLevelLabel } from '../../lib/presentation'
 import { badmintonSkill, bulkRowError, BULK_ROSTER_LIMIT, candidateKey, duplicateBulkDecision, parseBulkRoster, type BulkRow } from './bulkRosterModel'
 
-export function BulkRosterImport({ players, disabled, refreshPlayers, createPlayer, onSelect, onBusy }: {
+export function BulkRosterImport({ players, disabled, refreshPlayers, createPlayer, onSelect, onBusy, onDirtyChange }: {
   readonly players: readonly PlayerResponse[]
   readonly disabled: boolean
   readonly refreshPlayers: () => Promise<readonly PlayerResponse[] | null>
   readonly createPlayer: (request: CreatePlayerRequest) => Promise<PlayerResponse | null>
   readonly onSelect: (player: PlayerResponse) => boolean | void
   readonly onBusy: (busy: boolean) => void
+  readonly onDirtyChange?: (dirty: boolean) => void
 }) {
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
@@ -36,10 +37,12 @@ export function BulkRosterImport({ players, disabled, refreshPlayers, createPlay
       return
     }
     setRows(parsed)
+    onDirtyChange?.(true)
     setMessage('')
   }
 
   function patchRow(line: number, patch: Partial<Pick<BulkRow, 'decision' | 'skill'>>) {
+    onDirtyChange?.(true)
     setRows(current => current.map(row => row.line === line ? { ...row, ...patch } : row))
   }
 
@@ -79,6 +82,7 @@ export function BulkRosterImport({ players, disabled, refreshPlayers, createPlay
         setRows(current => current.map(item => item.line === row.line ? { ...item, done: true } : item))
         completed++
       }
+      onDirtyChange?.(false)
       setMessage(`Đã chọn ${completed} người chơi từ danh sách. Kiểm tra mục Xem lại trước khi tạo phiên.`)
     } catch {
       setHalted(true)
@@ -100,7 +104,7 @@ export function BulkRosterImport({ players, disabled, refreshPlayers, createPlay
             <span>Danh sách tên và trình độ (mỗi người một dòng)</span>
             <textarea rows={7} maxLength={20000} disabled={locked}
               value={text} placeholder={'1 Người chơi A Y\n2 Người chơi B TBY\n3 Người chơi C'}
-              onChange={event => { setText(event.target.value); setRows([]); setMessage('') }} />
+              onChange={event => { setText(event.target.value); setRows([]); setMessage(''); onDirtyChange?.(Boolean(event.target.value.trim())) }} />
           </label>
           <p className="setup-note">Hỗ trợ số thứ tự, Y-/Y/Y+, TBY-/TBY/TBY+, TB-/TB/TB+ và các trình hiện có. Không tự đổi trình của hồ sơ cũ. Danh sách chỉ được lưu vào nháp sau khi bấm thêm; văn bản chưa áp dụng chưa được lưu.</p>
           <button type="button" className="secondary-setup-button" disabled={locked || !text.trim()} onClick={analyze}>Kiểm tra danh sách</button>

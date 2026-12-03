@@ -1,0 +1,33 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { emptyDraft, listDrafts, saveDraft, saveJournal } from './draftWorkspace'
+import { SessionDraftList } from './SessionDraftList'
+
+describe('SessionDraftList', () => {
+  beforeEach(() => localStorage.clear())
+  it('searches all drafts, pages ten at a time and only deletes after confirmation', async () => {
+    for (let i = 1; i <= 12; i++) saveDraft(emptyDraft('draft-' + i), { title: 'Phiên ' + i })
+    const user = userEvent.setup()
+    render(<SessionDraftList />, { wrapper: MemoryRouter })
+    expect(screen.getAllByRole('link', { name: 'Mở bản nháp' })).toHaveLength(10)
+    const nav = within(screen.getByRole('navigation', { name: 'Phân trang phiên nháp' }))
+    await user.click(nav.getByRole('button', { name: 'Sau' }))
+    expect(screen.getAllByRole('link', { name: 'Mở bản nháp' })).toHaveLength(2)
+    await user.type(screen.getByLabelText('Tìm phiên nháp'), 'phien 12')
+    expect(screen.getAllByRole('link', { name: 'Mở bản nháp' })).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'Mở bản nháp' })).toHaveAttribute('href', '/sessions/drafts/draft-12')
+    await user.click(screen.getByRole('button', { name: 'Xóa bản nháp' }))
+    expect(listDrafts()).toHaveLength(12)
+    await user.click(screen.getByRole('button', { name: 'Xác nhận xóa nháp' }))
+    expect(listDrafts()).toHaveLength(11)
+  })
+  it('does not offer deletion for a draft with unresolved writes', () => {
+    const draft = saveDraft(emptyDraft('locked'), { title: 'Locked' })
+    saveJournal(draft.id, { revision: draft.revision, mapped: {}, pending: 'session', startImmediately: true, sessionId: null, completed: false })
+    render(<SessionDraftList />, { wrapper: MemoryRouter })
+    expect(screen.getByText('Cần kiểm tra')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Xóa bản nháp' })).not.toBeInTheDocument()
+  })
+})

@@ -64,6 +64,7 @@ export function readJournal(id: string): PublishJournal | null {
 export function saveDraft(previous: DraftWorkspace, patch: Partial<DraftWorkspace>): DraftWorkspace {
   if (readJournal(previous.id)) throw new Error('Bản nháp đang được xác nhận.')
   if ((readDraft(previous.id)?.revision ?? 0) !== previous.revision) throw new Error('Bản nháp đã đổi ở tab khác. Tải lại trang.')
+  if (Object.keys(patch).length === 0) return previous
   const next = { ...previous, ...patch, id: previous.id, revision: previous.revision + 1, updatedAt: new Date().toISOString() }
   localStorage.setItem(PREFIX + next.id, JSON.stringify(next))
   return next

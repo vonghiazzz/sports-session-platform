@@ -205,6 +205,37 @@ describe('SessionSetupPage', () => {
     expect(listDrafts()).toHaveLength(1)
   })
 
+  it('preserves the selected counts in collapsed sections and confirms exit with unapplied input', async () => {
+    const { user } = renderPage()
+    await user.selectOptions(screen.getByLabelText('Chọn địa điểm'), 'venue-1')
+    await user.click(screen.getByRole('checkbox', { name: 'Sân 1' }))
+    await user.click(screen.getByRole('checkbox', { name: /Nguyễn An/ }))
+    await user.click(screen.getByRole('button', { name: 'Thu gọn Người chơi' }))
+    expect(screen.getByText('Đã chọn 1 người chơi.')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Mở rộng Người chơi' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Mở rộng Người chơi' }))
+    await user.click(screen.getByRole('button', { name: '+ Tạo người chơi mới' }))
+    await user.type(screen.getByLabelText('Tên hiển thị'), 'Chưa thêm')
+    await user.click(screen.getByRole('button', { name: 'Lưu và thoát' }))
+    expect(screen.getByRole('link', { name: 'Vẫn thoát' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục chỉnh sửa' }))
+    expect(screen.getByLabelText('Tên hiển thị')).toHaveValue('Chưa thêm')
+    expect(createPlayerMock).not.toHaveBeenCalled()
+  })
+
+  it('shows failed persistence and blocks publication without changing saved selections', async () => {
+    const { user } = renderPage('quota-ui')
+    await user.type(screen.getByLabelText('Tiêu đề phiên'), 'Saved')
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => { throw new DOMException('Storage full', 'QuotaExceededError') })
+    try {
+      await user.click(screen.getByRole('checkbox', { name: /Nguyễn An/ }))
+      expect(screen.getByText('Chưa lưu được bản nháp')).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Tạo và bắt đầu phiên' })).toBeDisabled()
+      expect(readDraft('quota-ui')?.playerIds).toEqual([])
+      expect(executeMock).not.toHaveBeenCalled()
+    } finally { write.mockRestore() }
+  })
+
   it('paginates the filtered roster and retains exact selected IDs across pages and search', async () => {
     const roster = Array.from({ length: 45 }, (_, i) => ({
       ...players[0], id: `roster-${i + 1}`,

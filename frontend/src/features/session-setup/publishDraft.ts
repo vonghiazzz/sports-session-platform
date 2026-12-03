@@ -9,7 +9,7 @@ export type PublishProgress = (message: string, sessionId: string | null) => voi
 export async function publishDraft(id: string, revision: number, startImmediately: boolean, progress: PublishProgress): Promise<string> {
   const run = () => publishLocked(id, revision, startImmediately, progress)
   if (typeof navigator !== 'undefined' && navigator.locks) {
-    return navigator.locks.request('sports-publish:' + id, { ifAvailable: true }, lock => {
+    return navigator.locks.request('sports-publish-workspace', { ifAvailable: true }, lock => {
       if (!lock) throw new Error('Bản nháp đang được tạo ở tab khác.')
       return run()
     })

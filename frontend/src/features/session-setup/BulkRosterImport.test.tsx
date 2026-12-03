@@ -44,6 +44,16 @@ describe('BulkRosterImport', () => {
     expect(onSelect).toHaveBeenCalledWith(existing)
     expect(apply).toBeDisabled()
   })
+  it('does not report success if saving the selected existing player fails', async () => {
+    const { user, onSelect, createPlayer } = arrange()
+    onSelect.mockReturnValue(false)
+    await analyze(user, 'Test An Y')
+    await user.click(screen.getByRole('button', { name: 'Thêm danh sách vào phiên' }))
+    expect(await screen.findByText(/Không lưu được lựa chọn ở dòng 1/)).toBeVisible()
+    expect(createPlayer).not.toHaveBeenCalled()
+    expect(screen.queryByText(/Đã chọn 1 người chơi từ danh sách/)).not.toBeInTheDocument()
+  })
+
   it('requires explicit selection when multiple profiles share a name', async () => {
     const other = { ...existing, id: 'other', playerCode: 'P000002' }
     const { user, createPlayer, onSelect } = arrange([existing, other])
