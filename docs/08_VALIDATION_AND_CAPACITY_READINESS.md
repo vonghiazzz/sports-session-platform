@@ -1,5 +1,20 @@
 # Sports Session Platform — Validation & Capacity Readiness
 
+## Latest CR-06 capacity evidence — Hikari20 after O(1)
+
+Run `47042947724` confirms that Player rows and concurrent clients are distinct: 1,000 Player rows produced 1,020 actual SSE connections (1,000 Player + 20 Host).
+
+Result: **FAIL** because p95 = 1628 ms > 1500 ms, despite 0% errors, p99 = 1660 ms and Hikari pending = 0.
+
+This narrows the current limit:
+- pool waiting was real and is removed in the experiment;
+- DB engine and load generator were not saturated;
+- backend CPU headroom is now the next diagnostic variable;
+- no 2k stage is allowed.
+
+If you reproduce locally, do not change multiple variables at once. The next comparable run, if needed, keeps Hikari20 and changes only `LOAD_BACKEND_CPUS=2.0`.
+
+
 ## Current-release local-capacity execution note — 2026-12-03
 
 The local capacity harness now defaults to runtime release `32af4d0729c53e6c445e59f175931419bb6d8124` and its backend tree. No application runtime behavior changes in this harness slice.

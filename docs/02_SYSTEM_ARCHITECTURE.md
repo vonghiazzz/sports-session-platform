@@ -1,5 +1,14 @@
 # Sports Session Platform — System Architecture
 
+## CR-06D post-O1 pool diagnostic architecture note — 2026-12-03
+
+- Every Player SSE handshake still resolves the indexed personal-access token through a read-only repository transaction before broker subscription.
+- Hikari20 on the same 1k workload reduced pending from 55 to 0 and p95 from 2268 to 1628 ms, proving pool contention was a material component.
+- Database CPU/connections remain well below saturation; missing index is not supported by evidence because `personal_access_token` is UNIQUE since V8.
+- With pool pending eliminated, backend CPU headroom is the next evidence-backed diagnostic dimension.
+- No production Hikari, CPU, schema, cache or horizontal-scaling change is approved.
+
+
 ## CR-06B isolated-capacity topology — 2026-12-03
 
 - `sports-capacity` Docker Compose contains PostgreSQL, backend and a separate load-generator container.

@@ -1,5 +1,23 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-06D post-O1 Hikari20 result — 2026-12-03
+
+Run `47042947724` / PR #87, isolated Docker only:
+
+- created Players: 1,000;
+- actual concurrent SSE: 1,020/1,020;
+- error rate: 0%;
+- HTTP/SSE handshake p50/p95/p99: 1168/1628/1660 ms;
+- p95 **FAIL** vs <=1500; p99 PASS;
+- Hikari pending peak: 0 PASS;
+- backend process CPU peak: ~91.5%; cgroup CPU peak ~152.3% under a 1.5 CPU cap;
+- DB CPU avg/max 8.71%/26.92%; max connections 21; temp files/deadlocks 0;
+- loadgen CPU avg/max 8.64%/29.46%;
+- JVM used peak ~355.5 MB; GC max pause 154 ms.
+
+Interpretation: increasing the isolated pool removes queueing and materially improves handshake latency, but the 1k hard gate still fails. Do not call 1k PASS and do not run 2k. The next controlled diagnostic may change only backend CPU from 1.5 to 2.0 while retaining Hikari20.
+
+
 ## CR-06 current-release harness verification — 2026-12-03
 
 - Local capacity defaults must resolve to application release `32af4d0729c53e6c445e59f175931419bb6d8124` and backend tree `747c4d5cf483ef24c90768a442134afee824e019`.
