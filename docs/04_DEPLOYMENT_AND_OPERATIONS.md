@@ -1,5 +1,18 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-06D production release verification — 2026-12-03
+
+- Merge/application release: `32af4d0729c53e6c445e59f175931419bb6d8124`.
+- Render automatic production: `dep-dc8f83hsrm7s73cid0og` LIVE; no manual deploy.
+- Vercel: `dpl_GCd6Tczaeg95Doaqii15N36WAGf1` CANCELED; frontend unchanged.
+- Exact-head Compatibility #215 and DR #88 PASS.
+- Spring Boot started successfully; production error-log scan returned 0 errors; Flyway remains V18 because no migration changed.
+- Current observability reports `turn_call_overdue=0`; do not mutate production to reproduce or erase the previous aggregate value 2.
+- One `HTTP_P95_LATENCY` warning is retained as a separate monitoring observation (p95 6710.9 ms / 28 requests / 0 5xx / DB pending 0).
+- Capacity: 1k isolated SSE remains FAIL; 2k/5k/10k stay blocked. No production load test is permitted.
+
+
+
 ## CR-06D capacity release boundary — 2026-12-03
 
 - The O(1) SSE-admission change is a backend runtime optimization with no API/schema contract change.

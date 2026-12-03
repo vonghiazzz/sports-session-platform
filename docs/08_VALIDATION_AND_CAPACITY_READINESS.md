@@ -1,5 +1,19 @@
 # Sports Session Platform — Validation & Capacity Readiness
 
+## Current validation checkpoint — 2026-12-03
+
+- Current application release: `32af4d0729c53e6c445e59f175931419bb6d8124`; Render `dep-dc8f83hsrm7s73cid0og` LIVE.
+- CR-06B isolated Docker environment: VERIFIED.
+- 100 SSE: PASS.
+- 500 SSE: PASS.
+- 1,000 SSE: FAIL before and after CR-06D O(1) admission fix; measurable improvement is retained, but p95/Hikari gates remain failed.
+- 2,000/5,000/10,000: **NOT RUN / BLOCKED by the 1k gate**.
+- Physical-device UAT: still pending.
+- CR-14 automated production smoke: PASS; real-user UAT: pending.
+- Sports Supabase is not visible in the currently connected Supabase projects; the visible active project has WordSky migration history. Do not infer Sports backup/cost facts from that project.
+
+
+
 ## CR-06D O(1) admission result
 
 Status: **IMPROVEMENT_VERIFIED / 1K_FAIL**
@@ -37,14 +51,7 @@ Required progression:
 | 5,000 | 50 | 100 | 5,000 | only after evidence review |
 | 10,000 | 100 | 100 | 10,000 | final isolated target only |
 
-Run 100 SSE first:
-
-```bash
-LOAD_RESET_ACK=RESET_SPORTS_LOAD_TEST_ONLY \
-  bash scripts/load/run-local-stage.sh 500 sse 30
-```
-
-100 has been reviewed and accepted. The next explicit command is 500 SSE; do not run 1,000 automatically after it. Review:
+Historical reviewed sequence: 100 SSE PASS, then 500 SSE PASS. The 1,000 SSE gate has now been executed and remains FAIL after CR-06D. **Do not run 2,000.** The next command is another same-scale 1,000 diagnostic/retest only after a concrete root cause or instrumentation change is ready. Review:
 
 - `.load-artifacts/.../evaluation.json`;
 - `docker-stats.tsv`;
@@ -147,7 +154,7 @@ If a real-user issue is reproduced: capture release SHA + Session/Match IDs as n
 
 Repository tooling already supports logical backup, isolated restore, row-count/schema comparison and Flyway verification.
 
-If Sports Supabase/provider access is not connected here, the operator needs to obtain locally:
+The currently connected Supabase projects do not identify the Sports database (the active visible project carries WordSky migrations). Until the Sports project is connected/identified, obtain the following locally:
 
 - database host;
 - port;
@@ -182,6 +189,7 @@ Keep using `scripts/cost/infrastructure-cost.mjs`.
 
 Still required before the model is complete:
 
+- connect/identify the **Sports** Supabase project or copy its non-secret billing/usage figures; the currently visible Supabase project is WordSky and must not be used as Sports evidence;
 - Supabase monthly plan charge and relevant database/storage/egress/backup add-ons;
 - domain annual renewal cost converted to a monthly equivalent for modeling;
 - paid monitoring cost, if any;
@@ -203,19 +211,22 @@ node scripts/cost/infrastructure-cost.mjs \
 
 Unknown values remain UNKNOWN, never zero. Pricing and Session quotas remain hypotheses after the cost model completes.
 
-## 8. Residual TURN_CALL_OVERDUE=2
+## 8. Residual TURN_CALL_OVERDUE evidence
 
-Evidence checked on 2026-12-03:
+Evidence checked again after CR-06D production release `32af4d0729c53e6c445e59f175931419bb6d8124`:
 
-- one warning at backend startup reported `TURN_CALL_OVERDUE=2`;
-- that interval had 0 requests, 0 5xx, 0 DB pending, 0 push failures, 0 SSE rejections and 0 frontend runtime errors;
-- no later warning or error was found in the checked post-start window.
+- the earlier CR-14 startup interval had reported `TURN_CALL_OVERDUE=2`;
+- the later old-instance interval immediately before switchover reported `turn_call_overdue=0`;
+- the new production instance after PR #80 also reported `turn_call_overdue=0`;
+- no production data was deleted or edited to force this value;
+- current deployment error-log scan returned 0 errors.
 
-The aggregate metric does not expose TurnCall IDs, so current evidence cannot truthfully classify the two rows as actionable, historical, stale metric or implementation error.
+Classification: the previous aggregate value 2 is **not currently reproduced**. Existing evidence cannot prove whether those two rows were once actionable, historical or simply aged out through normal state/time progression, but there is no present stale-reminder implementation failure to fix.
 
 Decision:
+- do not mutate production data;
+- do not open a TurnCall bug from the historical count alone;
+- only reopen investigation if the overdue value recurs together with an identifiable TurnCall whose Match/ACK/ARRIVED/expiry/reminder state is wrong.
 
-- do not delete/mutate production data;
-- do not open a bug from the count alone;
-- if the warning recurs, use a read-only production query or an authorized operational endpoint to inspect the two TurnCalls against Match status, expiry, ACK/ARRIVED state and reminder timestamps;
-- open a fix only if an actionable stale reminder/business-state error is reproduced.
+Separate signal: production emitted one `HTTP_P95_LATENCY` alert after the PR #80 deploy (28 requests, p95 6710.9 ms, 0 5xx, DB pending 0). Track this independently; it is not evidence that the old TurnCall count was stale.
+

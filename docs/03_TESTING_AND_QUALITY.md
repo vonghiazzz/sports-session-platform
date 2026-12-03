@@ -1,5 +1,16 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-06D production verification + next diagnostic gate — 2026-12-03
+
+- Exact head `a57eec1f5236c105d71e34b45b287315614ed8de`: Compatibility #215 / `47037252088` PASS; DR #88 / `47037252104` PASS; targeted broker regression PASS.
+- Same-workload 1k after-run `47036654082`: 1,020/1,020 streams, 0% request errors, p95 2268 ms, p99 2355 ms, Hikari pending 55. Result: **FAIL** for 1k readiness.
+- No 2k run is permitted while the 1k hard gate fails.
+- Next testing should isolate connection-time token resolution / connection-pool / request-thread evidence before any further code optimization or resource tuning.
+- Production error-log scan after release returned 0 errors. Current TurnCall overdue metric is 0; the former aggregate value 2 is not reproduced.
+- A separate production `HTTP_P95_LATENCY` warning occurred after deploy (28 requests, p95 6710.9 ms, 0 5xx, DB pending 0); monitor separately and do not attribute it to CR-06 without reproduction.
+
+
+
 ## CR-06D O(1) SSE admission regression — 2026-12-03
 
 Evidence: targeted `PlayerSessionRealtimeBrokerTest` PASS; after-run `47036654082` produced measurable p50/p95/p99/Hikari improvement but still failed the p95 and Hikari hard gates. Full exact-head Compatibility/DR remain required before merge. 2,000 is blocked.

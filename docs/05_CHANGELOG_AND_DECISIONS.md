@@ -1,5 +1,17 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-03 — CR-06D production released; 1k remains the capacity boundary
+
+- PR #80 merged as `32af4d0729c53e6c445e59f175931419bb6d8124` after exact-head Compatibility #215, DR #88 and targeted broker regression PASS.
+- Automatic Render `dep-dc8f83hsrm7s73cid0og` reached LIVE; frontend did not change and Vercel skipped/canceled its build.
+- Same 1k after-run retained all 1,020 streams with 0 request errors and improved p50/p95/p99/Hikari pending, but p95 2268 ms and pending 55 keep the 1k gate FAIL.
+- 2k is therefore not executed.
+- Production TurnCall overdue is now 0 without data cleanup; no TurnCall bug is opened from the former aggregate value 2.
+- A separate post-deploy HTTP p95 warning is monitored independently; 0 5xx and 0 DB pending were observed in that interval.
+- Next optimization requires new evidence for the remaining connection-time DB/pool/thread contention.
+
+
+
 ## 2026-12-03 — CR-06D O(1) SSE admission root cause
 
 - 1,000 SSE baseline failed p95/p99 and Hikari pending gates while all 1,020 streams connected and steady-state event latency stayed low.

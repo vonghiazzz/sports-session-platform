@@ -1,5 +1,15 @@
 # Sports Session Platform — System Architecture
 
+## CR-06D production/capacity architecture checkpoint — 2026-12-03
+
+- Current backend application release: `32af4d0729c53e6c445e59f175931419bb6d8124`; Render `dep-dc8f83hsrm7s73cid0og` LIVE.
+- The retained O(1) Player SSE admission change is in-memory bookkeeping only; it adds no endpoint, schema, migration or distributed component.
+- Every Player SSE handshake still resolves the personal-access token before broker subscription. The remaining 1k Hikari pending evidence therefore requires investigation at the request/DB/pool/thread boundary before another optimization is justified.
+- 1k capacity remains FAIL and 2k is blocked. No horizontal-scaling design is authorized while shared rate limiting, scheduling, SSE fan-out and notification idempotency are not distributed.
+- Production Flyway remains V18; frontend topology is unchanged.
+
+
+
 ## CR-06B isolated-capacity topology — 2026-12-03
 
 - `sports-capacity` Docker Compose contains PostgreSQL, backend and a separate load-generator container.
