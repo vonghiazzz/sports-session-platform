@@ -25,6 +25,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Check classifier and test syntax
+        run: |
+          node --check scripts/deployment/vercel-ignored-build.mjs
+          node --check scripts/deployment/vercel-ignored-build.test.mjs
       - name: Run isolated Git fixture tests
         run: node --test scripts/deployment/vercel-ignored-build.test.mjs
       - name: Check patch whitespace
