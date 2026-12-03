@@ -1637,3 +1637,27 @@ Unit/component tests and Chromium/WebKit simulation validate browser logic and r
 - Keep P2.2 finance CSV for finance reconciliation; add a broader P2.4 CSV covering attendance/results/rating/fairness/finance.
 - Use browser print for the first report release; defer PDF generation until there is a concrete archival/share requirement.
 - Missing rating-history or finance reads stay visibly partial/unavailable; the report must not synthesize evidence.
+
+## 2026-12-03 — CR-14 Host Operational UX batch
+
+### Decisions
+- Match/Participant `PLAYING` is authoritative; notification ACK cannot keep a player in a waiting/action-needed state.
+- Preserve TurnCall records for history; suppress active-match overdue/action semantics and reminder retries rather than creating fake acknowledgements.
+- Preserve one initial push delivery opportunity to keep iPhone notification support.
+- Reuse Session Finance save for `Thu đủ`; success is server-confirmed, not optimistic-only.
+- Soft-deactivate Shuttle Catalog presets instead of hard deleting historical references.
+- Use React lifecycle + ref for audit scrolling; no timeout-based scroll.
+- Localize presentation text without changing domain/API enums.
+- Keep existing CSV machine headers unchanged pending an explicit compatibility/versioning decision.
+
+### Evidence status
+- CR-14 branch created from exact main `f0a353d1af8e9ba0974066abc3e9a28e99cb6383`.
+- Source and regression tests updated for CR-14A/B/C/E.
+- Test execution: **PENDING** because no hosted GitHub Actions run exists for the exact branch head in the current infrastructure state.
+- Preview: **NOT CREATED**; Vercel reported 0 branch Preview deployments.
+- Production: **NOT DEPLOYED**.
+- EOP/IAM: **DEFERRED_EOP_INTEGRATION**.
+
+### Limitation
+TurnCall creation is still driven by the existing after-commit `MatchStarted` event. This batch fixes the post-start operational truth and stale reminder behavior but does not introduce a new pre-start TurnCall lifecycle.
+
