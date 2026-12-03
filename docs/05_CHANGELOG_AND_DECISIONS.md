@@ -37,7 +37,8 @@
 - Decision: hold Preview/Production until full regression and exact-head CI; one Preview and one Production per completed batch.
 - Code head `8309ec16` passed compatibility `47018476602` and DR `47018476457`, including Chromium/WebKit.
 - Exactly one Preview `dpl_2RCTpbHfjsfUAa2cqFi5KDfB9vaP` reached READY and passed read-only Host/Player/PWA/lazy-asset smoke; no second Preview is permitted.
-- Decision: push one documentation-only evidence commit, require its exact-head CI, then merge. Production remains untouched until that gate passes.
+- CR-11A then merged to main as `1d0c0b424a6be8afb97f9eadc5f0ad0f63366f78`; PR #72 synchronized that main state through merge commit `ae271f367dbd11637160a8c0d61a1c568559a4fb` while preserving the already-tested CR-14 runtime code and single Preview.
+- Decision: correct canonical documentation once, require exact-head CI on that final head, then merge. Do not create a second Preview. Production remains untouched until that gate passes.
 
 ## 2026-12-02 — CR-10A production verified
 

@@ -57,7 +57,7 @@ Hosted code-head evidence:
 - Player manifest retains Vietnamese metadata, `start_url=/player-app` and `display=standalone`; CSP, HSTS, no-sniff, DENY framing and permissions policy remain present;
 - Host lazy bundle contains the CR-14 operational markers; Player lazy bundles contain the playing-state and Vietnamese Player-page markers.
 
-This documentation-only evidence commit requires final exact-head hosted CI before merge; no second Preview is required.
+After CR-11A merged, PR #72 was synchronized with `main@1d0c0b424a6be8afb97f9eadc5f0ad0f63366f78` via merge commit `ae271f367dbd11637160a8c0d61a1c568559a4fb`. The synchronization adds only CR-11A scripts/workflow/docs plus conflict resolution; CR-14 runtime code remains the verified `8309ec16` code state. This final documentation correction head requires exact-head hosted CI before merge; no second Preview is required.
 
 ## CR-10A production verification — 2026-12-02
 

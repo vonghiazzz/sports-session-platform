@@ -47,6 +47,7 @@ Policy:
 - Code-head hosted gates are complete. Preview `dpl_2RCTpbHfjsfUAa2cqFi5KDfB9vaP` is the single useful CR-14 Preview; do not create or redeploy another Preview for this batch.
 - Preview URL: `sports-session-platform-mamn3sliy-nghias-projects-6f5417e1.vercel.app`; exact Git SHA `8309ec16b02c0b8546f211b8e6d32b3b52c0d075`; status READY.
 - Preview smoke: Host root, Player app, Player manifest, Host deep link and referenced lazy assets HTTP 200; security headers and PWA contract retained. No mutation smoke was run.
+- PR #72 synchronized CR-11A from `main@1d0c0b424a6be8afb97f9eadc5f0ad0f63366f78` through merge commit `ae271f367dbd11637160a8c0d61a1c568559a4fb`; no CR-14 runtime file changed in that synchronization. Run exact-head CI again, but do not create a second Preview.
 
 ## CR-10A production release evidence — 2026-12-02
 
