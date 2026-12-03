@@ -37,6 +37,7 @@ printf '  backend_url=internal://backend:8080 (no host port published)\n'
 printf '  database=%s (not published to host)\n' "$LOAD_DB_NAME"
 printf '  flyway=%s successful_entries=%s\n' "$flyway_version" "$migration_count"
 printf '  web_push=false runtime_network=internal\n'
+printf '  hikari_max_pool=%s\n' "${LOAD_HIKARI_MAX_POOL_SIZE:-10}"
 printf '  docker_backend_nano_cpus=%s memory_bytes=%s\n'   "$(docker inspect -f '{{.HostConfig.NanoCpus}}' "$backend_container")"   "$(docker inspect -f '{{.HostConfig.Memory}}' "$backend_container")"
 printf '  docker_db_nano_cpus=%s memory_bytes=%s\n'   "$(docker inspect -f '{{.HostConfig.NanoCpus}}' "$db_container")"   "$(docker inspect -f '{{.HostConfig.Memory}}' "$db_container")"
 docker info --format '  docker_host_cpus={{.NCPU}} docker_host_memory_bytes={{.MemTotal}} docker_os={{.OperatingSystem}} docker_arch={{.Architecture}}'

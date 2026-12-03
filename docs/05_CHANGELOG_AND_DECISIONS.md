@@ -1,8 +1,43 @@
 # Sports Session Platform — Changelog and Decisions
 
+## CR-14H — Setup roster pagination — 2026-12-03
+
+Status: **IMPLEMENTED / CI_PENDING**. Default 20 rows; selectable 10/20/50; search filters the whole loaded eligible roster before slicing, resets to first page, and clamps page when data shrinks. Selection and execution use all selected UUIDs, not current page. Duplicate advisory remains whole-roster. Responsive controls, range/total, previous/next, no nested list scroll. Component regression covers multiple pages, search, page size, shrink and submitted UUIDs. Client-side pagination only: existing cached full-player GET unchanged; server pagination is separate if payload metrics justify it. No backend/schema/EOP changes. Combined with CR-14G in PR #85; exact-head CI required.
+
 ## CR-14G — Player identity duplicate advisory — 2026-12-03
 
-Status: **IMPLEMENTED / CI_PENDING**. Keep duplicate display names allowed and all UUID-based history/ratings intact. Setup/live create show normalized full-name candidates, allow selection by existing UUID and require explicit confirmation for intentional duplicates. Candidate/Check-in UI shows global code and masked phone suffix; search supports masked suffix where reference data is already loaded. Host identity edit warns only on matching four-digit suffix, using existing list API without sending the entered number in a search query. Exact phone matching, cross-tenant identity and authoritative duplicate prevention remain deferred pending a private authenticated IAM boundary; no automatic merge. Test normal create, existing selection, intentional duplicate, suffix/exclusion and existing behavior. Frontend-only, no API/schema change, CI/production pending.
+Status: **INITIAL EXACT-HEAD CI PASS / UPDATED HEAD CI_PENDING** (d4545cb7ba4d51f16eaf5baa8774a5d78552b78d, Compatibility 47042140302, DR 47042140227). Keep duplicate names allowed; normalized name suggestions at Setup/live creation, existing UUID selection or explicit new-person confirmation. Show player code and masked phone suffix; search by suffix on local lists. Host identity edit warns on matching four-digit suffix, not an exact phone match; no raw phone lookup, no automatic merge. Exact phone matching and cross-tenant identity deferred to authenticated scope. Frontend-only; no backend/schema/EOP changes.
+
+
+## 2026-12-03 — CR-06D 1k CPU2 hard gate PASS, escalation stopped
+
+- Diagnostic PR #89 / run `47044112345` tested only backend CPU 1.5→2.0 while retaining post-O1 Hikari20 and all other isolated limits.
+- 1,020/1,020 SSE, 0% errors, p95 1428 ms, p99 1465 ms, Hikari pending0.
+- Backend container reached ~201.5% CPU under a 2-CPU cap; DB and load generator retained headroom.
+- Result is `1K_HARD_GATE_PASS_WITH_CPU_WARNING`, not 2k approval and not a production capacity claim.
+- PR #89 was closed unmerged; no production config changed.
+- Next CR-06D step is profiling/root-cause evidence, not more resource brute-force tuning.
+- Vercel docs-only skip rule was corrected again after merge `031f840b` unexpectedly built the unchanged frontend.
+
+
+## 2026-12-03 — CR-06D post-O1 Hikari20 diagnostic
+
+- PR #87 ran exactly one isolated 1k SSE experiment and was closed unmerged after the capacity gate failed.
+- Hikari10→20 reduced p50 1429→1168 ms, p95 2268→1628 ms, p99 2355→1660 ms and pending 55→0.
+- All 1,020 SSE streams connected with 0 request errors.
+- p95 remains above the 1500 ms hard gate, so 1k remains FAIL and 2k remains blocked.
+- Backend process CPU peak ~91.5% while DB and load generator retained headroom.
+- Decision: do not change production pool. If further diagnosis is justified, test the same 1k/Hikari20 workload with only backend CPU 1.5→2.0.
+
+
+## 2026-12-03 — CR-06 current-release capacity harness aligned
+
+- Found local capacity defaults still pinned to the pre-CR-06D application/backend tree after runtime release `32af4d07`.
+- Found current Compose did not wire `LOAD_HIKARI_MAX_POOL_SIZE` into Spring, so that diagnostic input could be ineffective locally.
+- Updated only isolated load tooling: current runtime/tree defaults + explicit Hikari wiring + verification.
+- Historical 100/500 evidence workflows remain pinned and unchanged.
+- Production config/runtime is unchanged; no new load stage is run by this slice.
+- Next allowed measurement remains the same failing 1k workload with only isolated Hikari10→20; 2k remains blocked.
 
 
 ## 2026-12-03 — CR-06D optimization production verified

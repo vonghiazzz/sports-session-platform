@@ -1,5 +1,44 @@
 # Sports Session Platform — Validation & Capacity Readiness
 
+## Latest 1k capacity checkpoint — CPU2
+
+The reviewed sequence now shows:
+
+| Configuration | p95 | p99 | Hikari pending | Result |
+|---|---:|---:|---:|---|
+| O(1), Hikari10, CPU1.5 | 2268 ms | 2355 ms | 55 | FAIL |
+| O(1), Hikari20, CPU1.5 | 1628 ms | 1660 ms | 0 | FAIL p95 |
+| O(1), Hikari20, CPU2.0 | **1428 ms** | **1465 ms** | **0** | hard gate PASS / CPU headroom warning |
+
+The CPU2 run used 1,000 Player rows and 1,020 actual concurrent SSE streams. Backend CPU reached the configured 2-CPU ceiling, so **do not run 2k**.
+
+Next: collect CPU profiling/root-cause evidence on the same 1k workload. Do not infer production 1k support from this isolated PASS.
+
+
+## Latest CR-06 capacity evidence — Hikari20 after O(1)
+
+Run `47042947724` confirms that Player rows and concurrent clients are distinct: 1,000 Player rows produced 1,020 actual SSE connections (1,000 Player + 20 Host).
+
+Result: **FAIL** because p95 = 1628 ms > 1500 ms, despite 0% errors, p99 = 1660 ms and Hikari pending = 0.
+
+This narrows the current limit:
+- pool waiting was real and is removed in the experiment;
+- DB engine and load generator were not saturated;
+- backend CPU headroom is now the next diagnostic variable;
+- no 2k stage is allowed.
+
+If you reproduce locally, do not change multiple variables at once. The next comparable run, if needed, keeps Hikari20 and changes only `LOAD_BACKEND_CPUS=2.0`.
+
+
+## Current-release local-capacity execution note — 2026-12-03
+
+The local capacity harness now defaults to runtime release `32af4d0729c53e6c445e59f175931419bb6d8124` and its backend tree. No application runtime behavior changes in this harness slice.
+
+The next allowed capacity experiment is **1,000 SSE again**, not 2,000. Keep backend CPU/memory, DB limits, load generator limits, fixture topology and duration unchanged; change only the isolated Hikari max pool from 10 to 20. This directly tests the remaining connection-time pool contention suggested by Hikari pending 55 after the O(1) fix.
+
+Acceptance remains unchanged: p95 <=1500 ms, p99 <=2500 ms, error rate <=1%, all expected streams connected, and Hikari pending <=5. A PASS would still be local/sandbox evidence, not a 10k production claim.
+
+
 ## Current release checkpoint — CR-06D
 
 - main/application release: `32af4d0729c53e6c445e59f175931419bb6d8124`;

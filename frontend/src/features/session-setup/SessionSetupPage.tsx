@@ -23,6 +23,8 @@ import './SessionSetupPage.css'
 import { useSessionSetupData } from './useSessionSetupData'
 import { useSessionSetupExecution } from './useSessionSetupExecution'
 
+const PLAYER_PAGE_SIZES = [10, 20, 50] as const
+
 function toggleSelection(current: readonly string[], id: string): string[] {
   return current.includes(id)
     ? current.filter((currentId) => currentId !== id)
@@ -38,6 +40,8 @@ export function SessionSetupPage() {
   const [selectedCourtIds, setSelectedCourtIds] = useState<string[]>([])
   const [selectedPlayerIds, setSelectedPlayerIds] = useState<string[]>([])
   const [playerSearch, setPlayerSearch] = useState('')
+  const [playerPage, setPlayerPage] = useState(1)
+  const [playerPageSize, setPlayerPageSize] = useState<number>(20)
   const [validationErrors, setValidationErrors] = useState<readonly string[]>([])
 
   const [showVenueForm, setShowVenueForm] = useState(false)
@@ -61,16 +65,23 @@ export function SessionSetupPage() {
   const eligibleCourts = data.courts.filter(
     (court) => court.active && court.sport === 'BADMINTON',
   )
-  const badmintonPlayers = data.players.filter((player) =>
-    player.sportProfiles.some((profile) => profile.sport === 'BADMINTON'),
+  const badmintonPlayers = useMemo(
+    () => data.players.filter((player) =>
+      player.sportProfiles.some((profile) => profile.sport === 'BADMINTON'),
+    ),
+    [data.players],
   )
-  const visiblePlayers = useMemo(
+  const filteredPlayers = useMemo(
     () =>
       badmintonPlayers.filter(
         (player) => matchesPlayerIdentitySearch(player, playerSearch),
       ),
     [badmintonPlayers, playerSearch],
   )
+  const playerPageCount = Math.max(1, Math.ceil(filteredPlayers.length / playerPageSize))
+  const currentPlayerPage = Math.min(playerPage, playerPageCount)
+  const playerPageStart = (currentPlayerPage - 1) * playerPageSize
+  const visiblePlayers = filteredPlayers.slice(playerPageStart, playerPageStart + playerPageSize)
   const selectedCourts = eligibleCourts.filter((court) =>
     selectedCourtIds.includes(court.id),
   )
@@ -437,7 +448,10 @@ export function SessionSetupPage() {
             value={playerSearch}
             placeholder="Tên, mã hoặc 4 số cuối SĐT"
             disabled={draftLocked}
-            onChange={(event) => setPlayerSearch(event.target.value)}
+            onChange={(event) => {
+              setPlayerSearch(event.target.value)
+              setPlayerPage(1)
+            }}
           />
         </label>
         {data.playersLoading ? (
@@ -457,7 +471,28 @@ export function SessionSetupPage() {
             </button>
           </div>
         ) : (
-          <div className="player-choice-list">
+          <>
+          <div className="setup-player-page-toolbar">
+            <p role="status" aria-live="polite">
+              {filteredPlayers.length === 0
+                ? '0 người chơi phù hợp'
+                : `Hiển thị ${playerPageStart + 1}–${Math.min(playerPageStart + playerPageSize, filteredPlayers.length)} / ${filteredPlayers.length} người chơi`}
+            </p>
+            <label>
+              <span>Số người chơi mỗi trang</span>
+              <select
+                value={playerPageSize}
+                disabled={draftLocked}
+                onChange={(event) => {
+                  setPlayerPageSize(Number(event.target.value))
+                  setPlayerPage(1)
+                }}
+              >
+                {PLAYER_PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="player-choice-list" id="setup-player-page">
             {visiblePlayers.map((player) => {
               const profile = player.sportProfiles.find(
                 (candidate) => candidate.sport === 'BADMINTON',
@@ -483,6 +518,24 @@ export function SessionSetupPage() {
               <p className="setup-note">Không tìm thấy người chơi phù hợp.</p>
             )}
           </div>
+          {playerPageCount > 1 && (
+            <nav className="setup-player-pagination" aria-label="Phân trang người chơi">
+              <button type="button" className="secondary-setup-button"
+                aria-controls="setup-player-page"
+                disabled={currentPlayerPage === 1}
+                onClick={() => setPlayerPage(currentPlayerPage - 1)}>
+                Trước
+              </button>
+              <span aria-live="polite">Trang {currentPlayerPage} / {playerPageCount}</span>
+              <button type="button" className="secondary-setup-button"
+                aria-controls="setup-player-page"
+                disabled={currentPlayerPage === playerPageCount}
+                onClick={() => setPlayerPage(currentPlayerPage + 1)}>
+                Sau
+              </button>
+            </nav>
+          )}
+          </>
         )}
         {!draftLocked && (
           <button

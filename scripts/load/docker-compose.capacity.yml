@@ -33,6 +33,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/sports_load_test
       SPRING_DATASOURCE_USERNAME: sports_load
       SPRING_DATASOURCE_PASSWORD: sports-load-test-only
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "${LOAD_HIKARI_MAX_POOL_SIZE:-10}"
       APP_CORS_ALLOWED_ORIGINS: http://127.0.0.1:5173
       APP_WEB_PUSH_ENABLED: "false"
       APP_PLAYER_CAPABILITY_TRUST_FORWARDED_FOR: "false"
@@ -44,7 +45,7 @@ services:
     mem_limit: "${LOAD_BACKEND_MEMORY:-2g}"
     labels:
       io.sports-session.platform.environment: capacity-test
-      io.sports-session.platform.application-release: "${EXPECTED_APPLICATION_RELEASE_SHA:-136eaa60ccdf2acfeba2009f57f6c4b3b269a03c}"
+      io.sports-session.platform.application-release: "${EXPECTED_APPLICATION_RELEASE_SHA:-32af4d0729c53e6c445e59f175931419bb6d8124}"
     networks:
       - capacity_net
 

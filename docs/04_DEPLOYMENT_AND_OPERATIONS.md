@@ -1,5 +1,72 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-06D capacity escalation stop — 2026-12-03
+
+The isolated 1k Hikari20+CPU2 test passes latency/error/pool thresholds but reaches the 2-CPU container ceiling. Therefore 2k/5k/10k remain blocked.
+
+Do not translate the isolated values into production settings. Production Render plan/config remains unchanged. The next capacity operation is profiling the same 1k workload, not raising CPU/pool again.
+
+Vercel quota note:
+- docs-only merge `031f840bc20c771fd556ebca1057b01cf783625a` incorrectly produced READY deployment `dpl_2xLGwXZaG12wuj1rj9S2EdXVbiuX` because the first revised Ignored Build pathspec was relative to the frontend project root;
+- the project Ignored Build Step was corrected afterward to fetch `VERCEL_GIT_PREVIOUS_SHA` and compare `:(top)frontend/`;
+- do not create a synthetic deployment solely to test this rule; verify it on this next natural docs-only merge.
+
+
+## CR-06 next isolated diagnostic boundary — 2026-12-03
+
+The post-O1 Hikari20 1k run still fails p95. Therefore:
+- production remains untouched;
+- Hikari20 is not a production recommendation;
+- 2k/5k/10k remain blocked;
+- if one more diagnostic is run, keep 1,000 Players, 20 Sessions, Hikari20, DB 1 CPU/1 GiB, loadgen 1 CPU/768 MiB, 30 s duration and fresh PostgreSQL fixed;
+- change only backend CPU from 1.5 to 2.0;
+- compare p50/p95/p99, Hikari pending, process/container CPU, DB, GC and loadgen evidence.
+
+No auto-advance is permitted.
+
+
+## CR-06 current-release local capacity commands — 2026-12-03
+
+Default current-release environment:
+
+```bash
+bash scripts/load/local-up.sh
+bash scripts/load/local-verify.sh
+```
+
+Fail-closed reset:
+
+```bash
+LOAD_RESET_ACK=RESET_SPORTS_LOAD_TEST_ONLY \
+  bash scripts/load/local-reset.sh
+```
+
+Evidence-backed next diagnostic only:
+
+```bash
+LOAD_HIKARI_MAX_POOL_SIZE=20 \
+LOAD_BACKEND_CPUS=1.5 \
+LOAD_BACKEND_MEMORY=1536m \
+LOAD_DB_CPUS=1.0 \
+LOAD_DB_MEMORY=1024m \
+LOAD_GENERATOR_CPUS=1.0 \
+LOAD_GENERATOR_MEMORY=768m \
+bash scripts/load/local-up.sh
+
+LOAD_HIKARI_MAX_POOL_SIZE=20 \
+LOAD_BACKEND_CPUS=1.5 \
+LOAD_BACKEND_MEMORY=1536m \
+LOAD_DB_CPUS=1.0 \
+LOAD_DB_MEMORY=1024m \
+LOAD_GENERATOR_CPUS=1.0 \
+LOAD_GENERATOR_MEMORY=768m \
+LOAD_RESET_ACK=RESET_SPORTS_LOAD_TEST_ONLY \
+bash scripts/load/run-local-stage.sh 1000 sse 30
+```
+
+Do not run 2k automatically. Production is never a load target.
+
+
 ## CR-06D production release evidence — 2026-12-03
 
 - Application release: `32af4d0729c53e6c445e59f175931419bb6d8124` (PR #80).

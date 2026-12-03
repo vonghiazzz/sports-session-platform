@@ -1,8 +1,94 @@
 # Sports Session Platform — Master Plan
 
+## CR-14H — Setup roster pagination — 2026-12-03
+
+Status: **IMPLEMENTED / CI_PENDING**. Default 20 rows; selectable 10/20/50; search filters the whole loaded eligible roster before slicing, resets to first page, and clamps page when data shrinks. Selection and execution use all selected UUIDs, not current page. Duplicate advisory remains whole-roster. Responsive controls, range/total, previous/next, no nested list scroll. Component regression covers multiple pages, search, page size, shrink and submitted UUIDs. Client-side pagination only: existing cached full-player GET unchanged; server pagination is separate if payload metrics justify it. No backend/schema/EOP changes. Combined with CR-14G in PR #85; exact-head CI required.
+
 ## CR-14G — Player identity duplicate advisory — 2026-12-03
 
-Status: **IMPLEMENTED / CI_PENDING**. Keep duplicate display names allowed and all UUID-based history/ratings intact. Setup/live create show normalized full-name candidates, allow selection by existing UUID and require explicit confirmation for intentional duplicates. Candidate/Check-in UI shows global code and masked phone suffix; search supports masked suffix where reference data is already loaded. Host identity edit warns only on matching four-digit suffix, using existing list API without sending the entered number in a search query. Exact phone matching, cross-tenant identity and authoritative duplicate prevention remain deferred pending a private authenticated IAM boundary; no automatic merge. Test normal create, existing selection, intentional duplicate, suffix/exclusion and existing behavior. Frontend-only, no API/schema change, CI/production pending.
+Status: **INITIAL EXACT-HEAD CI PASS / UPDATED HEAD CI_PENDING** (d4545cb7ba4d51f16eaf5baa8774a5d78552b78d, Compatibility 47042140302, DR 47042140227). Keep duplicate names allowed; normalized name suggestions at Setup/live creation, existing UUID selection or explicit new-person confirmation. Show player code and masked phone suffix; search by suffix on local lists. Host identity edit warns on matching four-digit suffix, not an exact phone match; no raw phone lookup, no automatic merge. Exact phone matching and cross-tenant identity deferred to authenticated scope. Frontend-only; no backend/schema/EOP changes.
+
+
+## CR-06D 1k CPU-headroom diagnostic — 2026-12-03
+
+Status: **1K_HARD_GATE_PASS / CPU_HEADROOM_WARNING / 2K_BLOCKED**
+
+Run `47044112345` kept the post-O1 runtime and Hikari20 experiment fixed, changing only backend CPU 1.5→2.0.
+
+Evidence:
+- 1,000 synthetic Players across 20 Sessions; 1,020/1,020 actual SSE connections;
+- request errors 0%;
+- p50 627.2 ms, p95 1428.5 ms, p99 1465.0 ms;
+- Hikari pending peak 0; SSE event p95 46 ms;
+- backend process CPU peak ~90%; backend container CPU peak 201.5% under a 2.0 CPU cap;
+- backend memory max 496.5 MiB;
+- DB CPU avg/max 8.47%/41.36%, max connections 21, temp files 0, deadlocks 0;
+- loadgen CPU avg/max 12.97%/58.01%;
+- GC 29 pauses, 0.386 s total, max 125 ms.
+
+Sequence:
+- post-O1 Hikari10/CPU1.5: p95 2268 ms, pending55 — FAIL;
+- post-O1 Hikari20/CPU1.5: p95 1628 ms, pending0 — FAIL p95;
+- post-O1 Hikari20/CPU2.0: p95 1428 ms, pending0 — PASS hard gate.
+
+Decision:
+- 1k hard latency/error/pool criteria can pass in the isolated Hikari20+CPU2 configuration;
+- backend CPU still reaches its container ceiling, so there is insufficient headroom for automatic 2k escalation;
+- do not change production Hikari/CPU based on local evidence;
+- do not run 2k/5k/10k;
+- next CR-06D work requires CPU profiling/root-cause evidence instead of further brute-force resource tuning.
+
+
+## CR-06D post-O1 Hikari20 diagnostic — 2026-12-03
+
+Status: **1K_SSE_FAIL / POOL_CONTENTION_REMOVED / CPU_HEADROOM_NEXT**
+
+Diagnostic PR #87 / run `47042947724` used the current runtime backend `32af4d0729c53e6c445e59f175931419bb6d8124` and changed only isolated Hikari max pool 10→20.
+
+Evidence:
+- 1,000 synthetic Players across 20 Sessions;
+- 1,020/1,020 SSE streams connected; 0% request errors;
+- p50 1168.1 ms, p95 1628.3 ms, p99 1660.4 ms;
+- Hikari pending peak 0, down from 55 in the post-O1 Hikari10 run;
+- p95 still fails the <=1500 ms gate;
+- backend process CPU peak ~91.5%; container CPU peak ~152.3% under the 1.5 CPU limit;
+- DB CPU avg/max 8.71%/26.92%, max connections 21, temp files 0, deadlocks 0;
+- load generator CPU avg/max 8.64%/29.46%; no load-generator saturation;
+- JVM used peak ~355.5 MB; GC 30 pauses, 0.454 s total, max 154 ms.
+
+Comparison with post-O1 Hikari10:
+- p50 1429→1168 ms;
+- p95 2268→1628 ms;
+- p99 2355→1660 ms;
+- Hikari pending 55→0.
+
+Decision:
+- pool contention was material, but Hikari20 does **not** clear the 1k p95 gate;
+- do not apply Hikari20 to production from this evidence;
+- do not run 2k;
+- next allowed isolated diagnostic is same 1k/Hikari20 with backend CPU 1.5→2.0 as the sole additional variable, to test CPU headroom;
+- no horizontal scaling or architecture change is justified yet.
+
+
+## CR-06 capacity harness current-release alignment — 2026-12-03
+
+Status: **PREPARED / NO_NEW_LOAD_RUN**
+
+Evidence-backed harness correction:
+- runtime application release is `32af4d0729c53e6c445e59f175931419bb6d8124`, but local capacity defaults still pinned the pre-CR-06D backend release;
+- historical 100/500 workflows remain intentionally pinned to their historical baseline and are not rewritten;
+- the isolated Compose file lacked the Hikari env wiring used by prior diagnostic branches, so `LOAD_HIKARI_MAX_POOL_SIZE` did not affect the current local backend container.
+
+Implementation:
+- default local capacity parity guard now pins runtime release `32af4d07` and backend tree `747c4d5c`;
+- test-only Compose maps `LOAD_HIKARI_MAX_POOL_SIZE` to Spring Hikari max pool;
+- environment verification fails closed if the running backend Hikari pool does not match the requested isolated value;
+- default stays Hikari10; production configuration is unchanged.
+
+Next diagnostic:
+- do **not** run 2k;
+- rerun the same 1k SSE workload only, with O(1) admission fix retained and Hikari10→20 as the sole intended variable;
+- compare against post-O(1) Hikari10 evidence before any optimization/config decision.
 
 
 ## CR-06D — O(1) Player SSE admission optimization — 2026-12-03
@@ -168,7 +254,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 - The P0–P2 release roadmap is complete. Do **not** invent a P2.5 item.
 - Next gate: **Sports Independent Readiness**. EOP/IAM integration is explicitly deferred to a separate workstream and does not block independent Sports hardening.
 - IAM architecture remains **DESIGN / UNVERIFIED** and is marked `DEFERRED_EOP_INTEGRATION`. Do not build replacement Authentication/User/Role/Permission in Sports.
-- Current independent execution: **Validation & Capacity Readiness after CR-06D production verification**. Do not run 2,000; remaining CR-06C modes (reconnect, polling fallback, concurrent writes, Match lifecycle, notification test sink, spike/recovery) require separate evidence.
+- Current independent execution: **CR-06D CPU profiling/root-cause preparation**. 1k passes hard gates only with isolated Hikari20+CPU2 but CPU hits the container ceiling; 2k remains blocked. Do not tune production resources or continue brute-force scaling without profiling evidence.
 - Vercel affected-project deployment skipping was enabled after P2.4 to reduce non-frontend deployment noise; verify it on the next natural docs/backend-only change rather than creating a synthetic deployment.
 
 ## Current status matrix
@@ -206,7 +292,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 | CR-03 Security hardening | PRODUCTION_VERIFIED — CR-03A/CR-03B/CR-03C/CR-03D/CR-03E verified | P0 | Independent security hardening is live: capability validation/redaction, headers/no-store, bounded rate limits, SpringDoc default-off | Host auth/RBAC/tenant isolation deferred to EOP; multi-instance limiter needs shared store before horizontal scale | Re-audit residual independent security gaps; if none P0, advance to CR-04 Monitoring & Alerting |
 | CR-04 Monitoring / alerting | INDEPENDENT_BASELINE_COMPLETE | P1 | P0.4 + CR-04A cover backend/app/frontend signals, thresholds and incident triage; Render provides CPU/memory/limit time series; Prometheus/JVM/Hikari are opt-in | none | no CR-04B: external alert transport is provider/operations configuration, not a missing Sports subsystem; revisit only with a concrete alert destination/SLA |
 | CR-05 Performance | CR-05A + CR-05B1 + CR-05B2 PRODUCTION_VERIFIED | P1 | route split solved >500 kB; Player Detail render state cleaned; shared Player/Venue/Court cache policy aligned; terminal Check-In polling stops | none | no further CR-05 slice without a fresh measurable render/request/query finding |
-| CR-06 Load / scalability | CR-06B VERIFIED / 100+500 SSE PASS / 1K FAIL / CR-06D OPTIMIZATION PRODUCTION_VERIFIED | P2 | O(1) admission fix improved 1k p95/p99/pool pressure but 1k still misses p95/pending gates; 2k blocked | new evidence on remaining connection-time contention / other CR-06C modes | Do not scale to 2k; test reconnect/poll/write/match/test-sink/spike/recovery independently and optimize only reproduced bottlenecks |
+| CR-06 Load / scalability | 1K_HARD_GATE_PASS_WITH_CPU_WARNING / 2K_BLOCKED | P2 | isolated Hikari20+CPU2: 1,020/1,020 SSE, 0% errors, p95 1428 ms, p99 1465 ms, pending0; backend CPU hits 2-CPU ceiling | CPU profiling/root-cause evidence | Do not run 2k. Profile same 1k connection storm before further code/resource tuning; remaining reconnect/poll/write/match/notification/spike/recovery modes stay open |
 | CR-07 Mobile / QR / PWA / notification | PHYSICAL_UAT_CHECKLIST_READY / UNVERIFIED_DEVICE | P1 | Automation + prior Android evidence retained; concise iPhone/Android checklist prepared | physical devices | Run `docs/08_VALIDATION_AND_CAPACITY_READINESS.md` checklist; do not infer device PASS from Chromium/WebKit |
 | CR-08 Finance / data integrity | CR-08A + CR-08B MERGED / VERIFIED | P1 | V16–V18 integrity plus explicit regression for settlement preservation, DB overpayment, HALF_UP rounding, Session-row lock serialization and immutable shuttle snapshots | none | no further finance slice without a concrete evidence-backed gap |
 | CR-09 Host / Player UX | CR-09A PRODUCTION_VERIFIED | P2 | Session Setup direct retry/pending feedback is live; Live Session and Player routes already expose retry/error states | none | run a fresh evidence-driven Host/Player journey audit before opening another UX slice; no Host account management |

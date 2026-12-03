@@ -173,6 +173,62 @@ describe('SessionSetupPage', () => {
     arrangeHooks()
   })
 
+  it('paginates the filtered roster and retains exact selected IDs across pages and search', async () => {
+    const roster = Array.from({ length: 45 }, (_, i) => ({
+      ...players[0], id: `roster-${i + 1}`,
+      playerCode: `P${String(i + 1).padStart(6, '0')}`,
+      displayName: `Người chơi ${i + 1}`,
+    }))
+    arrangeHooks(roster)
+    const { user } = renderPage()
+    const list = within(screen.getByRole('region', { name: 'Người chơi' }))
+    expect(list.getAllByRole('checkbox')).toHaveLength(20)
+    expect(list.getByText('Hiển thị 1–20 / 45 người chơi')).toBeVisible()
+    expect(list.getByRole('button', { name: 'Trước' })).toBeDisabled()
+    await user.click(list.getByRole('checkbox', { name: /P000001 ·/ }))
+    await user.click(list.getByRole('button', { name: 'Sau' }))
+    expect(list.getByText('Trang 2 / 3')).toBeVisible()
+    await user.click(list.getByRole('checkbox', { name: /P000021 ·/ }))
+    await user.click(list.getByRole('button', { name: 'Sau' }))
+    expect(list.getAllByRole('checkbox')).toHaveLength(5)
+    expect(list.getByRole('button', { name: 'Sau' })).toBeDisabled()
+    await user.type(list.getByLabelText('Tìm người chơi'), 'P000045')
+    expect(list.getAllByRole('checkbox')).toHaveLength(1)
+    await user.click(list.getByRole('checkbox', { name: /P000045 ·/ }))
+    await user.clear(list.getByLabelText('Tìm người chơi'))
+    expect(list.getByText('Trang 1 / 3')).toBeVisible()
+    expect(list.getByRole('checkbox', { name: /P000001 ·/ })).toBeChecked()
+    expect(list.getByText('Đã chọn 3 người chơi.')).toBeVisible()
+    await user.selectOptions(list.getByLabelText('Số người chơi mỗi trang'), '10')
+    expect(list.getAllByRole('checkbox')).toHaveLength(10)
+    expect(list.getByText('Trang 1 / 5')).toBeVisible()
+    await user.type(screen.getByLabelText('Tiêu đề phiên'), 'Phiên phân trang')
+    await user.type(screen.getByLabelText('Ngày'), '2026-09-05')
+    await user.type(screen.getByLabelText('Giờ bắt đầu'), '18:00')
+    await user.type(screen.getByLabelText('Giờ kết thúc'), '20:00')
+    await user.selectOptions(screen.getByLabelText('Chọn địa điểm'), 'venue-1')
+    await user.click(screen.getByRole('checkbox', { name: 'Sân 1' }))
+    await user.click(screen.getByRole('button', { name: 'Tạo và bắt đầu phiên' }))
+    expect(executeMock).toHaveBeenCalledWith(expect.objectContaining({
+      playerIds: ['roster-1', 'roster-21', 'roster-45'],
+    }))
+  })
+
+  it('clamps the current roster page when refreshed data shrinks', async () => {
+    const roster = Array.from({ length: 41 }, (_, i) => ({
+      ...players[0], id: `roster-${i}`, playerCode: `P${String(i).padStart(6, '0')}`,
+    }))
+    arrangeHooks(roster)
+    const { user, rerender } = renderPage()
+    await user.click(screen.getByRole('button', { name: 'Sau' }))
+    await user.click(screen.getByRole('button', { name: 'Sau' }))
+    arrangeHooks(roster.slice(0, 21))
+    rerender(<SessionSetupPage />)
+    expect(screen.getByText('Trang 2 / 2')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Sau' })).toBeDisabled()
+    expect(screen.getByText('Hiển thị 21–21 / 21 người chơi')).toBeVisible()
+  })
+
   it('loads a selected Venue and clears its Court selections when Venue changes', async () => {
     const { user } = renderPage()
 

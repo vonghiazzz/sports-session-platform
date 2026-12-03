@@ -1,8 +1,59 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-14H — Setup roster pagination — 2026-12-03
+
+Status: **IMPLEMENTED / CI_PENDING**. Default 20 rows; selectable 10/20/50; search filters the whole loaded eligible roster before slicing, resets to first page, and clamps page when data shrinks. Selection and execution use all selected UUIDs, not current page. Duplicate advisory remains whole-roster. Responsive controls, range/total, previous/next, no nested list scroll. Component regression covers multiple pages, search, page size, shrink and submitted UUIDs. Client-side pagination only: existing cached full-player GET unchanged; server pagination is separate if payload metrics justify it. No backend/schema/EOP changes. Combined with CR-14G in PR #85; exact-head CI required.
+
 ## CR-14G — Player identity duplicate advisory — 2026-12-03
 
-Status: **IMPLEMENTED / CI_PENDING**. Keep duplicate display names allowed and all UUID-based history/ratings intact. Setup/live create show normalized full-name candidates, allow selection by existing UUID and require explicit confirmation for intentional duplicates. Candidate/Check-in UI shows global code and masked phone suffix; search supports masked suffix where reference data is already loaded. Host identity edit warns only on matching four-digit suffix, using existing list API without sending the entered number in a search query. Exact phone matching, cross-tenant identity and authoritative duplicate prevention remain deferred pending a private authenticated IAM boundary; no automatic merge. Test normal create, existing selection, intentional duplicate, suffix/exclusion and existing behavior. Frontend-only, no API/schema change, CI/production pending.
+Status: **INITIAL EXACT-HEAD CI PASS / UPDATED HEAD CI_PENDING** (d4545cb7ba4d51f16eaf5baa8774a5d78552b78d, Compatibility 47042140302, DR 47042140227). Keep duplicate names allowed; normalized name suggestions at Setup/live creation, existing UUID selection or explicit new-person confirmation. Show player code and masked phone suffix; search by suffix on local lists. Host identity edit warns on matching four-digit suffix, not an exact phone match; no raw phone lookup, no automatic merge. Exact phone matching and cross-tenant identity deferred to authenticated scope. Frontend-only; no backend/schema/EOP changes.
+
+
+## CR-06D Hikari20 + CPU2 result — 2026-12-03
+
+Run `47044112345`: PASS hard request/SSE/pool thresholds but **resource-headroom warning**.
+
+- 1,000 Player rows; 1,020 concurrent SSE streams;
+- 0% errors;
+- p50/p95/p99 = 627/1428/1465 ms;
+- Hikari pending=0;
+- event p95=46 ms;
+- backend process CPU peak ~90%; cgroup CPU peak 201.5% / 2 CPU;
+- DB avg/max CPU 8.47%/41.36%, connections max21, temp/deadlocks0;
+- loadgen avg/max CPU 12.97%/58.01%;
+- GC max pause125 ms.
+
+Acceptance interpretation:
+- latency/error/SSE/pool gate: PASS;
+- capacity escalation/headroom gate: **NO-GO** because backend CPU reaches its cap;
+- 2k is NOT RUN.
+
+
+## CR-06D post-O1 Hikari20 result — 2026-12-03
+
+Run `47042947724` / PR #87, isolated Docker only:
+
+- created Players: 1,000;
+- actual concurrent SSE: 1,020/1,020;
+- error rate: 0%;
+- HTTP/SSE handshake p50/p95/p99: 1168/1628/1660 ms;
+- p95 **FAIL** vs <=1500; p99 PASS;
+- Hikari pending peak: 0 PASS;
+- backend process CPU peak: ~91.5%; cgroup CPU peak ~152.3% under a 1.5 CPU cap;
+- DB CPU avg/max 8.71%/26.92%; max connections 21; temp files/deadlocks 0;
+- loadgen CPU avg/max 8.64%/29.46%;
+- JVM used peak ~355.5 MB; GC max pause 154 ms.
+
+Interpretation: increasing the isolated pool removes queueing and materially improves handshake latency, but the 1k hard gate still fails. Do not call 1k PASS and do not run 2k. The next controlled diagnostic may change only backend CPU from 1.5 to 2.0 while retaining Hikari20.
+
+
+## CR-06 current-release harness verification — 2026-12-03
+
+- Local capacity defaults must resolve to application release `32af4d0729c53e6c445e59f175931419bb6d8124` and backend tree `747c4d5cf483ef24c90768a442134afee824e019`.
+- `local-verify.sh` must fail if DB/JDBC/Push identity or isolated Hikari max-pool value does not match the requested test configuration.
+- Default isolated Hikari remains 10.
+- No new capacity result is claimed by this harness correction.
+- The next allowed capacity measurement is the same 1k SSE workload with only test Hikari max pool changed to 20; 2k remains blocked.
 
 
 ## CR-06D production verification — 2026-12-03

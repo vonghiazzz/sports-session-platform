@@ -1,5 +1,23 @@
 # Sports Session Platform — System Architecture
 
+## CR-06D CPU-headroom architecture note — 2026-12-03
+
+- Increasing isolated Hikari to 20 removed pool waiting; raising isolated backend CPU to 2.0 brought 1k p95 under the hard gate.
+- The backend container nevertheless reached ~201.5% CPU under a 2-CPU cap, while DB/load generator remained below saturation.
+- This supports CPU-bound connection-handshake/request processing as the next bottleneck class, but it does not identify a safe code-level optimization by itself.
+- No production pool/CPU change, horizontal scaling, distributed fan-out, cache layer or schema change is authorized from this result.
+- Next implementation work, if any, must begin with profiling/root-cause evidence on the same 1k workload.
+
+
+## CR-06D post-O1 pool diagnostic architecture note — 2026-12-03
+
+- Every Player SSE handshake still resolves the indexed personal-access token through a read-only repository transaction before broker subscription.
+- Hikari20 on the same 1k workload reduced pending from 55 to 0 and p95 from 2268 to 1628 ms, proving pool contention was a material component.
+- Database CPU/connections remain well below saturation; missing index is not supported by evidence because `personal_access_token` is UNIQUE since V8.
+- With pool pending eliminated, backend CPU headroom is the next evidence-backed diagnostic dimension.
+- No production Hikari, CPU, schema, cache or horizontal-scaling change is approved.
+
+
 ## CR-06B isolated-capacity topology — 2026-12-03
 
 - `sports-capacity` Docker Compose contains PostgreSQL, backend and a separate load-generator container.
