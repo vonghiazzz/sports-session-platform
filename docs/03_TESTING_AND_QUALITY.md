@@ -967,3 +967,26 @@ Status: **TESTING**
 - git diff --check: PASS.
 - No backend, database migration, API contract, service worker or notification code changed.
 - Physical iPhone camera selection/torch/photo-library acceptance remains **UNVERIFIED-DEVICE**; Chromium/WebKit CI must not be described as a real-device PASS.
+
+## CR-14 validation matrix (2026-12-03)
+
+Status: **TEST SOURCE ADDED / EXECUTION PENDING HOSTED CI**
+
+Targeted regression source now covers:
+- CR-14A: partial payment → exact full collection through existing finance API; response updates summary/state; API failure does not show false success.
+- CR-14B: preset soft-deactivation through existing PUT contract and removal from active/default choices.
+- CR-14C: active PLAYING Match TurnCalls do not appear as actionable Control Center overdue items; Host shows playing state rather than stale ACK badges; Player foreground wording follows playing state; backend first claim leaves no retry scheduled.
+- CR-14E: audit panel opens then scrolls, re-click scrolls, and reduced-motion uses non-smooth behavior.
+
+Existing finance invariants remain relevant for zero fees, closed settlement, overpayment prevention, historical shuttle snapshots and serialized concurrent updates.
+
+Required before release:
+1. frontend targeted Vitest for modified tests;
+2. backend targeted `StartMatchApiIntegrationTest`;
+3. full frontend regression, lint, production build, npm audit and npm audit --omit=dev;
+4. full backend Maven clean verify;
+5. Chromium/WebKit and mobile widths 320/360/390/430;
+6. TurnCall/SSE/polling/reconnect, finance CSV/report, QR/PWA and audit regression.
+
+As of this documentation update, the exact CR-14 head has no GitHub Actions workflow run. No test result is claimed as PASS until an actual runner provides evidence.
+
