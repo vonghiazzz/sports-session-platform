@@ -84,6 +84,18 @@ public class TurnCallService {
     }
 
     @Transactional(readOnly = true)
+    public boolean hasCallingMatchForSession(UUID sessionId) {
+        return repository.existsActiveCallForSession(sessionId);
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void cancelBySessionIdAfterCommit(UUID sessionId, Instant occurredAt) {
+        List<TurnCall> calls = repository.findForSession(sessionId);
+        repository.cancelBySessionId(sessionId, occurredAt);
+        publishForCalls(calls, PlayerSessionRealtimeReason.TURN_CALL_CANCELLED, occurredAt);
+    }
+
+    @Transactional(readOnly = true)
     public boolean isParticipantReservedByAnotherMatch(UUID participantId, UUID currentMatchId) {
         return repository.existsActiveCallForParticipant(participantId, currentMatchId);
     }

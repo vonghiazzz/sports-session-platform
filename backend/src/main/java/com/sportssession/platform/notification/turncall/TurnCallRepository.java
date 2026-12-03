@@ -246,6 +246,31 @@ public class TurnCallRepository {
         return Boolean.TRUE.equals(reserved);
     }
 
+    public boolean existsActiveCallForSession(UUID sessionId) {
+        Boolean calling = jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM sports_private.turn_calls tc
+                    JOIN public.matches m ON m.id = tc.match_id
+                    WHERE tc.session_id = ?
+                      AND m.status = 'CREATED'
+                      AND tc.cancelled_at IS NULL
+                )
+                """, Boolean.class, sessionId);
+        return Boolean.TRUE.equals(calling);
+    }
+
+    public void cancelBySessionId(UUID sessionId, Instant now) {
+        jdbc.update("""
+                UPDATE sports_private.turn_calls
+                SET cancelled_at = COALESCE(cancelled_at, ?),
+                    next_reminder_at = NULL,
+                    updated_at = ?
+                WHERE session_id = ?
+                  AND cancelled_at IS NULL
+                """, ts(now), ts(now), sessionId);
+    }
+
     private static TurnCall map(ResultSet rs, int rowNumber) throws SQLException {
         return new TurnCall(
                 rs.getObject("id", UUID.class), rs.getObject("match_id", UUID.class),

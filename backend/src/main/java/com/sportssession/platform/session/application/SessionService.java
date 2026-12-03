@@ -161,6 +161,11 @@ public class SessionService {
                     "Session cannot complete while a Match is PLAYING"
             );
         }
+        if (activeMatchLookup.hasCallingMatch(sessionId)) {
+            throw new SessionResourceConflictException(
+                    "Session cannot complete while a Match is CALLING"
+            );
+        }
 
         Instant now = clock.instant();
 
@@ -185,6 +190,7 @@ public class SessionService {
         entity.applyRuntimeState(updated);
 
         sessionRepository.flush();
+        events.publishEvent(new SessionCancelled(sessionId, now));
         publishSessionChanged(sessionId, PlayerSessionRealtimeReason.SESSION_UPDATED, now);
 
         return entity.toDomain();
