@@ -1,76 +1,43 @@
 # Sports Session Platform — Master Plan
 
-## CR-15F/G — Draft usability and safety completion — 2026-12-03
+## CR-15F/G — PR #94 reconciliation — 2026-12-03
 
-Status: **IMPLEMENTED / LOCAL_REGRESSION_PASS / EXACT_HEAD_CI_PENDING**.
+Production baseline PR #93: **RELEASED / HTTP_SMOKE_PASS / REAL_UAT_PENDING**. Application main `bf9f39143d15cd19749115558421c4d2c9b6bde8`; exact PR head `8b8a3fd2eb95da4c70bcac74bc9f596650a11377`; Compatibility [47065431418](https://github.com/vonghiazzz/sports-session-platform/actions/runs/47065431418) PASS (588/588 frontend, 771/771 backend, audit 0, Chromium/WebKit layout/reload/no-write at 320/390/768/1024/1440px), DR [47065431355](https://github.com/vonghiazzz/sports-session-platform/actions/runs/47065431355) PASS. Preview `dpl_HKatEwPBM7NtBMYnuYzjGE6E14sE` READY/HTTP 200; production `dpl_GNNPx3eNL52R2GU9ASa86pqsS75Q` READY; public root, player.html, manifest and entry JS/CSS returned HTTP 200. Manual screenshot review, functional production UAT and physical iPhone remain pending.
 
-Release baseline before this slice is PR #92 / main and Production `5ffbed26ead5c78c54d89c6b527c7890a94cd278`: backend 771, frontend 577, Chromium/WebKit PASS and Vercel Production READY. CR-15A/B/C/D is therefore `PRODUCTION_VERIFIED`, superseding the older CI-pending checkpoint below. CR-06 remains `PAUSED_BY_OWNER`; EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+PR #94 reconciliation: **IMPLEMENTED / EXACT_HEAD_CI_PENDING / RELEASE_PENDING**. Two independently developed CR-15F/G branches overlap. Preserve PR #93's 10-item pagination, always-visible search, responsive compact controls, storage event refresh, stale delete revision guard, global browser publish lock, checkpoint validation, failed-save no-op protection and exit warning. Adopt PR #94's broader date and staged-player-name search using existing Vietnamese normalization (including đ), and preserve existing-player/Ratings and same-draft Web Locks regression cases. Existing server player names are not indexed in local drafts. No second parallel button style system; no false asynchronous saving state for synchronous localStorage. No backend/schema/provider/EOP changes. CR-16 roadmap retained; CR-06 remains PAUSED_BY_OWNER. Do not release until exact reconciled head CI succeeds; use one production release and smoke check.
 
-CR-15F implementation and acceptance:
+## CR-15F/G — Draft UI and recovery hardening — 2026-12-03
 
-- reuse the shared Primary, Secondary, Danger and Ghost Host action styles, including hover, focus, disabled/loading and mobile behavior;
-- consistently label temporary operations as “vào nháp”; the database write boundary remains the explicit create/publish step;
-- show `Phiên nháp mới`, `Đang lưu…`, `Đã lưu nháp`, `Chưa lưu được`, `Đang xác nhận tạo phiên` or `Cần kiểm tra kết quả ghi dữ liệu` from real state, and never claim saved after a storage exception;
-- show the latest successful save time;
-- preserve one unambiguous `Lưu và thoát` action, `Mở bản nháp`, `Tạo phiên`, `Tạo và bắt đầu phiên` and `Tiếp tục thiết lập`;
-- support explicit removal of staged Player/Court/Venue resources without an API write; deleting a staged Venue also removes its staged Courts from the same draft;
-- show useful collapsed summaries for date/time, Venue, selected Courts, selected Players and staged-resource count;
-- keep Player pagination at 10/20/50 and Finance settlement pagination at 10;
-- paginate device-local drafts in groups of six and expose diacritic-insensitive search when the list exceeds one page;
-- mobile 390 px and desktop 1440 px DOM geometry must have `scrollWidth === clientWidth`.
+Status: **IMPLEMENTED / CI_PENDING / PRODUCTION_PENDING**. CR-15F: consistent primary/secondary/danger/header actions, labels that distinguish local staging from database writes, one save-and-exit control, truthful status and last successful save time, visible summaries on collapsed setup sections, 10-draft pagination and normalized-title search, responsive cards and local resource deletion including dependent draft courts. CR-15G: prevent publishing on storage error, warn before leaving with unapplied text (browser beforeunload best effort), stop bulk selection on persistence failure, no-op revision check, stale deletion revision guard, validate stored resource requests, global browser Web Lock for publication when supported, release empty journal only after definitive rejection with no confirmed writes; preserve partial confirmed IDs and ambiguous lock. Tests cover storage quota, invalid draft, stale revision and deletion, bulk selection failure, collapsed summary, exit guard, search and pagination, no-write and reload across desktop/mobile Chromium/WebKit. Existing selected-only, duplicate validation, known-session retry, ambiguous result and planned/start regressions retained.
 
-CR-15G result:
+Limitations: local browser only; raw inline/bulk text not persisted until applied, browser navigation warning not guaranteed on mobile; Web Locks absent clients retain revision/checkpoint safeguards but cannot guarantee cross-tab atomicity; cross-device concurrency and server transaction/idempotency not solved. Unknown mutation still requires manual reconciliation. CR-15E deferred; no database/API/EOP/hosting changes. No production load. Exact-head CI and real UAT required.
 
-- all 15 requested recovery/safety scenarios are mapped to automated evidence in `docs/03_TESTING_AND_QUALITY.md`;
-- browser-local draft persistence is same-browser-profile/device only; there is no cross-device sync;
-- applied draft values and staged resources persist, but unsubmitted inline Venue/Court/Player input and bulk text not yet analyzed/applied do not;
-- publish remains an ordered, journaled, reconcilable workflow across multiple backend requests, **not an atomic database transaction**;
-- Web Locks prevent same-draft concurrent publish where supported; revision checks and the persisted unknown-outcome journal fail closed, but browsers without Web Locks do not gain a cross-tab atomic guarantee;
-- CR-15E remains deferred until authenticated tenant boundaries exist.
+CR-15A/B/C/D production verified via PR #92: main `5ffbed26ead5c78c54d89c6b527c7890a94cd278`, exact tested head `e2066c2e5a2639a928e9f9e311b8ee4953f1ef98`, Compatibility 47060860783 PASS (771 backend + 577 frontend), DR 47060860781 PASS, Vercel `dpl_CbqfBaE5EU44ojAWv2mNa6pR52vk` READY, HTTP 3/3. Physical/device UAT pending.
 
-Local evidence for this implementation head: frontend 585/585 PASS, backend 771/771 PASS against fresh PostgreSQL 18.4/Flyway V18, lint PASS with two pre-existing non-blocking warnings outside CR-15, production build PASS, npm audit reports 0 vulnerabilities, and responsive geometry PASS. Exact-head GitHub CI, Chromium/WebKit, Preview, merge and Production verification remain release gates.
+## CR-16 — Release management, maintenance notices and active-session protection
 
-## CR-16 — Release Management & Maintenance roadmap
+Status: **PLANNED / DEFERRED_UNTIL_CR15FG**. Owner requested retain this plan; implement in small PRs after CR-15F/G. No CI/CD/provider changes in CR-15F/G.
 
-Status: **PLANNED / NOT_STARTED**. CR-16 starts only after CR-15F/G is merged and production-verified. Implement it as small dependency-ordered PRs; do not combine the roadmap into one release.
+| ID | Priority | Deliverable / acceptance gate |
+|---|---|---|
+| CR-16A | P0 | Audit current GitHub/Vercel/Render triggers, deployment isolation, health/rollback and current monitoring; document gaps. |
+| CR-16B | P0 | Release gate on active sessions, separate merge and risky production release; fail closed if active-state check unavailable; explicit emergency override and audit. |
+| CR-16C | P0 | Build/version detection and non-blocking Host/Player update notices; no forced reload during a live session. |
+| CR-16D | P0 | SSE reconnect, authoritative snapshot, bounded polling fallback, mutation reconciliation and duplicate prevention. |
+| CR-16E | P0 | Independent maintenance status/notice available even when primary API is unavailable; planned window, read-only/blocked writes only when needed, truthful reconnect banner. |
+| CR-16F | P0 | Backward-compatible frontend/API/schema; expand/contract migrations; migration risk review and isolated regression. |
+| CR-16G | P0 | Separate frontend/backend rollback and database backup/restore/recovery; verify health and evidence. |
+| CR-16I | P0 | Simulate update/restart/network failure during active games, finance entry and player notifications. |
+| CR-16H | P1 | Authenticated release-management dashboard after tenant/admin security gate. |
+| CR-16J | P1 | Feature flags and controlled pilot rollout, safe default off. |
+| CR-16K | P2 | Blue-green/multiple backend instances only if justified by measured needs and explicit cost approval. |
 
-### P0
+Release policy: docs-only no deploy; compatible frontend changes may release with appropriate CI; risky backend/data migration releases avoid live sessions or use planned maintenance. Protect unsaved work; no duplicate deploy; no paid infrastructure change, no EOP/IAM integration, no 2K/5K/10K load escalation (CR-06 PAUSED_BY_OWNER). CI does not interrupt production. Maintenance banner and release gate are planned, not active guarantees. Use existing CI exact-head gates, isolated test data, one production deployment per tested release and post-deploy verification.
 
-1. **CR-16A — Audit current CI/CD.** Inventory branch protection, required checks, GitHub Actions permissions/secrets, Vercel affected-project behavior, Render deploy triggers, artifact/evidence retention, rollback ownership and production smoke coverage. Acceptance: one canonical current-state diagram/table, identified gaps with owners, and no provider mutation merely to prove the audit.
-2. **CR-16B — Release Gate by active Session count.** Define the authoritative active-Session query and a fail-closed backend-risk classifier. Frontend-only releases may follow their own safe gate; risky backend releases require zero active Sessions or an explicit reviewed exception. Acceptance: positive/negative tests, stale/unavailable metric behavior, audit evidence and operator override policy—no silent bypass.
-3. **CR-16C — Version detection and new-version notice.** Expose non-secret frontend build SHA and backend compatibility/version metadata. Show a non-blocking Vietnamese update notice and never force reload during an active Session. Acceptance: cache/version transition tests, dismiss/recheck behavior and no loss of draft/input state.
-4. **CR-16D — Reconnect and duplicate-action safety.** Harden SSE reconnect, polling fallback, authoritative snapshot recovery and mutation idempotency/disablement. Acceptance: disconnect/reconnect tests, stale-event ordering, repeated-click protection and recovery without inventing business state.
-5. **CR-16E — Maintenance Mode and notice.** Design an operator-controlled notice with an independently available source, scheduled window and safe read/write behavior. Acceptance: advance notice, accessibility/mobile coverage, fail-safe behavior and no dependency solely on the backend being maintained.
-6. **CR-16F — Frontend/backend/database backward compatibility.** Define a supported compatibility window, additive API/schema rollout order and retirement policy. Acceptance: old-frontend/new-backend and new-frontend/old-backend contract tests plus forward-only Flyway evidence.
-7. **CR-16G — Backup, rollback and recovery.** Separate frontend rollback, backend rollback and database recovery; retain isolated restore verification and migration roll-forward rules. Acceptance: current release identifiers, tested runbooks, isolated restore evidence and explicit RPO/RTO claim boundaries.
-8. **CR-16I — Mid-Session system-update testing.** Exercise an update while a Session is active: Host controls, Player view, SSE/polling recovery, finance drafts, local Session drafts and duplicate actions. Acceptance: no forced reload, no lost input, no duplicated mutation and an evidence-backed GO/NO-GO record.
-
-### P1
-
-1. **CR-16H — Release Management Dashboard.** Read-only first: exact frontend/backend SHA, Flyway head, deployment health, active Sessions, gate decision and last smoke/rollback evidence. Mutating controls require a later security review and authenticated operator boundary.
-2. **CR-16J — Feature Flags and limited Host rollout.** Typed flags, safe defaults, audit trail, expiry/cleanup and tenant/Host targeting only after authentication and isolation are verified. No pseudo-tenant targeting through untrusted client state.
-
-### P2
-
-1. **CR-16K — Blue-Green and multiple backend instances.** Consider only after measured demand and after shared rate limiting, scheduled jobs, SSE fan-out, notification idempotency and database compatibility are proven. Do not upgrade hosting or add instances without explicit authorization.
-
-Maintenance principles:
-
-- production does not stop merely because CI is running;
-- no mandatory reload during an active Session;
-- do not deploy a risky backend while active Sessions exist;
-- display a new-version notice and announce scheduled maintenance in advance;
-- show reconnecting state when backend connectivity is lost;
-- preserve in-progress input and local drafts;
-- maintenance notice has a source independent of the primary backend;
-- distinguish frontend rollback, backend rollback and database recovery;
-- no paid hosting upgrade unless explicitly requested.
-
-Dependency order: `CR-15F/G → CR-16A → CR-16B → CR-16C/D/E/F/G/I`; P1 follows the P0 security and release-gate foundations, and CR-16K remains evidence-gated P2.
 
 ## CR-15A/B/C/D — Local session draft workspace — 2026-12-03
 
-Status: **PRODUCTION_VERIFIED** — PR #92 merged as `5ffbed26ead5c78c54d89c6b527c7890a94cd278`; backend 771, frontend 577, Chromium/WebKit PASS and Vercel Production READY. Stable draft URLs; per-draft localStorage with revision, automatic persistence on input and selection, multiple drafts listed at Home, explicit discard only before publishing. New venue/court/player (single and bulk) staged locally using temporary IDs; no database write until confirmation. Selected resources only resolved to real IDs at publish, fresh validation and normalized-name collision check, preserve existing profiles/Rating. Create planned session or create-and-start; journal before non-idempotent resource/session creation, resume known IDs and reconcile allocations; unknown outcome locks blind retry across reload. Web Locks where supported; same-device storage only; no backend/schema changes, no cross-device sync or atomic server transaction. Local form inputs not yet applied and bulk text not committed to draft are not persisted. CR-15E deferred pending authenticated tenant boundary. CR-06 paused; real-user UAT remains separate.
+Status: **PRODUCTION_VERIFIED / REAL_UAT_PENDING** (PR #92; see latest evidence). Stable draft URLs; per-draft localStorage with revision, automatic persistence on input and selection, multiple drafts listed at Home, explicit discard only before publishing. New venue/court/player (single and bulk) staged locally using temporary IDs; no database write until confirmation. Selected resources only resolved to real IDs at publish, fresh validation and normalized-name collision check, preserve existing profiles/Rating. Create planned session or create-and-start; journal before non-idempotent resource/session creation, resume known IDs and reconcile allocations; unknown outcome locks blind retry across reload. Web Locks where supported; same-device storage only; no backend/schema changes, no cross-device sync or atomic server transaction. Local form inputs not yet applied and bulk text not committed to draft are not persisted. CR-15E deferred pending authenticated tenant boundary. Exact-head CI required; CR-06 paused. Previous CR-14J/K/L release da6d78f verified, 771 backend/570 frontend PASS, Vercel READY dpl_5VxhuJVFguQv3Sco4jSPp4ueVakr, real UAT pending.
 
 
 ## CR-14L — Shared section disclosures and simplified settlement — 2026-12-03

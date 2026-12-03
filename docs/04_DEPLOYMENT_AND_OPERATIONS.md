@@ -1,27 +1,33 @@
 # Sports Session Platform — Deployment and Operations
 
-## CR-15F/G frontend release policy — 2026-12-03
+## CR-15F/G — Draft UI and recovery hardening — 2026-12-03
 
-Current verified baseline:
+Status: **IMPLEMENTED / CI_PENDING / PRODUCTION_PENDING**. CR-15F: consistent primary/secondary/danger/header actions, labels that distinguish local staging from database writes, one save-and-exit control, truthful status and last successful save time, visible summaries on collapsed setup sections, 10-draft pagination and normalized-title search, responsive cards and local resource deletion including dependent draft courts. CR-15G: prevent publishing on storage error, warn before leaving with unapplied text (browser beforeunload best effort), stop bulk selection on persistence failure, no-op revision check, stale deletion revision guard, validate stored resource requests, global browser Web Lock for publication when supported, release empty journal only after definitive rejection with no confirmed writes; preserve partial confirmed IDs and ambiguous lock. Tests cover storage quota, invalid draft, stale revision and deletion, bulk selection failure, collapsed summary, exit guard, search and pagination, no-write and reload across desktop/mobile Chromium/WebKit. Existing selected-only, duplicate validation, known-session retry, ambiguous result and planned/start regressions retained.
 
-- GitHub main and Vercel Production: `5ffbed26ead5c78c54d89c6b527c7890a94cd278` (PR #92);
-- latest Production deployment: `dpl_CbqfBaE5EU44ojAWv2mNa6pR52vk`, READY;
-- no open PR existed when CR-15F began;
-- baseline gates: backend 771, frontend 577, Chromium/WebKit PASS.
+Limitations: local browser only; raw inline/bulk text not persisted until applied, browser navigation warning not guaranteed on mobile; Web Locks absent clients retain revision/checkpoint safeguards but cannot guarantee cross-tab atomicity; cross-device concurrency and server transaction/idempotency not solved. Unknown mutation still requires manual reconciliation. CR-15E deferred; no database/API/EOP/hosting changes. No production load. Exact-head CI and real UAT required.
 
-This slice is frontend/tests/docs only:
+CR-15A/B/C/D production verified via PR #92: main `5ffbed26ead5c78c54d89c6b527c7890a94cd278`, exact tested head `e2066c2e5a2639a928e9f9e311b8ee4953f1ef98`, Compatibility 47060860783 PASS (771 backend + 577 frontend), DR 47060860781 PASS, Vercel `dpl_CbqfBaE5EU44ojAWv2mNa6pR52vk` READY, HTTP 3/3. Physical/device UAT pending.
 
-- no backend, Flyway, PostgreSQL, Render, EOP/IAM, hosting plan or provider configuration change;
-- local full gates: frontend 585 PASS, backend 771 PASS with PostgreSQL 18.4/Flyway V18, lint/build PASS and npm audit 0 vulnerabilities;
-- 390 px and 1440 px Chrome geometry has no horizontal overflow;
-- exact-head GitHub Player PWA Compatibility and DR Restore Drill must pass before merge;
-- use exactly one useful Vercel Preview for the completed CR-15F/G batch; do not manually duplicate Git Integration;
-- Render must remain unchanged because `backend/` is untouched;
-- after review and CI, merge once and accept the single automatic Vercel Production release;
-- production smoke must verify `/`, `/sessions/new`, a generated `/sessions/drafts/:id` route, Player route/manifest, lazy Setup asset and runtime errors without mutating production data;
-- do not force reload an active Host Session. This frontend UI slice has no backend compatibility change, but the future active-Session deployment gate belongs to CR-16B and is not claimed as implemented here.
+## CR-16 — Release management, maintenance notices and active-session protection
 
-Release state: **LOCAL_READY / PR_CI_PREVIEW_MERGE_PRODUCTION_PENDING**.
+Status: **PLANNED / DEFERRED_UNTIL_CR15FG**. Owner requested retain this plan; implement in small PRs after CR-15F/G. No CI/CD/provider changes in CR-15F/G.
+
+| ID | Priority | Deliverable / acceptance gate |
+|---|---|---|
+| CR-16A | P0 | Audit current GitHub/Vercel/Render triggers, deployment isolation, health/rollback and current monitoring; document gaps. |
+| CR-16B | P0 | Release gate on active sessions, separate merge and risky production release; fail closed if active-state check unavailable; explicit emergency override and audit. |
+| CR-16C | P0 | Build/version detection and non-blocking Host/Player update notices; no forced reload during a live session. |
+| CR-16D | P0 | SSE reconnect, authoritative snapshot, bounded polling fallback, mutation reconciliation and duplicate prevention. |
+| CR-16E | P0 | Independent maintenance status/notice available even when primary API is unavailable; planned window, read-only/blocked writes only when needed, truthful reconnect banner. |
+| CR-16F | P0 | Backward-compatible frontend/API/schema; expand/contract migrations; migration risk review and isolated regression. |
+| CR-16G | P0 | Separate frontend/backend rollback and database backup/restore/recovery; verify health and evidence. |
+| CR-16I | P0 | Simulate update/restart/network failure during active games, finance entry and player notifications. |
+| CR-16H | P1 | Authenticated release-management dashboard after tenant/admin security gate. |
+| CR-16J | P1 | Feature flags and controlled pilot rollout, safe default off. |
+| CR-16K | P2 | Blue-green/multiple backend instances only if justified by measured needs and explicit cost approval. |
+
+Release policy: docs-only no deploy; compatible frontend changes may release with appropriate CI; risky backend/data migration releases avoid live sessions or use planned maintenance. Protect unsaved work; no duplicate deploy; no paid infrastructure change, no EOP/IAM integration, no 2K/5K/10K load escalation (CR-06 PAUSED_BY_OWNER). CI does not interrupt production. Maintenance banner and release gate are planned, not active guarantees. Use existing CI exact-head gates, isolated test data, one production deployment per tested release and post-deploy verification.
+
 
 ## 2026-12-03 — Owner-directed capacity pause and consolidated frontend release
 

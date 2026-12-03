@@ -5,13 +5,14 @@ import { playerIdentityLabel, playerPhoneLabel, possibleDuplicatePlayers } from 
 import { skillLevelLabel } from '../../lib/presentation'
 import { badmintonSkill, bulkRowError, BULK_ROSTER_LIMIT, candidateKey, duplicateBulkDecision, parseBulkRoster, type BulkRow } from './bulkRosterModel'
 
-export function BulkRosterImport({ players, disabled, refreshPlayers, createPlayer, onSelect, onBusy }: {
+export function BulkRosterImport({ players, disabled, refreshPlayers, createPlayer, onSelect, onBusy, onDirtyChange }: {
   readonly players: readonly PlayerResponse[]
   readonly disabled: boolean
   readonly refreshPlayers: () => Promise<readonly PlayerResponse[] | null>
   readonly createPlayer: (request: CreatePlayerRequest) => Promise<PlayerResponse | null>
-  readonly onSelect: (player: PlayerResponse) => void
+  readonly onSelect: (player: PlayerResponse) => boolean | void
   readonly onBusy: (busy: boolean) => void
+  readonly onDirtyChange?: (dirty: boolean) => void
 }) {
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
@@ -36,10 +37,12 @@ export function BulkRosterImport({ players, disabled, refreshPlayers, createPlay
       return
     }
     setRows(parsed)
+    onDirtyChange?.(true)
     setMessage('')
   }
 
   function patchRow(line: number, patch: Partial<Pick<BulkRow, 'decision' | 'skill'>>) {
+    onDirtyChange?.(true)
     setRows(current => current.map(row => row.line === line ? { ...row, ...patch } : row))
   }
 
@@ -71,10 +74,15 @@ export function BulkRosterImport({ players, disabled, refreshPlayers, createPlay
           setMessage(`Đã dừng tại dòng ${row.line} (${row.name}). ${completed} người đã xử lý được giữ lại. Kiểm tra danh sách trước khi tạo tiếp; không tự gửi lại yêu cầu.`)
           return
         }
-        onSelect(player)
+        if (onSelect(player) === false) {
+          setHalted(true)
+          setMessage(`Không lưu được lựa chọn ở dòng ${row.line}. ${completed} dòng trước đã xử lý; kiểm tra bộ nhớ rồi mở lại bản nháp.`)
+          return
+        }
         setRows(current => current.map(item => item.line === row.line ? { ...item, done: true } : item))
         completed++
       }
+      onDirtyChange?.(false)
       setMessage(`Đã chọn ${completed} người chơi từ danh sách. Kiểm tra mục Xem lại trước khi tạo phiên.`)
     } catch {
       setHalted(true)
@@ -88,18 +96,18 @@ export function BulkRosterImport({ players, disabled, refreshPlayers, createPlay
 
   return (
     <div className="bulk-roster">
-      <button type="button" className="secondary-action-button setup-inline-action" disabled={busy || disabled}
-        aria-expanded={open} onClick={() => setOpen(value => !value)}>{open ? 'Đóng nhập nhanh' : 'Thêm nhanh nhiều người chơi vào nháp'}</button>
+      <button type="button" className="draft-action draft-action-secondary draft-add-action" disabled={busy || disabled}
+        aria-expanded={open} onClick={() => setOpen(value => !value)}>+ Thêm nhanh nhiều người chơi</button>
       {open && (
         <section className="bulk-roster-panel" aria-label="Thêm nhanh nhiều người chơi">
           <label className="setup-field">
             <span>Danh sách tên và trình độ (mỗi người một dòng)</span>
             <textarea rows={7} maxLength={20000} disabled={locked}
               value={text} placeholder={'1 Người chơi A Y\n2 Người chơi B TBY\n3 Người chơi C'}
-              onChange={event => { setText(event.target.value); setRows([]); setMessage('') }} />
+              onChange={event => { setText(event.target.value); setRows([]); setMessage(''); onDirtyChange?.(Boolean(event.target.value.trim())) }} />
           </label>
-          <p className="setup-note">Hỗ trợ số thứ tự, Y-/Y/Y+, TBY-/TBY/TBY+, TB-/TB/TB+ và các trình hiện có. Không tự đổi trình của hồ sơ cũ.</p>
-          <button type="button" className="secondary-action-button" disabled={locked || !text.trim()} onClick={analyze}>Kiểm tra danh sách</button>
+          <p className="setup-note">Hỗ trợ số thứ tự, Y-/Y/Y+, TBY-/TBY/TBY+, TB-/TB/TB+ và các trình hiện có. Không tự đổi trình của hồ sơ cũ. Danh sách chỉ được lưu vào nháp sau khi bấm thêm; văn bản chưa áp dụng chưa được lưu.</p>
+          <button type="button" className="secondary-setup-button" disabled={locked || !text.trim()} onClick={analyze}>Kiểm tra danh sách</button>
           {rows.length > 0 && (
             <>
               <div className="bulk-roster-toolbar">
@@ -111,7 +119,7 @@ export function BulkRosterImport({ players, disabled, refreshPlayers, createPlay
                     {BADMINTON_SKILL_LEVELS.map(level => <option key={level} value={level}>{skillLevelLabel(level)}</option>)}
                   </select>
                 </label>
-                <button type="button" className="secondary-action-button" disabled={locked || !defaultSkill}
+                <button type="button" className="secondary-setup-button" disabled={locked || !defaultSkill}
                   onClick={() => setRows(current => current.map(row => !row.done && row.decision === 'new' && !row.skill && !row.unknownSkill ? { ...row, skill: defaultSkill } : row))}>Áp dụng cho dòng thiếu trình</button>
               </div>
               <div className="bulk-roster-rows">
@@ -150,8 +158,8 @@ export function BulkRosterImport({ players, disabled, refreshPlayers, createPlay
                 })}
               </div>
               {duplicateBulkDecision(rows) && <p className="setup-error" role="alert">Có hồ sơ hoặc tên tạo mới bị lặp trong danh sách. Chọn hồ sơ khác hoặc bỏ qua dòng lặp.</p>}
-              <button type="button" className="primary-action-button setup-primary-action" disabled={locked || invalid || !pending.length} onClick={() => void apply()}>
-                {busy ? 'Đang lưu danh sách vào nháp…' : 'Thêm danh sách vào nháp'}
+              <button type="button" className="primary-setup-button" disabled={locked || invalid || !pending.length} onClick={() => void apply()}>
+                {busy ? 'Đang xử lý…' : 'Thêm danh sách vào phiên'}
               </button>
             </>
           )}

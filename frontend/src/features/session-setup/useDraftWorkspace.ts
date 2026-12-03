@@ -8,23 +8,20 @@ export function useDraftWorkspace(id: string) {
   })
   const [draft, setDraft] = useState(initial.draft)
   const [storageError, setStorageError] = useState(initial.error)
-  const [storageStatus, setStorageStatus] = useState<'new' | 'saving' | 'saved' | 'error'>(
-    initial.error ? 'error' : initial.draft.revision > 0 ? 'saved' : 'new',
-  )
   const current = useRef(initial.draft)
   function update(patch: Partial<DraftWorkspace> | ((draft: DraftWorkspace) => Partial<DraftWorkspace>)): boolean {
-    setStorageStatus('saving')
     try {
       const previous = current.current
-      const next = saveDraft(previous, typeof patch === 'function' ? patch(previous) : patch)
+      const changes = typeof patch === 'function' ? patch(previous) : patch
+      if (Object.keys(changes).length === 0 && storageError) return false
+      const next = saveDraft(previous, changes)
       current.current = next
-      setDraft(next); setStorageError(''); setStorageStatus('saved')
+      setDraft(next); setStorageError('')
       return true
     } catch (error) {
       setStorageError(error instanceof Error ? error.message : 'Không thể lưu bản nháp.')
-      setStorageStatus('error')
       return false
     }
   }
-  return { draft, update, storageError, storageStatus }
+  return { draft, update, storageError }
 }

@@ -2,7 +2,6 @@
 .section-disclosure-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.65rem; min-width: 0; }
 .section-disclosure-heading { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .section-disclosure-heading > :is(h2,h3) { margin: 0; }
-.section-disclosure-summary { margin-top: 0.35rem; color: var(--muted-text); font-size: 0.8rem; line-height: 1.4; }
 .section-disclosure-toggle {
   display: inline-flex; align-items: center; justify-content: center;
   flex: 0 0 2.5rem; width: 2.5rem; min-height: 2.5rem;

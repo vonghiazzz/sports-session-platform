@@ -1,66 +1,56 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { emptyDraft, listDrafts, saveDraft, saveJournal } from './draftWorkspace'
 import { SessionDraftList } from './SessionDraftList'
 
-function renderList() {
-  return {
-    user: userEvent.setup(),
-    ...render(<MemoryRouter><SessionDraftList /></MemoryRouter>),
-  }
-}
-
 describe('SessionDraftList', () => {
   beforeEach(() => localStorage.clear())
-
-  it('searches and paginates many independent drafts without losing them', async () => {
-    for (let index = 1; index <= 7; index++) {
-      saveDraft(emptyDraft(`draft-${index}`), {
-        title: index === 7 ? 'Giải cuối tuần' : `Phiên ${index}`,
-        date: `2026-12-${String(index).padStart(2, '0')}`,
-      })
-    }
-    const { user } = renderList()
-    expect(screen.getAllByRole('link', { name: 'Mở bản nháp' })).toHaveLength(6)
-    expect(screen.getByText('Trang 1 / 2')).toBeVisible()
-    await user.type(screen.getByLabelText('Tìm bản nháp'), 'giai cuoi tuan')
-    expect(screen.getByRole('heading', { name: 'Giải cuối tuần' })).toBeVisible()
+  it('searches all drafts, pages ten at a time and only deletes after confirmation', async () => {
+    for (let i = 1; i <= 12; i++) saveDraft(emptyDraft('draft-' + i), { title: 'Phiên ' + i })
+    const user = userEvent.setup()
+    render(<SessionDraftList />, { wrapper: MemoryRouter })
+    expect(screen.getAllByRole('link', { name: 'Mở bản nháp' })).toHaveLength(10)
+    const nav = within(screen.getByRole('navigation', { name: 'Phân trang phiên nháp' }))
+    await user.click(nav.getByRole('button', { name: 'Sau' }))
+    expect(screen.getAllByRole('link', { name: 'Mở bản nháp' })).toHaveLength(2)
+    await user.type(screen.getByLabelText('Tìm phiên nháp'), 'phien 12')
     expect(screen.getAllByRole('link', { name: 'Mở bản nháp' })).toHaveLength(1)
-    expect(listDrafts()).toHaveLength(7)
+    expect(screen.getByRole('link', { name: 'Mở bản nháp' })).toHaveAttribute('href', '/sessions/drafts/draft-12')
+    await user.click(screen.getByRole('button', { name: 'Xóa bản nháp' }))
+    expect(listDrafts()).toHaveLength(12)
+    await user.click(screen.getByRole('button', { name: 'Xác nhận xóa nháp' }))
+    expect(listDrafts()).toHaveLength(11)
   })
-
-  it('requires confirmation before deleting and prevents deletion during publish recovery', async () => {
-    const removable = saveDraft(emptyDraft('remove'), { title: 'Nháp có thể xóa' })
-    const locked = saveDraft(emptyDraft('locked'), { title: 'Nháp đang xác nhận' })
-    saveJournal('locked', {
-      revision: locked.revision,
-      startImmediately: true,
-      mapped: {},
-      pending: 'session',
-      sessionId: null,
-      completed: false,
+  it('finds drafts across pages by date and accent-insensitive staged player name', async () => {
+    saveDraft(emptyDraft('target'), {
+      title: 'Buổi cuối tuần', date: '2026-12-05',
+      players: [{ id: 'draft:player', request: { displayName: 'Đặng Văn An', sport: 'BADMINTON', skillLevel: 'WEAK' }, knownMatches: [] }],
+      playerIds: ['draft:player'],
     })
-    const { user } = renderList()
-    expect(removable.revision).toBe(1)
-    expect(screen.getByText('Cần kiểm tra kết quả ghi dữ liệu')).toBeVisible()
-    expect(screen.getAllByRole('button', { name: 'Xóa bản nháp' })).toHaveLength(1)
-    await user.click(screen.getByRole('button', { name: 'Xóa bản nháp' }))
-    expect(listDrafts()).toHaveLength(2)
-    await user.click(screen.getByRole('button', { name: 'Xác nhận xóa bản nháp' }))
-    expect(listDrafts().map(draft => draft.id)).toEqual(['locked'])
+    for (let i = 1; i <= 12; i++) saveDraft(emptyDraft('other-' + i), { title: 'Phiên ' + i, date: '2026-12-06' })
+    const user = userEvent.setup()
+    render(<SessionDraftList />, { wrapper: MemoryRouter })
+    const input = screen.getByLabelText('Tìm phiên nháp')
+    await user.type(input, 'dang van an')
+    expect(screen.getAllByRole('link', { name: 'Mở bản nháp' })).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'Mở bản nháp' })).toHaveAttribute('href', '/sessions/drafts/target')
+    await user.clear(input)
+    await user.type(input, '2026-12-05')
+    expect(screen.getAllByRole('link', { name: 'Mở bản nháp' })).toHaveLength(1)
+    expect(screen.getByRole('link', { name: 'Mở bản nháp' })).toHaveAttribute('href', '/sessions/drafts/target')
+    await user.clear(input)
+    await user.type(input, 'khong ton tai')
+    expect(screen.getByText('Không có bản nháp phù hợp')).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'Mở bản nháp' })).not.toBeInTheDocument()
+    expect(listDrafts()).toHaveLength(13)
   })
-
-  it('keeps the active search visible after deleting down to one page', async () => {
-    for (let index = 1; index <= 7; index++) {
-      saveDraft(emptyDraft(`delete-${index}`), { title: `Nháp ${index}` })
-    }
-    const { user } = renderList()
-    await user.type(screen.getByLabelText('Tìm bản nháp'), 'Nháp 7')
-    await user.click(screen.getByRole('button', { name: 'Xóa bản nháp' }))
-    await user.click(screen.getByRole('button', { name: 'Xác nhận xóa bản nháp' }))
-    expect(screen.getByLabelText('Tìm bản nháp')).toHaveValue('Nháp 7')
-    expect(screen.getByText('Không tìm thấy bản nháp phù hợp.')).toBeVisible()
+  it('does not offer deletion for a draft with unresolved writes', () => {
+    const draft = saveDraft(emptyDraft('locked'), { title: 'Locked' })
+    saveJournal(draft.id, { revision: draft.revision, mapped: {}, pending: 'session', startImmediately: true, sessionId: null, completed: false })
+    render(<SessionDraftList />, { wrapper: MemoryRouter })
+    expect(screen.getByText('Cần kiểm tra')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Xóa bản nháp' })).not.toBeInTheDocument()
   })
 })

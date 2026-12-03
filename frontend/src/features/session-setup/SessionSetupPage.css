@@ -1,5 +1,5 @@
 .session-setup {
-  width: min(calc(100% - 2rem), 76rem);
+  width: min(100% - 2rem, 76rem);
   margin: 0 auto;
   padding: 1.5rem 0 4rem;
 }
@@ -117,7 +117,9 @@
 .setup-field input:focus-visible,
 .setup-field select:focus-visible,
 .choice-card:focus-within,
-.setup-inline-action:focus-visible {
+.setup-link-button:focus-visible,
+.primary-setup-button:focus-visible,
+.secondary-setup-button:focus-visible {
   outline: 3px solid #8dd7c7;
   outline-offset: 2px;
 }
@@ -143,6 +145,15 @@
   font-weight: 800;
 }
 
+.setup-link-button {
+  margin-top: 0.9rem;
+  border: 0;
+  padding: 0.25rem 0;
+  color: var(--accent-strong);
+  background: transparent;
+  font-weight: 800;
+}
+
 .inline-create-form {
   align-items: end;
   margin-top: 0.9rem;
@@ -152,6 +163,33 @@
 
 .compact-form {
   grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.secondary-setup-button,
+.primary-setup-button {
+  border-radius: 0.65rem;
+  padding: 0.72rem 1rem;
+  font-weight: 800;
+}
+
+.secondary-setup-button {
+  border: 1px solid var(--accent-strong);
+  color: var(--accent-strong);
+  background: #ffffff;
+}
+
+.primary-setup-button {
+  width: 100%;
+  margin-top: 1rem;
+  border: 1px solid var(--accent-strong);
+  color: #ffffff;
+  background: var(--accent-strong);
+}
+
+.secondary-setup-button:disabled,
+.primary-setup-button:disabled {
+  cursor: wait;
+  opacity: 0.6;
 }
 
 .choice-grid {
@@ -266,7 +304,7 @@
 
 @media (max-width: 44rem) {
   .session-setup {
-    width: min(calc(100% - 1rem), 76rem);
+    width: min(100% - 1rem, 76rem);
     padding-top: 0.5rem;
   }
 
@@ -281,7 +319,7 @@
     grid-template-columns: 1fr;
   }
 
-  .secondary-action-button {
+  .secondary-setup-button {
     width: 100%;
   }
 }
@@ -309,8 +347,8 @@
 }
 .setup-player-page-toolbar select:focus-visible { outline: 3px solid #8dd7c7; outline-offset: 2px; }
 .setup-player-pagination { justify-content: center; }
-.setup-player-pagination .secondary-action-button { width: auto; min-height: 2.5rem; padding: 0.45rem 0.85rem; }
-.setup-player-pagination .secondary-action-button:disabled { cursor: not-allowed; }
+.setup-player-pagination .secondary-setup-button { width: auto; min-height: 2.5rem; padding: 0.45rem 0.85rem; }
+.setup-player-pagination .secondary-setup-button:disabled { cursor: not-allowed; }
 
 .bulk-roster { margin-bottom: 1rem; }
 .bulk-roster-panel { display: grid; gap: 0.75rem; margin-top: 0.6rem; padding: 0.85rem; min-width: 0; border: 1px solid var(--border); border-radius: 0.75rem; background: var(--surface-subtle); }
@@ -328,13 +366,9 @@
 .setup-draft-notice { padding: 0.85rem; border: 1px solid var(--border); border-radius: 0.75rem; background: var(--surface); color: var(--accent-strong); }
 .setup-draft-notice p { margin: 0.35rem 0; color: var(--muted-text); font-size: 0.85rem; overflow-wrap: anywhere; }
 .setup-draft-notice [role="alert"] { color: var(--danger-text); }
-.setup-draft-notice time { font-weight: 750; }
-.setup-inline-action { margin-top: 0.9rem; }
-.setup-primary-action { width: 100%; margin-top: 1rem; }
-.setup-create-planned { margin-top: 0.6rem; }
-.setup-exit-link { flex: 0 0 auto; margin: 0; color: #ffffff; border-color: rgb(255 255 255 / 65%); background: rgb(255 255 255 / 10%); text-decoration: none; }
-.setup-exit-link:hover { color: var(--accent-strong); background: #ffffff; }
-.setup-review > .section-disclosure-content > .secondary-action-button { margin-top: 0.6rem; }
-.setup-draft-resources { display: grid; gap: 0.6rem; margin-top: 1rem; }
-.setup-draft-resources > h3, .setup-draft-resources > p { margin: 0; }
-.setup-draft-resources > div { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.6rem; border: 1px solid var(--border); border-radius: 0.65rem; padding: 0.65rem; background: var(--surface-subtle); }
+.setup-review > .section-disclosure-content > .secondary-setup-button { margin-top: 0.6rem; }
+
+.session-setup .setup-link-button { min-height: 2.5rem; }
+.session-setup :is(.secondary-setup-button, .primary-setup-button) { min-height: 2.75rem; }
+.session-setup :is(.setup-link-button, .secondary-setup-button, .primary-setup-button):disabled { opacity: 0.55; cursor: not-allowed; }
+.session-setup .review-details dd { overflow-wrap: anywhere; }

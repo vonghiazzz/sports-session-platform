@@ -1,7 +1,7 @@
 import { HttpError } from '../../api/http'
 import { createVenue, createCourt, createPlayer, createSession, getVenues, getSetupPlayers, getSetupVenueCourts, getSetupSession, getSetupSessionCourts, getSetupSessionParticipants, addSessionCourt, addSessionParticipant, startSetupSession } from '../../api/sessionSetupApi'
 import { normalizedIdentityName, possibleDuplicatePlayers } from '../../lib/playerIdentity'
-import { finishDraft, isTemporaryId, readDraft, readJournal, saveJournal, type PublishJournal } from './draftWorkspace'
+import { finishDraft, isTemporaryId, readDraft, readJournal, releaseEmptyJournal, saveJournal, type PublishJournal } from './draftWorkspace'
 import { validateSessionSetupDraft } from './sessionSetupModel'
 
 const sameIds = (a: readonly string[], b: readonly string[]) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort())
@@ -9,7 +9,7 @@ export type PublishProgress = (message: string, sessionId: string | null) => voi
 export async function publishDraft(id: string, revision: number, startImmediately: boolean, progress: PublishProgress): Promise<string> {
   const run = () => publishLocked(id, revision, startImmediately, progress)
   if (typeof navigator !== 'undefined' && navigator.locks) {
-    return navigator.locks.request('sports-publish:' + id, { ifAvailable: true }, lock => {
+    return navigator.locks.request('sports-publish-workspace', { ifAvailable: true }, lock => {
       if (!lock) throw new Error('Bản nháp đang được tạo ở tab khác.')
       return run()
     })
@@ -70,7 +70,10 @@ async function publishLocked(id: string, revision: number, startImmediately: boo
       if (!result.id || isTemporaryId(result.id)) throw new Error('Phản hồi không có mã thật.')
       checkpoint(session ? { sessionId: result.id, pending: null } : { mapped: { ...journal.mapped, [key]: result.id }, pending: null })
     } catch (error) {
-      if (error instanceof HttpError && [400, 401, 403, 404, 409, 422].includes(error.status)) checkpoint({ pending: null })
+      if (error instanceof HttpError && [400, 401, 403, 404, 409, 422].includes(error.status)) {
+        checkpoint({ pending: null })
+        releaseEmptyJournal(id)
+      }
       throw error
     }
   }

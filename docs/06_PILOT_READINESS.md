@@ -10,9 +10,8 @@ This document prepares the operational package for a future controlled Sports pi
 
 Current application release baseline:
 
-- application SHA: `5ffbed26ead5c78c54d89c6b527c7890a94cd278` (PR #92, Vercel Production READY);
+- application SHA: `136eaa60ccdf2acfeba2009f57f6c4b3b269a03c`;
 - CR-14A/B/C/D/E: `PRODUCTION_VERIFIED`;
-- CR-15A/B/C/D: `PRODUCTION_VERIFIED`; CR-15F/G is local/CI-pending and is not part of the pilot release until merged and production-verified;
 - Flyway: V18;
 - EOP/IAM and tenant isolation: `DEFERRED_EOP_INTEGRATION`;
 - physical iPhone acceptance: `UNVERIFIED_DEVICE`.

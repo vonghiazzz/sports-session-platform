@@ -180,13 +180,13 @@ describe('SessionSetupPage', () => {
   it('restores a saved workspace including new venue, court and player without any API writes', async () => {
     const first = renderPage('restore-test')
     await first.user.type(screen.getByLabelText('Tiêu đề phiên'), 'Phiên nháp thứ Bảy')
-    await first.user.click(screen.getByRole('button', { name: 'Thêm địa điểm vào nháp' }))
+    await first.user.click(screen.getByRole('button', { name: '+ Tạo địa điểm mới' }))
     await first.user.type(screen.getByLabelText('Tên địa điểm'), 'Địa điểm nháp')
     await first.user.click(screen.getByRole('button', { name: 'Thêm địa điểm vào nháp' }))
-    await first.user.click(screen.getByRole('button', { name: 'Thêm sân vào nháp' }))
+    await first.user.click(screen.getByRole('button', { name: '+ Thêm sân' }))
     await first.user.type(screen.getByLabelText('Tên sân'), 'Sân nháp')
     await first.user.click(screen.getByRole('button', { name: 'Thêm sân vào nháp' }))
-    await first.user.click(screen.getByRole('button', { name: 'Thêm người chơi vào nháp' }))
+    await first.user.click(screen.getByRole('button', { name: '+ Tạo người chơi mới' }))
     await first.user.type(screen.getByLabelText('Tên hiển thị'), 'Người nháp')
     await first.user.selectOptions(screen.getByLabelText('Trình độ'), 'WEAK')
     await first.user.click(screen.getByRole('button', { name: 'Thêm người chơi vào nháp' }))
@@ -205,55 +205,35 @@ describe('SessionSetupPage', () => {
     expect(listDrafts()).toHaveLength(1)
   })
 
-  it('never reports a saved draft when browser storage rejects the write', async () => {
-    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new DOMException('Quota exceeded', 'QuotaExceededError')
-    })
-    const { user } = renderPage('storage-failure')
-    await user.type(screen.getByLabelText('Tiêu đề phiên'), 'Không thể lưu')
-    expect(screen.getByText('Chưa lưu được')).toBeVisible()
-    expect(screen.getByRole('alert')).toHaveTextContent('Không thể lưu bản nháp.')
-    expect(screen.queryByText('Đã lưu nháp')).not.toBeInTheDocument()
-    expect(readDraft('storage-failure')).toBeNull()
-    setItem.mockRestore()
-  })
-
-  it('shows useful selected values when setup sections are collapsed', async () => {
-    const { user } = renderPage('summary-test')
-    await user.type(screen.getByLabelText('Ngày'), '2026-09-05')
-    await user.type(screen.getByLabelText('Giờ bắt đầu'), '18:00')
-    await user.type(screen.getByLabelText('Giờ kết thúc'), '20:00')
+  it('preserves the selected counts in collapsed sections and confirms exit with unapplied input', async () => {
+    const { user } = renderPage()
     await user.selectOptions(screen.getByLabelText('Chọn địa điểm'), 'venue-1')
     await user.click(screen.getByRole('checkbox', { name: 'Sân 1' }))
     await user.click(screen.getByRole('checkbox', { name: /Nguyễn An/ }))
-    await user.click(screen.getByRole('button', { name: 'Thu gọn Thông tin phiên' }))
-    await user.click(screen.getByRole('button', { name: 'Thu gọn Địa điểm' }))
-    await user.click(screen.getByRole('button', { name: 'Thu gọn Sân' }))
     await user.click(screen.getByRole('button', { name: 'Thu gọn Người chơi' }))
-    expect(screen.getByText('2026-09-05 · 18:00–20:00')).toBeVisible()
-    expect(screen.getAllByText('Nhà thi đấu A').some(element => element.classList.contains('section-disclosure-summary'))).toBe(true)
-    expect(screen.getByText('1 sân đã chọn · 0 sân mới lưu tạm')).toBeVisible()
-    expect(screen.getByText('1 người đã chọn · 0 hồ sơ mới lưu tạm')).toBeVisible()
+    expect(screen.getByText('Đã chọn 1 người chơi.')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Mở rộng Người chơi' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Mở rộng Người chơi' }))
+    await user.click(screen.getByRole('button', { name: '+ Tạo người chơi mới' }))
+    await user.type(screen.getByLabelText('Tên hiển thị'), 'Chưa thêm')
+    await user.click(screen.getByRole('button', { name: 'Lưu và thoát' }))
+    expect(screen.getByRole('link', { name: 'Vẫn thoát' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Tiếp tục chỉnh sửa' }))
+    expect(screen.getByLabelText('Tên hiển thị')).toHaveValue('Chưa thêm')
+    expect(createPlayerMock).not.toHaveBeenCalled()
   })
 
-  it('removes staged resources from the draft without making API writes', async () => {
-    const { user } = renderPage('remove-staged')
-    await user.click(screen.getByRole('button', { name: 'Thêm địa điểm vào nháp' }))
-    await user.type(screen.getByLabelText('Tên địa điểm'), 'Địa điểm tạm')
-    await user.click(screen.getByRole('button', { name: 'Thêm địa điểm vào nháp' }))
-    await user.click(screen.getByRole('button', { name: 'Thêm sân vào nháp' }))
-    await user.type(screen.getByLabelText('Tên sân'), 'Sân tạm')
-    await user.click(screen.getByRole('button', { name: 'Thêm sân vào nháp' }))
-    await user.click(screen.getByRole('button', { name: 'Thêm người chơi vào nháp' }))
-    await user.type(screen.getByLabelText('Tên hiển thị'), 'Người tạm')
-    await user.selectOptions(screen.getByLabelText('Trình độ'), 'WEAK')
-    await user.click(screen.getByRole('button', { name: 'Thêm người chơi vào nháp' }))
-    await user.click(screen.getByRole('button', { name: 'Xóa hồ sơ tạm Người tạm' }))
-    await user.click(screen.getByRole('button', { name: 'Xóa địa điểm tạm Địa điểm tạm' }))
-    expect(readDraft('remove-staged')).toMatchObject({ venues: [], courts: [], players: [], venueId: '', courtIds: [], playerIds: [] })
-    expect(createVenueMock).not.toHaveBeenCalled()
-    expect(createCourtMock).not.toHaveBeenCalled()
-    expect(createPlayerMock).not.toHaveBeenCalled()
+  it('shows failed persistence and blocks publication without changing saved selections', async () => {
+    const { user } = renderPage('quota-ui')
+    await user.type(screen.getByLabelText('Tiêu đề phiên'), 'Saved')
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => { throw new DOMException('Storage full', 'QuotaExceededError') })
+    try {
+      await user.click(screen.getByRole('checkbox', { name: /Nguyễn An/ }))
+      expect(screen.getByText('Chưa lưu được bản nháp')).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Tạo và bắt đầu phiên' })).toBeDisabled()
+      expect(readDraft('quota-ui')?.playerIds).toEqual([])
+      expect(executeMock).not.toHaveBeenCalled()
+    } finally { write.mockRestore() }
   })
 
   it('paginates the filtered roster and retains exact selected IDs across pages and search', async () => {
@@ -343,7 +323,7 @@ describe('SessionSetupPage', () => {
     createCourtMock.mockResolvedValue({ ...courts[0], id: 'court-new' })
     const { user } = renderPage()
 
-    await user.click(screen.getByRole('button', { name: 'Thêm địa điểm vào nháp' }))
+    await user.click(screen.getByRole('button', { name: '+ Tạo địa điểm mới' }))
     await user.type(screen.getByLabelText('Tên địa điểm'), 'Nhà thi đấu mới')
     await user.type(screen.getByLabelText('Địa chỉ hoặc mô tả (không bắt buộc)'), 'Quận 7')
     await user.click(screen.getByRole('button', { name: 'Thêm địa điểm vào nháp' }))
@@ -352,7 +332,7 @@ describe('SessionSetupPage', () => {
     expect(screen.getByRole('option', { name: /Nhà thi đấu mới.*Nháp/ })).toBeInTheDocument()
 
     await user.selectOptions(screen.getByLabelText('Chọn địa điểm'), 'venue-1')
-    await user.click(screen.getByRole('button', { name: 'Thêm sân vào nháp' }))
+    await user.click(screen.getByRole('button', { name: '+ Thêm sân' }))
     await user.type(screen.getByLabelText('Tên sân'), 'Sân mới')
     await user.click(screen.getByRole('button', { name: 'Thêm sân vào nháp' }))
 
@@ -363,7 +343,7 @@ describe('SessionSetupPage', () => {
   it('requires an explicit Skill when creating a new Player', async () => {
     const { user } = renderPage()
 
-    await user.click(screen.getByRole('button', { name: 'Thêm người chơi vào nháp' }))
+    await user.click(screen.getByRole('button', { name: '+ Tạo người chơi mới' }))
 
     const skill = screen.getByLabelText('Trình độ')
     expect(skill).toHaveValue('')
@@ -380,13 +360,13 @@ describe('SessionSetupPage', () => {
   it('requires confirmation for a similar name and allows selecting the existing UUID', async () => {
     const { user } = renderPage()
     await user.type(screen.getByLabelText('Tìm người chơi'), 'nguyen an')
-    await user.click(screen.getByRole('button', { name: 'Thêm người chơi vào nháp' }))
+    await user.click(screen.getByRole('button', { name: '+ Tạo người chơi mới' }))
     await user.selectOptions(screen.getByLabelText('Trình độ'), 'GOOD')
     expect(screen.getByRole('button', { name: 'Thêm người chơi vào nháp' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Dùng P000001' }))
     expect(createPlayerMock).not.toHaveBeenCalled()
     expect(screen.getByText('Đã chọn 1 người chơi.')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Thêm người chơi vào nháp' }))
+    await user.click(screen.getByRole('button', { name: '+ Tạo người chơi mới' }))
     await user.selectOptions(screen.getByLabelText('Trình độ'), 'GOOD')
     await user.click(screen.getByLabelText('Đây là người khác, vẫn tạo hồ sơ mới'))
     createPlayerMock.mockResolvedValue({ ...players[0], id: 'new-duplicate' })
@@ -404,7 +384,7 @@ describe('SessionSetupPage', () => {
     const { user } = renderPage()
 
     await user.type(screen.getByLabelText('Tìm người chơi'), 'Lê Chi')
-    await user.click(screen.getByRole('button', { name: 'Thêm người chơi vào nháp' }))
+    await user.click(screen.getByRole('button', { name: '+ Tạo người chơi mới' }))
     await user.selectOptions(screen.getByLabelText('Trình độ'), 'GOOD')
     await user.click(screen.getByRole('button', { name: 'Thêm người chơi vào nháp' }))
 

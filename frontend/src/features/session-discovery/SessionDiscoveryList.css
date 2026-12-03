@@ -80,66 +80,6 @@
   margin-top: 0;
 }
 
-.draft-search {
-  display: grid;
-  max-width: 28rem;
-  gap: 0.35rem;
-  margin-top: 1rem;
-  color: var(--muted-text);
-  font-size: 0.78rem;
-  font-weight: 750;
-}
-
-.draft-search input {
-  width: 100%;
-  min-height: 2.6rem;
-  border: 1px solid #aebdb8;
-  border-radius: 0.65rem;
-  padding: 0.65rem 0.75rem;
-  color: var(--text);
-  background: var(--surface);
-}
-
-.draft-search input:focus-visible {
-  outline: 3px solid #8dd7c7;
-  outline-offset: 2px;
-}
-
-.draft-card p {
-  margin: 0.25rem 0;
-}
-
-.draft-saved-time,
-.draft-saved-time time {
-  color: var(--muted-text);
-  font-size: 0.78rem;
-}
-
-.draft-warning {
-  color: #76500e;
-  font-weight: 750;
-}
-
-.draft-card-actions,
-.draft-pagination {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.draft-card-actions a {
-  margin-top: 0;
-  text-decoration: none;
-}
-
-.draft-pagination {
-  justify-content: center;
-  margin-top: 1rem;
-  color: var(--muted-text);
-  font-size: 0.8rem;
-}
-
 .session-status {
   display: inline-flex;
   border-radius: 999px;
