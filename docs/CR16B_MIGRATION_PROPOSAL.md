@@ -806,6 +806,24 @@ reference_anomalies AS MATERIALIZED (
      WHERE mp.id IS NULL OR sp.id IS NULL
 
     UNION ALL
+    SELECT 'courts.venue'
+      FROM public.courts c
+      LEFT JOIN public.venues v ON v.id = c.venue_id
+     WHERE v.id IS NULL
+
+    UNION ALL
+    SELECT 'player_sport_profiles.player'
+      FROM public.player_sport_profiles psp
+      LEFT JOIN public.players p ON p.id = psp.player_id
+     WHERE p.id IS NULL
+
+    UNION ALL
+    SELECT 'player_ratings.player'
+      FROM public.player_ratings pr
+      LEFT JOIN public.players p ON p.id = pr.player_id
+     WHERE p.id IS NULL
+
+    UNION ALL
     SELECT 'session_finances.parent'
       FROM public.session_finances f
       LEFT JOIN public.sessions s ON s.id = f.session_id
@@ -1053,7 +1071,8 @@ REVOKE CREATE ON SCHEMA public, sports_private FROM PUBLIC;
 REVOKE CREATE ON SCHEMA public, sports_private
     FROM sports_app_runtime, sports_job_runtime;
 
-REVOKE TRUNCATE ON ALL TABLES IN SCHEMA public, sports_private
+REVOKE TRUNCATE, TRIGGER, REFERENCES
+    ON ALL TABLES IN SCHEMA public, sports_private
     FROM sports_app_runtime, sports_job_runtime;
 
 REVOKE ALL ON public.session_audit_events
