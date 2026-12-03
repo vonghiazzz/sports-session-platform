@@ -186,8 +186,7 @@ class MatchmakingRecommendationAcceptanceIntegrationTest
     }
 
     @Test
-    void realGenerateThenAcceptStartsRecommendedMatchAtomically()
-            throws Exception {
+    void realGenerateThenAcceptCreatesCallingMatchWithoutOfficialPlay() throws Exception {
         RuntimeFixture fixture = createFixture(1, 4);
         JsonNode recommendation = generate(fixture, 0);
         Map<String, Object> body = acceptBody(recommendation);
@@ -195,49 +194,29 @@ class MatchmakingRecommendationAcceptanceIntegrationTest
         MvcResult accepted = accept(fixture, 0, body)
                 .andExpect(status().isCreated())
                 .andExpect(header().doesNotExist("Location"))
-                .andExpect(jsonPath("$.status").value("PLAYING"))
+                .andExpect(jsonPath("$.status").value("CREATED"))
                 .andExpect(jsonPath("$.source").value("RECOMMENDATION"))
-                .andExpect(jsonPath("$.sessionId")
-                        .value(fixture.sessionId().toString()))
-                .andExpect(jsonPath("$.sessionCourtId")
-                        .value(fixture.sessionCourtIds().getFirst().toString()))
+                .andExpect(jsonPath("$.sessionId").value(fixture.sessionId().toString()))
+                .andExpect(jsonPath("$.sessionCourtId").value(fixture.sessionCourtIds().getFirst().toString()))
                 .andExpect(jsonPath("$.participants.length()").value(4))
+                .andExpect(jsonPath("$.startedAt").doesNotExist())
                 .andReturn();
 
-        JsonNode response = objectMapper.readTree(
-                accepted.getResponse().getContentAsString()
-        );
-        assertThat(events.stream(MatchStarted.class).toList()).singleElement().satisfies(event -> {
-            assertThat(event.matchId()).isEqualTo(UUID.fromString(response.get("id").asText()));
-            assertThat(event.participantIds()).containsExactlyInAnyOrderElementsOf(fixture.participantIds());
+        JsonNode response = objectMapper.readTree(accepted.getResponse().getContentAsString());
+        UUID matchId = UUID.fromString(response.get("id").asText());
+        assertThat(response.get("createdAt").asText()).isEqualTo(OPERATION_TIME.toString());
+        assertThat(events.stream(MatchStarted.class)).isEmpty();
+        assertThat(matchRepository.findAll()).singleElement().satisfies(match -> {
+            assertThat(match.getId()).isEqualTo(matchId);
+            assertThat(match.getStatus()).isEqualTo(MatchStatus.CREATED);
+            assertThat(match.toDomain().source()).isEqualTo(MatchSource.RECOMMENDATION);
+            assertThat(match.toDomain().startedAt()).isNull();
         });
-        assertThat(response.get("createdAt").asText())
-                .isEqualTo(OPERATION_TIME.toString());
-        assertThat(response.get("startedAt").asText())
-                .isEqualTo(OPERATION_TIME.toString());
-        assertThat(matchRepository.findAll())
-                .singleElement()
-                .satisfies(match -> {
-                    assertThat(match.getStatus()).isEqualTo(MatchStatus.PLAYING);
-                    assertThat(match.toDomain().source())
-                            .isEqualTo(MatchSource.RECOMMENDATION);
-                    assertThat(match.toDomain().startedAt())
-                            .isEqualTo(OPERATION_TIME);
-                });
         assertThat(matchParticipantRepository.count()).isEqualTo(4);
-        assertThat(sessionCourt(fixture, 0).getStatus())
-                .isEqualTo(SessionCourtStatus.PLAYING);
-        assertThat(fixture.participantIds())
-                .allSatisfy(participantId -> {
-                    SessionParticipantEntity participant = participantRepository
-                            .findById(participantId)
-                            .orElseThrow();
-                    assertThat(participant.getStatus())
-                            .isEqualTo(ParticipantStatus.PLAYING);
-                    assertThat(participant.getWaitingSince()).isNull();
-                    assertThat(participant.toDomain().updatedAt())
-                            .isEqualTo(OPERATION_TIME);
-                });
+        assertThat(sessionCourt(fixture, 0).getStatus()).isEqualTo(SessionCourtStatus.AVAILABLE);
+        assertThat(fixture.participantIds()).allSatisfy(participantId ->
+                assertThat(participantRepository.findById(participantId)
+                        .orElseThrow().getStatus()).isEqualTo(ParticipantStatus.WAITING));
         assertThat(playerRatingRepository.count()).isZero();
         assertThat(ratingEventRepository.count()).isZero();
     }
@@ -352,36 +331,35 @@ class MatchmakingRecommendationAcceptanceIntegrationTest
     }
 
     @Test
-    void changedRatingsMayAcceptWhenStableCompositionRemainsTheSame()
-            throws Exception {
+    void changedRatingsMayAcceptWhenStableCompositionRemainsTheSame() throws Exception {
         RuntimeFixture fixture = createFixture(1, 4);
         JsonNode displayed = generate(fixture, 0);
         fixture.playerIds().forEach(this::createEqualPersistedRating);
 
         accept(fixture, 0, acceptBody(displayed))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.status").value("PLAYING"));
+                .andExpect(jsonPath("$.status").value("CREATED"));
 
         assertThat(matchRepository.count()).isEqualTo(1);
+        assertThat(matchRepository.findAll().getFirst().getStatus()).isEqualTo(MatchStatus.CREATED);
         assertThat(playerRatingRepository.count()).isEqualTo(4);
         assertThat(ratingEventRepository.count()).isZero();
+        assertThat(events.stream(MatchStarted.class)).isEmpty();
     }
 
     @Test
-    void generateAfterAcceptSupportsPlanningOnCurrentPlayingCourt()
-            throws Exception {
+    void generateAfterAcceptDoesNotAllocateAnotherMatchOnReservedCourt() throws Exception {
         RuntimeFixture fixture = createFixture(1, 4);
         JsonNode recommendation = generate(fixture, 0);
-        accept(fixture, 0, acceptBody(recommendation))
-                .andExpect(status().isCreated());
+        accept(fixture, 0, acceptBody(recommendation)).andExpect(status().isCreated());
 
-        mockMvc.perform(post(
-                        GENERATE_ENDPOINT,
-                        fixture.sessionId(),
-                        fixture.sessionCourtIds().getFirst()
-                ))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.outcome").value("UNAVAILABLE"));
+        JsonNode secondRecommendation = generate(fixture, 0);
+        assertThat(secondRecommendation).isNotNull();
+        assertThat(matchRepository.count()).isEqualTo(1);
+        assertThat(sessionCourt(fixture, 0).getStatus()).isEqualTo(SessionCourtStatus.AVAILABLE);
+        // The second recommendation is read-only; the authoritative MatchService reservation
+        // check must reject any attempt to allocate these same resources.
+        assertThat(matchRepository.findAll().getFirst().getStatus()).isEqualTo(MatchStatus.CREATED);
     }
 
     @Test
@@ -725,8 +703,7 @@ class MatchmakingRecommendationAcceptanceIntegrationTest
     }
 
     @Test
-    void concurrentIdenticalAcceptsHaveOneWinnerAndNoOrphanMatch()
-            throws Exception {
+    void concurrentIdenticalAcceptsHaveOneWinnerAndOneCallingMatch() throws Exception {
         RuntimeFixture fixture = createFixture(1, 4);
         Map<String, Object> body = acceptBody(generate(fixture, 0));
 
@@ -737,16 +714,14 @@ class MatchmakingRecommendationAcceptanceIntegrationTest
 
         assertOneCreatedAndOneConflict(statuses);
         assertThat(matchRepository.count()).isEqualTo(1);
-        assertThat(matchRepository.findAll().getFirst().getStatus())
-                .isEqualTo(MatchStatus.PLAYING);
+        assertThat(matchRepository.findAll().getFirst().getStatus()).isEqualTo(MatchStatus.CREATED);
         assertThat(matchParticipantRepository.count()).isEqualTo(4);
-        assertThat(sessionCourt(fixture, 0).getStatus())
-                .isEqualTo(SessionCourtStatus.PLAYING);
+        assertThat(sessionCourt(fixture, 0).getStatus()).isEqualTo(SessionCourtStatus.AVAILABLE);
+        assertThat(events.stream(MatchStarted.class)).isEmpty();
     }
 
     @Test
-    void samePlayersDifferentCourtsHaveOneAcceptedWinner()
-            throws Exception {
+    void samePlayersDifferentCourtsHaveOneAcceptedWinner() throws Exception {
         RuntimeFixture fixture = createFixture(2, 4);
         Map<String, Object> first = acceptBody(generate(fixture, 0));
         Map<String, Object> second = acceptBody(generate(fixture, 1));
@@ -758,19 +733,18 @@ class MatchmakingRecommendationAcceptanceIntegrationTest
 
         assertOneCreatedAndOneConflict(statuses);
         assertThat(matchRepository.count()).isEqualTo(1);
+        assertThat(matchRepository.findAll().getFirst().getStatus()).isEqualTo(MatchStatus.CREATED);
         assertThat(matchParticipantRepository.count()).isEqualTo(4);
         assertThat(fixture.sessionCourtIds().stream()
-                .map(id -> sessionCourtRepository.findById(id)
-                        .orElseThrow().getStatus()))
-                .containsExactlyInAnyOrder(
-                        SessionCourtStatus.PLAYING,
-                        SessionCourtStatus.AVAILABLE
-                );
+                .map(id -> sessionCourtRepository.findById(id).orElseThrow().getStatus()))
+                .containsOnly(SessionCourtStatus.AVAILABLE);
+        assertThat(fixture.participantIds()).allSatisfy(participantId ->
+                assertThat(participantRepository.findById(participantId)
+                        .orElseThrow().getStatus()).isEqualTo(ParticipantStatus.WAITING));
     }
 
     @Test
-    void sameCourtDifferentPlayersHaveOneMatchAndLosingPlayersWaiting()
-            throws Exception {
+    void sameCourtDifferentPlayersHaveOneCallingMatchAndLosingPlayersWaiting() throws Exception {
         RuntimeFixture fixture = createFixture(1, 8);
         List<UUID> firstPlayers = fixture.participantIds().subList(0, 4);
         List<UUID> secondPlayers = fixture.participantIds().subList(4, 8);
@@ -782,23 +756,16 @@ class MatchmakingRecommendationAcceptanceIntegrationTest
 
         assertThat(results).containsExactlyInAnyOrder(1, 0);
         assertThat(matchRepository.count()).isEqualTo(1);
+        assertThat(matchRepository.findAll().getFirst().getStatus()).isEqualTo(MatchStatus.CREATED);
         assertThat(matchParticipantRepository.count()).isEqualTo(4);
-        List<UUID> persistedParticipantIds = matchParticipantRepository.findAll()
-                .stream()
-                .map(entity -> entity.getSessionParticipantId())
-                .toList();
-        fixture.participantIds().forEach(participantId -> {
-            ParticipantStatus expected = persistedParticipantIds.contains(
-                    participantId
-            ) ? ParticipantStatus.PLAYING : ParticipantStatus.WAITING;
-            assertThat(participantRepository.findById(participantId)
-                    .orElseThrow().getStatus()).isEqualTo(expected);
-        });
+        assertThat(fixture.participantIds()).allSatisfy(participantId ->
+                assertThat(participantRepository.findById(participantId)
+                        .orElseThrow().getStatus()).isEqualTo(ParticipantStatus.WAITING));
+        assertThat(sessionCourt(fixture, 0).getStatus()).isEqualTo(SessionCourtStatus.AVAILABLE);
     }
 
     @Test
-    void partialPlayerOverlapAcrossCourtsHasOneWinnerWithoutDeadlock()
-            throws Exception {
+    void partialPlayerOverlapAcrossCourtsHasOneWinnerWithoutDeadlock() throws Exception {
         RuntimeFixture fixture = createFixture(2, 6);
         List<UUID> firstPlayers = fixture.participantIds().subList(0, 4);
         List<UUID> secondPlayers = List.of(
@@ -815,12 +782,14 @@ class MatchmakingRecommendationAcceptanceIntegrationTest
 
         assertThat(results).containsExactlyInAnyOrder(1, 0);
         assertThat(matchRepository.count()).isEqualTo(1);
+        assertThat(matchRepository.findAll().getFirst().getStatus()).isEqualTo(MatchStatus.CREATED);
         assertThat(matchParticipantRepository.count()).isEqualTo(4);
-        assertThat(fixture.participantIds().get(2))
-                .satisfies(participantId -> assertThat(
-                        participantRepository.findById(participantId)
-                                .orElseThrow().getStatus()
-                ).isEqualTo(ParticipantStatus.PLAYING));
+        assertThat(fixture.participantIds()).allSatisfy(participantId ->
+                assertThat(participantRepository.findById(participantId)
+                        .orElseThrow().getStatus()).isEqualTo(ParticipantStatus.WAITING));
+        assertThat(fixture.sessionCourtIds().stream()
+                .map(id -> sessionCourtRepository.findById(id).orElseThrow().getStatus()))
+                .containsOnly(SessionCourtStatus.AVAILABLE);
     }
 
     @Test
@@ -850,8 +819,7 @@ class MatchmakingRecommendationAcceptanceIntegrationTest
     }
 
     @Test
-    void acceptThenSessionCancelPreservesExistingCancellationPolicy()
-            throws Exception {
+    void acceptThenSessionCancelStopsPendingCallNotifications() throws Exception {
         RuntimeFixture fixture = createFixture(1, 4);
         Map<String, Object> body = acceptBody(generate(fixture, 0));
 
@@ -861,9 +829,9 @@ class MatchmakingRecommendationAcceptanceIntegrationTest
         assertThat(sessionRepository.findById(fixture.sessionId())
                 .orElseThrow().getStatus()).isEqualTo(SessionStatus.CANCELLED);
         assertThat(matchRepository.existsBySessionIdAndStatus(
-                fixture.sessionId(),
-                MatchStatus.PLAYING
-        )).isTrue();
+                fixture.sessionId(), MatchStatus.PLAYING
+        )).isFalse();
+        assertThat(events.stream(MatchStarted.class)).isEmpty();
     }
 
     private RuntimeFixture createFixture(int courtCount, int playerCount) {
