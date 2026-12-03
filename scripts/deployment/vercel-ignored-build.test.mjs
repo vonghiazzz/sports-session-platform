@@ -255,4 +255,3 @@ test('git diff failure fails open with exit code 1', () => {
     cleanup(fixture);
   }
 });
-
