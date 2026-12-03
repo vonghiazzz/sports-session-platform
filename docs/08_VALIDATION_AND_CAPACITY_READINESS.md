@@ -73,6 +73,27 @@ Exact-head evidence:
 
 Decision: 100 is accepted for progression to a separately reviewed **500 SSE** gate. This is not a production-capacity claim.
 
+## 1.2 CR-06C 500-player SSE gate
+
+Run `47030026593`: **PASS hard gates**.
+
+- Player rows created: **500**.
+- Actual connected SSE: **510** (500 Player + 10 Host).
+- HTTP/SSE handshake errors: **0%**.
+- p50 / p95 / p99 / max: **482 / 1,280 / 1,296 / 1,343 ms**.
+- SSE event p50 / p95 / p99 / max: **6 / 17 / 22 / 24 ms**.
+- Hikari pending peak: **0**.
+- JVM used peak: ~**285 MB**; GC: **18** pauses / **371 ms** total / **142 ms** max.
+- Backend Docker: CPU avg **47.23%**, peak **151.04%** on 1.5 CPU; memory max **413.8 MiB**.
+- DB: CPU avg **8.47%**, peak **27.90%**, memory **80.49 MiB**, max connections **11**, temp files **0**, deadlocks **0**.
+- Load generator: CPU avg **9.46%**, peak **54.11%**, memory **59.48 MiB**.
+
+Interpretation:
+- database, memory and generator are not the limiting resource at 500;
+- initial 510-connection establishment drives backend CPU close to its cgroup ceiling and p95 close to the 1.5 s hard gate;
+- steady SSE event delivery remains fast;
+- proceed to **1,000 SSE only** to locate the capacity boundary; do not proceed to 2,000 if 1,000 fails.
+
 ## 2. CR-06C — Capacity sequence
 
 A stage creates synthetic Player rows first. That is **not** the same as simultaneous connected clients.
@@ -99,10 +120,10 @@ Run 100 SSE first:
 
 ```bash
 LOAD_RESET_ACK=RESET_SPORTS_LOAD_TEST_ONLY \
-  bash scripts/load/run-local-stage.sh 500 sse 30
+  bash scripts/load/run-local-stage.sh 1000 sse 30
 ```
 
-100 has been reviewed and accepted. The next explicit command is 500 SSE; do not run 1,000 automatically after it. Review:
+100 and 500 have been reviewed and accepted. The next explicit command is 1,000 SSE; do not run 2,000 automatically after it. Review:
 
 - `.load-artifacts/.../evaluation.json`;
 - `docker-stats.tsv`;

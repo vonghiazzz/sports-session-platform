@@ -1,13 +1,6 @@
 name: CR-06C Capacity 500 SSE
 
 on:
-  pull_request:
-    branches:
-      - main
-    paths:
-      - '.github/workflows/cr06-capacity-500-sse.yml'
-      - 'docs/01_MASTER_PLAN.md'
-      - 'docs/08_VALIDATION_AND_CAPACITY_READINESS.md'
   workflow_dispatch:
 
 permissions:
@@ -46,15 +39,8 @@ jobs:
           bash -n scripts/load/run-local-stage.sh
       - name: Build and verify isolated Docker environment
         run: bash scripts/load/local-up.sh
-      - name: Run only the reviewed 500-player SSE stage
+      - name: Run reviewed 500-player SSE stage
         run: bash scripts/load/run-local-stage.sh 500 sse 30
-      - name: Print 500-player evidence
-        if: always()
-        run: |
-          find .load-artifacts -maxdepth 2 -type f -print 2>/dev/null || true
-          cat .load-artifacts/*/evaluation.json 2>/dev/null || true
-          cat .load-artifacts/*/resource-summary.txt 2>/dev/null || true
-          cat .load-artifacts/*/environment.txt 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -63,9 +49,6 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
           include-hidden-files: true
-      - name: Isolated Docker logs
-        if: failure()
-        run: docker compose -p sports-capacity -f scripts/load/docker-compose.capacity.yml logs --no-color || true
       - name: Tear down isolated environment
         if: always()
         run: docker compose -p sports-capacity -f scripts/load/docker-compose.capacity.yml down -v --remove-orphans || true
