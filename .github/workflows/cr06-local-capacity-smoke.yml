@@ -40,7 +40,7 @@ jobs:
           node --test scripts/load/load-core.test.mjs
           node --check scripts/load/session-load.mjs
           node --check scripts/load/evaluate-stage.mjs
-          bash -n scripts/load/local/common.sh
+          bash -n scripts/load/common.sh
           bash -n scripts/load/local-up.sh
           bash -n scripts/load/local-verify.sh
           bash -n scripts/load/local-reset.sh
