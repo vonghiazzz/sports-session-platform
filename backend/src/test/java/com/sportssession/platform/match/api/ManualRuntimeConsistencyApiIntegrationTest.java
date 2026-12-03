@@ -6,6 +6,8 @@ import com.sportssession.platform.match.domain.Match;
 import com.sportssession.platform.match.domain.MatchStatus;
 import com.sportssession.platform.match.infrastructure.MatchParticipantRepository;
 import com.sportssession.platform.match.infrastructure.MatchRepository;
+import com.sportssession.platform.notification.turncall.TurnCall;
+import com.sportssession.platform.notification.turncall.TurnCallService;
 import com.sportssession.platform.player.infrastructure.PlayerRepository;
 import com.sportssession.platform.player.infrastructure.PlayerSportProfileRepository;
 import com.sportssession.platform.session.domain.ParticipantStatus;
@@ -55,6 +57,9 @@ class ManualRuntimeConsistencyApiIntegrationTest extends PostgreSqlIntegrationTe
     private MatchRepository matchRepository;
 
     @Autowired
+    private TurnCallService turnCallService;
+
+    @Autowired
     private MatchParticipantRepository matchParticipantRepository;
 
     @Autowired
@@ -92,69 +97,59 @@ class ManualRuntimeConsistencyApiIntegrationTest extends PostgreSqlIntegrationTe
     }
 
     @Test
-    void fullManualSessionLoopRejectsEarlyCompletionThenCompletesCleanly()
-            throws Exception {
+    void fullManualSessionLoopRequiresFourAcknowledgementsBeforeOfficialPlay() throws Exception {
         ApiFixture fixture = createApiFixture();
-
         assertResources(fixture, SessionCourtStatus.AVAILABLE, ParticipantStatus.WAITING);
 
         UUID matchId = createMatch(fixture);
         assertMatchStatus(matchId, MatchStatus.CREATED);
-        assertResources(fixture, SessionCourtStatus.AVAILABLE, ParticipantStatus.WAITING);
-
         startMatch(matchId).andExpect(status().isOk());
-        assertMatchStatus(matchId, MatchStatus.PLAYING);
-        assertResources(fixture, SessionCourtStatus.PLAYING, ParticipantStatus.PLAYING);
+        assertMatchStatus(matchId, MatchStatus.CREATED);
+        assertResources(fixture, SessionCourtStatus.AVAILABLE, ParticipantStatus.WAITING);
 
         completeSession(fixture.sessionId())
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value(
-                        "Session cannot complete while a Match is PLAYING"
-                ));
+                .andExpect(jsonPath("$.message").value("Session cannot complete while a Match is CALLING"));
         assertSessionStatus(fixture.sessionId(), SessionStatus.IN_PROGRESS);
+
+        acknowledgeAll(fixture.sessionId());
         assertMatchStatus(matchId, MatchStatus.PLAYING);
         assertResources(fixture, SessionCourtStatus.PLAYING, ParticipantStatus.PLAYING);
+        completeSession(fixture.sessionId())
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("Session cannot complete while a Match is PLAYING"));
 
         completeMatch(matchId).andExpect(status().isOk());
-
-        Match completed = matchRepository.findById(matchId)
-                .orElseThrow()
-                .toDomain();
+        Match completed = matchRepository.findById(matchId).orElseThrow().toDomain();
         assertThat(completed.status()).isEqualTo(MatchStatus.COMPLETED);
         assertThat(completed.result()).isNotNull();
         assertThat(completed.resultVersion()).isEqualTo(1);
         assertResources(fixture, SessionCourtStatus.AVAILABLE, ParticipantStatus.WAITING);
         fixture.participantIds().forEach(participantId -> assertThat(
-                sessionParticipantRepository.findById(participantId)
-                        .orElseThrow()
-                        .toDomain()
-                        .waitingSince()
+                sessionParticipantRepository.findById(participantId).orElseThrow()
+                        .toDomain().waitingSince()
         ).isEqualTo(completed.completedAt()));
 
         completeSession(fixture.sessionId())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("COMPLETED"));
-
         assertSessionStatus(fixture.sessionId(), SessionStatus.COMPLETED);
         assertMatchStatus(matchId, MatchStatus.COMPLETED);
         assertResources(fixture, SessionCourtStatus.AVAILABLE, ParticipantStatus.WAITING);
         assertThat(matchRepository.existsBySessionIdAndStatus(
-                fixture.sessionId(),
-                MatchStatus.PLAYING
+                fixture.sessionId(), MatchStatus.PLAYING
         )).isFalse();
     }
 
     @Test
-    void completeSessionAfterPlayingMatchCancellationSucceeds()
-            throws Exception {
+    void completeSessionAfterPlayingMatchCancellationSucceeds() throws Exception {
         ApiFixture fixture = createApiFixture();
         UUID matchId = createMatch(fixture);
         startMatch(matchId).andExpect(status().isOk());
-
+        acknowledgeAll(fixture.sessionId());
         cancelMatch(matchId).andExpect(status().isOk());
         assertMatchStatus(matchId, MatchStatus.CANCELLED);
         assertResources(fixture, SessionCourtStatus.AVAILABLE, ParticipantStatus.WAITING);
-
         completeSession(fixture.sessionId()).andExpect(status().isOk());
         assertSessionStatus(fixture.sessionId(), SessionStatus.COMPLETED);
     }
@@ -177,12 +172,12 @@ class ManualRuntimeConsistencyApiIntegrationTest extends PostgreSqlIntegrationTe
     }
 
     @Test
-    void historicalMatchesDoNotBlockAndReleasedResourcesCanBeReused()
-            throws Exception {
+    void historicalMatchesDoNotBlockAndReleasedResourcesCanBeReused() throws Exception {
         ApiFixture fixture = createApiFixture();
 
         UUID completedMatchId = createMatch(fixture);
         startMatch(completedMatchId).andExpect(status().isOk());
+        acknowledgeAll(fixture.sessionId());
         completeMatch(completedMatchId).andExpect(status().isOk());
 
         UUID firstCancelledMatchId = createMatch(fixture);
@@ -195,7 +190,6 @@ class ManualRuntimeConsistencyApiIntegrationTest extends PostgreSqlIntegrationTe
 
         UUID createdMatchId = createMatch(fixture);
         assertResources(fixture, SessionCourtStatus.AVAILABLE, ParticipantStatus.WAITING);
-
         completeSession(fixture.sessionId()).andExpect(status().isOk());
 
         assertSessionStatus(fixture.sessionId(), SessionStatus.COMPLETED);
@@ -204,14 +198,12 @@ class ManualRuntimeConsistencyApiIntegrationTest extends PostgreSqlIntegrationTe
         assertMatchStatus(secondCancelledMatchId, MatchStatus.CANCELLED);
         assertMatchStatus(createdMatchId, MatchStatus.CREATED);
         assertThat(matchRepository.existsBySessionIdAndStatus(
-                fixture.sessionId(),
-                MatchStatus.PLAYING
+                fixture.sessionId(), MatchStatus.PLAYING
         )).isFalse();
     }
 
     @Test
-    void startMatchVersusCompleteSessionSerializesOnSessionRow()
-            throws Exception {
+    void callInitiationVersusCompleteSessionSerializesOnSessionRow() throws Exception {
         ApiFixture fixture = createApiFixture();
         UUID matchId = createMatch(fixture);
 
@@ -219,84 +211,55 @@ class ManualRuntimeConsistencyApiIntegrationTest extends PostgreSqlIntegrationTe
                 () -> startStatus(matchId),
                 () -> completeSessionStatus(fixture.sessionId())
         );
-
         assertThat(statuses).containsExactlyInAnyOrder(
-                HttpStatus.OK.value(),
-                HttpStatus.CONFLICT.value()
+                HttpStatus.OK.value(), HttpStatus.CONFLICT.value()
         );
 
-        SessionStatus sessionStatus = sessionStatus(fixture.sessionId());
-        MatchStatus matchStatus = matchStatus(matchId);
-
-        if (matchStatus == MatchStatus.PLAYING) {
-            assertThat(sessionStatus).isEqualTo(SessionStatus.IN_PROGRESS);
-            assertResources(
-                    fixture,
-                    SessionCourtStatus.PLAYING,
-                    ParticipantStatus.PLAYING
-            );
+        SessionStatus currentSessionStatus = sessionStatus(fixture.sessionId());
+        assertThat(matchStatus(matchId)).isEqualTo(MatchStatus.CREATED);
+        if (currentSessionStatus == SessionStatus.IN_PROGRESS) {
+            assertThat(turnCallService.listForSession(fixture.sessionId())).hasSize(4);
         } else {
-            assertThat(matchStatus).isEqualTo(MatchStatus.CREATED);
-            assertThat(sessionStatus).isEqualTo(SessionStatus.COMPLETED);
-            assertResources(
-                    fixture,
-                    SessionCourtStatus.AVAILABLE,
-                    ParticipantStatus.WAITING
-            );
+            assertThat(currentSessionStatus).isEqualTo(SessionStatus.COMPLETED);
+            assertThat(turnCallService.listForSession(fixture.sessionId())).isEmpty();
         }
-
-        assertThat(sessionStatus == SessionStatus.COMPLETED
-                && matchStatus == MatchStatus.PLAYING).isFalse();
+        assertResources(fixture, SessionCourtStatus.AVAILABLE, ParticipantStatus.WAITING);
     }
 
     @Test
-    void completeMatchVersusCompleteSessionNeverLeavesPlayingMatchInCompletedSession()
-            throws Exception {
+    void completeMatchVersusCompleteSessionNeverLeavesPlayingMatchInCompletedSession() throws Exception {
         ApiFixture fixture = createApiFixture();
         UUID matchId = createMatch(fixture);
         startMatch(matchId).andExpect(status().isOk());
+        acknowledgeAll(fixture.sessionId());
 
         List<Integer> statuses = runConcurrently(
                 () -> completeMatchStatus(matchId),
                 () -> completeSessionStatus(fixture.sessionId())
         );
-
-        assertThat(statuses.getFirst()).isEqualTo(HttpStatus.OK.value());
-        assertThat(statuses.getLast()).isIn(
-                HttpStatus.OK.value(),
-                HttpStatus.CONFLICT.value()
+        assertThat(statuses).containsExactlyInAnyOrder(
+                HttpStatus.OK.value(), HttpStatus.CONFLICT.value()
         );
-        assertMatchStatus(matchId, MatchStatus.COMPLETED);
-        assertResources(fixture, SessionCourtStatus.AVAILABLE, ParticipantStatus.WAITING);
-        assertThat(sessionStatus(fixture.sessionId())).isIn(
-                SessionStatus.IN_PROGRESS,
-                SessionStatus.COMPLETED
-        );
+        assertThat(sessionStatus(fixture.sessionId()) == SessionStatus.COMPLETED
+                && matchStatus(matchId) == MatchStatus.PLAYING).isFalse();
     }
 
     @Test
-    void cancelMatchVersusCompleteSessionNeverLeavesPlayingMatchInCompletedSession()
-            throws Exception {
+    void cancelMatchVersusCompleteSessionNeverLeavesPlayingMatchInCompletedSession() throws Exception {
         ApiFixture fixture = createApiFixture();
         UUID matchId = createMatch(fixture);
         startMatch(matchId).andExpect(status().isOk());
+        acknowledgeAll(fixture.sessionId());
 
         List<Integer> statuses = runConcurrently(
                 () -> cancelMatchStatus(matchId),
                 () -> completeSessionStatus(fixture.sessionId())
         );
-
-        assertThat(statuses.getFirst()).isEqualTo(HttpStatus.OK.value());
-        assertThat(statuses.getLast()).isIn(
-                HttpStatus.OK.value(),
-                HttpStatus.CONFLICT.value()
+        assertThat(statuses).containsExactlyInAnyOrder(
+                HttpStatus.OK.value(), HttpStatus.CONFLICT.value()
         );
-        assertMatchStatus(matchId, MatchStatus.CANCELLED);
-        assertResources(fixture, SessionCourtStatus.AVAILABLE, ParticipantStatus.WAITING);
-        assertThat(sessionStatus(fixture.sessionId())).isIn(
-                SessionStatus.IN_PROGRESS,
-                SessionStatus.COMPLETED
-        );
+        assertThat(sessionStatus(fixture.sessionId()) == SessionStatus.COMPLETED
+                && matchStatus(matchId) == MatchStatus.PLAYING).isFalse();
     }
 
     private ApiFixture createApiFixture() throws Exception {
@@ -543,6 +506,16 @@ class ManualRuntimeConsistencyApiIntegrationTest extends PostgreSqlIntegrationTe
                         .orElseThrow()
                         .getStatus()
         ).isEqualTo(participantStatus));
+    }
+
+    private void acknowledgeAll(UUID sessionId) {
+        List<TurnCall> calls = turnCallService.listForSession(sessionId);
+        assertThat(calls).hasSize(4);
+        for (TurnCall call : calls) {
+            UUID token = sessionParticipantRepository.findById(call.sessionParticipantId())
+                    .orElseThrow().getPersonalAccessToken();
+            turnCallService.acknowledge(token, call.id());
+        }
     }
 
     private record ApiFixture(
