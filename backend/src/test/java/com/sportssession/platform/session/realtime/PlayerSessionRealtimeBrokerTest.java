@@ -117,11 +117,52 @@ class PlayerSessionRealtimeBrokerTest {
         assertThat(broker.rejectedConnectionCount()).isEqualTo(1);
     }
 
+
+    @Test
+    void releasesPerParticipantAdmissionCountWhenConnectionCompletes() {
+        List<CapturingEmitter> emitters = new ArrayList<>();
+        PlayerSessionRealtimeBroker broker = new PlayerSessionRealtimeBroker(
+                Clock.fixed(NOW, ZoneOffset.UTC),
+                timeout -> {
+                    CapturingEmitter emitter = new CapturingEmitter(timeout);
+                    emitters.add(emitter);
+                    return emitter;
+                }
+        );
+        UUID sessionId = UUID.randomUUID();
+        UUID participantId = UUID.randomUUID();
+
+        broker.subscribe(sessionId, participantId);
+        broker.subscribe(sessionId, participantId);
+        broker.subscribe(sessionId, participantId);
+
+        assertThatThrownBy(() -> broker.subscribe(sessionId, participantId))
+                .isInstanceOf(PlayerSessionRealtimeConnectionLimitException.class);
+
+        emitters.getFirst().triggerCompletion();
+
+        broker.subscribe(sessionId, participantId);
+
+        assertThat(broker.connectionCount()).isEqualTo(3);
+        assertThat(broker.acceptedConnectionCount()).isEqualTo(4);
+    }
+
     private static final class CapturingEmitter extends SseEmitter {
         private int sendCount;
+        private Runnable completion;
 
         private CapturingEmitter(long timeout) {
             super(timeout);
+        }
+
+        @Override
+        public void onCompletion(Runnable callback) {
+            this.completion = callback;
+            super.onCompletion(callback);
+        }
+
+        void triggerCompletion() {
+            completion.run();
         }
 
         @Override
