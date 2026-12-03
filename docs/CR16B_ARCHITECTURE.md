@@ -340,3 +340,185 @@ The call-to-court phase is part of the existing parent Session and does not crea
 Master Plan #102 is canonical. The repository root `docs/01_MASTER_PLAN.md` is PM-owned and is intentionally not modified by Team A. Team A reports status in Issue #103 and these Team A-owned documents. No Team B audit files or Team C Match/TurnCall/notification files are changed by this PR.
 
 **No source implementation, executable migration, provider setting, merge or deployment is included.**
+
+
+---
+
+# PM-required correction set — SPORTS-CR16B design review
+
+**Review status:** DESIGN CORRECTED / NOT IMPLEMENTED. This section supersedes any earlier abbreviated trigger, inventory, snapshot, role or deployment-control statements in this document.
+
+## 1. Session-start admission trigger — INSERT and UPDATE
+
+The database fence must cover both entry paths into `IN_PROGRESS`:
+
+- `INSERT` where `NEW.status = 'IN_PROGRESS'`.
+- `UPDATE` where `NEW.status = 'IN_PROGRESS'` and the old status differs (normally PLANNED → IN_PROGRESS).
+
+The trigger must not inspect `OLD` on INSERT. It obtains the shared Session-admission transaction lock, reads the singleton gate mode, and permits the transition only in OPEN. A missing gate row or read error is UNKNOWN and rejects the transition. The trigger is attached to `BEFORE INSERT OR UPDATE OF status` on `public.sessions`.
+
+The generic write-barrier trigger must execute first for the same Session row. Use deterministic trigger names (for example `trg_01_release_write_barrier` then `trg_02_release_session_admission`) and verify PostgreSQL's alphabetical same-kind trigger ordering in integration tests. Both triggers run in the caller's transaction and their transaction-level advisory locks are held until commit/rollback.
+
+The database trigger is authoritative. An application pre-check is useful for UX but cannot be the only fence. Every application instance and background job that can write `sessions` must connect using a restricted role; no runtime/job role may own the table, disable triggers, set replica mode, or assume a migration/owner role.
+
+## 2. V18 mutable-table inventory and indirect writes
+
+The V1–V18 migration audit identifies **21 mutable business tables** plus one sequence. Every table below is in the proposed write-barrier inventory; there are no exclusions among the 21 business tables.
+
+- `public.players`
+- `public.player_sport_profiles`
+- `public.venues`
+- `public.courts`
+- `public.sessions`
+- `public.session_participants`
+- `public.session_courts`
+- `public.matches`
+- `public.match_participants`
+- `public.player_ratings`
+- `public.rating_events`
+- `public.match_plans`
+- `public.match_plan_participants`
+- `public.rating_adjustments`
+- `public.session_finances`
+- `public.session_finance_shuttle_items`
+- `public.session_finance_participant_payments`
+- `public.session_audit_events`
+- `public.shuttle_catalog_presets`
+- `sports_private.player_push_subscriptions`
+- `sports_private.turn_calls`
+
+Also inventory `public.players_player_code_seq` (V9). It is a sequence, not a table: runtime receives only the minimum USAGE/SELECT required for player-code generation, never UPDATE/ALTER/OWNERSHIP. A rejected INSERT may consume a sequence value before the BEFORE trigger rejects it; sequence gaps are acceptable and are not business data loss.
+
+### Indirect trigger writes that must be covered
+
+V15 creates `write_session_audit_event()` and AFTER triggers on Sessions, Participants, SessionCourts, Matches, MatchParticipants, MatchPlans, SessionFinance and shuttle items. These write `public.session_audit_events` inside the originating transaction.
+
+V16 creates `write_session_finance_payment_audit_event()`; INSERT/UPDATE/DELETE on `session_finance_participant_payments` also writes `session_audit_events`.
+
+The write-barrier must cover the source table and the audit table. Indirect audit rows commit/rollback atomically with their source mutation. Cascading deletes must also be covered, including session finance, shuttle items, payment rows, session audit rows, Player push subscriptions and Match TurnCalls. Do not assume a parent-table trigger alone protects direct DML to a child table.
+
+The V15/V16 audit trigger functions are currently invoker-security functions. If runtime direct INSERT on `session_audit_events` is revoked, the future migration must convert those functions to narrowly scoped SECURITY DEFINER functions owned by a non-login audit role, with fixed search_path and only the required SELECT/INSERT privileges. Runtime may have SELECT for audit views, but no direct INSERT/UPDATE/DELETE/TRUNCATE.
+
+### Explicit exclusions
+
+- `flyway_schema_history`: migration metadata, not business state. Excluded from the generic business barrier, but writable only by the separate migration identity during an approved DEPLOYING phase.
+- PostgreSQL system catalogs, `pg_catalog`, `information_schema`, statistics views and provider logs: platform metadata/observability, not application business tables.
+- Proposed `sports_ops.release_gate_state` and `sports_ops.release_gate_audit`: future control-plane tables, not V18 business tables. Only release coordinator transition functions may mutate them; the runtime application/job roles receive no direct DML.
+- `players_player_code_seq`: separately privilege-protected as described above, not treated as a table.
+
+The exact 21-table inventory and per-table ownership/write paths are in [CR16B_STATE_MATRIX.md](./CR16B_STATE_MATRIX.md) and [CR16B_SOURCE_REQUIREMENT_MAP.md](./CR16B_SOURCE_REQUIREMENT_MAP.md).
+
+## 3. Runtime/job role non-bypass requirements
+
+The current repository does **not** prove a safe role split. `application.yml` enables Flyway at application startup and the Flyway configuration uses the application datasource unless a separate Flyway connection is configured. The datasource username has an environment fallback of `postgres`. The actual Render username, role attributes, memberships and grants are not visible in repository configuration and have not been verified. Treat this as a release blocker, not as proof that production runs as postgres.
+
+Proposed role separation (names are design aliases, not verified existing roles):
+
+| Role | Login | Purpose | Privileges |
+|---|---:|---|---|
+| `sports_schema_owner` | NOLOGIN | Own existing business tables/schema and migration-owned objects | Owner privileges; never used by app/job |
+| `sports_migrator` | LOGIN, CI/migration job only | Flyway/DDL execution | May SET ROLE to schema owner; credentials absent from runtime app |
+| `sports_app_runtime` | LOGIN | HTTP/API application | Explicit SELECT/INSERT/UPDATE/DELETE only; no ownership, TRUNCATE, DDL, CREATE, role escalation or replication privileges |
+| `sports_job_runtime` | LOGIN if separately deployed | Rating/notification/background workers | Same restricted DML envelope as runtime; no elevated role membership |
+| `sports_gate_owner` | NOLOGIN | Own gate tables and SECURITY DEFINER transition/guard functions | Minimum gate-state/audit and read access |
+| `sports_audit_owner` | NOLOGIN | Own V15/V16 audit functions | Minimum SELECT needed by audit function and INSERT on session_audit_events |
+| `sports_release_coordinator` | LOGIN, restricted operator/workflow only | Call gate transitions and request approved deploy | EXECUTE on approved transition functions only; no direct gate-table DML or business-table DDL |
+
+Mandatory restrictions for every app/runtime/job login:
+- `NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`.
+- Not owner of business tables, schemas, trigger functions or gate objects.
+- No membership in schema-owner, migration, gate-owner or audit-owner roles; no SET ROLE path to them.
+- No CREATE on database or application schemas.
+- No TRUNCATE, REFERENCES, TRIGGER, ALTER, DROP or ownership privileges.
+- No ability to disable triggers or set `session_replication_role = replica`.
+- No ability to run Flyway migrations or modify `flyway_schema_history`.
+- Revoke PUBLIC schema/table/function defaults and grant only the explicit privileges required.
+
+TRUNCATE is not protected by row-level DML triggers. Revoke TRUNCATE from all runtime/job roles and add statement-level BEFORE TRUNCATE rejection triggers on the 21 business tables as defense in depth. DDL/ALTER/DROP/trigger-disable are owner-level operations; prevent them by role ownership/membership separation, not by assuming a row trigger can intercept DDL. A database superuser/provider administrator can always bypass application triggers; such access must be break-glass, dual-controlled and audited outside the application role.
+
+Trigger functions use SECURITY DEFINER only where required, owned by NOLOGIN roles, with fully schema-qualified object references and a fixed search_path such as `pg_catalog, sports_ops, public, sports_private, pg_temp` (temporary schema last). Revoke EXECUTE from PUBLIC. Grant EXECUTE on trigger functions to the migration/owner identity that creates the triggers; do not grant direct invocation to runtime. Grant EXECUTE on release transition functions only to the release coordinator. Verify privileges with `has_table_privilege`, `pg_roles`, `pg_auth_members`, `pg_trigger`, `pg_proc` and `pg_locks` in an isolated database before implementation.
+
+Because current Flyway runs at application startup, the proposed split requires a separate migration job/credential and disabling startup Flyway in the runtime process. No provider/runtime setting is changed by this design.
+
+## 4. One-observation active-state and anomaly result
+
+Active count and integrity anomaly count must be returned by **one SQL statement**, executed against the PostgreSQL primary after the admission fence has committed. The statement uses one READ COMMITTED MVCC snapshot and returns:
+- `known/unknown`;
+- distinct active Session count (NULL when UNKNOWN);
+- anomaly count;
+- `statement_timestamp()`;
+- database/server identity;
+- `pg_is_in_recovery()`.
+
+If the query fails, source is a replica, the primary cannot be proven, or any session-runtime orphan/cross-session reference is found, return UNKNOWN/NO-GO. Never combine a cached count from one query with anomaly count from another observation.
+
+The integrity sweep covers the Session runtime graph: Session→Venue; Participant→Session/Player; SessionCourt→Session/Court/Venue; Match→Session/SessionCourt; MatchParticipant→Match/SessionParticipant with matching Session; MatchPlan→Session/SessionCourt/started Match with matching Session; MatchPlanParticipant→Plan/Participant with matching Session; Finance→Session; shuttle item→Finance; participant payment→Finance/Participant with matching Session; TurnCall→Session/Match/Participant/Player/Court with matching Session/Player relationships; PushSubscription→Participant; SessionAuditEvent→Session; and rating event→Match/PlayerRating/participating Player consistency where applicable.
+
+A missing parent or inconsistent reference is an anomaly even when the row is not currently PLAYING. The gate returns UNKNOWN rather than trusting a partial graph. Team C CALLING/reservation status is not inferred from current V18 TurnCall fields; include new pending-call/reservation states in the query only after Team C's schema is accepted. The parent IN_PROGRESS Session is already active during the call-to-court phase.
+
+## 5. Isolation, locks, timeouts and coordinator ordering
+
+Use READ COMMITTED for coordinator transactions. Do not use REPEATABLE READ for the count-after-lock protocol because a snapshot acquired before waiting on an advisory lock can be stale. The count and anomaly CTE is one statement, so both values share the same snapshot.
+
+Candidate advisory keys remain `(16416, 2)` for Session admission and `(16416, 1)` for the write barrier. Repository source/migrations contain no existing advisory-lock call in the audited paths; database-wide collision review has NOT been run. Before implementation, inspect `pg_locks` and every connected service/job in the target database, reserve the namespace and record the result. If a collision is found, choose a new reviewed pair before migration.
+
+Proposed initial bounded settings (must be load-tested and PM-approved):
+- `lock_timeout = 5s` per lock acquisition attempt.
+- `statement_timeout = 10s` for the active-state observation.
+- Write-drain exclusive-lock attempts retry only until a configurable overall drain deadline (initial proposal: 2 minutes); timeout aborts the release attempt and never kills an application transaction.
+- Quiesce wait deadline is separately configurable (initial proposal: 30 minutes); expiration aborts before deployment and restores OPEN only after proving no deployment started.
+- Keep PostgreSQL's configured deadlock_timeout; record the actual server setting rather than changing it from the application role.
+
+SQLSTATE behavior:
+- `55P03` lock timeout: rollback that coordinator transaction, re-read gate version/mode, retry within the deadline; otherwise NO-GO.
+- `40P01` deadlock and `40001` serialization failure: PostgreSQL aborts the transaction; retry the idempotent gate transition in a new READ COMMITTED transaction at most three times with bounded jitter. If still failing, RECOVERY_REQUIRED and no deploy.
+- `57014` statement timeout, connection failure or failover: observation is UNKNOWN; no deploy.
+- Business trigger rejection uses a stable message token `SPORTS_RELEASE_GATE_CLOSED` with SQLSTATE `55P03`; map only that token to HTTP 503. Do not map every lock timeout to maintenance.
+
+Exact coordinator sequence:
+1. Verify external deployment control is closed (Render auto-deploy off; manual deploy authority restricted), PM approval, release class, exact source SHA and immutable artifact digest.
+2. In a short READ COMMITTED transaction, take admission lock exclusive `(16416,2)`, lock gate row FOR UPDATE, require OPEN, write QUIESCE_REQUESTED + audit, commit.
+3. Poll the one-statement primary observation. Count > 0 means WAIT; UNKNOWN/anomaly means NO-GO.
+4. When poll shows zero, start a new READ COMMITTED transaction, take write-barrier lock exclusive `(16416,1)`. This waits for all in-flight business DML (including Finance and indirect audit writes).
+5. While holding the exclusive write barrier, execute the same one-statement active-count/anomaly observation again. If count > 0 or UNKNOWN/anomaly, rollback/release the barrier and return to WAIT/NO-GO. If zero/anomaly=0, lock gate row FOR UPDATE, require QUIESCE_REQUESTED, update DRAINING + audit, commit. New writes then acquire the shared barrier and are rejected because mode is DRAINING.
+6. Transition to DEPLOYING with exact SHA/digest and audit; readiness false; close/drain HTTP and SSE.
+7. Trigger provider deployment only through the restricted release coordinator. Verify provider-reported deployed SHA/artifact digest equals the approved values.
+8. Verify schema, readiness, health, queue/match/finance integrity and connection recovery. Transition VERIFYING then OPEN only after all checks pass. Unknown provider outcome or mismatch => RECOVERY_REQUIRED; never auto-open.
+
+Emergency release follows the same admission fence and write barrier. It may bypass the zero active-count condition only with known anomaly-free state and two distinct approvals; after the write barrier is acquired, new business mutations are rejected while the active Sessions remain persisted at their last committed state. Unknown state cannot be overridden.
+
+## 6. Finance write-drain contract
+
+Verified current endpoints:
+- `GET /api/sessions/{sessionId}/finance` — read only.
+- `PUT /api/sessions/{sessionId}/finance` — `SessionFinanceService.save()`.
+- `POST /api/sessions/{sessionId}/finance/close` — `SessionFinanceService.close()`.
+
+Verified write path:
+- Both save and close are transactional and lock the parent Session row.
+- Save upserts the aggregate `session_finances` row, deletes/reinserts shuttle snapshots, and when participantPayments is supplied deletes/reinserts absolute `amount_owed`/`amount_paid` values.
+- Participant payment rows have primary key `(session_id, session_participant_id)`; the write path sets absolute amounts and does not increment `amount_paid`. Repeating the same PUT cannot add the same payment twice.
+- Close updates `closed_at = COALESCE(closed_at, ?)`; repeating close is state-idempotent.
+- V15/V16 triggers append indirect `session_audit_events` rows. The generic barrier must cover all direct Finance tables and those trigger writes in the same transaction.
+- Shuttle Catalog create/update is a separate global write path to `shuttle_catalog_presets`; include it in the barrier inventory.
+
+During QUIESCE_REQUESTED, existing Session Finance saves/close may finish while active Sessions drain. DRAINING obtains the exclusive write barrier and waits for every Finance transaction. After DRAINING, return HTTP 503 with stable code `SPORTS_RELEASE_GATE_CLOSED` and bounded `Retry-After` (initial proposal: 5 seconds). Trigger failure rolls back the entire transaction; do not return partial success.
+
+The current `GlobalExceptionHandler` has no release-gate 503 mapping; current lock/conflict handlers map pessimistic/optimistic locking to 409. A future implementation must add a dedicated token-aware 503 handler and must not map generic `55P03` lock timeouts to maintenance.
+
+Frontend: keep Finance form dirty, retain entered values, do not clear rows or show success, do not auto-submit/retry. After Retry-After or operator notice, refetch current ledger before explicit retry. Same PUT payload is absolute/replacement semantics; close is COALESCE-idempotent. If the client needs duplicate audit-event suppression across an ambiguous response, add a request idempotency key in a separately reviewed API contract; do not convert payments to additive increments.
+
+## 7. Render auto-deploy bypass — hard release blocker
+
+Current verified service metadata: Render backend is one instance, branch main, `autoDeploy=yes`, healthCheckPath empty. The application release gate cannot prevent Render from starting a deployment before the new application is running.
+
+Required external operational control (not performed here):
+1. PM separately approves changing Render Auto-Deploy to Manual/Off (`autoDeploy=false` / provider's equivalent).
+2. Restrict manual deploy permission and Render deploy API token ownership to the release coordinator/authorized release operators; ordinary PR merge and routine application runtime credentials must not be able to trigger a production deploy.
+3. Release coordinator verifies no deploy is already in progress, engages the database gate, then triggers a deployment pinned to the approved commit/artifact.
+4. Verify Render's resulting deployment metadata reports the exact approved SHA/digest before reopening the gate.
+5. If the provider cannot pin/verify the artifact, backend release remains NO-GO.
+
+Until this external bypass is closed and verified, **all backend production releases are NO-GO**, even if the database gate implementation later passes. No Render setting, token or service was changed by this design task.
+
+**No source implementation, executable Flyway migration, production DB access, provider setting, merge or deployment is included.**
