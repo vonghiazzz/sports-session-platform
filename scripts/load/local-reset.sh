@@ -31,4 +31,4 @@ load_compose down -v --remove-orphans
 load_compose up -d db backend
 load_wait_for_db
 load_wait_for_backend
-exec "$SCRIPT_DIR/local-verify.sh"
+exec bash "$SCRIPT_DIR/local-verify.sh"

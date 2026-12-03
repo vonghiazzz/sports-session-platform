@@ -33,7 +33,7 @@ load_assert_backend_release_parity
 [[ "${LOAD_RESET_ACK:-}" == "RESET_SPORTS_LOAD_TEST_ONLY" ]] ||
   load_fail "Each capacity stage starts from a fresh DB. Set LOAD_RESET_ACK=RESET_SPORTS_LOAD_TEST_ONLY."
 
-"$SCRIPT_DIR/local-reset.sh" >/dev/null
+bash "$SCRIPT_DIR/local-reset.sh" >/dev/null
 
 timestamp="$(date -u +%Y%m%dT%H%M%SZ)"
 run_id="cr06-${target}-${mode}-${timestamp}"

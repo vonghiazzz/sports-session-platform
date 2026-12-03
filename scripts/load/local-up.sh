@@ -13,4 +13,4 @@ load_compose up -d --build db backend
 load_wait_for_db
 load_wait_for_backend
 
-exec "$SCRIPT_DIR/local-verify.sh"
+exec bash "$SCRIPT_DIR/local-verify.sh"
