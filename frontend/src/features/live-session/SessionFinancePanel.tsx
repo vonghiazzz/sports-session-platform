@@ -848,7 +848,7 @@ export function SessionFinancePanel({
                                 disabled={deactivatePresetMutation.isPending}
                                 onClick={() => {
                                   if (window.confirm(
-                                    'Bạn có muốn xóa mẫu cầu này không? Chi phí cầu đã ghi nhận trong các phiên trước sẽ không bị thay đổi.',
+                                    `Bạn có muốn xóa mẫu cầu “${preset.name}” không? Chi phí cầu đã ghi nhận trong các phiên trước sẽ không bị thay đổi.`,
                                   )) {
                                     deactivatePresetMutation.mutate(preset)
                                   }
