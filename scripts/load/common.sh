@@ -52,7 +52,7 @@ load_env_value() {
 load_assert_backend_release_parity() {
   load_require_command git
   local current_tree backend_status
-  current_tree="$(git -C "$LOAD_ROOT_DIR" rev-parse HEAD:backend 2>/dev/null || true)"
+  current_tree="$(git -C "$LOAD_ROOT_DIR" ls-tree HEAD backend | awk '{print $3}')"
   [[ "$current_tree" == "$LOAD_EXPECTED_BACKEND_TREE_SHA" ]] ||
     load_fail "backend tree differs from application release $LOAD_EXPECTED_APPLICATION_RELEASE_SHA: expected=$LOAD_EXPECTED_BACKEND_TREE_SHA actual=${current_tree:-missing}"
   backend_status="$(git -C "$LOAD_ROOT_DIR" status --porcelain -- backend/)"
