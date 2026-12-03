@@ -1,5 +1,17 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-06D capacity escalation stop — 2026-12-03
+
+The isolated 1k Hikari20+CPU2 test passes latency/error/pool thresholds but reaches the 2-CPU container ceiling. Therefore 2k/5k/10k remain blocked.
+
+Do not translate the isolated values into production settings. Production Render plan/config remains unchanged. The next capacity operation is profiling the same 1k workload, not raising CPU/pool again.
+
+Vercel quota note:
+- docs-only merge `031f840bc20c771fd556ebca1057b01cf783625a` incorrectly produced READY deployment `dpl_2xLGwXZaG12wuj1rj9S2EdXVbiuX` because the first revised Ignored Build pathspec was relative to the frontend project root;
+- the project Ignored Build Step was corrected afterward to fetch `VERCEL_GIT_PREVIOUS_SHA` and compare `:(top)frontend/`;
+- do not create a synthetic deployment solely to test this rule; verify it on this next natural docs-only merge.
+
+
 ## CR-06 next isolated diagnostic boundary — 2026-12-03
 
 The post-O1 Hikari20 1k run still fails p95. Therefore:

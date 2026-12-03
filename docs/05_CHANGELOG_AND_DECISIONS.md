@@ -1,5 +1,16 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-03 — CR-06D 1k CPU2 hard gate PASS, escalation stopped
+
+- Diagnostic PR #89 / run `47044112345` tested only backend CPU 1.5→2.0 while retaining post-O1 Hikari20 and all other isolated limits.
+- 1,020/1,020 SSE, 0% errors, p95 1428 ms, p99 1465 ms, Hikari pending0.
+- Backend container reached ~201.5% CPU under a 2-CPU cap; DB and load generator retained headroom.
+- Result is `1K_HARD_GATE_PASS_WITH_CPU_WARNING`, not 2k approval and not a production capacity claim.
+- PR #89 was closed unmerged; no production config changed.
+- Next CR-06D step is profiling/root-cause evidence, not more resource brute-force tuning.
+- Vercel docs-only skip rule was corrected again after merge `031f840b` unexpectedly built the unchanged frontend.
+
+
 ## 2026-12-03 — CR-06D post-O1 Hikari20 diagnostic
 
 - PR #87 ran exactly one isolated 1k SSE experiment and was closed unmerged after the capacity gate failed.

@@ -1,5 +1,25 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-06D Hikari20 + CPU2 result — 2026-12-03
+
+Run `47044112345`: PASS hard request/SSE/pool thresholds but **resource-headroom warning**.
+
+- 1,000 Player rows; 1,020 concurrent SSE streams;
+- 0% errors;
+- p50/p95/p99 = 627/1428/1465 ms;
+- Hikari pending=0;
+- event p95=46 ms;
+- backend process CPU peak ~90%; cgroup CPU peak 201.5% / 2 CPU;
+- DB avg/max CPU 8.47%/41.36%, connections max21, temp/deadlocks0;
+- loadgen avg/max CPU 12.97%/58.01%;
+- GC max pause125 ms.
+
+Acceptance interpretation:
+- latency/error/SSE/pool gate: PASS;
+- capacity escalation/headroom gate: **NO-GO** because backend CPU reaches its cap;
+- 2k is NOT RUN.
+
+
 ## CR-06D post-O1 Hikari20 result — 2026-12-03
 
 Run `47042947724` / PR #87, isolated Docker only:
