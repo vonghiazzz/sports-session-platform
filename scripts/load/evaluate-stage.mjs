@@ -10,6 +10,10 @@ if (!Number.isInteger(expectedPlayers) || expectedPlayers < 1) {
   throw new Error('expected-players must be a positive integer')
 }
 const report = JSON.parse(await readFile(reportPath, 'utf8'))
+
+function measurement(payload, statistic) {
+  return payload?.measurements?.find((item) => item.statistic === statistic)?.value ?? null
+}
 const actualPlayers = report.scenario.sessions * report.scenario.playersPerSession
 const peaks = report.backendMetrics?.peaks ?? {}
 const pending = peaks['hikaricp.connections.pending']
@@ -81,9 +85,23 @@ const result = {
   createdPlayers: actualPlayers,
   concurrentSseConnections: mode === 'sse' ? actualSse : null,
   criteria,
-  advisory: {
+  observed: {
+    requests: report.metrics?.requests ?? null,
+    failures: report.metrics?.failures ?? null,
+    requestsPerSecond: report.metrics?.requestsPerSecond ?? null,
+    httpLatency: report.metrics?.latency ?? null,
+    sse: report.metrics?.sse ?? null,
     backendProcessCpuPeak: Number.isFinite(cpu) ? cpu : null,
+    backendSystemCpuPeak: Number.isFinite(peaks['system.cpu.usage']) ? peaks['system.cpu.usage'] : null,
     jvmMemoryUsedPeakBytes: Number.isFinite(peaks['jvm.memory.used']) ? peaks['jvm.memory.used'] : null,
+    jvmMemoryMaxValue: measurement(report.backendMetrics?.jvmMemoryMax, 'VALUE'),
+    hikariActive: report.backendMetrics?.hikariActive ?? null,
+    hikariPending: report.backendMetrics?.hikariPending ?? null,
+    gcPause: {
+      count: measurement(report.backendMetrics?.gcPause, 'COUNT'),
+      totalTimeSeconds: measurement(report.backendMetrics?.gcPause, 'TOTAL_TIME'),
+      maxSeconds: measurement(report.backendMetrics?.gcPause, 'MAX'),
+    },
   },
   warnings,
 }

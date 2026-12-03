@@ -121,6 +121,40 @@ eval_status=$?
 set -e
 cat "$artifact_dir/evaluation.json"
 
+awk -F '\t' '
+  function pct(value) { gsub(/%/, "", value); return value + 0 }
+  {
+    role = "other"
+    if ($2 ~ /backend/) role = "backend"
+    else if ($2 ~ /loadgen/) role = "loadgen"
+    else if ($2 ~ /db/) role = "db"
+    cpu = pct($3)
+    mem = pct($4)
+    count[role]++
+    cpu_sum[role] += cpu
+    if (cpu > cpu_max[role]) cpu_max[role] = cpu
+    if (mem > mem_max[role]) mem_max[role] = mem
+  }
+  END {
+    for (role in count) {
+      printf "%s samples=%d cpu_avg_pct=%.2f cpu_max_pct=%.2f mem_max_pct=%.2f\n",
+        role, count[role], cpu_sum[role] / count[role], cpu_max[role], mem_max[role]
+    }
+  }
+' "$stats_file" | sort > "$artifact_dir/resource-summary.txt"
+
+awk -F '\t' '
+  NR == 1 || $2 > max_backends { max_backends = $2 }
+  $10 > max_temp_files { max_temp_files = $10 }
+  $11 > max_deadlocks { max_deadlocks = $11 }
+  END {
+    printf "postgres_max_numbackends=%s postgres_max_temp_files=%s postgres_max_deadlocks=%s\n",
+      max_backends + 0, max_temp_files + 0, max_deadlocks + 0
+  }
+' "$db_file" >> "$artifact_dir/resource-summary.txt"
+
+cat "$artifact_dir/resource-summary.txt"
+
 printf 'Artifacts: %s\n' "$artifact_dir"
 printf 'Created Player rows are not the same as concurrent clients. For SSE, use metrics.sse.connected as the concurrent stream evidence.\n'
 printf 'No larger stage is started automatically. Review evaluation.json, docker-stats.tsv and postgres-stats.tsv first.\n'

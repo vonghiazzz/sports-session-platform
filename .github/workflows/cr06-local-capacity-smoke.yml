@@ -64,6 +64,7 @@ jobs:
           path: .load-artifacts/
           if-no-files-found: warn
           retention-days: 7
+          include-hidden-files: true
       - name: Isolated Docker logs
         if: failure()
         run: docker compose -p sports-capacity -f scripts/load/docker-compose.capacity.yml logs --no-color || true
