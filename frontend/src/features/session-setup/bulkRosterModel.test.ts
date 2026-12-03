@@ -3,12 +3,13 @@ import { bulkRowError, duplicateBulkDecision, parseBulkRoster } from './bulkRost
 
 describe('bulk roster parser', () => {
   it('parses numbered, multiline, blank rows and common skill shorthand without losing multiword names', () => {
-    const rows = parseBulkRoster('1 Test Một Y\r\n2. Test Hai TBY\n3) em c Test Y+\n4 Test Bốn Y-\n5 Test Năm Y++\n6 Test Sáu TB\n\n7 c Test Bảy\n8 Test Tám Mới chơi', [])
+    const rows = parseBulkRoster('1 Test Một Y\r\n2. Test Hai TBY\n3) em c Test Y+\n4 Test Bốn Y-\n5 Test Năm Y++\n6 Test Sáu TB\n\n7 c Test Bảy\n8 Test Tám Mới chơi\n9 Sỹ TBK', [])
     expect(rows.map(row => [row.name, row.skill, row.unknownSkill])).toEqual([
       ['Test Một', 'WEAK', ''], ['Test Hai', 'LOWER_INTERMEDIATE', ''],
       ['em c Test', 'WEAK_PLUS', ''], ['Test Bốn', 'WEAK_MINUS', ''],
       ['Test Năm', '', 'Y++'], ['Test Sáu', 'INTERMEDIATE', ''],
       ['c Test Bảy', '', ''], ['Test Tám', 'NEWBIE', ''],
+      ['Sỹ', 'UPPER_INTERMEDIATE', ''],
     ])
     expect(bulkRowError(rows[4])).not.toBeNull()
     expect(bulkRowError(rows[6])).not.toBeNull()
