@@ -1,9 +1,9 @@
 # CR-16B — Bounded Implementation Plan
 
-**Task:** SPORTS-EOP-PARALLEL-02 / Issue #103  
-**PR:** #101  
-**Mode:** DESIGN FINALIZATION ONLY — no source implementation authorized in this round.  
-**Baseline:** `main@d52adf6eafb76027a32e5c1238024e48305f452f`
+- **Task:** SPORTS-EOP-PARALLEL-02 / Issue #103
+- **PR:** #101
+- **Mode:** DESIGN FINALIZATION ONLY — no source implementation authorized in this round
+- **Baseline:** `main@d52adf6eafb76027a32e5c1238024e48305f452f`
 
 ## 1. Scope boundary
 
