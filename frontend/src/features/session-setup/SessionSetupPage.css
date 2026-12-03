@@ -367,3 +367,8 @@
 .setup-draft-notice p { margin: 0.35rem 0; color: var(--muted-text); font-size: 0.85rem; overflow-wrap: anywhere; }
 .setup-draft-notice [role="alert"] { color: var(--danger-text); }
 .setup-review > .section-disclosure-content > .secondary-setup-button { margin-top: 0.6rem; }
+
+.session-setup .setup-link-button { min-height: 2.5rem; }
+.session-setup :is(.secondary-setup-button, .primary-setup-button) { min-height: 2.75rem; }
+.session-setup :is(.setup-link-button, .secondary-setup-button, .primary-setup-button):disabled { opacity: 0.55; cursor: not-allowed; }
+.session-setup .review-details dd { overflow-wrap: anywhere; }

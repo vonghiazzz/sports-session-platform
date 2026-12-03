@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as api from '../../api/sessionSetupApi'
+import { HttpError } from '../../api/http'
 import { emptyDraft, previewPlayer, readDraft, readJournal, saveDraft } from './draftWorkspace'
 import { publishDraft } from './publishDraft'
 vi.mock('../../api/sessionSetupApi')
@@ -72,6 +73,34 @@ describe('publish local draft', () => {
     expect(api.addSessionCourt).toHaveBeenCalledOnce()
     expect(api.startSetupSession).toHaveBeenCalledOnce()
   })
+  it('unlocks editing after a definitive rejection before any confirmed writes', async () => {
+    const draft = prepare()
+    vi.mocked(api.createVenue).mockRejectedValueOnce(new HttpError(400, 'Invalid venue'))
+    await expect(publishDraft(draft.id, draft.revision, false, vi.fn())).rejects.toThrow('Invalid venue')
+    expect(readJournal(draft.id)).toBeNull()
+    expect(saveDraft(draft, { title: 'Corrected' }).title).toBe('Corrected')
+    expect(api.createSession).not.toHaveBeenCalled()
+  })
+
+  it('does not send a mutation if the durable checkpoint cannot be written', async () => {
+    const draft = prepare()
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('Storage full', 'QuotaExceededError') })
+    try {
+      await expect(publishDraft(draft.id, draft.revision, false, vi.fn())).rejects.toThrow()
+      expect(api.createVenue).not.toHaveBeenCalled()
+      expect(readDraft(draft.id)).toEqual(draft)
+    } finally { write.mockRestore() }
+  })
+
+  it('preserves already confirmed resources on later definitive rejection', async () => {
+    const draft = prepare()
+    vi.mocked(api.createCourt).mockRejectedValueOnce(new HttpError(400, 'Invalid court'))
+    await expect(publishDraft(draft.id, draft.revision, false, vi.fn())).rejects.toThrow('Invalid court')
+    expect(readJournal(draft.id)).toMatchObject({ pending: null, mapped: { 'draft:v': 'v1' } })
+    expect(() => saveDraft(draft, { title: 'Do not overwrite' })).toThrow()
+    expect(api.createPlayer).not.toHaveBeenCalled()
+  })
+
   it('blocks replay of ambiguous create even after reopening the persisted draft', async () => {
     const draft = prepare()
     vi.mocked(api.createPlayer).mockRejectedValueOnce(new TypeError('offline'))

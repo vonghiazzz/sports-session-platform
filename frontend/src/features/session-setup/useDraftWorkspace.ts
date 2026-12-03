@@ -12,7 +12,9 @@ export function useDraftWorkspace(id: string) {
   function update(patch: Partial<DraftWorkspace> | ((draft: DraftWorkspace) => Partial<DraftWorkspace>)): boolean {
     try {
       const previous = current.current
-      const next = saveDraft(previous, typeof patch === 'function' ? patch(previous) : patch)
+      const changes = typeof patch === 'function' ? patch(previous) : patch
+      if (Object.keys(changes).length === 0 && storageError) return false
+      const next = saveDraft(previous, changes)
       current.current = next
       setDraft(next); setStorageError('')
       return true

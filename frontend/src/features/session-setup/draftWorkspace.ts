@@ -38,9 +38,14 @@ export function readDraft(id: string): DraftWorkspace | null {
     ![d.updatedAt, d.title, d.date, d.startTime, d.endTime, d.venueId].every(v => typeof v === 'string') ||
     !strings(d.courtIds) || !strings(d.playerIds) ||
     !Array.isArray(d.venues) || !Array.isArray(d.courts) || !Array.isArray(d.players) ||
-    !d.venues.every(v => typeof v.id === 'string' && isTemporaryId(v.id) && typeof v.request?.name === 'string') ||
-    !d.courts.every(c => typeof c.id === 'string' && isTemporaryId(c.id) && typeof c.venueId === 'string' && typeof c.request?.name === 'string') ||
-    !d.players.every(p => typeof p.id === 'string' && isTemporaryId(p.id) && typeof p.request?.displayName === 'string' &&
+    !d.venues.every(v => v && typeof v.id === 'string' && isTemporaryId(v.id) && typeof v.request?.name === 'string' &&
+      v.request.name.trim().length > 0 && v.request.name.length <= 120 && v.request.active === true &&
+      (v.request.locationText === null || (typeof v.request.locationText === 'string' && v.request.locationText.length <= 500))) ||
+    !d.courts.every(c => c && typeof c.id === 'string' && isTemporaryId(c.id) && typeof c.venueId === 'string' &&
+      typeof c.request?.name === 'string' && c.request.name.trim().length > 0 && c.request.name.length <= 120 &&
+      c.request.sport === 'BADMINTON' && c.request.active === true) ||
+    !d.players.every(p => p && typeof p.id === 'string' && isTemporaryId(p.id) && typeof p.request?.displayName === 'string' &&
+      p.request.displayName.trim().length > 0 && p.request.displayName.length <= 120 && p.request.sport === 'BADMINTON' &&
       BADMINTON_SKILL_LEVELS.some(level => level === p.request.skillLevel) && strings(p.knownMatches))) {
     throw new Error('Bản nháp không hợp lệ; không ghi đè dữ liệu.')
   }
@@ -59,19 +64,25 @@ export function readJournal(id: string): PublishJournal | null {
 export function saveDraft(previous: DraftWorkspace, patch: Partial<DraftWorkspace>): DraftWorkspace {
   if (readJournal(previous.id)) throw new Error('Bản nháp đang được xác nhận.')
   if ((readDraft(previous.id)?.revision ?? 0) !== previous.revision) throw new Error('Bản nháp đã đổi ở tab khác. Tải lại trang.')
+  if (Object.keys(patch).length === 0) return previous
   const next = { ...previous, ...patch, id: previous.id, revision: previous.revision + 1, updatedAt: new Date().toISOString() }
   localStorage.setItem(PREFIX + next.id, JSON.stringify(next))
   return next
 }
 export function saveJournal(id: string, journal: PublishJournal) { localStorage.setItem(JOURNAL + id, JSON.stringify(journal)) }
+export function releaseEmptyJournal(id: string) {
+  const journal = readJournal(id)
+  if (journal && !journal.pending && !journal.sessionId && Object.keys(journal.mapped).length === 0) localStorage.removeItem(JOURNAL + id)
+}
 export function finishDraft(id: string) {
   const journal = readJournal(id)
   if (journal) saveJournal(id, { ...journal, completed: true })
   localStorage.removeItem(PREFIX + id)
   localStorage.removeItem(JOURNAL + id)
 }
-export function discardDraft(id: string) {
+export function discardDraft(id: string, expectedRevision?: number) {
   if (readJournal(id)) throw new Error('Không thể xóa nháp đang xác nhận.')
+  if (expectedRevision !== undefined && readDraft(id)?.revision !== expectedRevision) throw new Error('Bản nháp đã thay đổi ở tab khác. Kiểm tra lại trước khi xóa.')
   localStorage.removeItem(PREFIX + id)
 }
 export function listDrafts(): DraftWorkspace[] {

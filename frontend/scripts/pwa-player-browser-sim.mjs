@@ -75,6 +75,8 @@ const layoutApi = new Map([
   ['/api/sessions/' + layoutSessionId, layoutSession],
   ['/api/sessions/' + layoutSessionId + '/participants', layoutParticipants],
   ['/api/players', layoutPlayers],
+  ['/api/venues', [{ id: 'venue-layout', name: 'Sân thử nghiệm', locationText: 'Test', active: true, createdAt: layoutTime, updatedAt: layoutTime }]],
+  ['/api/sessions', []],
   ['/api/venues/venue-layout', { id: 'venue-layout', name: 'Sân thử nghiệm', locationText: 'Test', active: true, createdAt: layoutTime, updatedAt: layoutTime }],
   ['/api/venues/venue-layout/courts', []],
   ...['courts', 'matches', 'match-plans', 'turn-calls'].map(name => ['/api/sessions/' + layoutSessionId + '/' + name, []]),
@@ -184,7 +186,7 @@ const server = createServer(async (req, res) => {
     await sendFile(res, 'player.html')
     return
   }
-  if (url.pathname === '/' || url.pathname === '/sessions/' + layoutSessionId || url.pathname === '/sessions/' + layoutSessionId + '/check-in') {
+  if (url.pathname === '/' || url.pathname === '/sessions/new' || url.pathname.startsWith('/sessions/drafts/') || url.pathname === '/sessions/' + layoutSessionId || url.pathname === '/sessions/' + layoutSessionId + '/check-in') {
     await sendFile(res, 'index.html')
     return
   }
@@ -354,11 +356,60 @@ async function runHostLayout(name, browserType) {
           return result
         })
         if (problems.length) throw new Error(name + ' ' + width + ': ' + problems.join('; '))
+
+        const writes = []
+        page.on('request', request => {
+          if (request.url().includes('/api/') && request.method() !== 'GET') writes.push(request.method() + ' ' + request.url())
+        })
+        await page.goto(base + '/sessions/new')
+        await page.getByLabel('Tiêu đề phiên').fill('Phiên nháp kiểm thử ' + width)
+        await page.getByRole('button', { name: '+ Tạo địa điểm mới' }).click()
+        await page.getByLabel('Tên địa điểm').fill('Địa điểm nháp')
+        await page.getByRole('button', { name: 'Thêm địa điểm vào nháp' }).click()
+        await page.getByRole('button', { name: '+ Thêm sân' }).click()
+        await page.getByLabel('Tên sân').fill('Sân nháp')
+        await page.getByRole('button', { name: 'Thêm sân vào nháp' }).click()
+        await page.getByRole('button', { name: '+ Tạo người chơi mới' }).click()
+        await page.getByLabel('Tên hiển thị').fill('Người nháp')
+        await page.getByLabel('Trình độ').selectOption('WEAK')
+        await page.getByRole('button', { name: 'Thêm người chơi vào nháp' }).click()
+        await page.getByRole('button', { name: 'Thu gọn Người chơi' }).click()
+        if (!(await page.getByText('Đã chọn 1 người chơi.', { exact: true }).isVisible())) throw new Error(name + ' hidden collapsed draft summary')
+        await page.reload()
+        await page.getByRole('checkbox', { name: /Nháp · Người nháp/ }).waitFor()
+        if (!(await page.getByRole('checkbox', { name: /Nháp · Người nháp/ }).isChecked())) throw new Error(name + ' draft player not restored')
+        if (!(await page.getByRole('checkbox', { name: 'Sân nháp (Nháp)' }).isChecked())) throw new Error(name + ' draft court not restored')
+        const draftProblems = await page.evaluate(() => {
+          const errors = []
+          for (const el of document.querySelectorAll('.session-setup .draft-action')) {
+            if (!el.getClientRects().length) continue
+            if (parseFloat(getComputedStyle(el).borderRadius) < 6 || el.getBoundingClientRect().height < 40) errors.push('unstyled draft action: ' + el.textContent)
+          }
+          if (document.documentElement.scrollWidth > innerWidth + 1) errors.push('draft horizontal overflow')
+          return errors
+        })
+        if (draftProblems.length) throw new Error(name + ' ' + width + ': ' + draftProblems.join('; '))
+        await page.getByRole('link', { name: 'Lưu và thoát' }).click()
+        await page.getByRole('heading', { name: 'Phiên nháp trên thiết bị này' }).waitFor()
+        const card = page.locator('.draft-list-card').filter({ hasText: 'Phiên nháp kiểm thử ' + width })
+        await card.getByRole('link', { name: 'Mở bản nháp' }).waitFor()
+        const homeProblems = await page.evaluate(() => {
+          const errors = []
+          for (const el of document.querySelectorAll('.draft-list .draft-action')) {
+            if (parseFloat(getComputedStyle(el).borderRadius) < 6 || el.getBoundingClientRect().height < 40) errors.push('unstyled home draft action')
+          }
+          if (document.documentElement.scrollWidth > innerWidth + 1) errors.push('draft home horizontal overflow')
+          return errors
+        })
+        if (homeProblems.length || writes.length) throw new Error(name + ' ' + width + ': ' + [...homeProblems, ...writes].join('; '))
+        await card.getByRole('link', { name: 'Mở bản nháp' }).click()
+        await page.getByRole('checkbox', { name: /Nháp · Người nháp/ }).waitFor()
       } finally {
         await context.close()
       }
     }
     console.log(name + ' Host layout PASS: 320/390/768/1024/1440px')
+    console.log(name + ' Draft workspace layout/reload/no-write PASS: 320/390/768/1024/1440px')
   } finally {
     await browser.close()
   }
