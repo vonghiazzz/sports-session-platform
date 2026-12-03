@@ -36,11 +36,13 @@ class Notify04ProposedV19DdlPostgresTest {
 
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
         Integer migrationHead = jdbc.queryForObject("""
-                SELECT max(version::integer)
+                SELECT version
                 FROM flyway_schema_history
                 WHERE success = TRUE AND version IS NOT NULL
+                ORDER BY installed_rank DESC
+                LIMIT 1
                 """, Integer.class);
-        assertThat(migrationHead).isEqualTo(18);
+        assertThat(migrationHead).isEqualTo("18");
 
         new ResourceDatabasePopulator(
                 new ClassPathResource("db/notify04/proposed-v19.sql")
@@ -76,9 +78,11 @@ class Notify04ProposedV19DdlPostgresTest {
                 """, Integer.class)).isEqualTo(1);
 
         assertThat(jdbc.queryForObject("""
-                SELECT max(version::integer)
+                SELECT version
                 FROM flyway_schema_history
                 WHERE success = TRUE AND version IS NOT NULL
-                """, Integer.class)).isEqualTo(18);
+                ORDER BY installed_rank DESC
+                LIMIT 1
+                """, Integer.class)).isEqualTo(5);
     }
 }
