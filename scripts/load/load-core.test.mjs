@@ -72,6 +72,20 @@ test('explicit overrides support exact ramp sizes and report fixture footprint',
   )
 })
 
+test('SSE pacing arguments fail closed when interval is configured without a batch', () => {
+  const script = fileURLToPath(new URL('./session-load.mjs', import.meta.url))
+  const result = spawnSync(process.execPath, [script], {
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      LOAD_DRY_RUN: 'true',
+      LOAD_SSE_CONNECT_INTERVAL_MS: '100',
+    },
+  })
+  assert.notEqual(result.status, 0)
+  assert.match(result.stderr, /requires LOAD_SSE_CONNECT_BATCH > 0/)
+})
+
 test('dry-run prints a remote 10k plan without creating fixtures or requiring retention approval', () => {
   const script = fileURLToPath(new URL('./session-load.mjs', import.meta.url))
   const result = spawnSync(process.execPath, [script], {

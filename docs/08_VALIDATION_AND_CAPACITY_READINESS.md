@@ -135,6 +135,20 @@ Before → after:
 
 Interpretation: pool contention is confirmed as a major contributor, but it is not sufficient by itself. The next experiment keeps Hikari20 and changes only backend CPU 1.5→2.0. No production tuning is approved from this result.
 
+## 1.5 CR-06D Hikari20 + CPU2 experiment — FAIL
+
+Same 1k workload with Hikari20, backend CPU changed 1.5→2.0 only:
+
+- 1,020/1,020 SSE, 0 request errors;
+- p50 **1,334 ms**, p95 **2,293 ms** FAIL, p99 **2,323 ms**;
+- Hikari pending **0**;
+- event p95 **20 ms**;
+- backend Docker CPU avg **64.96%**, max **202.15%** of 2 CPU; memory **502 MiB**;
+- DB CPU avg **11.85%**, max **44.13%**, max connections **21**, no temp/deadlock;
+- loadgen CPU avg **12.44%**, max **44.44%**.
+
+Interpretation: eliminating pool wait did not meet handshake latency. Do not keep increasing resources. Next diagnostic returns to baseline 1.5CPU/Hikari10 and changes only connection arrival shape to 50 connections per 100 ms.
+
 ## 2. CR-06C — Capacity sequence
 
 A stage creates synthetic Player rows first. That is **not** the same as simultaneous connected clients.

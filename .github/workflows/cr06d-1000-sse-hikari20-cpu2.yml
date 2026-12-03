@@ -1,13 +1,6 @@
 name: CR-06D 1000 SSE Hikari20 CPU2 Experiment
 
 on:
-  pull_request:
-    branches:
-      - main
-    paths:
-      - '.github/workflows/cr06d-1000-sse-hikari20-cpu2.yml'
-      - 'docs/01_MASTER_PLAN.md'
-      - 'docs/08_VALIDATION_AND_CAPACITY_READINESS.md'
   workflow_dispatch:
 
 permissions:

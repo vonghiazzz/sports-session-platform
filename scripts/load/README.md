@@ -142,3 +142,20 @@ LOAD_RESET_ACK=RESET_SPORTS_LOAD_TEST_ONLY \
 The runner never advances to 500 automatically. It records the generated Player count separately from actual SSE connections plus Docker/PostgreSQL samples under `.load-artifacts/`.
 
 CR-06B intentionally keeps real Web Push disabled. TurnCall + notification-worker workload with a non-production sink remains a CR-06C task; do not use real push endpoints for capacity testing.
+
+
+### SSE connection pacing for CR-06D diagnosis
+
+The default remains a simultaneous connection burst. For controlled thundering-herd diagnosis only:
+
+- `LOAD_SSE_CONNECT_BATCH` — number of SSE connections started per batch; `0` means all at once.
+- `LOAD_SSE_CONNECT_INTERVAL_MS` — delay between batches; requires a positive batch size.
+
+Example: 50 connections every 100 ms. This changes arrival shape only; it does not reduce the target number of connected streams.
+
+```bash
+LOAD_SSE_CONNECT_BATCH=50 \
+LOAD_SSE_CONNECT_INTERVAL_MS=100 \
+LOAD_RESET_ACK=RESET_SPORTS_LOAD_TEST_ONLY \
+  bash scripts/load/run-local-stage.sh 1000 sse 30
+```
