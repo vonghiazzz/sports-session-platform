@@ -454,3 +454,103 @@ Audit indexes proposed:
 - Application exception mapping must translate the stable trigger error token to HTTP 503 with bounded Retry-After. Do not expose SQL text, lock IDs or internal table names to clients.
 - Team C may introduce additional call/ack persistence. Its accepted tables must receive the generic write-barrier trigger and its active reservation states must participate in anomaly detection. Team A does not edit Team C source or invent its DDL.
 - Before deployment, test trigger ordering, nested audit triggers, transaction rollback, deadlock behavior, role privileges and lock timeout on disposable PostgreSQL matching the supported production major.
+
+
+## 10. Proposed gate transition transaction examples
+
+These examples specify the lock boundary; they are review-only and not executable deployment instructions until PM approves the schema, lock keys and role model.
+
+### OPEN → QUIESCE_REQUESTED
+
+```sql
+BEGIN;
+
+-- Exclusive admission fence. Waits for any in-flight Session start to finish.
+SELECT pg_advisory_xact_lock(16416, 2);
+
+SELECT mode
+FROM sports_ops.release_gate_state
+WHERE singleton_key = 1
+FOR UPDATE;
+
+-- The gate service must verify the previous mode is OPEN and validate release metadata.
+UPDATE sports_ops.release_gate_state
+SET mode = 'QUIESCE_REQUESTED',
+    release_id = :release_id,
+    release_class = :release_class,
+    source_commit_sha = :source_commit_sha,
+    artifact_digest = :artifact_digest,
+    target_services = :target_services,
+    requested_by = :actor_ref,
+    reason = :reason,
+    state_version = state_version + 1,
+    updated_at = clock_timestamp()
+WHERE singleton_key = 1
+  AND mode = 'OPEN';
+
+-- Require exactly one updated row; append corresponding audit event atomically.
+COMMIT;
+```
+
+After commit, run the fresh primary-writer active-count and anomaly queries. A count of zero is not accepted before this fence commits.
+
+### QUIESCE_REQUESTED → DRAINING
+
+```sql
+BEGIN;
+
+-- Exclusive write barrier waits for every in-flight business transaction.
+SELECT pg_advisory_xact_lock(16416, 1);
+
+SELECT mode
+FROM sports_ops.release_gate_state
+WHERE singleton_key = 1
+FOR UPDATE;
+
+-- The gate service rechecks count=0 and anomaly_count=0 immediately before this transition.
+UPDATE sports_ops.release_gate_state
+SET mode = 'DRAINING',
+    active_session_count = 0,
+    active_state_anomaly_count = 0,
+    active_state_observed_at = :fresh_observed_at,
+    state_version = state_version + 1,
+    updated_at = clock_timestamp()
+WHERE singleton_key = 1
+  AND mode = 'QUIESCE_REQUESTED';
+
+-- Require exactly one updated row; append audit event atomically.
+COMMIT;
+```
+
+The exclusive transaction lock waits for all in-flight write-barrier shared locks. After DRAINING commits, subsequent DML is rejected by `guard_business_write()`.
+
+For emergency security, the same write barrier is required, but the zero-count condition is replaced only by the separately verified known-count/anomaly-free/two-approver emergency policy. The emergency transition is audited as `EMERGENCY_DEPLOYING`; it does not skip the write drain.
+
+### Reopen after successful verification
+
+Only after provider reports the expected deployment SHA/digest, readiness and schema checks pass, and post-deploy integrity/smoke evidence is recorded:
+
+```sql
+BEGIN;
+
+SELECT mode
+FROM sports_ops.release_gate_state
+WHERE singleton_key = 1
+FOR UPDATE;
+
+UPDATE sports_ops.release_gate_state
+SET mode = 'OPEN',
+    lease_owner = NULL,
+    lease_expires_at = NULL,
+    heartbeat_at = NULL,
+    state_version = state_version + 1,
+    updated_at = clock_timestamp()
+WHERE singleton_key = 1
+  AND mode = 'VERIFYING';
+
+-- Require exactly one updated row; append release-completed audit event.
+COMMIT;
+```
+
+If deployment state or provider response is uncertain, do not run this transition. Keep the gate in `RECOVERY_REQUIRED`.
+
