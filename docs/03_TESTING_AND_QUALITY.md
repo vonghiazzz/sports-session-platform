@@ -1,5 +1,27 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-12A readiness acceptance — 2026-12-03
+
+CR-12A changes documentation only. Its acceptance test is policy completeness plus the unchanged shared repository regression gate.
+
+Required policy assertions:
+- multi-Host launch is explicitly NO-GO before EOP/IAM tenant isolation verification;
+- no physical iPhone PASS is inferred from WebKit;
+- no 10k production load test is authorized;
+- unknown provider costs are not converted to zero;
+- no retention period or support SLA is fabricated;
+- TurnCall ACK is not labeled OS push-delivery proof;
+- no billing or destructive production fixture is introduced;
+- `docs/06_PILOT_READINESS.md` contains entry, onboarding, support, incident, privacy/retention, metrics, feedback and GO/NO-GO sections.
+
+Release gate:
+- exact-head Player PWA Compatibility must PASS;
+- exact-head CR DR Restore Drill must PASS;
+- no Preview or runtime deployment is needed for this docs-only slice;
+- merge commit must preserve `[skip render]` so Render does not redeploy.
+
+
+
 
 ## CR-11A infrastructure cost-model gate — 2026-12-02
 

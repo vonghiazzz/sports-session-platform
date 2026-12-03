@@ -1,5 +1,30 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-12A controlled pilot operations — 2026-12-03
+
+Operational source: `docs/06_PILOT_READINESS.md`.
+
+Rules:
+- this change prepares a future controlled evaluation but launches none;
+- real multi-Host remains NO-GO until EOP/IAM + tenant isolation/security evidence;
+- P0 security/data-integrity incidents stop expansion; P1 core-session incidents pause the affected evaluation;
+- no response-time SLA is claimed until a support owner/window is assigned;
+- no production mutation is performed merely to make monitoring warnings disappear;
+- no destructive fixture is created on production for pilot acceptance;
+- no paid provider/resource is purchased by this slice;
+- backup/restore drills stay isolated; provider-managed backup evidence remains a separate gap;
+- physical iPhone remains `UNVERIFIED_DEVICE`;
+- a future pilot record must capture exact application SHA, Vercel/Render deployment IDs and Flyway version.
+
+Deployment behavior for CR-12A itself:
+- docs-only;
+- no Vercel Preview needed;
+- commit/PR title uses `[skip render]`;
+- Vercel affected-project build should cancel/skip;
+- Render should emit `commit_ignored`, not a new deploy.
+
+
+
 
 ## CR-11A infrastructure cost baseline — 2026-12-02
 
