@@ -314,7 +314,7 @@ async function runHostLayout(name, browserType) {
         await page.getByRole('button', { name: 'Tài chính buổi chơi', exact: true }).click()
         const finance = page.getByRole('dialog', { name: 'Tài chính buổi chơi' })
         await finance.locator('.finance-payment-row').first().waitFor()
-        const settlement = finance.locator('details').filter({ has: finance.locator('summary').filter({ hasText: 'Phải thu / đã thu' }) })
+        const settlement = finance.locator('details').filter({ has: page.locator('summary').filter({ hasText: 'Phải thu / đã thu' }) })
         await settlement.locator('summary').click()
         if (await settlement.getAttribute('open') !== null) throw new Error(name + ' settlement did not collapse')
         if (await settlement.locator('.finance-payment-row').first().isVisible()) throw new Error(name + ' collapsed rows remain visible')
