@@ -45,17 +45,17 @@ No platform support role is included in the Workspace role catalog. Any platform
 
 ## 4. Permission catalog
 
-The following is a proposed fixed Sports permission catalog. It is not a user-editable permission engine.
+The following is a proposed fixed Sports permission catalog. Codes use the three-segment module.resource.action shape observed in the EOP IAM-01 report, but their provisioning and effective permission contract remain BLOCKED until IAM-01R.3–1.4. These are not claims that the codes already exist in EOP. The catalog is not a user-editable permission engine.
 
 ### Workspace and membership
 
 - sports.workspace.read
-- sports.workspace.members.read
-- sports.workspace.members.invite
-- sports.workspace.members.role.change
-- sports.workspace.members.revoke
-- sports.workspace.permissions.grant
-- sports.workspace.permissions.revoke
+- sports.member.read
+- sports.member.invite
+- sports.member.role_change
+- sports.member.revoke
+- sports.permission.grant
+- sports.permission.revoke
 
 ### Venue and Court
 
@@ -204,7 +204,7 @@ Logical fields:
 
 ### 8.2. Create invitation
 
-1. Inviter must have sports.workspace.members.invite.
+1. Inviter must have sports.member.invite.
 2. Inviter must be an active Workspace Owner in the target Workspace.
 3. Role must be one of the five supported primary roles.
 4. Owner role invitations require explicit Owner confirmation.
