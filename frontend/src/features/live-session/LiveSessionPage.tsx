@@ -734,6 +734,19 @@ function SessionHeader({
   readonly onRefresh: () => Promise<void>
   readonly isRefreshing: boolean
 }) {
+  const [shareMessage, setShareMessage] = useState('')
+
+  async function copyManagementLink() {
+    const managementUrl = new URL(`/sessions/${sessionId}`, window.location.origin).toString()
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable')
+      await navigator.clipboard.writeText(managementUrl)
+      setShareMessage('Đã sao chép link quản lý. Chỉ chia sẻ cho host được phép vận hành phiên.')
+    } catch {
+      setShareMessage('Không thể tự sao chép. Hãy sao chép URL trên thanh địa chỉ để chia sẻ cho host còn lại.')
+    }
+  }
+
   return (
     <header className="session-header">
       <div>
@@ -753,6 +766,15 @@ function SessionHeader({
         <a className="check-in-desk-link" href={`/sessions/${sessionId}/check-in`}>
           Mở bàn điểm danh
         </a>
+        {(model.header.status === 'PLANNED' || model.header.status === 'IN_PROGRESS') && (
+          <button
+            className="refresh-button"
+            type="button"
+            onClick={() => void copyManagementLink()}
+          >
+            Sao chép link quản lý
+          </button>
+        )}
         <button
           className="refresh-button"
           type="button"
@@ -762,6 +784,7 @@ function SessionHeader({
           {isRefreshing ? 'Đang làm mới…' : 'Làm mới'}
         </button>
       </div>
+      {shareMessage && <p className="action-feedback" role="status">{shareMessage}</p>}
       <dl className="session-facts">
         <div>
           <dt>Trạng thái</dt>
