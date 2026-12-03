@@ -7,6 +7,7 @@ import {
   type MatchView,
   type ParticipantView,
 } from './liveSessionModel'
+import '../host-controls.css'
 import './LiveSessionPage.css'
 import {
   useLiveSessionData,

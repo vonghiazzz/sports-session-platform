@@ -13,6 +13,7 @@ import {
   useHostCheckInData,
   type HostCheckInDataState,
 } from './useHostCheckInData'
+import '../host-controls.css'
 import './HostCheckInPage.css'
 
 function CheckInParticipantRow({

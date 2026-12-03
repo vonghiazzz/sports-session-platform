@@ -497,6 +497,7 @@ export function SessionFinancePanel({
           </button>
         </header>
 
+        <div className="session-finance-body">
         {financeQuery.isPending ? (
           <p>Đang tải dữ liệu tài chính…</p>
         ) : financeQuery.isError ? (
@@ -1109,7 +1110,7 @@ export function SessionFinancePanel({
                   ? 'Đã chốt sổ tài chính.'
                   : mutation.isSuccess
                     ? 'Đã lưu tài chính buổi chơi.'
-                    : 'Số tiền được lưu theo từng session.'}
+                    : 'Số tiền được lưu theo từng phiên chơi.'}
               </p>
               <button
                 className="secondary-action-button"
@@ -1166,6 +1167,7 @@ export function SessionFinancePanel({
             )}
           </>
         )}
+        </div>
       </section>
     </div>
   )

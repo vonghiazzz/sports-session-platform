@@ -1,5 +1,12 @@
 # Sports Session Platform — Testing and Quality
 
+## 2026-12-03 — Owner-directed capacity pause and consolidated frontend release
+
+**CR-06: PAUSED_BY_OWNER / 2K_DEFERRED / 5K_10K_DEFERRED.** Stop further load escalation, CPU profiling and capacity experiments for now; prioritize actual user acceptance. Earlier 100/500 isolated PASS and 1,000 hard-gate PASS with CPU headroom warning (run 47044112345, 2 CPU/Hikari20) remain historical evidence only. No 2,000 run, no production capacity claim, no provider configuration or upgrade, no production load. Supersedes older next-step instructions below; resume only on explicit owner request.
+
+**CR-14F/G/H consolidated release:** integrate PR #81 Host check-in/shared controls and responsive finance drawer (initial Compatibility 47036576430, DR 47036576327 PASS) with PR #85 duplicate advisory, masked phone suffix search and Setup roster pagination (initial combined Compatibility 47050637683, DR 47050637744 PASS). Both source histories retained; merge via one integrated PR #85 after fresh exact-head CI. No backend/schema/EOP change; Render remains unchanged. One Vercel production release for the batch, not separate production releases for each feature. Browser geometry tests in Chromium/WebKit; physical/user acceptance and production verification pending. Pagination is client-side; full roster API unchanged. Phone match is advisory four-digit suffix only. Status: **INTEGRATED / CI_PENDING / PRODUCTION_PENDING**.
+
+
 ## CR-14H — Setup roster pagination — 2026-12-03
 
 Status: **IMPLEMENTED / CI_PENDING**. Default 20 rows; selectable 10/20/50; search filters the whole loaded eligible roster before slicing, resets to first page, and clamps page when data shrinks. Selection and execution use all selected UUIDs, not current page. Duplicate advisory remains whole-roster. Responsive controls, range/total, previous/next, no nested list scroll. Component regression covers multiple pages, search, page size, shrink and submitted UUIDs. Client-side pagination only: existing cached full-player GET unchanged; server pagination is separate if payload metrics justify it. No backend/schema/EOP changes. Combined with CR-14G in PR #85; exact-head CI required.

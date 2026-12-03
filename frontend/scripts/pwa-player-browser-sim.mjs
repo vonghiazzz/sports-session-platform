@@ -36,6 +36,52 @@ const playerSnapshot = {
   turnCall: null,
 }
 
+
+const layoutSessionId = 'session-layout'
+const layoutTime = '2026-12-02T08:00:00Z'
+const layoutSession = {
+  id: layoutSessionId, venueId: 'venue-layout', title: 'Host Layout Fixture',
+  sport: 'BADMINTON', matchFormat: 'DOUBLES', status: 'IN_PROGRESS',
+  plannedStartAt: layoutTime, plannedEndAt: '2026-12-02T12:00:00Z',
+  startedAt: layoutTime, completedAt: null, cancelledAt: null,
+  version: 1, createdAt: layoutTime, updatedAt: layoutTime,
+}
+const layoutPlayers = ['Người chơi có tên dài để kiểm tra bố cục', 'Bình'].map((displayName, i) => ({
+  id: 'layout-player-' + i, displayName, playerCode: 'P00000' + i,
+  sportProfiles: [], phoneLast4: null, createdAt: layoutTime, updatedAt: layoutTime,
+}))
+const layoutParticipants = layoutPlayers.map((player, i) => ({
+  id: 'layout-participant-' + i, sessionId: layoutSessionId, playerId: player.id,
+  participantCode: i + 1, buddyPairId: null, status: 'WAITING',
+  joinedAt: layoutTime, checkedInAt: layoutTime, waitingSince: layoutTime,
+  pausedAt: null, totalPausedSeconds: 0, leftAt: null,
+  version: 0, createdAt: layoutTime, updatedAt: layoutTime,
+}))
+const layoutFinance = {
+  sessionId: layoutSessionId, maleCount: 1, maleFeePerPerson: 80000, maleRevenue: 80000,
+  femaleCount: 1, femaleFeePerPerson: 60000, femaleRevenue: 60000,
+  participantRevenue: 140000, courtCount: 1, courtHours: 2, courtHourlyRate: 90000,
+  courtCost: 180000, shuttleItems: [], shuttleCost: 0, totalExpense: 180000, netAmount: -40000,
+  participantPayments: layoutParticipants.map((p, i) => ({
+    sessionParticipantId: p.id, participantCode: p.participantCode,
+    displayName: layoutPlayers[i].displayName, amountOwed: i ? 60000 : 80000,
+    amountPaid: 0, status: 'UNPAID',
+  })),
+  totalOwed: 140000, totalPaid: 0, outstandingAmount: 140000,
+  inventoryTrackingSupported: true, closed: false, closedAt: null,
+  createdAt: layoutTime, updatedAt: layoutTime,
+}
+const layoutApi = new Map([
+  ['/api/sessions/' + layoutSessionId, layoutSession],
+  ['/api/sessions/' + layoutSessionId + '/participants', layoutParticipants],
+  ['/api/players', layoutPlayers],
+  ['/api/venues/venue-layout', { id: 'venue-layout', name: 'Sân thử nghiệm', locationText: 'Test', active: true, createdAt: layoutTime, updatedAt: layoutTime }],
+  ['/api/venues/venue-layout/courts', []],
+  ...['courts', 'matches', 'match-plans', 'turn-calls'].map(name => ['/api/sessions/' + layoutSessionId + '/' + name, []]),
+  ['/api/sessions/' + layoutSessionId + '/finance', layoutFinance],
+  ['/api/shuttle-presets', [{ id: 'preset-layout', name: 'Mẫu cầu kiểm thử', defaultTubePrice: 270000, defaultPiecesPerTube: 12, active: true, createdAt: layoutTime, updatedAt: layoutTime }]],
+])
+
 let snapshotRequestCount = 0
 let sseSequence = 0
 const sseClients = new Set()
@@ -126,6 +172,10 @@ const server = createServer(async (req, res) => {
     sendJson(res, 200, playerAccess)
     return
   }
+  if (layoutApi.has(url.pathname) && req.method === 'GET') {
+    sendJson(res, 200, layoutApi.get(url.pathname))
+    return
+  }
   if (url.pathname.startsWith('/api/')) {
     sendJson(res, 404, { message: 'browser simulation fixture' })
     return
@@ -134,7 +184,7 @@ const server = createServer(async (req, res) => {
     await sendFile(res, 'player.html')
     return
   }
-  if (url.pathname === '/') {
+  if (url.pathname === '/' || url.pathname === '/sessions/' + layoutSessionId || url.pathname === '/sessions/' + layoutSessionId + '/check-in') {
     await sendFile(res, 'index.html')
     return
   }
@@ -235,9 +285,82 @@ async function run(name, browserType) {
   }
 }
 
+async function runHostLayout(name, browserType) {
+  const browser = await browserType.launch({ headless: true })
+  try {
+    for (const width of [320, 390, 768, 1024, 1440]) {
+      // Fresh context: a direct check-in route must not rely on a previous
+      // Live Session navigation to load its controls.
+      const context = await browser.newContext({ viewport: { width, height: 800 } })
+      const page = await context.newPage()
+      try {
+        await page.goto(base + '/sessions/' + layoutSessionId + '/check-in')
+        await page.getByRole('heading', { name: 'Bàn điểm danh' }).waitFor()
+        await page.locator('.check-in-participant-row').first().waitFor()
+        const checkInProblems = await page.evaluate(() => {
+          const problems = []
+          for (const element of document.querySelectorAll('.check-in-desk button, .check-in-desk input[type="search"]')) {
+            const style = getComputedStyle(element)
+            if (parseFloat(style.borderRadius) < 6 || element.getBoundingClientRect().height < 38) {
+              problems.push('unstyled check-in control: ' + element.textContent)
+            }
+          }
+          if (document.documentElement.scrollWidth > innerWidth + 1) problems.push('check-in horizontal overflow')
+          return problems
+        })
+        if (checkInProblems.length) throw new Error(name + ' ' + width + ': ' + checkInProblems.join('; '))
+
+        await page.goto(base + '/sessions/' + layoutSessionId)
+        await page.getByRole('button', { name: 'Tài chính buổi chơi', exact: true }).click()
+        const finance = page.getByRole('dialog', { name: 'Tài chính buổi chơi' })
+        await finance.locator('.finance-payment-row').first().waitFor()
+        await finance.getByRole('button', { name: 'Mẫu cầu', exact: true }).click()
+        await finance.getByRole('option', { name: /Mẫu cầu kiểm thử/ }).waitFor({ state: 'attached' })
+        await finance.getByRole('button', { name: '+ Thêm loại cầu', exact: true }).click()
+        await finance.getByLabel('Tính từ tồn đầu/cuối').check()
+        const problems = await finance.evaluate(dialog => {
+          const result = []
+          const rows = dialog.querySelectorAll('.finance-payment-row, .finance-preset-create, .finance-shuttle-row')
+          const body = dialog.querySelector('.session-finance-body')
+          if (!body || body.scrollWidth > body.clientWidth + 1) result.push('finance horizontal overflow')
+          for (const row of rows) {
+            const bounds = row.getBoundingClientRect()
+            const children = [...row.children].map(el => ({ el, rect: el.getBoundingClientRect() }))
+            for (let i = 0; i < children.length; i++) {
+              const { el, rect } = children[i]
+              if (rect.left < bounds.left - 1 || rect.right > bounds.right + 1) result.push('outside row: ' + el.textContent)
+              for (const other of children.slice(i + 1)) {
+                if (Math.min(rect.right, other.rect.right) - Math.max(rect.left, other.rect.left) > 1 &&
+                    Math.min(rect.bottom, other.rect.bottom) - Math.max(rect.top, other.rect.top) > 1) {
+                  result.push('overlapping row controls')
+                }
+              }
+            }
+          }
+          for (const element of dialog.querySelectorAll('input:not([type=checkbox]), select, button')) {
+            const style = getComputedStyle(element)
+            if (parseFloat(style.borderRadius) < 6 || element.getBoundingClientRect().height < 38) result.push('unstyled finance control')
+          }
+          const header = dialog.querySelector('.session-finance-header')
+          if (body && header && body.getBoundingClientRect().top < header.getBoundingClientRect().bottom - 1) result.push('header overlaps scroll body')
+          return result
+        })
+        if (problems.length) throw new Error(name + ' ' + width + ': ' + problems.join('; '))
+      } finally {
+        await context.close()
+      }
+    }
+    console.log(name + ' Host layout PASS: 320/390/768/1024/1440px')
+  } finally {
+    await browser.close()
+  }
+}
+
 try {
   await run('chromium', chromium)
   await run('webkit', webkit)
+  await runHostLayout('chromium', chromium)
+  await runHostLayout('webkit', webkit)
   console.log('PWA browser simulation PASS: chromium + webkit')
 } finally {
   await new Promise((resolve) => server.close(resolve))
