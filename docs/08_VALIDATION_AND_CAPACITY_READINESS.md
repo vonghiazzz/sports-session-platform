@@ -4,7 +4,7 @@ Last updated: 2026-12-03
 
 ## 1. CR-06B — Isolated local/sandbox environment
 
-Status: **IMPLEMENTED / EXACT-HEAD VALIDATION PENDING**
+Status: **VERIFIED — PR #77 / merge `a2297f6f0a4867efdb1856d31e9e8ed41895b838`**
 
 The environment is intentionally independent from Vercel, Render and production Supabase.
 
@@ -51,6 +51,28 @@ Stop without deleting the DB volume:
 bash scripts/load/local-down.sh
 ```
 
+## 1.1 CR-06B verified 100-player baseline
+
+Exact-head evidence:
+- CR-06B #10 / run `47029180021`: PASS;
+- Compatibility #205 / `47029180103`: PASS;
+- DR #82 / `47029180049`: PASS;
+- Flyway V18, 20 successful migrations;
+- no Vercel/Render runtime deployment was created by the branch.
+
+100 SSE:
+- synthetic Player rows: **100**;
+- actual connected SSE streams: **102**;
+- error rate: **0%**;
+- HTTP/SSE handshake p50/p95/p99: **178.9 / 256.9 / 262.8 ms**;
+- SSE event p95: **5 ms**;
+- Hikari pending peak: **0**;
+- backend memory max: **311 MiB / 1536 MiB**;
+- DB max connections: **11**, temp files **0**, deadlocks **0**;
+- load generator remained well below its CPU/RAM limits.
+
+Decision: 100 is accepted for progression to a separately reviewed **500 SSE** gate. This is not a production-capacity claim.
+
 ## 2. CR-06C — Capacity sequence
 
 A stage creates synthetic Player rows first. That is **not** the same as simultaneous connected clients.
@@ -77,10 +99,10 @@ Run 100 SSE first:
 
 ```bash
 LOAD_RESET_ACK=RESET_SPORTS_LOAD_TEST_ONLY \
-  bash scripts/load/run-local-stage.sh 100 sse 20
+  bash scripts/load/run-local-stage.sh 500 sse 30
 ```
 
-Do not run 500 automatically even when 100 passes. Review:
+100 has been reviewed and accepted. The next explicit command is 500 SSE; do not run 1,000 automatically after it. Review:
 
 - `.load-artifacts/.../evaluation.json`;
 - `docker-stats.tsv`;

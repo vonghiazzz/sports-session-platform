@@ -2,19 +2,22 @@
 
 ## Validation & Capacity Readiness — CR-06B/06C/06D, CR-07, CR-14 — 2026-12-03
 
-Current focus: **CR-06B isolated local/sandbox capacity environment**.
+Current focus: **CR-06C reviewed capacity ramp — 500-player SSE gate**.
 
-CR-06B implementation:
-- Docker Compose builds the unchanged `backend/` corresponding to application release `136eaa60ccdf2acfeba2009f57f6c4b3b269a03c`;
-- PostgreSQL 18 is private to an internal Docker network and Flyway must reach V18;
-- Web Push is disabled and no production provider is contacted;
-- reset is fail-closed: explicit ACK + Compose/container/volume labels + DB identity + backend JDBC target are verified before deleting the test volume;
-- load generator is a separate container with its own CPU/RAM limit;
-- exact 100/500/1k/2k/5k/10k stages remain manual; no auto-ramp;
-- GitHub hosted validation runs **only 100-player SSE** as an environment smoke, not as a production-capacity claim.
+CR-06B status: **VERIFIED** — PR #77 merged as `a2297f6f0a4867efdb1856d31e9e8ed41895b838`.
+
+100-player SSE baseline:
+- 100 synthetic Player rows; **102 actual SSE streams** (100 Player + 2 Host);
+- HTTP/SSE handshake error rate **0%**; p50 **178.9 ms**, p95 **256.9 ms**, p99 **262.8 ms**;
+- SSE event p95 **5 ms**; Hikari pending peak **0**;
+- backend Docker CPU avg **23.41%**, peak **122.78%** of a 1.5-CPU cgroup; memory max **311 MiB / 1536 MiB**;
+- DB CPU avg **4.68%**, max **19.32%**; memory max **71.75 MiB / 1024 MiB**; max DB connections **11**, temp files **0**, deadlocks **0**;
+- load generator CPU avg **2.31%**, peak **6.28%**; memory max **43.64 MiB / 768 MiB**;
+- backend process-CPU peak remained an advisory short peak; no sustained DB/load-generator/memory saturation was observed;
+- local/sandbox result does **not** establish production capacity.
 
 CR-06C remains evidence-driven:
-- 100 must be reviewed before 500;
+- 100 was reviewed and accepted for progression; 500 SSE is now the only active capacity stage;
 - distinguish synthetic Player rows from concurrent SSE/client connections;
 - complete matrix still requires SSE steady/reconnect, polling fallback, concurrent writes, multi-Session, Match start/finish, notification test sink, spike and recovery;
 - local/sandbox PASS never means 10k production users are supported.
@@ -184,7 +187,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 - The P0–P2 release roadmap is complete. Do **not** invent a P2.5 item.
 - Next gate: **Sports Independent Readiness**. EOP/IAM integration is explicitly deferred to a separate workstream and does not block independent Sports hardening.
 - IAM architecture remains **DESIGN / UNVERIFIED** and is marked `DEFERRED_EOP_INTEGRATION`. Do not build replacement Authentication/User/Role/Permission in Sports.
-- Current independent execution: **CR-06B isolated Docker capacity environment**, followed by the 100-player evidence gate. No production load, Vercel deployment, Render upgrade, EOP/IAM or billing work.
+- Current independent execution: **CR-06C 500-player SSE gate** after reviewed 100-player PASS. No auto-ramp to 1k, no production load, no Vercel/Render runtime deployment, no EOP/IAM or billing work.
 - Vercel affected-project deployment skipping was enabled after P2.4 to reduce non-frontend deployment noise; verify it on the next natural docs/backend-only change rather than creating a synthetic deployment.
 
 ## Current status matrix
@@ -222,7 +225,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 | CR-03 Security hardening | PRODUCTION_VERIFIED — CR-03A/CR-03B/CR-03C/CR-03D/CR-03E verified | P0 | Independent security hardening is live: capability validation/redaction, headers/no-store, bounded rate limits, SpringDoc default-off | Host auth/RBAC/tenant isolation deferred to EOP; multi-instance limiter needs shared store before horizontal scale | Re-audit residual independent security gaps; if none P0, advance to CR-04 Monitoring & Alerting |
 | CR-04 Monitoring / alerting | INDEPENDENT_BASELINE_COMPLETE | P1 | P0.4 + CR-04A cover backend/app/frontend signals, thresholds and incident triage; Render provides CPU/memory/limit time series; Prometheus/JVM/Hikari are opt-in | none | no CR-04B: external alert transport is provider/operations configuration, not a missing Sports subsystem; revisit only with a concrete alert destination/SLA |
 | CR-05 Performance | CR-05A + CR-05B1 + CR-05B2 PRODUCTION_VERIFIED | P1 | route split solved >500 kB; Player Detail render state cleaned; shared Player/Venue/Court cache policy aligned; terminal Check-In polling stops | none | no further CR-05 slice without a fresh measurable render/request/query finding |
-| CR-06 Load / scalability | CR-06B LOCAL_ENV_IMPLEMENTED / 100-SSE-CI_PENDING | P2 | Local Docker backend + PostgreSQL 18 + fail-closed reset + separated loadgen prepared; application-release backend parity enforced | exact-head CI + evidence review | Validate environment, run only 100 SSE first, then implement/execute remaining CR-06C modes; never auto-ramp or load-test production |
+| CR-06 Load / scalability | CR-06B VERIFIED / CR-06C 100_SSE_PASS / 500_SSE_RUNNING | P2 | 100: 102/102 SSE, 0% errors, p95 257 ms, DB/loadgen headroom; isolated Docker environment verified | reviewed 500 evidence | Run only 500 SSE now; stop before 1k unless hard gates + resource review pass; remaining reconnect/poll/write/match/notification/spike/recovery modes stay open |
 | CR-07 Mobile / QR / PWA / notification | PHYSICAL_UAT_CHECKLIST_READY / UNVERIFIED_DEVICE | P1 | Automation + prior Android evidence retained; concise iPhone/Android checklist prepared | physical devices | Run `docs/08_VALIDATION_AND_CAPACITY_READINESS.md` checklist; do not infer device PASS from Chromium/WebKit |
 | CR-08 Finance / data integrity | CR-08A + CR-08B MERGED / VERIFIED | P1 | V16–V18 integrity plus explicit regression for settlement preservation, DB overpayment, HALF_UP rounding, Session-row lock serialization and immutable shuttle snapshots | none | no further finance slice without a concrete evidence-backed gap |
 | CR-09 Host / Player UX | CR-09A PRODUCTION_VERIFIED | P2 | Session Setup direct retry/pending feedback is live; Live Session and Player routes already expose retry/error states | none | run a fresh evidence-driven Host/Player journey audit before opening another UX slice; no Host account management |
