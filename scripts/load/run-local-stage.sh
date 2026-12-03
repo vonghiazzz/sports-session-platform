@@ -123,22 +123,34 @@ cat "$artifact_dir/evaluation.json"
 
 awk -F '\t' '
   function pct(value) { gsub(/%/, "", value); return value + 0 }
+  function mem_mib(value, parts, token, number) {
+    split(value, parts, " / ")
+    token = parts[1]
+    number = token + 0
+    if (token ~ /GiB$/) return number * 1024
+    if (token ~ /MiB$/) return number
+    if (token ~ /KiB$/) return number / 1024
+    if (token ~ /kB$/) return number / 1024
+    if (token ~ /MB$/) return number
+    if (token ~ /GB$/) return number * 1024
+    return number / 1048576
+  }
   {
     role = "other"
     if ($2 ~ /backend/) role = "backend"
     else if ($2 ~ /loadgen/) role = "loadgen"
     else if ($2 ~ /db/) role = "db"
     cpu = pct($3)
-    mem = pct($4)
+    mem = mem_mib($4)
     count[role]++
     cpu_sum[role] += cpu
     if (cpu > cpu_max[role]) cpu_max[role] = cpu
-    if (mem > mem_max[role]) mem_max[role] = mem
+    if (mem > mem_max_mib[role]) mem_max_mib[role] = mem
   }
   END {
     for (role in count) {
-      printf "%s samples=%d cpu_avg_pct=%.2f cpu_max_pct=%.2f mem_max_pct=%.2f\n",
-        role, count[role], cpu_sum[role] / count[role], cpu_max[role], mem_max[role]
+      printf "%s samples=%d cpu_avg_pct=%.2f cpu_max_pct=%.2f mem_used_max_mib=%.2f\n",
+        role, count[role], cpu_sum[role] / count[role], cpu_max[role], mem_max_mib[role]
     }
   }
 ' "$stats_file" | sort > "$artifact_dir/resource-summary.txt"
