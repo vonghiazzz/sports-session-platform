@@ -14,6 +14,14 @@ describe('bulk roster parser', () => {
     expect(bulkRowError(rows[4])).not.toBeNull()
     expect(bulkRowError(rows[6])).not.toBeNull()
   })
+  it('does not collapse distinct Vietnamese names that differ by accents', () => {
+    const rows = parseBulkRoster('Hưng TBY\nHùng Y', [])
+    expect(rows.map(row => [row.name, row.decision])).toEqual([
+      ['Hưng', 'new'], ['Hùng', 'new'],
+    ])
+    expect(duplicateBulkDecision(rows)).toBe(false)
+  })
+
   it('keeps repeated normalized names unresolved and prevents repeated new decisions', () => {
     const rows = parseBulkRoster('1 Test Á Y\n2 test a TB', [])
     expect(rows.map(row => row.decision)).toEqual(['', ''])
