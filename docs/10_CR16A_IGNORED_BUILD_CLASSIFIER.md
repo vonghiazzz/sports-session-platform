@@ -106,10 +106,12 @@ The classifier is a build-work optimization only. It is not a deployment-quota o
 
 ## Test evidence
 
-- Local isolated Git fixture suite target: 11 tests (8 existing + 3 new), all must pass.
-- New tests cover `frontend/vite.config.ts`, `frontend/package-lock.json`, and `git diff` failure -> fail-open exit code 1.
-- `node --check` must pass for classifier and test module.
-- Exact-head GitHub Actions is required on this PR; do not claim it passed until the new head's workflow is complete.
+- Exact-head GitHub Actions run [47131661106](https://github.com/vonghiazzz/sports-session-platform/actions/runs/47131661106) on `d7796b6645115fc8ab5794a13a0ca8d065cb27cb`: **PASS**.
+- Offline Git fixture suite: **11 passed, 0 failed, 0 skipped** (8 existing + 3 new).
+- New tests cover `frontend/vite.config.ts`, `frontend/package-lock.json`, and simulated `git diff` exit 2 -> classifier fails open with exit code 1.
+- `node --check scripts/deployment/vercel-ignored-build.mjs`: PASS.
+- `node --check scripts/deployment/vercel-ignored-build.test.mjs`: PASS.
+- `git diff --check origin/main...HEAD`: PASS.
 
 ## Explicitly out of scope
 
