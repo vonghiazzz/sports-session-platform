@@ -1,6 +1,6 @@
 # Sports Finance & Session Audit Map — TEAM B
 
-**Baseline:** main@d52adf6eafb76027a32e5c1238024e48305f452f  
+**Baseline:** main@d52adf6eafb76027a32e5c1238024e48305f452f
 **Mode:** READ-ONLY source/migration inspection; no production Finance data read.
 
 ## 1. Finding summary

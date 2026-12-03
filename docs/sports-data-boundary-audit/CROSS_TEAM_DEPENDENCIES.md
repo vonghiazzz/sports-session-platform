@@ -1,8 +1,8 @@
 # Cross-Team Dependencies — TEAM B Sports Data Audit
 
-**Baseline:** main@d52adf6eafb76027a32e5c1238024e48305f452f  
-**Team C issue:** #105 — SPORTS-NOTIFY-04  
-**Team A issue:** #103 — CR-16B Active Session Release Gate  
+**Baseline:** main@d52adf6eafb76027a32e5c1238024e48305f452f
+**Team C issue:** #105 — SPORTS-NOTIFY-04
+**Team A issue:** #103 — CR-16B Active Session Release Gate
 **Team B issue:** #104 — Sports data boundary audit
 
 ## 1. Scope and coordination

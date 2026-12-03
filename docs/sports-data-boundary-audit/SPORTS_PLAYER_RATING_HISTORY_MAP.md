@@ -1,6 +1,6 @@
 # Sports Player & Rating History Map — TEAM B
 
-**Baseline:** main@d52adf6eafb76027a32e5c1238024e48305f452f  
+**Baseline:** main@d52adf6eafb76027a32e5c1238024e48305f452f
 **Mode:** READ-ONLY source audit; no Rating replay or production data access.
 
 ## 1. Finding summary

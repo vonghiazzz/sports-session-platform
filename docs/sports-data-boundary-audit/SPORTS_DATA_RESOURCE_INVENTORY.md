@@ -1,10 +1,10 @@
 # Sports Data Resource Inventory — TEAM B
 
-**Task:** Issue #104 — SPORTS-EOP-PARALLEL-02 / TEAM B  
-**Audit mode:** READ-ONLY source and migration inspection  
-**Baseline:** main@d52adf6eafb76027a32e5c1238024e48305f452f  
-**Schema:** Flyway V1–V18 (20 migration files; V9.1 and V10.1 included)  
-**Status:** SOURCE INVENTORY COMPLETE / PRODUCTION OWNERSHIP UNKNOWN  
+**Task:** Issue #104 — SPORTS-EOP-PARALLEL-02 / TEAM B
+**Audit mode:** READ-ONLY source and migration inspection
+**Baseline:** main@d52adf6eafb76027a32e5c1238024e48305f452f
+**Schema:** Flyway V1–V18 (20 migration files; V9.1 and V10.1 included)
+**Status:** SOURCE INVENTORY COMPLETE / PRODUCTION OWNERSHIP UNKNOWN
 **Date:** 2026-12-03
 
 ## 1. Executive result
