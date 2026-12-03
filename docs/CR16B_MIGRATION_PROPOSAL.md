@@ -418,7 +418,7 @@ BEGIN
 END;
 $function$;
 
-CREATE TRIGGER trg_release_gate_session_start
+CREATE TRIGGER trg_release_gate_02_session_start
 BEFORE UPDATE OF status ON public.sessions
 FOR EACH ROW
 EXECUTE FUNCTION sports_ops.guard_session_start();
@@ -432,13 +432,13 @@ EXECUTE FUNCTION sports_ops.reject_release_audit_mutation();
 Generic write-barrier triggers are attached to each approved business table, for example:
 
 ```sql
-CREATE TRIGGER trg_release_gate_write_barrier
+CREATE TRIGGER trg_release_gate_01_write_barrier
 BEFORE INSERT OR UPDATE OR DELETE ON public.sessions
 FOR EACH ROW
 EXECUTE FUNCTION sports_ops.guard_business_write();
 ```
 
-Repeat the generic trigger for the reviewed inventory in section 4.3, including accepted Team C call/ack tables after their DDL is approved. Do not attach it to `sports_ops.release_gate_state` or `sports_ops.release_gate_audit`.
+Repeat the generic trigger for the reviewed inventory in section 4.3, including accepted Team C call/ack tables after their DDL is approved. Do not attach it to `sports_ops.release_gate_state` or `sports_ops.release_gate_audit`. For a Session row update that matches both triggers, keep the generic trigger name prefixed `01_` and the Session-start trigger prefixed `02_`; PostgreSQL fires same-kind triggers alphabetically, preserving write-barrier-before-admission lock order.
 
 Audit indexes proposed:
 - `(release_id, event_id DESC)` for release history.
