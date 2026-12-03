@@ -63,10 +63,10 @@ export function HostControlCenter({
       <div className="host-control-center-heading">
         <div>
           <p className="eyebrow">Điều hành nhanh</p>
-          <h2 id="host-control-center-heading">Control Center</h2>
+          <h2 id="host-control-center-heading">Trung tâm điều hành</h2>
           <p className="host-control-center-subtitle">
             {hasException
-              ? 'Có mục cần host chú ý trước khi tiếp tục xếp sân.'
+              ? 'Có mục người quản lý cần chú ý trước khi tiếp tục xếp sân.'
               : 'Phiên đang ổn định. Các chỉ số quan trọng được gom tại đây.'}
           </p>
         </div>
