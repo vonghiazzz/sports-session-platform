@@ -1,5 +1,16 @@
 # Sports Session Platform — Master Plan
 
+## CR-14F Host control and finance layout regression — 2026-12-03
+
+Status: **IMPLEMENTED / CI_PENDING / REAL_USER_UAT_PENDING**.
+
+- Restore shared Host button, search, status and personal QR styles on direct lazy Check-in navigation without loading Live Session CSS.
+- Repair finance drawer field/grid sizing, button alignment, preset list, inventory and independent header/body scrolling.
+- Preserve existing finance/QR API contracts and calculations; no schema change.
+- Browser regression extends the existing Chromium/WebKit gate at 320/390/768/1024/1440px using synthetic fixtures. Require exact-head CI and visual preview acceptance before release.
+- No EOP work; one frontend Preview and one Production at most for this batch, avoid duplicate deployments.
+
+
 ## Validation & Capacity Readiness — CR-06B/06C/06D, CR-07, CR-14 — 2026-12-03
 
 Current focus: **CR-06C reviewed capacity ramp — 500-player SSE gate**.

@@ -103,11 +103,43 @@
 }
 
 .check-in-participant-details {
-  min-width: 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .check-in-participant-actions {
+  min-width: 0;
   justify-content: flex-end;
+}
+
+.check-in-desk .refresh-button,
+.check-in-desk .primary-action-button,
+.check-in-desk .secondary-action-button {
+  min-height: 2.5rem;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.check-in-desk .personal-link-action {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.check-in-desk .people-search {
+  width: min(30rem, 100%);
+}
+
+.check-in-desk .people-search input {
+  min-width: 0;
+  min-height: 2.5rem;
+}
+
+.check-in-desk .check-in-desk-navigation a {
+  min-height: 2.5rem;
+  display: inline-flex;
+  align-items: center;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 700px) {
@@ -125,4 +157,9 @@
   .check-in-summary {
     grid-template-columns: 1fr;
   }
+
+  .check-in-desk .personal-link-buttons {
+    justify-content: flex-start;
+  }
+
 }

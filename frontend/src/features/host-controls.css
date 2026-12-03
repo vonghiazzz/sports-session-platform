@@ -1,0 +1,232 @@
+/* Shared Host controls: both lazy routes import this stylesheet directly. */
+.primary-action-button {
+  border: 1px solid var(--accent-strong);
+  border-radius: 0.6rem;
+  padding: 0.6rem 0.85rem;
+  color: #ffffff;
+  background: var(--accent-strong);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.primary-action-button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.primary-action-button:focus-visible {
+  outline: 3px solid #8dd7c7;
+  outline-offset: 2px;
+}
+
+.danger-action-button {
+  border: 1px solid #a94858;
+  border-radius: 0.6rem;
+  padding: 0.6rem 0.85rem;
+  color: #8a2438;
+  background: #fff5f6;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.danger-action-button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.danger-action-button:focus-visible {
+  outline: 3px solid #f0a7b3;
+  outline-offset: 2px;
+}
+
+.refresh-button {
+  align-self: start;
+  min-width: 7rem;
+  border: 1px solid #b8c8c3;
+  border-radius: 0.65rem;
+  padding: 0.7rem 1rem;
+  color: #ffffff;
+  background: var(--accent-strong);
+  font-weight: 750;
+}
+
+.refresh-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.refresh-button:focus-visible {
+  outline: 3px solid #8dd7c7;
+  outline-offset: 2px;
+}
+
+.status-badge,
+.source-label {
+  display: inline-flex;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  padding: 0.25rem 0.5rem;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.status-available,
+.status-in-progress {
+  color: #126451;
+  background: #e6f5ef;
+}
+
+.status-playing {
+  color: #135d8c;
+  background: #e8f4fb;
+}
+
+.status-unavailable,
+.status-cancelled {
+  color: #8a2438;
+  background: #fff0f2;
+}
+
+.status-planned,
+.status-completed {
+  color: #635219;
+  background: #fff8dc;
+}
+
+.action-area {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.secondary-action-button {
+  border: 1px solid #aebdb8;
+  border-radius: 0.55rem;
+  padding: 0.45rem 0.65rem;
+  color: var(--accent-strong);
+  background: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 750;
+}
+
+.secondary-action-button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.secondary-action-button:focus-visible {
+  outline: 3px solid #8dd7c7;
+  outline-offset: 2px;
+}
+
+.action-feedback {
+  margin: 0.55rem 0 0;
+  color: var(--danger-text);
+  font-size: 0.74rem;
+  line-height: 1.35;
+}
+
+.people-search {
+  display: grid;
+  gap: 0.35rem;
+  max-width: 30rem;
+}
+
+.people-search > span {
+  color: var(--muted-text);
+  font-size: 0.75rem;
+  font-weight: 750;
+}
+
+.people-search input {
+  width: 100%;
+  border: 1px solid #aebdb8;
+  border-radius: 0.6rem;
+  padding: 0.65rem 0.7rem;
+  color: #172033;
+  background: #ffffff;
+}
+
+.people-search input:focus-visible {
+  outline: 3px solid #8dd7c7;
+  outline-offset: 2px;
+}
+
+.people-search-empty {
+  margin: 1rem 0 0;
+  border-radius: 0.65rem;
+  padding: 0.85rem;
+  color: var(--muted-text);
+  background: var(--surface-subtle);
+}
+
+.personal-link-feedback {
+  margin: 0;
+  color: #126451;
+  font-size: 0.74rem;
+  font-weight: 750;
+}
+
+.personal-link-error {
+  margin: 0;
+}
+
+.personal-link-buttons {
+  justify-content: flex-end;
+}
+
+.personal-qr-overlay {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(7 31 26 / 55%);
+}
+
+.personal-qr-dialog {
+  width: min(24rem, calc(100vw - 2rem));
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  padding: 1.25rem;
+  color: var(--text);
+  background: #ffffff;
+  box-shadow: 0 1.5rem 4rem rgb(12 45 37 / 28%);
+  text-align: center;
+}
+
+.personal-qr-dialog h2,
+.personal-qr-dialog p {
+  margin: 0 0 1rem;
+}
+
+.personal-qr-code {
+  display: block;
+  width: min(15rem, 100%);
+  height: auto;
+  margin: 0 auto 1rem;
+}
+
+.personal-qr-actions {
+  justify-content: center;
+}
+
+.action-note {
+  max-width: 14rem;
+  line-height: 1.3;
+}
+
+.background-refresh-warning {
+  margin-top: 1rem;
+  border-left: 4px solid var(--warning-border);
+  border-radius: 0.6rem;
+  padding: 0.75rem 1rem;
+  color: #76500e;
+  background: var(--warning-bg);
+  font-size: 0.8rem;
+}

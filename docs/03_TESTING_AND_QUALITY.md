@@ -1,5 +1,12 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-14F responsive Host UI gate — 2026-12-03
+
+- Added built-app browser checks for direct Check-in route controls and Finance drawer in Chromium/WebKit at 320/390/768/1024/1440px.
+- Check computed control styling/minimum height, horizontal overflow, row bounds and overlaps, header/body separation, preset and inventory controls.
+- Existing financial and personal-access behavioral tests remain required. CI_PENDING; no real-device/production acceptance claimed.
+
+
 ## CR-06B / CR-06C validation gate — 2026-12-03
 
 CR-06B exact-head validation includes:

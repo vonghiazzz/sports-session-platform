@@ -1,5 +1,11 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-03 — CR-14F Host UI consistency
+
+- Extracted existing shared Host control styles for both lazy routes; repaired Finance responsive grids and scroll body; kept business logic untouched.
+- Added browser geometry checks with synthetic data. Pending exact-head CI, Preview visual review and production smoke. No migration or EOP changes.
+
+
 ## 2026-12-03 — CR-06B local capacity environment + validation checklists
 
 - Selected Docker local/sandbox rather than creating another Render staging service.
