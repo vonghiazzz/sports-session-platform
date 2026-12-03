@@ -23,3 +23,7 @@
 .section-disclosure[data-expanded="false"] .section-disclosure-header :is(.setup-section-title, .section-title, .fair-play-heading, .host-control-center-heading, .session-discovery-heading) { margin-bottom: 0; }
 .player-detail-grid { align-items: start; }
 .court-board > .section-disclosure-content > .court-board-actions { margin-bottom: 0.75rem; }
+
+.check-in-participants .section-disclosure-heading > .check-in-list-heading { margin-bottom: 0.5rem; }
+.player-panel.section-disclosure > .section-disclosure-header { margin-bottom: 0.65rem; }
+.player-panel.section-disclosure[data-expanded="false"] > .section-disclosure-header { margin-bottom: 0; }

@@ -1,3 +1,4 @@
+import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { skillLevelLabel, sportLabel } from '../../lib/presentation'
@@ -46,12 +47,12 @@ export function PlayerListPage() {
         </nav>
       </header>
 
-      <section className="player-panel" aria-labelledby="player-list-title">
+      <CollapsibleSection className="player-panel" labelledBy="player-list-title" label="Danh sách người chơi"
+        heading={<div>
+          <h2 id="player-list-title">Danh sách người chơi</h2>
+          <p className="rating-note">Tìm kiếm sử dụng dữ liệu trực tiếp từ hệ thống.</p>
+        </div>}>
         <div className="player-panel-title">
-          <div>
-            <h2 id="player-list-title">Danh sách người chơi</h2>
-            <p>Tìm kiếm sử dụng dữ liệu trực tiếp từ hệ thống.</p>
-          </div>
           <form className="player-search" role="search" onSubmit={submitSearch}>
             <label htmlFor="player-search-input">Tên người chơi</label>
             <div>
@@ -164,7 +165,7 @@ export function PlayerListPage() {
           )}
           </>
         )}
-      </section>
+      </CollapsibleSection>
     </main>
   )
 }

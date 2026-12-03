@@ -1,3 +1,4 @@
+import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { PARTICIPANT_ACTION_LABELS, statusLabel } from '../../lib/presentation'
@@ -203,14 +204,14 @@ function HostCheckInReadyScreen({
         </div>
       </dl>
 
-      <section className="check-in-participants" aria-labelledby="check-in-list-heading">
-        <div className="check-in-list-heading">
+      <CollapsibleSection className="check-in-participants" labelledBy="check-in-list-heading" label="Danh sách điểm danh"
+        heading={<div className="check-in-list-heading">
           <div>
             <p className="eyebrow">Người chơi trong phiên</p>
             <h2 id="check-in-list-heading">Danh sách điểm danh</h2>
           </div>
           <span>{visibleParticipants.length} kết quả</span>
-        </div>
+        </div>}>
         <label className="people-search">
           <span>Tìm theo mã hoặc tên</span>
           <input
@@ -236,7 +237,7 @@ function HostCheckInReadyScreen({
             ))}
           </ul>
         )}
-      </section>
+      </CollapsibleSection>
     </main>
   )
 }
