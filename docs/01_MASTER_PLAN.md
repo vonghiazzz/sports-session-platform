@@ -2,7 +2,7 @@
 
 ## Validation & Capacity Readiness — CR-06B/06C/06D, CR-07, CR-14 — 2026-12-03
 
-Current focus: **CR-06D evidence-backed 1,000-SSE connection-pool experiment**.
+Current focus: **CR-06D 1,000-SSE CPU isolation experiment after partial Hikari improvement**.
 
 CR-06B status: **VERIFIED** — PR #77 merged as `a2297f6f0a4867efdb1856d31e9e8ed41895b838`.
 
@@ -41,6 +41,22 @@ CR-06D experiment:
 - change only isolated capacity env Hikari max pool **10 → 20**;
 - rerun the same 1k SSE stage;
 - do not apply the setting to production unless the experiment improves the failed metrics and a separate production-safe decision is made.
+
+CR-06D Hikari20 result — **FAIL but materially improved**:
+- same 1k SSE / same 1.5 CPU / same RAM; only Hikari max 10→20;
+- p50 **1.50 s → 1.08 s** (~28% better);
+- p95 **2.49 s → 1.60 s** (~36% better);
+- p99 **3.26 s → 1.66 s** (~49% better);
+- Hikari pending **81 → 22** (~73% lower);
+- DB max connections **11 → 21**, DB CPU remains low (~10% avg), no temp/deadlocks;
+- backend CPU remains capped (~154% Docker on 1.5 CPU; Micrometer process peak ~96%);
+- conclusion: connection-pool contention is real but not the only bottleneck; increasing pool alone is not an acceptable fix.
+
+Next controlled variable:
+- keep Hikari20;
+- keep 1k workload/RAM/DB/loadgen identical;
+- increase backend CPU only **1.5 → 2.0**;
+- if hard gates still fail, stop and investigate request/transaction cost before any further resource increase.
 
 CR-06C remains evidence-driven:
 - 100 and 500 SSE were reviewed and accepted for progression; 1,000 SSE is now the only active capacity stage;
@@ -213,7 +229,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 - The P0–P2 release roadmap is complete. Do **not** invent a P2.5 item.
 - Next gate: **Sports Independent Readiness**. EOP/IAM integration is explicitly deferred to a separate workstream and does not block independent Sports hardening.
 - IAM architecture remains **DESIGN / UNVERIFIED** and is marked `DEFERRED_EOP_INTEGRATION`. Do not build replacement Authentication/User/Role/Permission in Sports.
-- Current independent execution: **CR-06D Hikari max-pool 20 experiment at the failed 1k SSE stage**. 2k/5k/10k are stopped. No production config change is authorized from this experiment.
+- Current independent execution: **CR-06D Hikari20 + backend CPU2 isolation experiment at 1k SSE**. 2k/5k/10k stay stopped; no production resource/config change is authorized.
 - Vercel affected-project deployment skipping was enabled after P2.4 to reduce non-frontend deployment noise; verify it on the next natural docs/backend-only change rather than creating a synthetic deployment.
 
 ## Current status matrix
@@ -251,7 +267,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 | CR-03 Security hardening | PRODUCTION_VERIFIED — CR-03A/CR-03B/CR-03C/CR-03D/CR-03E verified | P0 | Independent security hardening is live: capability validation/redaction, headers/no-store, bounded rate limits, SpringDoc default-off | Host auth/RBAC/tenant isolation deferred to EOP; multi-instance limiter needs shared store before horizontal scale | Re-audit residual independent security gaps; if none P0, advance to CR-04 Monitoring & Alerting |
 | CR-04 Monitoring / alerting | INDEPENDENT_BASELINE_COMPLETE | P1 | P0.4 + CR-04A cover backend/app/frontend signals, thresholds and incident triage; Render provides CPU/memory/limit time series; Prometheus/JVM/Hikari are opt-in | none | no CR-04B: external alert transport is provider/operations configuration, not a missing Sports subsystem; revisit only with a concrete alert destination/SLA |
 | CR-05 Performance | CR-05A + CR-05B1 + CR-05B2 PRODUCTION_VERIFIED | P1 | route split solved >500 kB; Player Detail render state cleaned; shared Player/Venue/Court cache policy aligned; terminal Check-In polling stops | none | no further CR-05 slice without a fresh measurable render/request/query finding |
-| CR-06 Load / scalability | 100_SSE_PASS / 500_SSE_PASS / 1K_SSE_FAIL / CR-06D_HIKARI20_RUNNING | P2 | 1k: 1020/1020 streams, 0% request errors, but p95 2.49 s, p99 3.26 s and Hikari pending peak 81; DB/loadgen not saturated | controlled pool-size experiment | Stop 2k+. Re-run same 1k/1.5-CPU workload with Hikari max 20 only; use before/after evidence to confirm or reject pool contention root cause |
+| CR-06 Load / scalability | 100_PASS / 500_PASS / 1K_FAIL / HIKARI20_FAIL_IMPROVED / CPU2_RUNNING | P2 | Hikari20 cut p95 ~36%, p99 ~49%, pending ~73% but still fails p95/pending; backend CPU remains at cgroup ceiling while DB/loadgen have headroom | CPU isolation experiment | Keep pool20 and same 1k workload; change only backend 1.5→2 CPU. Do not run 2k until this confirms whether CPU is the remaining bottleneck |
 | CR-07 Mobile / QR / PWA / notification | PHYSICAL_UAT_CHECKLIST_READY / UNVERIFIED_DEVICE | P1 | Automation + prior Android evidence retained; concise iPhone/Android checklist prepared | physical devices | Run `docs/08_VALIDATION_AND_CAPACITY_READINESS.md` checklist; do not infer device PASS from Chromium/WebKit |
 | CR-08 Finance / data integrity | CR-08A + CR-08B MERGED / VERIFIED | P1 | V16–V18 integrity plus explicit regression for settlement preservation, DB overpayment, HALF_UP rounding, Session-row lock serialization and immutable shuttle snapshots | none | no further finance slice without a concrete evidence-backed gap |
 | CR-09 Host / Player UX | CR-09A PRODUCTION_VERIFIED | P2 | Session Setup direct retry/pending feedback is live; Live Session and Player routes already expose retry/error states | none | run a fresh evidence-driven Host/Player journey audit before opening another UX slice; no Host account management |

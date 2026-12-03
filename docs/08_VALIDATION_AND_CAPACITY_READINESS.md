@@ -119,6 +119,22 @@ Root-cause evidence:
 
 CR-06D controlled experiment: same 1k workload, same CPU/RAM, only isolated Hikari max pool changes from **10 to 20**. This does not change production configuration.
 
+## 1.4 CR-06D Hikari20 experiment — FAIL, partial root cause confirmed
+
+Same 1k workload, same 1.5 backend CPU, only Hikari max pool changed 10→20.
+
+Before → after:
+- p50: **1,498 → 1,081 ms**;
+- p95: **2,489 → 1,602 ms**;
+- p99: **3,257 → 1,659 ms**;
+- pending: **81 → 22**;
+- max DB connections: **11 → 21**;
+- backend CPU avg: **61.22% → 62.42%**; Docker max remains at cgroup ceiling;
+- DB CPU avg: **8.86% → 10.24%**;
+- 1,020/1,020 streams connected and 0 request errors in both runs.
+
+Interpretation: pool contention is confirmed as a major contributor, but it is not sufficient by itself. The next experiment keeps Hikari20 and changes only backend CPU 1.5→2.0. No production tuning is approved from this result.
+
 ## 2. CR-06C — Capacity sequence
 
 A stage creates synthetic Player rows first. That is **not** the same as simultaneous connected clients.
