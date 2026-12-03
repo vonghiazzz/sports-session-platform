@@ -5,7 +5,22 @@ import type {
 } from '../../api/contracts'
 import type { LiveSessionModel, ParticipantView } from './liveSessionModel'
 
+export interface HostCallParticipantSummary {
+  readonly id: string
+  readonly playerDisplayName: string
+  readonly state: 'ACKNOWLEDGED' | 'ARRIVED' | 'OVERDUE' | 'PENDING'
+}
+
+export interface HostCallingMatchSummary {
+  readonly matchId: string
+  readonly courtName: string
+  readonly acknowledgedCount: number
+  readonly totalCount: number
+  readonly participants: readonly HostCallParticipantSummary[]
+}
+
 export interface HostControlCenterSummary {
+  readonly callingMatches: readonly HostCallingMatchSummary[]
   readonly activeCourtCount: number
   readonly availableCourtCount: number
   readonly unavailableCourtCount: number
@@ -58,6 +73,36 @@ export function composeHostControlCenterSummary(
       court.activeMatch === null ? [] : [court.activeMatch.id],
     ),
   )
+  const callsByMatch = new Map<string, TurnCallResponse[]>()
+  for (const call of turnCalls ?? []) {
+    const group = callsByMatch.get(call.matchId) ?? []
+    group.push(call)
+    callsByMatch.set(call.matchId, group)
+  }
+  const callingMatches = [...callsByMatch.entries()]
+    .map(([matchId, calls]) => {
+      const participants = calls.map((call) => ({
+        id: call.sessionParticipantId,
+        playerDisplayName: call.playerDisplayName,
+        state: call.arrivedAt !== null
+          ? 'ARRIVED' as const
+          : call.acknowledgedAt !== null
+            ? 'ACKNOWLEDGED' as const
+            : call.status === 'OVERDUE'
+              ? 'OVERDUE' as const
+              : 'PENDING' as const,
+      }))
+      return {
+        matchId,
+        courtName: calls[0]?.courtName ?? 'Không rõ sân',
+        acknowledgedCount: participants.filter((participant) =>
+          participant.state === 'ACKNOWLEDGED' || participant.state === 'ARRIVED'
+        ).length,
+        totalCount: participants.length,
+        participants,
+      }
+    })
+    .sort((left, right) => left.courtName.localeCompare(right.courtName))
   const unacknowledged = (turnCalls ?? []).filter(
     (call) =>
       !playingMatchIds.has(call.matchId) &&
@@ -65,6 +110,7 @@ export function composeHostControlCenterSummary(
   )
 
   return {
+    callingMatches,
     activeCourtCount: model.courts.filter(
       (court) => court.activeMatch !== null || court.status === 'PLAYING',
     ).length,
