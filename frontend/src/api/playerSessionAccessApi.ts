@@ -24,6 +24,15 @@ export function acknowledgeTurnCall(
   )
 }
 
+export function arriveTurnCall(
+  token: string,
+  turnCallId: string,
+): Promise<TurnCallResponse> {
+  return postJson(
+    `/api/player-session-access/${segment(token)}/turn-calls/${segment(turnCallId)}/arrive`,
+  )
+}
+
 export function resolvePlayerSessionAccess(
   token: string,
   signal?: AbortSignal,

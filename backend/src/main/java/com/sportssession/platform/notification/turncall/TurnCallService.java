@@ -91,7 +91,6 @@ public class TurnCallService {
     @Transactional
     public List<TurnCall> claimDue() {
         Instant now = clock.instant();
-        repository.expire(now);
         List<TurnCall> due = repository.lockDue(now, CLAIM_LIMIT);
         due.forEach(call -> repository.markClaimed(call.id(), now, call.reminderCount()));
         return due;
@@ -110,21 +109,24 @@ public class TurnCallService {
                 PlayerSessionRealtimeReason.TURN_CALL_ACKNOWLEDGED,
                 now
         );
+        events.publishEvent(new TurnCallAcknowledged(call.matchId(), now));
         return call;
     }
 
     @Transactional
-    public TurnCall markArrived(UUID sessionId, UUID callId) {
+    public TurnCall markArrived(UUID token, UUID callId) {
         Instant now = clock.instant();
-        if (repository.arrive(sessionId, callId, now) == 0) {
+        if (repository.arrive(token, callId, now) == 0) {
             throw new TurnCallNotFoundException();
         }
-        TurnCall call = repository.findForSession(sessionId, callId);
+        TurnCall call = repository.findForToken(token, callId);
+        metrics.recordTurnCallAcknowledged(call.createdAt(), now);
         publishForCalls(
                 List.of(call),
-                PlayerSessionRealtimeReason.PARTICIPANT_UPDATED,
+                PlayerSessionRealtimeReason.TURN_CALL_ACKNOWLEDGED,
                 now
         );
+        events.publishEvent(new TurnCallAcknowledged(call.matchId(), now));
         return call;
     }
 
