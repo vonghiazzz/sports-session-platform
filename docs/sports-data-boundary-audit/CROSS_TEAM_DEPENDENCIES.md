@@ -146,3 +146,62 @@ Team A treats Session state in primary PostgreSQL as the authoritative active Se
 ## 10. Restrictions honored
 
 Team B did not edit Team C source, branch, migration or issue specification. No Team C DDL was applied. No database, test, merge or deployment action was performed.
+
+---
+
+# Addendum — V1–V18 FK Candidate-Key Review (2026-12-04)
+
+**Task:** SPORTS-V1-V18-FK-CANDIDATE-KEY-MATRIX / Issue #104  
+**Detailed matrix:** SPORTS_V1_V18_FK_CANDIDATE_KEY_MATRIX.md  
+**Baseline:** main@d52adf6eafb76027a32e5c1238024e48305f452f
+
+## A. Candidate-key facts confirmed
+
+- **VERIFIED — V5:** uk_session_courts_id_session is UNIQUE (id, session_id).
+- **VERIFIED — V5:** uk_session_participants_id_session is UNIQUE (id, session_id).
+- **VERIFIED — V16:** uk_session_participants_session_id_id is UNIQUE (session_id, id), and is the exact ordered target for Finance Payment.
+- No duplicate candidate keys should be added for the two V5 tuples.
+- V3's partial unique index for a PLAYING Match and V5's partial unique index for queued MatchPlan positions are not FK candidate keys.
+- Current main has no composite Match candidate key. Team C's proposed UNIQUE (id, session_id, session_court_id) is a new key and must be created before its reservation FK.
+
+## B. Existing relationship gaps relevant to Team C
+
+1. Match.session_id and Match.session_court_id are independent FKs. V5's SessionCourt candidate key exists, but V3 Match does not use it.
+2. MatchParticipant.match_id and session_participant_id are independent FKs. The application checks same-Session assignment, but PostgreSQL does not.
+3. TurnCall has independent FKs to Match, Session, SessionParticipant, Player and optional Court. Its unique (match_id, session_participant_id) is not an FK to MatchParticipant.
+4. Finance Payment is stronger: V16 uses the exact composite target (session_id, id) on SessionParticipant and enforces same-Session payment ownership.
+5. SessionAuditEvent is Session-scoped; entity_id and actor_ref remain generic values, not FK-bound.
+
+## C. Team C DDL validation result
+
+**Reviewed source:** Issue #105 comment 7385262978, review-only V19 DDL.  
+**PM decision:** Issue #105 comment 7385471162 — CHANGES REQUESTED; no executable migration authorized.
+
+- Every explicit FK tuple in the submitted proposal points to a valid existing or proposed candidate key, provided new keys are created before the referencing constraints.
+- The proposal correctly reuses V5 SessionCourt and SessionParticipant keys; no duplicate V5 key is needed.
+- **Critical missing FK:** match_call_reservation_participants currently references its parent reservation only by match_id. Add parent UNIQUE (match_id, session_id) and child FK (match_id, session_id) to prove the reservation participant Session equals the parent Match/Reservation Session.
+- Qualify all public objects explicitly; keep sports_private objects qualified.
+- The proposed TurnCall identity FK for acknowledgement audit does not prove the underlying TurnCall's Match/Session/Participant/Player/Court values are mutually consistent.
+- The proposed generation column on TurnCall is unsynchronized with the generation table; remove it unless an invariant is defined.
+- Generation/attempt cascade paths can erase notification history through Match deletion. Define retention before approval.
+- Append-only acknowledgement audit is not enforced by the submitted DDL. Add mutation rejection/privilege design.
+- PLAYER/HOST actor_ref is not bound to an authenticated capability identity.
+- Attempt CHECK permits at most three attempt rows; application logic must ensure exactly three scheduled rows per generation.
+- Four reservation participant rows and parent/child release consistency remain transactional application invariants, not simple FK guarantees.
+- Finance V13/V16 relationships must remain unchanged.
+
+## D. PM review checklist
+
+Before migration approval, require:
+1. Exact child/referenced tuple list and candidate-key evidence for every FK.
+2. Reservation parent/child composite Session FK.
+3. Explicit public/sports_private schema qualification.
+4. TurnCall-to-MatchParticipant and Match/Session/Court consistency decision.
+5. Generation single source of truth and exactly-three-attempt creation invariant.
+6. Append-only acknowledgement audit, actor binding and retention policy.
+7. Reservation cardinality/release transaction tests.
+8. Finance and SessionAudit retention regression.
+9. Disposable PostgreSQL V18 upgrade, negative cross-Session FK tests and concurrency evidence.
+10. Written PM approval before any executable V19 file.
+
+No Team C source/branch was edited. No production database was accessed. No V19 was created.
