@@ -2,7 +2,7 @@
 
 ## Validation & Capacity Readiness — CR-06B/06C/06D, CR-07, CR-14 — 2026-12-03
 
-Current focus: **CR-06C reviewed capacity ramp — 1,000-player SSE gate**.
+Current focus: **CR-06D evidence-backed 1,000-SSE connection-pool experiment**.
 
 CR-06B status: **VERIFIED** — PR #77 merged as `a2297f6f0a4867efdb1856d31e9e8ed41895b838`.
 
@@ -24,6 +24,23 @@ CR-06B status: **VERIFIED** — PR #77 merged as `a2297f6f0a4867efdb1856d31e9e8e
 - DB/loadgen remained below saturation; DB temp files/deadlocks **0**;
 - simultaneous connection establishment is the emerging CPU/latency pressure point; steady event delivery remains low latency.
 - Decision: hard gates PASS; permit only the separately reviewed 1k SSE gate.
+
+1,000-player SSE baseline — **FAIL**:
+- 1,000 synthetic Player rows; **1,020/1,020 SSE streams connected**, 0 request errors;
+- p50 **1.50 s**, p95 **2.49 s**, p99 **3.26 s** — p95/p99 hard gates failed;
+- Hikari pending peak **81** — SSE gate threshold <=5 failed;
+- steady event p95 **23 ms**, so established SSE fan-out is not the primary failure;
+- backend CPU avg **61.22%**, peak **153.14%** on 1.5 CPU; memory **509 MiB**;
+- DB CPU avg **8.86%**, peak **29.69%**, max DB connections **11**, temp/deadlocks **0**;
+- loadgen CPU avg **17.36%**, peak **74.26%**, memory **85 MiB**;
+- Flyway V8 defines a UNIQUE index on `personal_access_token`; Player SSE handshake performs one `findByPersonalAccessToken` DB lookup before in-memory subscribe; no explicit Hikari pool size exists in application config.
+- Root-cause hypothesis backed by evidence: 1k simultaneous token-validation transactions queue on the ~10-connection pool; DB engine, memory and load generator are not saturated.
+
+CR-06D experiment:
+- keep application-release backend code, 1.5 CPU and all other resource limits unchanged;
+- change only isolated capacity env Hikari max pool **10 → 20**;
+- rerun the same 1k SSE stage;
+- do not apply the setting to production unless the experiment improves the failed metrics and a separate production-safe decision is made.
 
 CR-06C remains evidence-driven:
 - 100 and 500 SSE were reviewed and accepted for progression; 1,000 SSE is now the only active capacity stage;
@@ -196,7 +213,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 - The P0–P2 release roadmap is complete. Do **not** invent a P2.5 item.
 - Next gate: **Sports Independent Readiness**. EOP/IAM integration is explicitly deferred to a separate workstream and does not block independent Sports hardening.
 - IAM architecture remains **DESIGN / UNVERIFIED** and is marked `DEFERRED_EOP_INTEGRATION`. Do not build replacement Authentication/User/Role/Permission in Sports.
-- Current independent execution: **CR-06C 1,000-player SSE gate** after reviewed 500 PASS. No auto-ramp to 2k, no production load, no Vercel/Render runtime deployment, no EOP/IAM or billing work.
+- Current independent execution: **CR-06D Hikari max-pool 20 experiment at the failed 1k SSE stage**. 2k/5k/10k are stopped. No production config change is authorized from this experiment.
 - Vercel affected-project deployment skipping was enabled after P2.4 to reduce non-frontend deployment noise; verify it on the next natural docs/backend-only change rather than creating a synthetic deployment.
 
 ## Current status matrix
@@ -234,7 +251,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 | CR-03 Security hardening | PRODUCTION_VERIFIED — CR-03A/CR-03B/CR-03C/CR-03D/CR-03E verified | P0 | Independent security hardening is live: capability validation/redaction, headers/no-store, bounded rate limits, SpringDoc default-off | Host auth/RBAC/tenant isolation deferred to EOP; multi-instance limiter needs shared store before horizontal scale | Re-audit residual independent security gaps; if none P0, advance to CR-04 Monitoring & Alerting |
 | CR-04 Monitoring / alerting | INDEPENDENT_BASELINE_COMPLETE | P1 | P0.4 + CR-04A cover backend/app/frontend signals, thresholds and incident triage; Render provides CPU/memory/limit time series; Prometheus/JVM/Hikari are opt-in | none | no CR-04B: external alert transport is provider/operations configuration, not a missing Sports subsystem; revisit only with a concrete alert destination/SLA |
 | CR-05 Performance | CR-05A + CR-05B1 + CR-05B2 PRODUCTION_VERIFIED | P1 | route split solved >500 kB; Player Detail render state cleaned; shared Player/Venue/Court cache policy aligned; terminal Check-In polling stops | none | no further CR-05 slice without a fresh measurable render/request/query finding |
-| CR-06 Load / scalability | CR-06B VERIFIED / 100_SSE_PASS / 500_SSE_PASS / 1K_SSE_RUNNING | P2 | 500: 510/510 SSE, 0% errors, p95 1.28 s, event p95 17 ms, Hikari 0; backend connection burst reaches CPU ceiling while DB/loadgen remain healthy | reviewed 1k evidence | Run only 1k SSE; if latency/error/sustained CPU fails, stop and open evidence-backed bottleneck analysis before 2k; remaining mode matrix stays open |
+| CR-06 Load / scalability | 100_SSE_PASS / 500_SSE_PASS / 1K_SSE_FAIL / CR-06D_HIKARI20_RUNNING | P2 | 1k: 1020/1020 streams, 0% request errors, but p95 2.49 s, p99 3.26 s and Hikari pending peak 81; DB/loadgen not saturated | controlled pool-size experiment | Stop 2k+. Re-run same 1k/1.5-CPU workload with Hikari max 20 only; use before/after evidence to confirm or reject pool contention root cause |
 | CR-07 Mobile / QR / PWA / notification | PHYSICAL_UAT_CHECKLIST_READY / UNVERIFIED_DEVICE | P1 | Automation + prior Android evidence retained; concise iPhone/Android checklist prepared | physical devices | Run `docs/08_VALIDATION_AND_CAPACITY_READINESS.md` checklist; do not infer device PASS from Chromium/WebKit |
 | CR-08 Finance / data integrity | CR-08A + CR-08B MERGED / VERIFIED | P1 | V16–V18 integrity plus explicit regression for settlement preservation, DB overpayment, HALF_UP rounding, Session-row lock serialization and immutable shuttle snapshots | none | no further finance slice without a concrete evidence-backed gap |
 | CR-09 Host / Player UX | CR-09A PRODUCTION_VERIFIED | P2 | Session Setup direct retry/pending feedback is live; Live Session and Player routes already expose retry/error states | none | run a fresh evidence-driven Host/Player journey audit before opening another UX slice; no Host account management |

@@ -94,6 +94,31 @@ Interpretation:
 - steady SSE event delivery remains fast;
 - proceed to **1,000 SSE only** to locate the capacity boundary; do not proceed to 2,000 if 1,000 fails.
 
+## 1.3 CR-06C 1,000-player SSE baseline — FAIL
+
+Run `47030668456` failed the capacity gate:
+
+- 1,000 Player rows created.
+- **1,020/1,020 SSE streams connected**; request failure rate **0%**.
+- Handshake p50 / p95 / p99 / max: **1,498 / 2,489 / 3,257 / 3,263 ms**.
+- SSE event p50 / p95 / p99 / max after connection: **8 / 23 / 63 / 67 ms**.
+- Hikari pending peak: **81**.
+- Backend CPU avg **61.22%**, max **153.14%** of 1.5 CPU; memory max **509.10 MiB**.
+- JVM GC: **30** pauses, **544 ms** total, **163 ms** max.
+- DB CPU avg **8.86%**, max **29.69%**; max connections **11**; temp files **0**; deadlocks **0**.
+- Load generator CPU avg **17.36%**, max **74.26%**; memory **85.32 MiB**.
+
+Decision: **STOP before 2,000**.
+
+Root-cause evidence:
+- Flyway V8 creates UNIQUE `personal_access_token`, so missing index is not indicated.
+- Player SSE establishment resolves the token once through `findByPersonalAccessToken` before subscribing to the in-memory broker; no N+1 was found in this endpoint.
+- Application config does not set a Hikari maximum; observed DB connections stay around the default-sized pool while pending rises sharply.
+- Established SSE event delivery remains fast, so fan-out steady-state is not the primary bottleneck.
+- DB engine/load generator/memory are not saturated.
+
+CR-06D controlled experiment: same 1k workload, same CPU/RAM, only isolated Hikari max pool changes from **10 to 20**. This does not change production configuration.
+
 ## 2. CR-06C — Capacity sequence
 
 A stage creates synthetic Player rows first. That is **not** the same as simultaneous connected clients.

@@ -46,6 +46,7 @@ mkdir -p "$artifact_dir"
   printf 'git_head=%s\n' "$(git -C "$LOAD_ROOT_DIR" rev-parse HEAD)"
   printf 'application_release=%s\n' "$LOAD_EXPECTED_APPLICATION_RELEASE_SHA"
   printf 'target_players=%s\n' "$target"
+  printf 'hikari_max_pool_size=%s\n' "${LOAD_HIKARI_MAX_POOL_SIZE:-10}"
   printf 'sessions=%s\nplayers_per_session=%s\ncourts=%s\nmode=%s\nduration_seconds=%s\n'     "$sessions" "$players_per_session" "$courts" "$mode" "$duration"
   uname -a
   docker info --format 'docker_host_cpus={{.NCPU}} docker_host_memory_bytes={{.MemTotal}} docker_os={{.OperatingSystem}} docker_arch={{.Architecture}}'

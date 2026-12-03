@@ -401,6 +401,7 @@ const report = {
     peaks: sampler.peaks,
     hikariActive: await readOptionalMetric('hikaricp.connections.active'),
     hikariPending: await readOptionalMetric('hikaricp.connections.pending'),
+    hikariMax: await readOptionalMetric('hikaricp.connections.max'),
     httpRequests: await readOptionalMetric('http.server.requests'),
     jvmMemoryMax: await readOptionalMetric('jvm.memory.max'),
     gcPause: await readOptionalMetric('jvm.gc.pause'),

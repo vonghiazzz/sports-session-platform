@@ -97,6 +97,7 @@ const result = {
     jvmMemoryMaxValue: measurement(report.backendMetrics?.jvmMemoryMax, 'VALUE'),
     hikariActive: report.backendMetrics?.hikariActive ?? null,
     hikariPending: report.backendMetrics?.hikariPending ?? null,
+    hikariMax: report.backendMetrics?.hikariMax ?? null,
     gcPause: {
       count: measurement(report.backendMetrics?.gcPause, 'COUNT'),
       totalTimeSeconds: measurement(report.backendMetrics?.gcPause, 'TOTAL_TIME'),
