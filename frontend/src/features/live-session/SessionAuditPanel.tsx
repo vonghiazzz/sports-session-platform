@@ -111,7 +111,7 @@ function timeLabel(value: string): string {
 
 function actorLabel(event: SessionAuditEventResponse): string {
   if (event.actorRef) return event.actorRef
-  return event.actorType === 'HOST_RUNTIME' ? 'Host / hệ thống phiên' : event.actorType
+  return event.actorType === 'HOST_RUNTIME' ? 'Người quản lý / hệ thống phiên' : event.actorType
 }
 
 function AuditEventCard({ event }: { readonly event: SessionAuditEventResponse }) {
