@@ -314,12 +314,10 @@ async function runHostLayout(name, browserType) {
         await page.getByRole('button', { name: 'Tài chính buổi chơi', exact: true }).click()
         const finance = page.getByRole('dialog', { name: 'Tài chính buổi chơi' })
         await finance.locator('.finance-payment-row').first().waitFor()
-        const settlement = finance.locator('details').filter({ has: page.locator('summary').filter({ hasText: 'Phải thu / đã thu' }) })
-        await settlement.locator('summary').click()
-        if (await settlement.getAttribute('open') !== null) throw new Error(name + ' settlement did not collapse')
-        if (await settlement.locator('.finance-payment-row').first().isVisible()) throw new Error(name + ' collapsed rows remain visible')
-        await settlement.locator('summary').click()
-        await settlement.locator('.finance-payment-row').first().waitFor()
+        await finance.getByRole('button', { name: 'Thu gọn Phải thu / đã thu' }).click()
+        if (await finance.locator('.finance-payment-row').first().isVisible()) throw new Error(name + ' collapsed rows remain visible')
+        await finance.getByRole('button', { name: 'Mở rộng Phải thu / đã thu' }).click()
+        await finance.locator('.finance-payment-row').first().waitFor()
         const scroll = await finance.locator('.finance-payment-list').evaluate(el => ({
           overflow: getComputedStyle(el).overflowY, maxHeight: getComputedStyle(el).maxHeight,
         }))

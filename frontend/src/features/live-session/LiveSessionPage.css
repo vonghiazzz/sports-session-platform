@@ -2446,3 +2446,19 @@
 }
 .finance-disclosure-body > .finance-summary,
 .finance-disclosure-body > .finance-analytics { margin-top: 0; }
+
+/* CR-14L: compact settlement rows; tariff assignment belongs in Nam/Nữ. */
+.finance-section-eyebrow { display: block; }
+.finance-fee-assignment { margin-top: 0.85rem; border-top: 1px solid var(--border); padding-top: 0.75rem; }
+.finance-fee-assignment h4 { margin: 0 0 0.35rem; }
+.finance-fee-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.65rem 0; }
+.finance-fee-list { display: grid; gap: 0.45rem; max-height: min(20rem, 45dvh); overflow-y: auto; padding: 0.2rem; }
+.finance-fields .finance-fee-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; border: 1px solid var(--border); border-radius: 0.55rem; padding: 0.45rem; background: var(--surface); }
+.finance-payment-row { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); }
+@container finance (max-width: 38rem) {
+  .finance-payment-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .finance-payment-row > button { grid-column: auto; }
+}
+@container finance (max-width: 24rem) {
+  .finance-fields .finance-fee-row { grid-template-columns: 1fr; }
+}
