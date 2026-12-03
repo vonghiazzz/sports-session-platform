@@ -160,7 +160,7 @@ describe('LiveSessionScreen', () => {
       screen.getByRole('dialog', { name: 'Lịch sử sắp trận' }),
     ).toBeVisible()
     expect(screen.getByText('Đã tạo trực tiếp')).toBeVisible()
-    expect(screen.getAllByText('An Nguyen')).toHaveLength(2)
+    expect(screen.getAllByText('An Nguyen').filter((node) => node.tagName !== 'OPTION')).toHaveLength(2)
     expect(screen.getByText(/16:00 02\/09\/2026/)).toBeVisible()
     expect(screen.getByText(/19:00 02\/09\/2026/)).toBeVisible()
     expect(screen.getByText('16:05 02/09/2026')).toBeVisible()

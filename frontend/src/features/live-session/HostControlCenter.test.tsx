@@ -137,7 +137,7 @@ it('shows operational exceptions, queue, finance and opens existing panels', asy
   await waitFor(() => expect(screen.getByText('Không có cảnh báo vận hành.')).toBeVisible())
   expect(screen.getByText('22 phút')).toBeVisible()
   expect(screen.getByText('Sân 2 • vị trí 1')).toBeVisible()
-  expect(screen.getByText(/180\.000/)).toBeVisible()
+  await waitFor(() => expect(screen.getByText(/180\.000/)).toBeVisible())
   expect(screen.getByText('Ổn định')).toBeVisible()
 
   fireEvent.click(screen.getByRole('button', { name: 'Xem kế hoạch' }))
