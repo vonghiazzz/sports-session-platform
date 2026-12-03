@@ -8,6 +8,7 @@ export const HOST_SESSION_SSE_MAX_RETRY_MS = 30_000
 type RealtimeReason =
   | 'SESSION_UPDATED'
   | 'PARTICIPANT_UPDATED'
+  | 'COURT_UPDATED'
   | 'MATCH_PLAN_UPDATED'
   | 'MATCH_STARTED'
   | 'MATCH_FINISHED'
@@ -27,7 +28,13 @@ export function hostRealtimeQueryKeys(
 ): readonly QueryKey[] {
   if (reason === 'SESSION_UPDATED') return [['session', sessionId]]
   if (reason === 'PARTICIPANT_UPDATED') {
-    return [['sessionParticipants', sessionId]]
+    return [
+      ['sessionParticipants', sessionId],
+      ['players'],
+    ]
+  }
+  if (reason === 'COURT_UPDATED') {
+    return [['sessionCourts', sessionId]]
   }
   if (reason === 'MATCH_PLAN_UPDATED') {
     return [['sessionMatchPlans', sessionId]]
