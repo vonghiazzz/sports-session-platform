@@ -53,8 +53,15 @@ export function composeHostControlCenterSummary(
       left.createdAt.localeCompare(right.createdAt),
     )
   const nextQueued = queued[0]
+  const playingMatchIds = new Set(
+    model.courts.flatMap((court) =>
+      court.activeMatch === null ? [] : [court.activeMatch.id],
+    ),
+  )
   const unacknowledged = (turnCalls ?? []).filter(
-    (call) => call.status === 'NOT_ACKNOWLEDGED' || call.status === 'OVERDUE',
+    (call) =>
+      !playingMatchIds.has(call.matchId) &&
+      (call.status === 'NOT_ACKNOWLEDGED' || call.status === 'OVERDUE'),
   )
 
   return {
