@@ -348,18 +348,17 @@ class MatchmakingRecommendationAcceptanceIntegrationTest
     }
 
     @Test
-    void generateAfterAcceptDoesNotAllocateAnotherMatchOnReservedCourt() throws Exception {
+    void duplicateAcceptanceCannotAllocateReservedCourtOrParticipants() throws Exception {
         RuntimeFixture fixture = createFixture(1, 4);
-        JsonNode recommendation = generate(fixture, 0);
-        accept(fixture, 0, acceptBody(recommendation)).andExpect(status().isCreated());
+        Map<String, Object> body = acceptBody(generate(fixture, 0));
+        accept(fixture, 0, body).andExpect(status().isCreated());
 
-        JsonNode secondRecommendation = generate(fixture, 0);
-        assertThat(secondRecommendation).isNotNull();
+        accept(fixture, 0, body).andExpect(status().isConflict());
+
         assertThat(matchRepository.count()).isEqualTo(1);
         assertThat(sessionCourt(fixture, 0).getStatus()).isEqualTo(SessionCourtStatus.AVAILABLE);
-        // The second recommendation is read-only; the authoritative MatchService reservation
-        // check must reject any attempt to allocate these same resources.
         assertThat(matchRepository.findAll().getFirst().getStatus()).isEqualTo(MatchStatus.CREATED);
+        assertThat(events.stream(MatchStarted.class)).isEmpty();
     }
 
     @Test
