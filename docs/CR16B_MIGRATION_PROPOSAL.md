@@ -1022,3 +1022,88 @@ The exclusive write lock waits for every in-flight business transaction. New DML
 
 Emergency still takes the admission fence and write-barrier exclusive lock. It may proceed with a known count >0 and anomaly=0 only after two distinct approvers, incident, exact SHA/digest and audit are recorded. After exclusive barrier acquisition, mode becomes EMERGENCY_DEPLOYING and new business writes are rejected; active Sessions remain persisted at last committed state. Unknown state remains NO-GO.
 
+
+
+## 11. Explicit TRUNCATE and role privilege DDL examples
+
+The primary defense is role separation and privilege revocation. The statement trigger is defense in depth because TRUNCATE does not fire row-level INSERT/UPDATE/DELETE triggers.
+
+```sql
+CREATE OR REPLACE FUNCTION sports_ops.reject_business_truncate()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, sports_ops, public, sports_private, pg_temp
+AS $function$
+BEGIN
+    RAISE EXCEPTION USING
+        ERRCODE = '42501',
+        MESSAGE = 'SPORTS_RELEASE_GATE_TRUNCATE_FORBIDDEN';
+END;
+$function$;
+
+-- Repeat for every one of the 21 protected V18 business tables.
+CREATE TRIGGER trg_00_release_no_truncate
+BEFORE TRUNCATE ON public.sessions
+FOR EACH STATEMENT
+EXECUTE FUNCTION sports_ops.reject_business_truncate();
+
+-- Role/privilege examples; actual role names must be mapped, not assumed.
+REVOKE CREATE ON SCHEMA public, sports_private FROM PUBLIC;
+REVOKE CREATE ON SCHEMA public, sports_private
+    FROM sports_app_runtime, sports_job_runtime;
+
+REVOKE TRUNCATE ON ALL TABLES IN SCHEMA public, sports_private
+    FROM sports_app_runtime, sports_job_runtime;
+
+REVOKE ALL ON public.session_audit_events
+    FROM sports_app_runtime, sports_job_runtime;
+GRANT SELECT ON public.session_audit_events
+    TO sports_app_runtime, sports_job_runtime;
+
+REVOKE ALL ON FUNCTION sports_ops.guard_business_write() FROM PUBLIC;
+REVOKE ALL ON FUNCTION sports_ops.guard_session_start() FROM PUBLIC;
+REVOKE ALL ON FUNCTION sports_ops.reject_business_truncate() FROM PUBLIC;
+
+-- EXECUTE for trigger creation belongs to the migration/owner identity,
+-- not to application runtime or background-job roles.
+GRANT EXECUTE ON FUNCTION sports_ops.guard_business_write()
+    TO sports_migrator;
+GRANT EXECUTE ON FUNCTION sports_ops.guard_session_start()
+    TO sports_migrator;
+GRANT EXECUTE ON FUNCTION sports_ops.reject_business_truncate()
+    TO sports_migrator;
+
+ALTER ROLE sports_app_runtime
+    NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT;
+ALTER ROLE sports_job_runtime
+    NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT;
+```
+
+This is illustrative review-only SQL. Before use:
+- Verify the roles exist and map them to actual Render/CI identities.
+- Remove any existing role memberships that permit SET ROLE to owners/migrator.
+- Revoke table ownership from runtime/job roles.
+- Revoke sequence UPDATE/ALTER; grant only required USAGE/SELECT on `players_player_code_seq`.
+- Revoke runtime access to `flyway_schema_history`; migration identity only.
+- Verify no runtime/job role has database CREATE, schema CREATE, TRUNCATE, TRIGGER, REFERENCES, table ownership, CREATEROLE, REPLICATION, SUPERUSER or permission to set `session_replication_role`.
+- Revoke PUBLIC EXECUTE on V15/V16 audit functions and transfer ownership to a NOLOGIN audit role. Grant that owner only SELECT on the Match lookup relation and INSERT on session_audit_events. Keep runtime direct DML on session_audit_events revoked.
+- Trigger functions are bound to table triggers; runtime DML invokes the bound trigger but must not receive direct EXECUTE permission. The role that creates the trigger needs EXECUTE at CREATE TRIGGER time.
+- A separate migration job must use the migrator credential. Current app-startup Flyway configuration is not a compliant role split.
+
+## 12. Complete FK anomaly coverage
+
+The one-statement observation in section 5 must additionally check all remaining V1–V18 foreign-key parents that can affect the Session graph:
+- `player_sport_profiles.player_id → players.id`;
+- `courts.venue_id → venues.id`;
+- `player_ratings.player_id → players.id`;
+- `rating_adjustments.player_rating_id → player_ratings.id`;
+- `rating_events.player_rating_id → player_ratings.id` and `match_id → matches.id`;
+- `session_finance_shuttle_items.session_id → session_finances.session_id`;
+- `session_finance_participant_payments` must match both Finance session and Participant session;
+- `sports_private.player_push_subscriptions.session_participant_id → session_participants.id`;
+- every TurnCall FK and its cross-Session/player/court consistency;
+- all Match/MatchPlan composite relationships.
+
+Although PostgreSQL FKs should prevent these orphans in normal operation, the gate must fail closed if constraints were disabled, data was imported incorrectly, or a privileged operator created inconsistent state. A single anomaly anywhere in the audited Session dependency graph returns UNKNOWN; do not publish a partial count as zero.
+
