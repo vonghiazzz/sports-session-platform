@@ -1,3 +1,4 @@
+import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { useMemo, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
 import { ConnectivityStatusBanner } from '../../components/ConnectivityStatusBanner'
@@ -197,8 +198,8 @@ export function PlayerSessionScreen({
       )}
 
       {model.activity !== null && (
-        <section className="player-session-activity" aria-labelledby="activity-heading">
-          <div>
+        <CollapsibleSection className="player-session-activity" labelledBy="activity-heading" label="Thông tin trận"
+        heading={<div>
             <p className="eyebrow">Sắp xếp thi đấu</p>
             <h2 id="activity-heading">
               {model.displayState === 'PLAYING'
@@ -206,7 +207,7 @@ export function PlayerSessionScreen({
                 : 'Trận trong hàng đợi'}
             </h2>
             {queuedMatch && <p>Vị trí hàng chờ: {queuedMatch.position}</p>}
-          </div>
+          </div>}>
           <dl className="player-session-details">
             <div>
               <dt>Sân</dt>
@@ -239,7 +240,7 @@ export function PlayerSessionScreen({
               </dd>
             </div>
           </dl>
-        </section>
+        </CollapsibleSection>
       )}
 
       {model.detailsIncomplete && (

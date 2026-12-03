@@ -1,3 +1,4 @@
+import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
@@ -565,14 +566,12 @@ function ParticipantList({
   readonly buddyPairActions: BuddyPairActions
 }) {
   return (
-    <section
-      className={`participant-group${priority ? ' participant-group-priority' : ''}${subdued ? ' participant-group-subdued' : ''}`}
-      aria-label={`${title}: ${participants.length} người`}
-    >
-      <div className="section-title">
+    <CollapsibleSection className={`participant-group${priority ? ' participant-group-priority' : ''}${subdued ? ' participant-group-subdued' : ''}`} label={`${title}: ${participants.length} người`}
+        heading={<div className="section-title">
         <h3>{title}</h3>
         <span>{participants.length}</span>
-      </div>
+      </div>}>
+
       {participants.length === 0 ? (
         <p className="empty-state">{emptyMessage}</p>
       ) : (
@@ -590,7 +589,7 @@ function ParticipantList({
           ))}
         </ul>
       )}
-    </section>
+    </CollapsibleSection>
   )
 }
 
@@ -666,22 +665,22 @@ function PeoplePanel({
   )
 
   return (
-    <section id="participants-panel" className="panel participant-panel" aria-labelledby="participants-heading">
-      <div className="people-heading">
-        <div className="section-title section-title-large">
+    <CollapsibleSection id="participants-panel" className="panel participant-panel" labelledBy="participants-heading" label="Người chơi"
+        heading={<div className="section-title section-title-large">
           <div>
             <p className="eyebrow">Người chơi</p>
             <h2 id="participants-heading">Người chơi</h2>
           </div>
           <span>{model.participantCount} người chơi</span>
+        </div>}>
+        <div className="people-heading">
+          <LiveAddPlayer
+            sessionId={sessionId}
+            sessionStatus={model.header.status}
+            players={players}
+            participants={participants}
+          />
         </div>
-        <LiveAddPlayer
-          sessionId={sessionId}
-          sessionStatus={model.header.status}
-          players={players}
-          participants={participants}
-        />
-      </div>
       <label className="people-search">
         <span>Tìm người chơi</span>
         <input
@@ -718,7 +717,7 @@ function PeoplePanel({
             ))}
         </div>
       )}
-    </section>
+    </CollapsibleSection>
   )
 }
 
@@ -1078,12 +1077,13 @@ export function LiveSessionScreen({
         matches={state.data.matches}
       />
 
-      <section id="court-board" className="court-board" aria-labelledby="court-board-heading">
-        <div className="section-title section-title-large">
+      <CollapsibleSection id="court-board" className="court-board" labelledBy="court-board-heading" label="Bảng sân"
+        heading={<div className="section-title section-title-large">
           <div>
             <p className="eyebrow">Khu vực thi đấu</p>
             <h2 id="court-board-heading">Bảng sân</h2>
           </div>
+        </div>}>
           <div className="court-board-actions">
             <span>{model.courts.length} sân</span>
             <button
@@ -1108,7 +1108,6 @@ export function LiveSessionScreen({
               Lịch sử sắp trận ({state.data.matchPlans.length + model.createdMatches.length})
             </button>
           </div>
-        </div>
         <LiveAddCourt
           sessionId={state.data.session.id}
           sessionStatus={model.header.status}
@@ -1134,7 +1133,7 @@ export function LiveSessionScreen({
             ))}
           </div>
         )}
-      </section>
+      </CollapsibleSection>
 
       {showSessionFinance && (
         <SessionFinancePanel

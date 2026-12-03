@@ -1,0 +1,29 @@
+.section-disclosure { min-width: 0; }
+.section-disclosure-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.65rem; min-width: 0; }
+.section-disclosure-heading { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.section-disclosure-heading > :is(h2,h3) { margin: 0; }
+.section-disclosure-toggle {
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: 0 0 2.5rem; width: 2.5rem; min-height: 2.5rem;
+  padding: 0; border: 1px solid #aebdb8; border-radius: 0.6rem;
+  color: var(--accent-strong); background: var(--surface); cursor: pointer;
+}
+.section-disclosure-toggle:focus-visible { outline: 3px solid #8dd7c7; outline-offset: 2px; }
+.section-disclosure-chevron { width: 0.6rem; height: 0.6rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-0.12rem) rotate(45deg); }
+.section-disclosure-toggle[aria-expanded="true"] .section-disclosure-chevron { transform: translateY(0.12rem) rotate(225deg); }
+.section-disclosure-content:not([hidden]) { display: contents; }
+.section-disclosure-content[hidden] { display: none !important; }
+.section-disclosure[data-expanded="false"] .section-disclosure-heading p:not(.eyebrow) { display: none; }
+@media print {
+  .session-report-panel .section-disclosure-content[hidden] { display: contents !important; }
+  .session-report-panel .section-disclosure-toggle { display: none !important; }
+}
+
+.section-disclosure .section-disclosure-header :is(.setup-section-title, .section-title, .fair-play-heading, .host-control-center-heading, .session-discovery-heading) { min-width: 0; margin-bottom: 0.65rem; }
+.section-disclosure[data-expanded="false"] .section-disclosure-header :is(.setup-section-title, .section-title, .fair-play-heading, .host-control-center-heading, .session-discovery-heading) { margin-bottom: 0; }
+.player-detail-grid { align-items: start; }
+.court-board > .section-disclosure-content > .court-board-actions { margin-bottom: 0.75rem; }
+
+.check-in-participants .section-disclosure-heading > .check-in-list-heading { margin-bottom: 0.5rem; }
+.player-panel.section-disclosure > .section-disclosure-header { margin-bottom: 0.65rem; }
+.player-panel.section-disclosure[data-expanded="false"] > .section-disclosure-header { margin-bottom: 0; }

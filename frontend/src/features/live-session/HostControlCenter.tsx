@@ -1,3 +1,4 @@
+import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { useQuery } from '@tanstack/react-query'
 import type { MatchPlanResponse } from '../../api/contracts'
 import { getSessionTurnCalls } from '../../api/liveSessionApi'
@@ -16,7 +17,9 @@ function money(value: number): string {
 }
 
 function jumpTo(id: string) {
-  document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  const target = document.getElementById(id)
+  target?.querySelector<HTMLButtonElement>(':scope > .section-disclosure-header > button[aria-expanded="false"]')?.click()
+  target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 export function HostControlCenter({
@@ -59,8 +62,8 @@ export function HostControlCenter({
     summary.unavailableCourtCount > 0
 
   return (
-    <section className="host-control-center" aria-labelledby="host-control-center-heading">
-      <div className="host-control-center-heading">
+    <CollapsibleSection className="host-control-center" labelledBy="host-control-center-heading" label="Trung tâm điều hành"
+        heading={<div className="host-control-center-heading">
         <div>
           <p className="eyebrow">Điều hành nhanh</p>
           <h2 id="host-control-center-heading">Trung tâm điều hành</h2>
@@ -73,7 +76,7 @@ export function HostControlCenter({
         <span className={`control-center-health${hasException ? ' attention' : ''}`}>
           {hasException ? 'Cần chú ý' : 'Ổn định'}
         </span>
-      </div>
+      </div>}>
 
       <div className="control-center-metrics" aria-label="Tóm tắt vận hành">
         <article>
@@ -178,6 +181,6 @@ export function HostControlCenter({
         <button type="button" onClick={onOpenAudit}>Nhật ký</button>
         <button type="button" onClick={onOpenFinance}>Tài chính</button>
       </div>
-    </section>
+    </CollapsibleSection>
   )
 }

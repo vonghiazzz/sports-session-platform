@@ -1,3 +1,4 @@
+import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import type {
@@ -209,8 +210,9 @@ export function SessionReportPanel({
           <span>Kết thúc: <strong>{dateTime(session.completedAt)}</strong></span>
         </div>
 
-        <section aria-labelledby="session-report-summary-heading">
-          <h3 id="session-report-summary-heading">Tóm tắt vận hành</h3>
+        <CollapsibleSection labelledBy="session-report-summary-heading" label="Tóm tắt vận hành"
+        heading={<h3 id="session-report-summary-heading">Tóm tắt vận hành</h3>}>
+
           <div className="session-report-kpis">
             <article>
               <span>Người trong phiên</span>
@@ -233,10 +235,11 @@ export function SessionReportPanel({
               <small>Chênh số trận: {report.fairness.matchCountSpread}</small>
             </article>
           </div>
-        </section>
+        </CollapsibleSection>
 
-        <section aria-labelledby="session-report-attendance-heading">
-          <h3 id="session-report-attendance-heading">Điểm danh & tải chơi</h3>
+        <CollapsibleSection labelledBy="session-report-attendance-heading" label="Điểm danh & tải chơi"
+        heading={<h3 id="session-report-attendance-heading">Điểm danh & tải chơi</h3>}>
+
           <div className="session-report-table-wrap">
             <table className="session-report-table">
               <thead>
@@ -259,10 +262,11 @@ export function SessionReportPanel({
               </tbody>
             </table>
           </div>
-        </section>
+        </CollapsibleSection>
 
-        <section aria-labelledby="session-report-results-heading">
-          <h3 id="session-report-results-heading">Kết quả trận</h3>
+        <CollapsibleSection labelledBy="session-report-results-heading" label="Kết quả trận"
+        heading={<h3 id="session-report-results-heading">Kết quả trận</h3>}>
+
           {report.matchResults.length === 0 ? (
             <p className="empty-panel">Chưa có trận hoàn tất.</p>
           ) : (
@@ -296,13 +300,13 @@ export function SessionReportPanel({
               </table>
             </div>
           )}
-        </section>
+        </CollapsibleSection>
 
-        <section aria-labelledby="session-report-rating-heading">
-          <div className="session-report-section-heading">
+        <CollapsibleSection labelledBy="session-report-rating-heading" label="Thay đổi điểm xếp hạng"
+        heading={<div className="session-report-section-heading">
             <h3 id="session-report-rating-heading">Thay đổi điểm xếp hạng</h3>
             {ratingHistoryPending && <span>Đang tải lịch sử điểm xếp hạng…</span>}
-          </div>
+          </div>}>
           {ratingHistoryError && (
             <p className="action-feedback" role="status">
               Một phần lịch sử điểm xếp hạng không tải được; các dòng thiếu dữ liệu được để trống.
@@ -332,10 +336,11 @@ export function SessionReportPanel({
               </tbody>
             </table>
           </div>
-        </section>
+        </CollapsibleSection>
 
-        <section aria-labelledby="session-report-fairness-heading">
-          <h3 id="session-report-fairness-heading">Công bằng & mức tải thi đấu</h3>
+        <CollapsibleSection labelledBy="session-report-fairness-heading" label="Công bằng & mức tải thi đấu"
+        heading={<h3 id="session-report-fairness-heading">Công bằng & mức tải thi đấu</h3>}>
+
           <div className="session-report-kpis">
             <article>
               <span>Công bằng</span>
@@ -357,10 +362,11 @@ export function SessionReportPanel({
           <p className="session-report-note">
             * Thời gian chờ là số ước tính theo cùng phương pháp của phần phân tích công bằng.
           </p>
-        </section>
+        </CollapsibleSection>
 
-        <section aria-labelledby="session-report-finance-heading">
-          <h3 id="session-report-finance-heading">Tài chính & cầu</h3>
+        <CollapsibleSection labelledBy="session-report-finance-heading" label="Tài chính & cầu"
+        heading={<h3 id="session-report-finance-heading">Tài chính & cầu</h3>}>
+
           {financeQuery.isPending ? (
             <p>Đang tải tài chính…</p>
           ) : financeQuery.isError || report.finance === null ? (
@@ -426,7 +432,7 @@ export function SessionReportPanel({
               </div>
             </>
           )}
-        </section>
+        </CollapsibleSection>
 
         {!report.ratingHistoryComplete && !ratingHistoryPending && (
           <p className="session-report-note">

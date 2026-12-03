@@ -1,3 +1,4 @@
+import { CollapsibleSection } from '../../components/CollapsibleSection'
 import type {
   MatchResponse,
   PlayerResponse,
@@ -35,8 +36,8 @@ export function FairPlayAnalyticsPanel({
   const analytics = composeFairPlayAnalytics(participants, players, matches, now)
 
   return (
-    <section id="fair-play-panel" className="fair-play-panel" aria-labelledby="fair-play-heading">
-      <div className="fair-play-heading">
+    <CollapsibleSection id="fair-play-panel" className="fair-play-panel" labelledBy="fair-play-heading" label="Công bằng & tải chơi"
+        heading={<div className="fair-play-heading">
         <div>
           <p className="eyebrow">Theo dõi công bằng</p>
           <h2 id="fair-play-heading">Công bằng & tải chơi</h2>
@@ -49,7 +50,7 @@ export function FairPlayAnalyticsPanel({
           <small>Điểm công bằng</small>
           <strong>{scoreText(analytics.fairnessScore)}</strong>
         </span>
-      </div>
+      </div>}>
 
       <div className="fair-play-kpis" aria-label="Tóm tắt công bằng">
         <article>
@@ -127,6 +128,6 @@ export function FairPlayAnalyticsPanel({
           này dùng để so sánh tải chơi trong cùng phiên, không phải bảng chấm công tuyệt đối.
         </p>
       </details>
-    </section>
+    </CollapsibleSection>
   )
 }

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { CollapsibleSection } from '../../components/CollapsibleSection'
 import type {
   SaveSessionFinanceRequest,
   ShuttleCatalogPresetResponse,
@@ -80,6 +81,23 @@ function paymentStatus(item: PaymentDraft): string {
   return 'Đã thu đủ'
 }
 
+const PAYMENT_PAGE_SIZE = 10
+
+type FeeGroup = 'male' | 'female' | 'free'
+
+function FinanceSection({ title, eyebrow, children }: {
+  readonly title: string
+  readonly eyebrow?: string
+  readonly children: ReactNode
+}) {
+  return (
+    <CollapsibleSection className="finance-section" label={title}
+      heading={<h3>{eyebrow && <span className="eyebrow finance-section-eyebrow">{eyebrow}</span>}<span>{title}</span></h3>}>
+      <div className="finance-disclosure-body">{children}</div>
+    </CollapsibleSection>
+  )
+}
+
 export function SessionFinancePanel({
   sessionId,
   participants,
@@ -107,6 +125,37 @@ export function SessionFinancePanel({
   const [courtHourlyRate, setCourtHourlyRate] = useState(0)
   const [shuttles, setShuttles] = useState<readonly ShuttleDraft[]>([])
   const [payments, setPayments] = useState<readonly PaymentDraft[]>([])
+  const [feeGroups, setFeeGroups] = useState<Readonly<Record<string, FeeGroup>>>({})
+  const [feePage, setFeePage] = useState(1)
+  const [paymentPage, setPaymentPage] = useState(1)
+  const paymentListRef = useRef<HTMLDivElement>(null)
+  const paymentPageCount = Math.max(1, Math.ceil(payments.length / PAYMENT_PAGE_SIZE))
+  const currentPaymentPage = Math.min(paymentPage, paymentPageCount)
+  const paymentStart = (currentPaymentPage - 1) * PAYMENT_PAGE_SIZE
+  const visiblePayments = payments.slice(paymentStart, paymentStart + PAYMENT_PAGE_SIZE)
+  const currentFeePage = Math.min(feePage, paymentPageCount)
+  const feeStart = (currentFeePage - 1) * PAYMENT_PAGE_SIZE
+  const visibleFeePlayers = payments.slice(feeStart, feeStart + PAYMENT_PAGE_SIZE)
+
+  function assignFee(ids: readonly string[], group: FeeGroup) {
+    const selected = new Set(ids)
+    const amount = group === 'male' ? maleFee : group === 'female' ? femaleFee : 0
+    setFeeGroups(current => ({ ...current, ...Object.fromEntries(ids.map(id => [id, group])) }))
+    setPayments(current => current.map(payment => selected.has(payment.sessionParticipantId)
+      ? { ...payment, amountOwed: amount } : payment))
+  }
+
+  function changeFee(group: 'male' | 'female', amount: number) {
+    if (group === 'male') setMaleFee(amount)
+    else setFemaleFee(amount)
+    setPayments(current => current.map(payment => feeGroups[payment.sessionParticipantId] === group
+      ? { ...payment, amountOwed: amount } : payment))
+  }
+
+  function changePaymentPage(page: number) {
+    setPaymentPage(page)
+    if (paymentListRef.current) paymentListRef.current.scrollTop = 0
+  }
   const [initialized, setInitialized] = useState(false)
   const [showPresetCatalog, setShowPresetCatalog] = useState(false)
   const [presetName, setPresetName] = useState('')
@@ -226,6 +275,9 @@ export function SessionFinancePanel({
   const settlementSupported = Array.isArray(
     financeQuery.data?.participantPayments,
   )
+  const paymentInvalid = settlementSupported && payments.some(payment => payment.amountPaid > payment.amountOwed)
+  const unassignedFees = settlementSupported ? payments.filter(payment => payment.amountOwed === 0 && feeGroups[payment.sessionParticipantId] === undefined) : []
+  const feesNeedReview = (maleFee > 0 || femaleFee > 0) && unassignedFees.length > 0
   const inventorySupported =
     financeQuery.data?.inventoryTrackingSupported === true
   const inventoryInvalid =
@@ -402,7 +454,7 @@ export function SessionFinancePanel({
 
   const updatePayment = (
     sessionParticipantId: string,
-    patch: Partial<Pick<PaymentDraft, 'amountOwed' | 'amountPaid'>>,
+    patch: Pick<PaymentDraft, 'amountPaid'>,
   ) => {
     setPayments((current) =>
       current.map((item) =>
@@ -512,14 +564,8 @@ export function SessionFinancePanel({
               </p>
             )}
 
-            <fieldset className="finance-fields" disabled={closed || busy}>
-              <section className="finance-section">
-                <div className="section-title">
-                  <div>
-                    <p className="eyebrow">Tiền người chơi</p>
-                    <h3>Nam / Nữ</h3>
-                  </div>
-                </div>
+              <FinanceSection eyebrow="Tiền người chơi" title="Nam / Nữ">
+                <fieldset className="finance-fields" disabled={closed || busy}>
                 <div className="finance-grid finance-player-grid">
                   <label>
                     <span>Số người nam</span>
@@ -538,7 +584,7 @@ export function SessionFinancePanel({
                       min="0"
                       step="1000"
                       value={maleFee}
-                      onChange={(event) => setMaleFee(integer(event.target.value))}
+                      onChange={(event) => changeFee('male', integer(event.target.value))}
                     />
                   </label>
                   <div className="finance-formula">
@@ -562,51 +608,74 @@ export function SessionFinancePanel({
                       min="0"
                       step="1000"
                       value={femaleFee}
-                      onChange={(event) => setFemaleFee(integer(event.target.value))}
+                      onChange={(event) => changeFee('female', integer(event.target.value))}
                     />
                   </label>
                   <div className="finance-formula">
                     Nữ: <strong>{money(totals.femaleRevenue)}</strong>
                   </div>
                 </div>
-              </section>
+                </fieldset>
+                {settlementSupported && payments.length > 0 && (
+                  <div className="finance-fee-assignment">
+                    <h4>Áp mức phí cho người chơi</h4>
+                    <p className="action-note">Chọn mức giá nam/nữ hoặc miễn phí. Không suy đoán từ tên; số tiền đã lưu được giữ nguyên cho đến khi bạn chọn mức phí mới.</p>
+                    <fieldset className="finance-fields" disabled={closed || busy}>
+                      <div className="finance-fee-actions">
+                        <button type="button" className="secondary-action-button" disabled={!unassignedFees.length || maleFee <= 0}
+                          onClick={() => assignFee(unassignedFees.map(payment => payment.sessionParticipantId), 'male')}>Áp giá nam cho người chưa có mức phí</button>
+                        <button type="button" className="secondary-action-button" disabled={!unassignedFees.length || femaleFee <= 0}
+                          onClick={() => assignFee(unassignedFees.map(payment => payment.sessionParticipantId), 'female')}>Áp giá nữ cho người chưa có mức phí</button>
+                      </div>
+                      <div className="finance-fee-list">
+                        {visibleFeePlayers.map(payment => (
+                          <label className="finance-fee-row" key={payment.sessionParticipantId}>
+                            <span>#{payment.participantCode} {payment.displayName} · {money(payment.amountOwed)}</span>
+                            <select aria-label={`Mức phí ${payment.displayName}`} value={feeGroups[payment.sessionParticipantId] ?? ''}
+                              onChange={event => {
+                                const group = event.target.value
+                                if (group === 'male' || group === 'female' || group === 'free') assignFee([payment.sessionParticipantId], group)
+                              }}>
+                              <option value="" disabled>{payment.amountOwed > 0 ? 'Giữ mức đã lưu' : 'Chọn mức phí'}</option>
+                              <option value="male">Giá nam · {money(maleFee)}</option>
+                              <option value="female">Giá nữ · {money(femaleFee)}</option>
+                              <option value="free">Miễn phí</option>
+                            </select>
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+                    {paymentPageCount > 1 && (
+                      <nav className="finance-payment-pagination" aria-label="Phân trang mức phí">
+                        <button type="button" className="secondary-action-button" disabled={currentFeePage === 1} onClick={() => setFeePage(currentFeePage - 1)}>Trước</button>
+                        <span>Trang {currentFeePage} / {paymentPageCount}</span>
+                        <button type="button" className="secondary-action-button" disabled={currentFeePage === paymentPageCount} onClick={() => setFeePage(currentFeePage + 1)}>Sau</button>
+                      </nav>
+                    )}
+                  </div>
+                )}
+              </FinanceSection>
 
               {settlementSupported && (
-                <section className="finance-section">
-                  <div className="section-title">
-                    <div>
-                      <p className="eyebrow">Đối soát người chơi</p>
-                      <h3>Phải thu / đã thu</h3>
-                    </div>
-                  </div>
+                <FinanceSection eyebrow="Đối soát người chơi" title="Phải thu / đã thu">
                   {payments.length === 0 ? (
                     <p className="empty-panel">Phiên chưa có người chơi để đối soát.</p>
                   ) : (
-                    <div className="finance-payment-list">
-                    {payments.map((payment) => (
+                    <>
+                    <p className="finance-payment-range" role="status">Hiển thị {paymentStart + 1}–{Math.min(paymentStart + PAYMENT_PAGE_SIZE, payments.length)} / {payments.length} người chơi</p>
+                    <fieldset className="finance-fields" disabled={closed || busy}>
+                    <div className="finance-payment-list" id="finance-payment-page"
+                      ref={paymentListRef} role="region" aria-label="Danh sách đối soát người chơi" tabIndex={0}>
+                    {visiblePayments.map((payment) => (
                       <div
                         className="finance-payment-row"
                         key={payment.sessionParticipantId}
                       >
                         <div className="finance-payment-player">
                           <strong>#{payment.participantCode} {payment.displayName}</strong>
-                          <span>{paymentStatus(payment)}</span>
+                          <span>{payment.amountOwed === 0 && feeGroups[payment.sessionParticipantId] === undefined && (maleFee > 0 || femaleFee > 0) ? 'Chưa chọn mức phí' : paymentStatus(payment)}</span>
+                          <span aria-label={`Phải thu ${payment.displayName}`}>Phải thu: <strong>{money(payment.amountOwed)}</strong></span>
                         </div>
-                        <label>
-                          <span>Phải thu</span>
-                          <input
-                            aria-label={`Phải thu ${payment.displayName}`}
-                            type="number"
-                            min="0"
-                            step="1000"
-                            value={payment.amountOwed}
-                            onChange={(event) =>
-                              updatePayment(payment.sessionParticipantId, {
-                                amountOwed: integer(event.target.value),
-                              })
-                            }
-                          />
-                        </label>
                         <label>
                           <span>Đã thu</span>
                           <input
@@ -628,7 +697,8 @@ export function SessionFinancePanel({
                           disabled={
                             payment.amountOwed === 0 ||
                             payment.amountPaid === payment.amountOwed ||
-                            collectFullPaymentMutation.isPending
+                            collectFullPaymentMutation.isPending ||
+                            paymentInvalid
                           }
                           onClick={() =>
                             collectFullPaymentMutation.mutate(
@@ -637,7 +707,7 @@ export function SessionFinancePanel({
                           }
                         >
                           {payment.amountOwed === 0
-                            ? 'Không cần thu'
+                            ? (feeGroups[payment.sessionParticipantId] === undefined && (maleFee > 0 || femaleFee > 0) ? 'Chưa chọn mức phí' : 'Không cần thu')
                             : payment.amountPaid === payment.amountOwed
                               ? '✓ Đã thu đủ'
                               : collectFullPaymentMutation.isPending &&
@@ -654,18 +724,28 @@ export function SessionFinancePanel({
                       </div>
                     ))}
                     </div>
+                    </fieldset>
+                    {paymentPageCount > 1 && (
+                      <nav className="finance-payment-pagination" aria-label="Phân trang đối soát">
+                        <button type="button" className="secondary-action-button" aria-controls="finance-payment-page"
+                          disabled={currentPaymentPage === 1} onClick={() => changePaymentPage(currentPaymentPage - 1)}>Trước</button>
+                        <span aria-live="polite">Trang {currentPaymentPage} / {paymentPageCount}</span>
+                        <button type="button" className="secondary-action-button" aria-controls="finance-payment-page"
+                          disabled={currentPaymentPage === paymentPageCount} onClick={() => changePaymentPage(currentPaymentPage + 1)}>Sau</button>
+                      </nav>
+                    )}
+                    </>
                   )}
                   <div className="finance-payment-summary" aria-label="Tổng đối soát">
                     <span>Phải thu: <strong>{money(paymentTotals.totalOwed)}</strong></span>
                     <span>Đã thu: <strong>{money(paymentTotals.totalPaid)}</strong></span>
                     <span>Còn thiếu: <strong>{money(paymentTotals.outstandingAmount)}</strong></span>
                   </div>
-                </section>
+                </FinanceSection>
               )}
 
-              <section className="finance-section">
-                <p className="eyebrow">Chi phí sân</p>
-                <h3>Tiền giờ của các sân</h3>
+              <FinanceSection eyebrow="Chi phí sân" title="Tiền giờ của các sân">
+                <fieldset className="finance-fields" disabled={closed || busy}>
                 <div className="finance-grid finance-court-grid">
                   <label>
                     <span>Số sân</span>
@@ -707,14 +787,12 @@ export function SessionFinancePanel({
                   {' = '}
                   <strong>{money(totals.courtCost)}</strong>
                 </p>
-              </section>
+                </fieldset>
+              </FinanceSection>
 
-              <section className="finance-section">
+              <FinanceSection eyebrow="Chi phí cầu" title="Từng loại cầu sử dụng">
+                <fieldset className="finance-fields" disabled={closed || busy}>
                 <div className="finance-shuttle-heading">
-                  <div>
-                    <p className="eyebrow">Chi phí cầu</p>
-                    <h3>Từng loại cầu sử dụng</h3>
-                  </div>
                   <div className="finance-shuttle-heading-actions">
                     <button
                       className="secondary-action-button"
@@ -1052,10 +1130,11 @@ export function SessionFinancePanel({
                     ))}
                   </div>
                 )}
-              </section>
-            </fieldset>
+                </fieldset>
+              </FinanceSection>
 
-            <section className="finance-summary" aria-label="Tổng kết tài chính">
+            <FinanceSection title="Tổng kết tài chính">
+            <div className="finance-summary">
               <div>
                 <span>Tổng thu dự kiến</span>
                 <strong>{money(totals.participantRevenue)}</strong>
@@ -1072,12 +1151,11 @@ export function SessionFinancePanel({
                 <span>{totals.netAmount < 0 ? 'Lỗ tạm tính' : 'Còn lại / lãi'}</span>
                 <strong>{money(totals.netAmount)}</strong>
               </div>
-            </section>
+            </div>
+            </FinanceSection>
 
-            <section
-              className="finance-analytics"
-              aria-label="Phân tích chi phí cầu"
-            >
+            <FinanceSection title="Phân tích chi phí cầu">
+            <div className="finance-analytics">
               <div>
                 <span>Trận đã hoàn tất</span>
                 <strong>{completedMatchCount}</strong>
@@ -1102,7 +1180,8 @@ export function SessionFinancePanel({
                     : money(shuttleAnalytics.perParticipant)}
                 </strong>
               </div>
-            </section>
+            </div>
+            </FinanceSection>
 
             <div className="finance-actions">
               <p>
@@ -1127,6 +1206,8 @@ export function SessionFinancePanel({
                     closed ||
                     busy ||
                     inventoryInvalid ||
+                    paymentInvalid ||
+                    feesNeedReview ||
                     paymentTotals.outstandingAmount !== 0
                   }
                   onClick={() => closeMutation.mutate(buildRequest())}
@@ -1137,13 +1218,19 @@ export function SessionFinancePanel({
               <button
                 className="primary-action-button"
                 type="button"
-                disabled={closed || busy || inventoryInvalid}
+                disabled={closed || busy || inventoryInvalid || paymentInvalid}
                 onClick={() => mutation.mutate(buildRequest())}
               >
                 {mutation.isPending ? 'Đang lưu…' : 'Lưu tài chính'}
               </button>
             </div>
 
+            {paymentInvalid && !closed && (
+              <p className="action-feedback" role="status">Có người chơi đã thu nhiều hơn mức phải thu. Kiểm tra lại tiền đã thu hoặc mức phí trước khi lưu.</p>
+            )}
+            {feesNeedReview && !closed && (
+              <p className="action-feedback" role="status">Còn {unassignedFees.length} người chưa chọn mức phí. Chọn giá nam/nữ hoặc miễn phí ở mục Nam / Nữ trước khi chốt sổ.</p>
+            )}
             {inventoryInvalid && !closed && (
               <p className="action-feedback" role="status">
                 Tồn cuối không được lớn hơn tồn đầu.

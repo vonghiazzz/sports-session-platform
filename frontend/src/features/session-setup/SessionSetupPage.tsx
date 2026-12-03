@@ -1,3 +1,4 @@
+import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -22,6 +23,7 @@ import {
 import './SessionSetupPage.css'
 import { useSessionSetupData } from './useSessionSetupData'
 import { useSessionSetupExecution } from './useSessionSetupExecution'
+import { BulkRosterImport } from './BulkRosterImport'
 
 const PLAYER_PAGE_SIZES = [10, 20, 50] as const
 
@@ -42,6 +44,7 @@ export function SessionSetupPage() {
   const [playerSearch, setPlayerSearch] = useState('')
   const [playerPage, setPlayerPage] = useState(1)
   const [playerPageSize, setPlayerPageSize] = useState<number>(20)
+  const [bulkBusy, setBulkBusy] = useState(false)
   const [validationErrors, setValidationErrors] = useState<readonly string[]>([])
 
   const [showVenueForm, setShowVenueForm] = useState(false)
@@ -139,7 +142,7 @@ export function SessionSetupPage() {
     if (
       displayName.length === 0 ||
       skillLevel === '' ||
-      data.playerCreationPending || data.playersLoading || data.playersError ||
+      bulkBusy || execution.isPending || data.playerCreationPending || data.playersLoading || data.playersError ||
       (data.issue?.kind === 'player' && data.issue.unknownOutcome) ||
       (duplicateCandidates.length > 0 && !duplicateConfirmed)
     ) {
@@ -161,6 +164,7 @@ export function SessionSetupPage() {
   }
 
   function handleExecute() {
+    if (bulkBusy || data.playerCreationPending) return
     const validation = validateSessionSetupDraft({
       title,
       date,
@@ -193,14 +197,14 @@ export function SessionSetupPage() {
         <Link to="/">Về trang chủ</Link>
       </header>
 
-      <section className="setup-panel" aria-labelledby="session-info-title">
-        <div className="setup-section-title">
+      <CollapsibleSection className="setup-panel" labelledBy="session-info-title" label="Thông tin phiên"
+        heading={<div className="setup-section-title">
           <span>1</span>
           <div>
             <h2 id="session-info-title">Thông tin phiên</h2>
             <p>Thời gian nhập theo múi giờ Việt Nam.</p>
           </div>
-        </div>
+        </div>}>
         <div className="setup-form-grid">
           <label className="setup-field setup-field-wide">
             <span>Tiêu đề phiên</span>
@@ -244,16 +248,16 @@ export function SessionSetupPage() {
           <span>{sportLabel('BADMINTON')}</span>
           <span>{matchFormatLabel('DOUBLES')}</span>
         </div>
-      </section>
+      </CollapsibleSection>
 
-      <section className="setup-panel" aria-labelledby="venue-title">
-        <div className="setup-section-title">
+      <CollapsibleSection className="setup-panel" labelledBy="venue-title" label="Địa điểm"
+        heading={<div className="setup-section-title">
           <span>2</span>
           <div>
             <h2 id="venue-title">Địa điểm</h2>
             <p>Chọn một địa điểm đang hoạt động.</p>
           </div>
-        </div>
+        </div>}>
         <label className="setup-field">
           <span>Chọn địa điểm</span>
           <select
@@ -342,16 +346,16 @@ export function SessionSetupPage() {
         {data.issue?.kind === 'venue' && (
           <p className="setup-error" role="alert">{data.issue.message}</p>
         )}
-      </section>
+      </CollapsibleSection>
 
-      <section className="setup-panel" aria-labelledby="courts-title">
-        <div className="setup-section-title">
+      <CollapsibleSection className="setup-panel" labelledBy="courts-title" label="Sân"
+        heading={<div className="setup-section-title">
           <span>3</span>
           <div>
             <h2 id="courts-title">Sân</h2>
             <p>Chọn nhiều sân cầu lông cho phiên.</p>
           </div>
-        </div>
+        </div>}>
         {venueId.length === 0 ? (
           <p className="setup-note">Hãy chọn địa điểm trước.</p>
         ) : data.courtsLoading ? (
@@ -431,16 +435,29 @@ export function SessionSetupPage() {
         {data.issue?.kind === 'court' && (
           <p className="setup-error" role="alert">{data.issue.message}</p>
         )}
-      </section>
+      </CollapsibleSection>
 
-      <section className="setup-panel" aria-labelledby="players-title">
-        <div className="setup-section-title">
+      <CollapsibleSection className="setup-panel" labelledBy="players-title" label="Người chơi"
+        heading={<div className="setup-section-title">
           <span>4</span>
           <div>
             <h2 id="players-title">Người chơi</h2>
             <p>Đã chọn {selectedPlayerIds.length} người chơi.</p>
           </div>
-        </div>
+        </div>}>
+        {!draftLocked && (
+          <BulkRosterImport
+            players={data.players}
+            disabled={execution.isPending || data.playersLoading || data.playersError || (data.playerCreationPending && !bulkBusy) || (data.issue?.kind === 'player' && data.issue.unknownOutcome)}
+            refreshPlayers={async () => {
+              const result = await data.retryPlayers()
+              return result.isSuccess ? result.data : null
+            }}
+            createPlayer={data.createSetupPlayer}
+            onSelect={player => setSelectedPlayerIds(current => current.includes(player.id) ? current : [...current, player.id])}
+            onBusy={setBulkBusy}
+          />
+        )}
         <label className="setup-field">
           <span>Tìm người chơi</span>
           <input
@@ -541,6 +558,7 @@ export function SessionSetupPage() {
           <button
             className="setup-link-button"
             type="button"
+            disabled={bulkBusy || execution.isPending}
             onClick={() => {
               setShowPlayerForm((current) => !current)
               setPlayerName(playerSearch.trim())
@@ -594,12 +612,12 @@ export function SessionSetupPage() {
               }}
               confirmed={duplicateConfirmed}
               onConfirm={checked => setConfirmedDuplicateKey(checked ? duplicateKey : '')}
-              disabled={data.playerCreationPending || data.playersLoading || data.playersError || (data.issue?.kind === 'player' && data.issue.unknownOutcome)}
+              disabled={bulkBusy || execution.isPending || data.playerCreationPending || data.playersLoading || data.playersError || (data.issue?.kind === 'player' && data.issue.unknownOutcome)}
             />
             <button
               className="secondary-setup-button"
               disabled={
-                data.playersLoading || data.playersError ||
+                bulkBusy || execution.isPending || data.playersLoading || data.playersError ||
                 (duplicateCandidates.length > 0 && !duplicateConfirmed) ||
                 skillLevel === '' ||
                 data.playerCreationPending ||
@@ -615,16 +633,16 @@ export function SessionSetupPage() {
         {data.issue?.kind === 'player' && (
           <p className="setup-error" role="alert">{data.issue.message}</p>
         )}
-      </section>
+      </CollapsibleSection>
 
-      <section className="setup-panel setup-review" aria-labelledby="review-title">
-        <div className="setup-section-title">
+      <CollapsibleSection className="setup-panel setup-review" labelledBy="review-title" label="Xem lại"
+        heading={<div className="setup-section-title">
           <span>5</span>
           <div>
             <h2 id="review-title">Xem lại</h2>
             <p>Đây có đúng là phiên bạn sắp tạo không?</p>
           </div>
-        </div>
+        </div>}>
         <dl className="review-details">
           <div><dt>Tiêu đề</dt><dd>{title.trim() || '—'}</dd></div>
           <div>
@@ -668,7 +686,7 @@ export function SessionSetupPage() {
         <button
           className="primary-setup-button"
           type="button"
-          disabled={execution.isPending || execution.unknownCreateOutcome}
+          disabled={bulkBusy || data.playerCreationPending || execution.isPending || execution.unknownCreateOutcome}
           onClick={handleExecute}
         >
           {execution.isPending
@@ -677,7 +695,7 @@ export function SessionSetupPage() {
               ? 'Tiếp tục thiết lập'
               : 'Tạo và bắt đầu phiên'}
         </button>
-      </section>
+      </CollapsibleSection>
     </main>
   )
 }

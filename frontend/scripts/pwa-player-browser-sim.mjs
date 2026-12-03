@@ -314,6 +314,14 @@ async function runHostLayout(name, browserType) {
         await page.getByRole('button', { name: 'Tài chính buổi chơi', exact: true }).click()
         const finance = page.getByRole('dialog', { name: 'Tài chính buổi chơi' })
         await finance.locator('.finance-payment-row').first().waitFor()
+        await finance.getByRole('button', { name: 'Thu gọn Phải thu / đã thu' }).click()
+        if (await finance.locator('.finance-payment-row').first().isVisible()) throw new Error(name + ' collapsed rows remain visible')
+        await finance.getByRole('button', { name: 'Mở rộng Phải thu / đã thu' }).click()
+        await finance.locator('.finance-payment-row').first().waitFor()
+        const scroll = await finance.locator('.finance-payment-list').evaluate(el => ({
+          overflow: getComputedStyle(el).overflowY, maxHeight: getComputedStyle(el).maxHeight,
+        }))
+        if (scroll.overflow !== 'auto' || scroll.maxHeight === 'none') throw new Error(name + ' settlement scroll is unbounded')
         await finance.getByRole('button', { name: 'Mẫu cầu', exact: true }).click()
         await finance.getByRole('option', { name: /Mẫu cầu kiểm thử/ }).waitFor({ state: 'attached' })
         await finance.getByRole('button', { name: '+ Thêm loại cầu', exact: true }).click()
