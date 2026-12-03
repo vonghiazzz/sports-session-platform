@@ -453,13 +453,15 @@ public class MatchPlanService {
                 )
         );
 
-        Instant startedAt = startedMatch.match().startedAt();
-        entity.apply(plan.start(startedMatch.match().id(), startedAt));
+        // MatchPlan STARTED means the queued plan has entered CALLING.
+        // The Match's official startedAt remains null until the 4/4 ACK gate.
+        Instant callInitiatedAt = clock.instant();
+        entity.apply(plan.start(startedMatch.match().id(), callInitiatedAt));
         planRepository.flush();
         if (plan.status() == MatchPlanStatus.QUEUED) {
-            compactQueue(queue, plan.id(), startedAt);
+            compactQueue(queue, plan.id(), callInitiatedAt);
         }
-        publishPlanChanged(plan.sessionId(), startedAt);
+        publishPlanChanged(plan.sessionId(), callInitiatedAt);
         return new StartedMatchPlan(
                 new MatchPlanDetails(entity.toDomain(), composition),
                 startedMatch
