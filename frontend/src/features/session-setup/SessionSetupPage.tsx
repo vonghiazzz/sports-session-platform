@@ -16,6 +16,7 @@ import { DuplicatePlayerNotice } from '../player-management/DuplicatePlayerNotic
 import type { SkillLevel } from '../../api/contracts'
 import { BADMINTON_SKILL_LEVELS } from '../../lib/badmintonSkillLevels'
 import {
+  formatVietnamDateTime,
   matchFormatLabel,
   skillLevelLabel,
   sportLabel,
@@ -25,6 +26,7 @@ import {
   validateSessionSetupDraft,
 } from './sessionSetupModel'
 import './SessionSetupPage.css'
+import './DraftActions.css'
 import { useSessionSetupData } from './useSessionSetupData'
 import { useSessionSetupExecution } from './useSessionSetupExecution'
 import { BulkRosterImport } from './BulkRosterImport'
@@ -104,6 +106,12 @@ export function SessionSetupPage() {
   const selectedPlayers = badmintonPlayers.filter((player) =>
     selectedPlayerIds.includes(player.id),
   )
+  const pendingPlayerCount = selectedPlayerIds.filter(isTemporaryId).length
+  const pendingCourtCount = selectedCourtIds.filter(isTemporaryId).length
+  const savingBlocked = execution.isPending || bulkBusy
+  const formHasUnappliedText = (showVenueForm && Boolean(venueName.trim() || venueLocation.trim())) ||
+    (showCourtForm && Boolean(courtName.trim())) || (showPlayerForm && Boolean(playerName.trim() || skillLevel))
+  const [confirmExit, setConfirmExit] = useState(false)
 
   function handleCreateVenue(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -172,23 +180,36 @@ export function SessionSetupPage() {
             Chuẩn bị địa điểm, sân và người chơi trước khi vào phòng điều hành.
           </p>
         </div>
-        <Link to="/">Lưu và thoát</Link>
+        <div className="draft-header-actions">
+          {savingBlocked ? <button className="draft-action draft-action-header" disabled type="button">Đang xử lý…</button>
+            : (storageError || formHasUnappliedText)
+              ? <button className="draft-action draft-action-header" type="button" onClick={() => setConfirmExit(true)}>Lưu và thoát</button>
+              : <Link className="draft-action draft-action-header" to="/">Lưu và thoát</Link>}
+          {confirmExit && (storageError || formHasUnappliedText) && <div className="draft-exit-warning" role="alert">
+            <p>Chỉ dữ liệu đã lưu thành công được giữ lại. Nội dung chưa thêm vào nháp hoặc chưa lưu sẽ mất khi thoát.</p>
+            <Link className="draft-action draft-action-header" to="/">Vẫn thoát</Link>
+            <button type="button" className="draft-action draft-action-header" onClick={() => setConfirmExit(false)}>Tiếp tục chỉnh sửa</button>
+          </div>}
+        </div>
       </header>
 
       <div className="setup-draft-notice">
-        <strong>{storageError ? 'Chưa lưu được bản nháp' : draft.revision > 0 ? 'Đã lưu nháp trên thiết bị này' : 'Phiên nháp mới'}</strong>
+        <div className="draft-save-status" role="status">
+          <strong>{storageError ? 'Chưa lưu được bản nháp' : journalError || journal?.pending ? 'Cần kiểm tra kết quả ghi dữ liệu' : savingBlocked ? 'Đang xử lý bản nháp…' : journal ? 'Đang xác nhận phiên' : draft.revision > 0 ? 'Đã lưu nháp trên thiết bị này' : 'Phiên nháp mới'}</strong>
+          {draft.updatedAt && <small>Lưu gần nhất: <time dateTime={draft.updatedAt}>{formatVietnamDateTime(draft.updatedAt)}</time></small>}
+        </div>
         <p>Người chơi, sân và địa điểm mới chỉ lưu tạm. Chỉ các mục đã chọn được ghi lên hệ thống khi xác nhận tạo phiên. Không đồng bộ giữa thiết bị.</p>
         {storageError && <p role="alert">{storageError}</p>}
         {journalError && <p role="alert">Không đọc được nhật ký xác nhận. Không gửi lại yêu cầu; kiểm tra dữ liệu trước.</p>}
         {journal?.pending && <p role="alert">Có yêu cầu chưa rõ kết quả: {journal.pending}. Không gửi lại; kiểm tra hệ thống.</p>}
-        {journal?.sessionId && <Link to={'/sessions/' + journal.sessionId}>Mở phiên đã tạo</Link>}
+        {journal?.sessionId && !execution.isPending && <Link className="draft-action draft-action-secondary" to={'/sessions/' + journal.sessionId}>Mở phiên đã tạo</Link>}
       </div>
       <CollapsibleSection className="setup-panel" labelledBy="session-info-title" label="Thông tin phiên"
         heading={<div className="setup-section-title">
           <span>1</span>
           <div>
             <h2 id="session-info-title">Thông tin phiên</h2>
-            <p>Thời gian nhập theo múi giờ Việt Nam.</p>
+            <p className="setup-section-summary">{title.trim() || 'Chưa đặt tên'} · {date && startTime ? formatSetupLocalDateTime(date, startTime) : 'Chưa chọn ngày giờ'}{endTime ? ' – ' + endTime : ''}</p>
           </div>
         </div>}>
         <div className="setup-form-grid">
@@ -197,7 +218,7 @@ export function SessionSetupPage() {
             <input
               value={title}
               maxLength={160}
-              disabled={draftLocked}
+              disabled={draftLocked || bulkBusy}
               placeholder="Ví dụ: Cầu lông tối thứ Bảy"
               onChange={(event) => setTitle(event.target.value)}
             />
@@ -207,7 +228,7 @@ export function SessionSetupPage() {
             <input
               type="date"
               value={date}
-              disabled={draftLocked}
+              disabled={draftLocked || bulkBusy}
               onChange={(event) => setDate(event.target.value)}
             />
           </label>
@@ -216,7 +237,7 @@ export function SessionSetupPage() {
             <input
               type="time"
               value={startTime}
-              disabled={draftLocked}
+              disabled={draftLocked || bulkBusy}
               onChange={(event) => setStartTime(event.target.value)}
             />
           </label>
@@ -225,7 +246,7 @@ export function SessionSetupPage() {
             <input
               type="time"
               value={endTime}
-              disabled={draftLocked}
+              disabled={draftLocked || bulkBusy}
               onChange={(event) => setEndTime(event.target.value)}
             />
           </label>
@@ -241,14 +262,14 @@ export function SessionSetupPage() {
           <span>2</span>
           <div>
             <h2 id="venue-title">Địa điểm</h2>
-            <p>Chọn một địa điểm đang hoạt động.</p>
+            <p className="setup-section-summary">{selectedVenue?.name ?? 'Chưa chọn địa điểm'}{isTemporaryId(venueId) ? ' · Nháp' : ''}</p>
           </div>
         </div>}>
         <label className="setup-field">
           <span>Chọn địa điểm</span>
           <select
             value={venueId}
-            disabled={draftLocked || data.venuesLoading}
+            disabled={draftLocked || bulkBusy || data.venuesLoading}
             onChange={(event) => {
               update({ venueId: event.target.value, courtIds: [] })
               setShowCourtForm(false)
@@ -282,8 +303,10 @@ export function SessionSetupPage() {
         )}
         {!draftLocked && (
           <button
-            className="setup-link-button"
+            className="draft-action draft-action-secondary draft-add-action"
             type="button"
+            disabled={bulkBusy}
+            aria-expanded={showVenueForm}
             onClick={() => {
               setShowVenueForm((current) => !current)
               data.clearIssue()
@@ -319,12 +342,9 @@ export function SessionSetupPage() {
             </label>
             <button
               className="secondary-setup-button"
-              disabled={
-                data.venueCreationPending ||
-                (data.issue?.kind === 'venue' && data.issue.unknownOutcome)
-              }
+              disabled={bulkBusy || data.venuesLoading || data.venuesError || !venueName.trim()}
             >
-              {data.venueCreationPending ? 'Đang tạo địa điểm…' : 'Tạo địa điểm'}
+              Thêm địa điểm vào nháp
             </button>
           </form>
         )}
@@ -338,7 +358,7 @@ export function SessionSetupPage() {
           <span>3</span>
           <div>
             <h2 id="courts-title">Sân</h2>
-            <p>Chọn nhiều sân cầu lông cho phiên.</p>
+            <p className="setup-section-summary">{selectedCourtIds.length} sân đã chọn{pendingCourtCount > 0 ? ' · ' + pendingCourtCount + ' sân mới lưu tạm' : ''}</p>
           </div>
         </div>}>
         {venueId.length === 0 ? (
@@ -368,7 +388,7 @@ export function SessionSetupPage() {
                 <input
                   type="checkbox"
                   checked={selectedCourtIds.includes(court.id)}
-                  disabled={draftLocked}
+                  disabled={draftLocked || bulkBusy}
                   onChange={() =>
                     setSelectedCourtIds((current) =>
                       toggleSelection(current, court.id),
@@ -382,8 +402,10 @@ export function SessionSetupPage() {
         )}
         {venueId.length > 0 && selectedVenue?.active && !draftLocked && (
           <button
-            className="setup-link-button"
+            className="draft-action draft-action-secondary draft-add-action"
             type="button"
+            disabled={bulkBusy}
+            aria-expanded={showCourtForm}
             onClick={() => {
               setShowCourtForm((current) => !current)
               data.clearIssue()
@@ -408,12 +430,9 @@ export function SessionSetupPage() {
             </label>
             <button
               className="secondary-setup-button"
-              disabled={
-                data.courtCreationPending ||
-                (data.issue?.kind === 'court' && data.issue.unknownOutcome)
-              }
+              disabled={bulkBusy || data.courtsLoading || data.courtsError || !courtName.trim()}
             >
-              {data.courtCreationPending ? 'Đang thêm sân…' : 'Thêm sân'}
+              Thêm sân vào nháp
             </button>
           </form>
         )}
@@ -427,7 +446,8 @@ export function SessionSetupPage() {
           <span>4</span>
           <div>
             <h2 id="players-title">Người chơi</h2>
-            <p>Đã chọn {selectedPlayerIds.length} người chơi.</p>
+            <p className="setup-section-summary">Đã chọn {selectedPlayerIds.length} người chơi.</p>
+            {pendingPlayerCount > 0 && <small className="setup-section-summary">{pendingPlayerCount} hồ sơ mới lưu tạm</small>}
           </div>
         </div>}>
         {!draftLocked && (
@@ -439,7 +459,7 @@ export function SessionSetupPage() {
               return result.isSuccess ? [...result.data, ...draft.players.map(previewPlayer)] : null
             }}
             createPlayer={stagePlayer}
-            onSelect={player => setSelectedPlayerIds(current => current.includes(player.id) ? current : [...current, player.id])}
+            onSelect={player => selectedPlayerIds.includes(player.id) || update(current => current.playerIds.includes(player.id) ? {} : { playerIds: [...current.playerIds, player.id] })}
             onBusy={setBulkBusy}
           />
         )}
@@ -449,7 +469,7 @@ export function SessionSetupPage() {
             type="search"
             value={playerSearch}
             placeholder="Tên, mã hoặc 4 số cuối SĐT"
-            disabled={draftLocked}
+            disabled={draftLocked || bulkBusy}
             onChange={(event) => {
               setPlayerSearch(event.target.value)
               setPlayerPage(1)
@@ -484,7 +504,7 @@ export function SessionSetupPage() {
               <span>Số người chơi mỗi trang</span>
               <select
                 value={playerPageSize}
-                disabled={draftLocked}
+                disabled={draftLocked || bulkBusy}
                 onChange={(event) => {
                   setPlayerPageSize(Number(event.target.value))
                   setPlayerPage(1)
@@ -504,7 +524,7 @@ export function SessionSetupPage() {
                   <input
                     type="checkbox"
                     checked={selectedPlayerIds.includes(player.id)}
-                    disabled={draftLocked}
+                    disabled={draftLocked || bulkBusy}
                     onChange={() =>
                       setSelectedPlayerIds((current) =>
                         toggleSelection(current, player.id),
@@ -541,9 +561,10 @@ export function SessionSetupPage() {
         )}
         {!draftLocked && (
           <button
-            className="setup-link-button"
+            className="draft-action draft-action-secondary draft-add-action"
             type="button"
             disabled={bulkBusy || execution.isPending}
+            aria-expanded={showPlayerForm}
             onClick={() => {
               setShowPlayerForm((current) => !current)
               setPlayerName(playerSearch.trim())
@@ -591,9 +612,10 @@ export function SessionSetupPage() {
               selected={player => selectedPlayerIds.includes(player.id)}
               canSelect={player => player.sportProfiles.some(profile => profile.sport === 'BADMINTON')}
               onSelect={player => {
-                setSelectedPlayerIds(current => current.includes(player.id) ? current : [...current, player.id])
-                setShowPlayerForm(false)
-                setConfirmedDuplicateKey('')
+                if (setSelectedPlayerIds(current => current.includes(player.id) ? current : [...current, player.id])) {
+                  setShowPlayerForm(false)
+                  setConfirmedDuplicateKey('')
+                }
               }}
               confirmed={duplicateConfirmed}
               onConfirm={checked => setConfirmedDuplicateKey(checked ? duplicateKey : '')}
@@ -604,14 +626,12 @@ export function SessionSetupPage() {
               disabled={
                 bulkBusy || execution.isPending || data.playersLoading || data.playersError ||
                 (duplicateCandidates.length > 0 && !duplicateConfirmed) ||
-                skillLevel === '' ||
+                !playerName.trim() || skillLevel === '' ||
                 data.playerCreationPending ||
                 (data.issue?.kind === 'player' && data.issue.unknownOutcome)
               }
             >
-              {data.playerCreationPending
-                ? 'Đang tạo người chơi…'
-                : 'Tạo người chơi'}
+              Thêm người chơi vào nháp
             </button>
           </form>
         )}
@@ -625,7 +645,7 @@ export function SessionSetupPage() {
           <span>5</span>
           <div>
             <h2 id="review-title">Xem lại</h2>
-            <p>Đây có đúng là phiên bạn sắp tạo không?</p>
+            <p className="setup-section-summary">{selectedCourtIds.length} sân · {selectedPlayerIds.length} người chơi</p>
           </div>
         </div>}>
         <dl className="review-details">
@@ -650,21 +670,34 @@ export function SessionSetupPage() {
           </div>
         </dl>
 
-        {!draftLocked && (draft.players.length > 0 || draft.courts.length > 0) && (
+        {!draftLocked && (draft.players.length > 0 || draft.courts.length > 0 || draft.venues.length > 0) && (
           <div className="setup-draft-resources">
             <h3>Hồ sơ mới đang lưu tạm</h3>
             <p className="setup-note">Bỏ chọn hoặc xóa mục không cần; chưa thay đổi database.</p>
+            {draft.venues.map(venue => (
+              <div key={venue.id}>
+                <span>{venue.request.name} · Địa điểm{draft.courts.some(court => court.venueId === venue.id) ? ' (xóa kèm sân nháp tại đây)' : ''}</span>
+                <button type="button" className="draft-action draft-action-danger" disabled={bulkBusy}
+                  onClick={() => update(current => {
+                    const removed = new Set(current.courts.filter(court => court.venueId === venue.id).map(court => court.id))
+                    return { venues: current.venues.filter(item => item.id !== venue.id),
+                      courts: current.courts.filter(court => court.venueId !== venue.id),
+                      venueId: current.venueId === venue.id ? '' : current.venueId,
+                      courtIds: current.venueId === venue.id ? [] : current.courtIds.filter(id => !removed.has(id)) }
+                  })}>Xóa nháp {venue.request.name}</button>
+              </div>
+            ))}
             {draft.players.map(player => (
               <div key={player.id}>
                 <span>{player.request.displayName} · {skillLevelLabel(player.request.skillLevel)}</span>
-                <button type="button" className="setup-link-button" disabled={bulkBusy}
+                <button type="button" className="draft-action draft-action-danger" disabled={bulkBusy}
                   onClick={() => update(current => ({ players: current.players.filter(item => item.id !== player.id), playerIds: current.playerIds.filter(id => id !== player.id) }))}>Xóa nháp {player.request.displayName}</button>
               </div>
             ))}
             {draft.courts.map(court => (
               <div key={court.id}>
                 <span>{court.request.name}</span>
-                <button type="button" className="setup-link-button" disabled={bulkBusy}
+                <button type="button" className="draft-action draft-action-danger" disabled={bulkBusy}
                   onClick={() => update(current => ({ courts: current.courts.filter(item => item.id !== court.id), courtIds: current.courtIds.filter(id => id !== court.id) }))}>Xóa nháp {court.request.name}</button>
               </div>
             ))}
@@ -688,8 +721,9 @@ export function SessionSetupPage() {
         {execution.progressMessage && (
           <p className="setup-progress" role="status">{execution.progressMessage}</p>
         )}
+        <div className="draft-publish-actions">
         <button
-          className="primary-setup-button"
+          className="draft-action draft-action-primary"
           type="button"
           disabled={bulkBusy || Boolean(storageError) || journalError || execution.isPending || execution.unknownCreateOutcome || Boolean(journal?.pending)}
           onClick={() => handleExecute(true)}
@@ -701,10 +735,10 @@ export function SessionSetupPage() {
               : 'Tạo và bắt đầu phiên'}
         </button>
         {!journal && execution.sessionId === null && !execution.unknownCreateOutcome && (
-          <button type="button" className="secondary-setup-button" disabled={bulkBusy || Boolean(storageError) || journalError || execution.isPending}
+          <button type="button" className="draft-action draft-action-secondary" disabled={bulkBusy || Boolean(storageError) || journalError || execution.isPending}
             onClick={() => handleExecute(false)}>Tạo phiên (chưa bắt đầu)</button>
         )}
-        <Link to="/">Lưu và thoát</Link>
+        </div>
       </CollapsibleSection>
     </main>
   )
