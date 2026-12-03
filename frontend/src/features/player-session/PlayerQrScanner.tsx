@@ -22,10 +22,10 @@ function permissionRecoveryMessage(error: unknown): string {
       return 'Camera đang bị chặn. iPhone/iPad: mở Cài đặt → Safari/Chrome → Camera và cho phép. Android: mở thông tin ứng dụng trình duyệt → Quyền → Camera. Sau đó đóng và mở lại trình quét.'
     }
     if (error.name === 'NotFoundError' || error.name === 'OverconstrainedError') {
-      return 'Không tìm thấy camera phù hợp. Hãy chọn camera khác, dùng ảnh QR hoặc dán link Player View.'
+      return 'Không tìm thấy camera phù hợp. Hãy chọn camera khác, dùng ảnh QR hoặc dán liên kết màn hình Người chơi.'
     }
   }
-  return 'Không thể mở camera. Hãy kiểm tra quyền Camera, thử camera khác, dùng ảnh QR hoặc dán link Player View.'
+  return 'Không thể mở camera. Hãy kiểm tra quyền Camera, thử camera khác, dùng ảnh QR hoặc dán liên kết màn hình Người chơi.'
 }
 
 function decodeCanvas(
@@ -100,7 +100,7 @@ export function PlayerQrScanner({
       const path = parsePlayerQrPath(rawValue)
       if (path === null) {
         setMessage(
-          'QR/link này không phải Player View của website hiện tại. Hãy dùng mã do host cung cấp.',
+          'QR/link này không phải màn hình Người chơi của website hiện tại. Hãy dùng mã do host cung cấp.',
         )
         return false
       }
@@ -113,7 +113,7 @@ export function PlayerQrScanner({
       }
 
       lastAcceptedRef.current = { path, at: now }
-      setMessage('Đã nhận QR Player View.')
+      setMessage('Đã nhận QR màn hình Người chơi.')
       navigator.vibrate?.(80)
       onScanned(path)
       return true
@@ -200,7 +200,7 @@ export function PlayerQrScanner({
     async function start() {
       if (!navigator.mediaDevices?.getUserMedia) {
         setMessage(
-          'Thiết bị này không hỗ trợ camera từ trình duyệt. Hãy dùng ảnh QR hoặc dán link Player View.',
+          'Thiết bị này không hỗ trợ camera từ trình duyệt. Hãy dùng ảnh QR hoặc dán liên kết màn hình Người chơi.',
         )
         return
       }
@@ -311,7 +311,7 @@ export function PlayerQrScanner({
   function submitManual(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (manualValue.trim().length === 0) {
-      setMessage('Hãy dán link Player View trước khi mở.')
+      setMessage('Hãy dán liên kết màn hình Người chơi trước khi mở.')
       return
     }
     acceptDecodedValue(manualValue)
@@ -328,7 +328,7 @@ export function PlayerQrScanner({
         <div className="player-qr-scanner-header">
           <div>
             <p className="eyebrow">Đổi phiên / quét lại</p>
-            <h2 id="player-qr-scanner-title">Quét QR Player View</h2>
+            <h2 id="player-qr-scanner-title">Quét QR màn hình Người chơi</h2>
           </div>
           <button
             className="secondary-action-button"
@@ -389,7 +389,7 @@ export function PlayerQrScanner({
         </div>
 
         <form className="player-qr-manual" onSubmit={submitManual}>
-          <label htmlFor="player-qr-manual-link">Hoặc dán link Player View</label>
+          <label htmlFor="player-qr-manual-link">Hoặc dán liên kết màn hình Người chơi</label>
           <div>
             <input
               id="player-qr-manual-link"
