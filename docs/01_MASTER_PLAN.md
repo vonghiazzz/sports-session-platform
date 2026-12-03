@@ -44,8 +44,9 @@ Production release evidence:
 - Vercel `dpl_GCd6Tczaeg95Doaqii15N36WAGf1` CANCELED by affected-project skipping; no frontend deployment;
 - automatic Render `dep-dc8f83hsrm7s73cid0og` LIVE on the exact merge SHA; no manual deploy;
 - production startup validated 20 Flyway migrations, schema V18, no migration necessary; Spring Boot started successfully;
-- post-LIVE checked window contains 0 error logs and 0 warning logs;
-- new-instance observability reports `turn_call_overdue=0`, `db_pending=0`, `http_5xx=0`; this does not retroactively classify the earlier `TURN_CALL_OVERDUE=2` rows.
+- post-LIVE error-log scan contains 0 errors;
+- a later interval raised `HTTP_P95_LATENCY` (28 requests, p95 6710.9 ms) with 0 5xx and 0 DB pending; track this separately from TurnCall state and isolated capacity until reproduced;
+- new-instance observability reports `turn_call_overdue=0`, `db_pending=0`, `push_failures=0`, `sse_rejected=0`; this does not retroactively classify the earlier `TURN_CALL_OVERDUE=2` rows.
 
 
 
