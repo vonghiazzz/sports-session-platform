@@ -682,3 +682,40 @@ This plan does not:
 | Production release | PM | Not authorized |
 
 **Plan status:** `A_B_C_PARALLEL_EXECUTION_AUTHORIZED / EOP_TRANSFER_HOLD / TEAM_B_SPORTS_READ_ONLY / TEAM_C_NOTIFY_IMPLEMENTATION_DDL_GATED / NO_MERGE / NO_PRODUCTION_DEPLOYMENT`.
+
+
+---
+
+## 18. PM review checkpoint — first parallel handovers (2026-12-03)
+
+### Team A — CR-16B / PR #101
+- Submitted head: 7c6e6f5929a3c8849b96efc8d220aca763390e00.
+- Seven design-only Markdown files; no source or executable migration.
+- PM decision: **DESIGN ACCEPTED WITH REQUIRED CORRECTIONS; IMPLEMENTATION NOT AUTHORIZED**.
+- Required: cover INSERT of IN_PROGRESS Session in admission fence; exhaustive V18 write-barrier inventory; close Render auto-deploy bootstrap bypass; single fresh primary count/anomaly observation; specify lock/role/privilege contract; prove Finance and indirect writes are drained.
+- PR #101 remains OPEN / UNMERGED.
+
+### Team B — Sports data boundary / PR #106
+- Submitted head: 5a6217633c0fe502aef3223c25ecb4edd9ea7b54.
+- Six read-only Markdown audit files; 1,087 additions; no source or database changes.
+- PM decision: **AUDIT FINDINGS ACCEPTED; PR CONTENT ACCEPTED; MERGE HELD** due possible Vercel deployment/quota impact.
+- Key facts: V11 global non-null phone uniqueness; global Player/Rating; no persisted Workspace/Venue/Session owner; independent FK gaps in SessionCourt/Match/MatchParticipant; V8 raw participant bearer without expiry/revocation; partial audit actor coverage.
+- Actual production ownership, duplicate phone population, Player overlap and Finance reconciliation remain UNKNOWN.
+- Follow-up: create a source-only V1–V18 candidate-key/FK matrix to independently review Team C's revised DDL. No production DB.
+
+### Team C — SPORTS-NOTIFY-04 / Issue #105
+- Feature branch exists at base d52adf6eafb76027a32e5c1238024e48305f452f; no source commit or migration yet.
+- Exactly three automatic notifications per generation: T0, T+10s, T+20s; T+30s overdue display only; no fourth automatic push; no timeout auto-start.
+- PM decision: **V19 DDL CHANGES REQUESTED; NO EXECUTABLE MIGRATION AUTHORIZED**.
+- Correction to initial review: V5 already provides exact candidate keys session_courts(id, session_id) and session_participants(id, session_id); do not add duplicates.
+- Still required: enforce reservation child (match_id, session_id) against the same parent reservation; remove or justify unsynchronized turn_calls.notification_generation; preserve notification/audit history against cascades; enforce append-only acknowledgement audit; bind Player actor to participant capability; qualify schema names; define delivery failure/crash semantics.
+- Host identity is not verifiable in current source. PM authorizes **design-only** proposal for a narrowly scoped per-Session Host capability credential; no Host mutation endpoint until separately accepted. This is not a replacement IAM.
+- Player ACK, Match call lifecycle, reservation and non-migration code/tests may continue in isolated branch.
+
+### Team B EOP hold
+- EOP transfer to private personal repository is not yet independently verified.
+- PR #100 remains OPEN / UNMERGED / FROZEN.
+- No EOP source, IAM, Workspace schema, V19 or Sports × EOP integration work.
+
+### Current control state
+TEAM_A_DESIGN_CHANGES_REQUESTED / TEAM_B_AUDIT_ACCEPTED_MERGE_HELD / TEAM_C_DDL_CHANGES_REQUESTED_PLAYER_SIDE_WORK_ALLOWED / EOP_TRANSFER_HOLD / NO_MERGE / NO_PRODUCTION_DEPLOYMENT.
