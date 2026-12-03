@@ -380,19 +380,28 @@ CREATE OR REPLACE FUNCTION sports_ops.guard_session_start()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = pg_catalog, sports_ops
+SET search_path = pg_catalog, sports_ops, public, sports_private, pg_temp
 AS $function$
 DECLARE
     gate_mode VARCHAR(32);
+    must_check_admission BOOLEAN := FALSE;
 BEGIN
-    IF OLD.status = 'PLANNED' AND NEW.status = 'IN_PROGRESS' THEN
-        -- Shared lock serializes Session start with QUIESCE_REQUESTED.
-        PERFORM pg_advisory_xact_lock_shared(16416, 2);
+    IF TG_OP = 'INSERT' THEN
+        must_check_admission := NEW.status = 'IN_PROGRESS';
+    ELSIF TG_OP = 'UPDATE' THEN
+        must_check_admission :=
+            NEW.status = 'IN_PROGRESS'
+            AND OLD.status IS DISTINCT FROM NEW.status;
+    END IF;
 
-        SELECT mode
+    IF must_check_admission THEN
+        -- Shared lock serializes INSERT/UPDATE Session start with QUIESCE_REQUESTED.
+        PERFORM pg_catalog.pg_advisory_xact_lock_shared(16416, 2);
+
+        SELECT state.mode
           INTO gate_mode
-          FROM sports_ops.release_gate_state
-         WHERE singleton_key = 1;
+          FROM sports_ops.release_gate_state AS state
+         WHERE state.singleton_key = 1;
 
         IF NOT FOUND OR gate_mode <> 'OPEN' THEN
             RAISE EXCEPTION USING
@@ -418,8 +427,8 @@ BEGIN
 END;
 $function$;
 
-CREATE TRIGGER trg_release_gate_02_session_start
-BEFORE UPDATE OF status ON public.sessions
+CREATE TRIGGER trg_02_release_session_admission
+BEFORE INSERT OR UPDATE OF status ON public.sessions
 FOR EACH ROW
 EXECUTE FUNCTION sports_ops.guard_session_start();
 
@@ -553,4 +562,463 @@ COMMIT;
 ```
 
 If deployment state or provider response is uncertain, do not run this transition. Keep the gate in `RECOVERY_REQUIRED`.
+
+
+
+---
+
+# PM-required correction set — authoritative migration/security proposal
+
+**This correction supersedes the earlier abbreviated trigger and inventory examples above.** In particular, the earlier UPDATE-only Session trigger is not sufficient and must not be used. The corrected function above protects both INSERT with status IN_PROGRESS and UPDATE entering IN_PROGRESS.
+
+## 1. Complete protected-table inventory
+
+All **21 mutable V18 business tables** must receive the generic BEFORE INSERT/UPDATE/DELETE write-barrier trigger:
+1. `public.players`
+2. `public.player_sport_profiles`
+3. `public.venues`
+4. `public.courts`
+5. `public.sessions`
+6. `public.session_participants`
+7. `public.session_courts`
+8. `public.matches`
+9. `public.match_participants`
+10. `public.player_ratings`
+11. `public.rating_events`
+12. `public.match_plans`
+13. `public.match_plan_participants`
+14. `public.rating_adjustments`
+15. `public.session_finances`
+16. `public.session_finance_shuttle_items`
+17. `public.session_finance_participant_payments`
+18. `public.session_audit_events`
+19. `public.shuttle_catalog_presets`
+20. `sports_private.player_push_subscriptions`
+21. `sports_private.turn_calls`
+
+Also protect `public.players_player_code_seq` separately: runtime USAGE/SELECT only; no UPDATE/ALTER/ownership. The complete migration version and mutation map is in `CR16B_STATE_MATRIX.md`.
+
+V15/V16 audit trigger writes to `session_audit_events` are indirect writes in the source transaction. The barrier must cover both the source table and audit target. Cascading deletes must be tested for Finance, payment, audit, PushSubscription and TurnCall child rows.
+
+Explicitly excluded from the business-table barrier: `flyway_schema_history` (migration-only), PostgreSQL system catalogs/views, and the Player code sequence (separate privilege model). Proposed `sports_ops.release_gate_state/audit` are control-plane objects with their own function-only privilege model. No mutable V18 business table is excluded.
+
+## 2. Corrected Session admission trigger
+
+Authoritative trigger behavior:
+
+```sql
+CREATE OR REPLACE FUNCTION sports_ops.guard_session_start()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, sports_ops, public, sports_private, pg_temp
+AS $function$
+DECLARE
+    gate_mode VARCHAR(32);
+    must_check_admission BOOLEAN := FALSE;
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        must_check_admission := NEW.status = 'IN_PROGRESS';
+    ELSIF TG_OP = 'UPDATE' THEN
+        must_check_admission :=
+            NEW.status = 'IN_PROGRESS'
+            AND OLD.status IS DISTINCT FROM NEW.status;
+    END IF;
+
+    IF must_check_admission THEN
+        PERFORM pg_catalog.pg_advisory_xact_lock_shared(16416, 2);
+
+        SELECT state.mode
+          INTO gate_mode
+          FROM sports_ops.release_gate_state AS state
+         WHERE state.singleton_key = 1;
+
+        IF NOT FOUND OR gate_mode <> 'OPEN' THEN
+            RAISE EXCEPTION USING
+                ERRCODE = '55P03',
+                MESSAGE = 'SPORTS_SESSION_START_BLOCKED_BY_RELEASE_GATE';
+        END IF;
+    END IF;
+
+    RETURN NEW;
+END;
+$function$;
+
+CREATE TRIGGER trg_02_release_session_admission
+BEFORE INSERT OR UPDATE OF status ON public.sessions
+FOR EACH ROW
+EXECUTE FUNCTION sports_ops.guard_session_start();
+```
+
+The function is SECURITY DEFINER and must be owned by a NOLOGIN gate-guard role. Fully qualify referenced objects in the final migration. The fixed search_path keeps pg_temp last; CREATE privileges on public/sports_private are revoked from PUBLIC and runtime roles.
+
+The generic DML barrier trigger on `public.sessions` must be named `trg_01_release_write_barrier`, so PostgreSQL's alphabetical same-kind trigger order obtains the shared write lock before the Session admission trigger obtains its shared admission lock. Verify actual firing order in a PostgreSQL integration test. Apply the generic trigger to all 21 tables.
+
+## 3. Generic write-barrier and TRUNCATE defense
+
+Illustrative function contract:
+
+```sql
+CREATE OR REPLACE FUNCTION sports_ops.guard_business_write()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, sports_ops, public, sports_private, pg_temp
+AS $function$
+DECLARE
+    gate_mode VARCHAR(32);
+BEGIN
+    PERFORM pg_catalog.pg_advisory_xact_lock_shared(16416, 1);
+
+    SELECT state.mode
+      INTO gate_mode
+      FROM sports_ops.release_gate_state AS state
+     WHERE state.singleton_key = 1;
+
+    IF NOT FOUND OR gate_mode NOT IN ('OPEN', 'QUIESCE_REQUESTED') THEN
+        RAISE EXCEPTION USING
+            ERRCODE = '55P03',
+            MESSAGE = 'SPORTS_RELEASE_GATE_CLOSED';
+    END IF;
+
+    IF TG_OP = 'DELETE' THEN
+        RETURN OLD;
+    END IF;
+    RETURN NEW;
+END;
+$function$;
+
+CREATE TRIGGER trg_01_release_write_barrier
+BEFORE INSERT OR UPDATE OR DELETE ON public.sessions
+FOR EACH ROW
+EXECUTE FUNCTION sports_ops.guard_business_write();
+```
+
+Repeat the generic trigger for all 21 tables. The sample above shows one table only; it is not the complete attachment set.
+
+Row triggers do not protect TRUNCATE. Revoke TRUNCATE from every runtime/job role and add a statement-level BEFORE TRUNCATE trigger on every business table that always raises a stable permission error. Runtime roles must also have no table ownership, no CREATE/ALTER/DROP/CREATE TRIGGER privileges, no membership in owner/migrator roles, and no ability to set `session_replication_role=replica`. DDL separation is the primary protection; the TRUNCATE trigger is defense in depth.
+
+## 4. Role, function-owner and EXECUTE model
+
+Design aliases (actual production roles are unknown):
+- `sports_schema_owner` — NOLOGIN; owns V18 business schemas/tables.
+- `sports_migrator` — LOGIN only in isolated migration job; may SET ROLE to schema owner; never present in app process.
+- `sports_app_runtime`, `sports_job_runtime` — restricted LOGIN roles, no owner membership, no DDL/TRUNCATE/trigger-disable/role escalation/superuser/replication privileges.
+- `sports_gate_owner` — NOLOGIN; owns gate state/audit and gate SECURITY DEFINER functions.
+- `sports_audit_owner` — NOLOGIN; owns V15/V16 audit SECURITY DEFINER functions.
+- `sports_release_coordinator` — restricted LOGIN; EXECUTE on reviewed state-transition functions only.
+
+Mandatory privilege rules:
+- Runtime/job roles have only explicit SELECT/INSERT/UPDATE/DELETE grants required by application paths. `session_audit_events` is SELECT-only for runtime; no direct INSERT/UPDATE/DELETE/TRUNCATE.
+- Revoke TRUNCATE on all tables in public/sports_private from runtime/job roles.
+- Revoke CREATE on database and application schemas; revoke PUBLIC schema/function/table defaults.
+- Runtime/job roles are NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOREPLICATION, NOBYPASSRLS; no membership path to owner/migrator/gate/audit roles.
+- Runtime/job roles cannot ALTER/DROP tables, disable triggers, CREATE TRIGGER, SET ROLE to owner, or set session_replication_role.
+- `sports_gate_owner` is not a login. `sports_audit_owner` is not a login. Security-definer functions have fixed search_path, schema-qualified objects, no dynamic SQL unless separately reviewed, and only the minimum object privileges.
+- REVOKE EXECUTE FROM PUBLIC on trigger/transition functions. Grant trigger-function EXECUTE to the migration identity that creates the trigger; do not grant direct execution to app/job roles. Grant transition-function EXECUTE only to release coordinator.
+- The V15/V16 audit functions must become SECURITY DEFINER owned by `sports_audit_owner`, with only SELECT on the required Match relation and INSERT on session_audit_events. No runtime direct audit write.
+
+Current `application.yml` enables Flyway at app startup and uses the datasource credential hierarchy; actual Render DB username/role grants are UNKNOWN. A separate migration job/credential and disabling startup Flyway in runtime are prerequisites. Do not infer that production runs as postgres from the local fallback.
+
+## 5. One-statement primary observation and anomaly result
+
+The count and anomaly result must be one SQL statement and one READ COMMITTED snapshot. Representative shape:
+
+```sql
+WITH server_observation AS MATERIALIZED (
+    SELECT pg_catalog.pg_is_in_recovery() AS is_replica,
+           pg_catalog.statement_timestamp() AS observed_at,
+           pg_catalog.current_database() AS database_name,
+           pg_catalog.inet_server_addr()::text AS server_address,
+           pg_catalog.inet_server_port() AS server_port
+),
+active_session_ids AS MATERIALIZED (
+    SELECT s.id AS session_id
+      FROM public.sessions s
+     WHERE s.status = 'IN_PROGRESS'
+    UNION
+    SELECT m.session_id
+      FROM public.matches m
+     WHERE m.status = 'PLAYING'
+    UNION
+    SELECT p.session_id
+      FROM public.session_participants p
+     WHERE p.status = 'PLAYING'
+    UNION
+    SELECT c.session_id
+      FROM public.session_courts c
+     WHERE c.status = 'PLAYING'
+),
+reference_anomalies AS MATERIALIZED (
+    SELECT 'sessions.venue_id'::text AS source
+      FROM public.sessions s
+      LEFT JOIN public.venues v ON v.id = s.venue_id
+     WHERE v.id IS NULL
+
+    UNION ALL
+    SELECT 'session_participants.parent_or_player'
+      FROM public.session_participants p
+      LEFT JOIN public.sessions s ON s.id = p.session_id
+      LEFT JOIN public.players pl ON pl.id = p.player_id
+     WHERE s.id IS NULL OR pl.id IS NULL
+
+    UNION ALL
+    SELECT 'session_courts.parent_or_court'
+      FROM public.session_courts sc
+      LEFT JOIN public.sessions s ON s.id = sc.session_id
+      LEFT JOIN public.courts c ON c.id = sc.court_id
+     WHERE s.id IS NULL OR c.id IS NULL OR c.venue_id <> s.venue_id
+
+    UNION ALL
+    SELECT 'matches.parent_or_session_court'
+      FROM public.matches m
+      LEFT JOIN public.sessions s ON s.id = m.session_id
+      LEFT JOIN public.session_courts sc
+        ON sc.id = m.session_court_id AND sc.session_id = m.session_id
+     WHERE s.id IS NULL OR sc.id IS NULL
+
+    UNION ALL
+    SELECT 'match_participants.cross_session'
+      FROM public.match_participants mp
+      LEFT JOIN public.matches m ON m.id = mp.match_id
+      LEFT JOIN public.session_participants sp
+        ON sp.id = mp.session_participant_id
+     WHERE m.id IS NULL OR sp.id IS NULL OR sp.session_id <> m.session_id
+
+    UNION ALL
+    SELECT 'match_plans.cross_session'
+      FROM public.match_plans mp
+      LEFT JOIN public.sessions s ON s.id = mp.session_id
+      LEFT JOIN public.session_courts sc
+        ON sc.id = mp.session_court_id AND sc.session_id = mp.session_id
+      LEFT JOIN public.matches m
+        ON m.id = mp.started_match_id AND m.session_id = mp.session_id
+     WHERE s.id IS NULL OR sc.id IS NULL
+        OR (mp.started_match_id IS NOT NULL AND m.id IS NULL)
+
+    UNION ALL
+    SELECT 'match_plan_participants.cross_session'
+      FROM public.match_plan_participants mpp
+      LEFT JOIN public.match_plans mp
+        ON mp.id = mpp.match_plan_id AND mp.session_id = mpp.session_id
+      LEFT JOIN public.session_participants sp
+        ON sp.id = mpp.session_participant_id AND sp.session_id = mpp.session_id
+     WHERE mp.id IS NULL OR sp.id IS NULL
+
+    UNION ALL
+    SELECT 'session_finances.parent'
+      FROM public.session_finances f
+      LEFT JOIN public.sessions s ON s.id = f.session_id
+     WHERE s.id IS NULL
+
+    UNION ALL
+    SELECT 'finance_shuttle_items.parent'
+      FROM public.session_finance_shuttle_items i
+      LEFT JOIN public.session_finances f ON f.session_id = i.session_id
+     WHERE f.session_id IS NULL
+
+    UNION ALL
+    SELECT 'finance_payments.cross_session'
+      FROM public.session_finance_participant_payments p
+      LEFT JOIN public.session_finances f ON f.session_id = p.session_id
+      LEFT JOIN public.session_participants sp
+        ON sp.id = p.session_participant_id AND sp.session_id = p.session_id
+     WHERE f.session_id IS NULL OR sp.id IS NULL
+
+    UNION ALL
+    SELECT 'session_audit_events.parent'
+      FROM public.session_audit_events a
+      LEFT JOIN public.sessions s ON s.id = a.session_id
+     WHERE s.id IS NULL
+
+    UNION ALL
+    SELECT 'turn_calls.cross_session'
+      FROM sports_private.turn_calls tc
+      LEFT JOIN public.sessions s ON s.id = tc.session_id
+      LEFT JOIN public.matches m
+        ON m.id = tc.match_id AND m.session_id = tc.session_id
+      LEFT JOIN public.session_participants sp
+        ON sp.id = tc.session_participant_id AND sp.session_id = tc.session_id
+      LEFT JOIN public.players p
+        ON p.id = tc.player_id AND p.id = sp.player_id
+      LEFT JOIN public.session_courts sc
+        ON sc.session_id = tc.session_id
+      LEFT JOIN public.courts c
+        ON c.id = tc.court_id AND c.id = sc.court_id
+     WHERE s.id IS NULL OR m.id IS NULL OR sp.id IS NULL OR p.id IS NULL
+        OR (tc.court_id IS NOT NULL AND c.id IS NULL)
+
+    UNION ALL
+    SELECT 'push_subscription.participant'
+      FROM sports_private.player_push_subscriptions ps
+      LEFT JOIN public.session_participants sp
+        ON sp.id = ps.session_participant_id
+     WHERE sp.id IS NULL
+
+    UNION ALL
+    SELECT 'rating_event.references'
+      FROM public.rating_events re
+      LEFT JOIN public.player_ratings pr ON pr.id = re.player_rating_id
+      LEFT JOIN public.matches m ON m.id = re.match_id
+     WHERE pr.id IS NULL OR m.id IS NULL
+        OR NOT EXISTS (
+            SELECT 1
+              FROM public.match_participants mp
+              JOIN public.session_participants sp
+                ON sp.id = mp.session_participant_id
+             WHERE mp.match_id = re.match_id
+               AND sp.player_id = pr.player_id
+        )
+
+    UNION ALL
+    SELECT 'rating_adjustment.parent'
+      FROM public.rating_adjustments ra
+      LEFT JOIN public.player_ratings pr ON pr.id = ra.player_rating_id
+     WHERE pr.id IS NULL
+),
+active_count AS (
+    SELECT COUNT(DISTINCT session_id)::bigint AS value
+      FROM active_session_ids
+),
+anomaly_count AS (
+    SELECT COUNT(*)::bigint AS value
+      FROM reference_anomalies
+)
+SELECT
+    CASE WHEN server.is_replica OR anomaly.value > 0
+         THEN 'UNKNOWN' ELSE 'KNOWN' END AS observation_status,
+    CASE WHEN server.is_replica OR anomaly.value > 0
+         THEN NULL ELSE active.value END AS active_session_count,
+    anomaly.value AS anomaly_count,
+    server.observed_at,
+    server.database_name,
+    server.server_address,
+    server.server_port,
+    server.is_replica
+FROM server_observation server
+CROSS JOIN active_count active
+CROSS JOIN anomaly_count anomaly;
+```
+
+This is a review query shape, not an executed query. Before implementation, validate every relation/column against the exact V18 schema and decide whether the rating-history cross-check is part of the critical gate query or a separate integrity preflight. Any query error is UNKNOWN. Team C CALLING/reservation state is not inferred from this V18 query; add it only after Team C schema acceptance. The parent IN_PROGRESS Session remains active during call-to-court.
+
+## 6. Isolation, timeout and deadlock rules
+
+- Coordinator transactions use READ COMMITTED. Count and anomaly CTEs are one statement/snapshot after locks are acquired.
+- Do not use REPEATABLE READ for count-after-lock; snapshot may predate lock wait.
+- Candidate lock keys: `(16416,2)` admission, `(16416,1)` write barrier. Repository source scan found no existing advisory-lock use in audited source/migrations; DB-wide collision review is NOT EXECUTED. Check pg_locks and all DB-connected services before reserving.
+- Initial proposed `lock_timeout=5s` per acquisition, `statement_timeout=10s` for observation; write-barrier retry deadline 2 minutes; Session quiesce wait deadline 30 minutes (configurable; do not cancel business transactions).
+- 55P03 lock timeout: rollback, re-read gate state/version and retry within deadline.
+- 40P01 deadlock / 40001 serialization: entire transaction rolled back; retry idempotent gate transition in a new transaction at most three times with jitter; persistent failure => RECOVERY_REQUIRED.
+- 57014 statement timeout, connection failure, failover or replica => UNKNOWN/NO-GO.
+- Do not change PostgreSQL deadlock_timeout from runtime. Record the server value and use PostgreSQL deadlock detection.
+- Only SQLSTATE 55P03 with message token SPORTS_RELEASE_GATE_CLOSED maps to HTTP 503. A lock_timeout with no token is not a maintenance response.
+
+## 7. Runtime, migration and function privilege plan
+
+Current role state is UNKNOWN. Proposed role aliases:
+- `sports_schema_owner` NOLOGIN owns business tables/schema.
+- `sports_migrator` LOGIN only in separate migration job, may SET ROLE to schema owner.
+- `sports_app_runtime` and `sports_job_runtime` restricted DML roles.
+- `sports_gate_owner` NOLOGIN owns gate state/audit and gate functions.
+- `sports_audit_owner` NOLOGIN owns V15/V16 SECURITY DEFINER audit functions.
+- `sports_release_coordinator` LOGIN gets EXECUTE on transition functions only.
+
+Runtime/job roles must be NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOREPLICATION, NOBYPASSRLS; no owner/migrator/gate role membership; no CREATE/ALTER/DROP/TRUNCATE/trigger-disable/replication-role/SET ROLE capability. Revoke TRUNCATE and CREATE on public/sports_private; add BEFORE TRUNCATE statement triggers for defense in depth. Runtime may SELECT session_audit_events but cannot directly mutate it.
+
+SECURITY DEFINER functions:
+- owner is NOLOGIN and not superuser;
+- fixed search_path `pg_catalog, sports_ops, public, sports_private, pg_temp`, pg_temp last;
+- fully schema-qualified objects, no untrusted dynamic SQL;
+- REVOKE EXECUTE FROM PUBLIC;
+- trigger-function EXECUTE granted to the migration identity that creates the trigger, not runtime/job roles;
+- gate transition function EXECUTE granted only to release coordinator;
+- V15/V16 audit functions owned by sports_audit_owner with only required SELECT/INSERT privileges.
+
+Separate Flyway migration job/credential is mandatory. Disable `spring.flyway.enabled` in runtime once the isolated migration job exists. Current application.yml startup Flyway and shared datasource credential do not satisfy this separation.
+
+## 8. Finance 503/idempotency design
+
+Verified current source:
+- GET /api/sessions/{sessionId}/finance is read-only.
+- PUT /api/sessions/{sessionId}/finance is transactional save; parent Session FOR UPDATE; aggregate upsert; shuttle rows delete/reinsert; optional participant payment rows delete/reinsert using absolute amounts.
+- POST /api/sessions/{sessionId}/finance/close is transactional; parent Session FOR UPDATE; `closed_at=COALESCE(closed_at, now)` or insert closed zero ledger.
+- V15/V16 triggers write session_audit_events in the same transaction.
+- Shuttle Catalog create/update separately writes shuttle_catalog_presets.
+
+No current payment code uses an additive increment. Same PUT payload sets the same absolute amount; the composite payment PK prevents duplicate rows. Same close is idempotent. Audit rows may repeat if a committed request's response is lost; optional idempotency key is a future API contract, not a current fact.
+
+After DRAINING:
+- any mutation raises stable token SPORTS_RELEASE_GATE_CLOSED and the transaction rolls back completely;
+- map that token to HTTP 503 and `Retry-After: 5` (initial proposal);
+- do not map generic lock timeout 55P03 to 503;
+- frontend keeps Finance form dirty, retains values, no false success and no automatic replay;
+- after retry delay, refetch ledger and require explicit retry.
+
+Current GlobalExceptionHandler lacks this 503 mapping; implementation is future work.
+
+## 9. Render bypass closure — required before backend release
+
+Current Render metadata confirms autoDeploy=yes on main, one instance and empty healthCheckPath. The app gate cannot stop provider deployment before app code starts.
+
+Separate PM-approved operational change must:
+1. set Render Auto-Deploy to Manual/Off (`autoDeploy=no` or provider equivalent);
+2. restrict dashboard/manual deploy and deploy API credentials to release coordinator/authorized operators;
+3. keep runtime/job credentials unable to deploy;
+4. require gate engagement before triggering exact approved artifact;
+5. verify provider-reported deployed SHA/digest before reopening.
+
+Until closed and verified, backend production release remains NO-GO. No Render setting was changed.
+
+## 10. Coordinator transition transaction ordering
+
+### OPEN → QUIESCE_REQUESTED
+
+```sql
+BEGIN ISOLATION LEVEL READ COMMITTED;
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '10s';
+SELECT pg_catalog.pg_advisory_xact_lock(16416, 2);
+SELECT mode FROM sports_ops.release_gate_state
+ WHERE singleton_key = 1 FOR UPDATE;
+-- Require OPEN, validate release ID/class/SHA/digest/approval.
+UPDATE sports_ops.release_gate_state
+   SET mode = 'QUIESCE_REQUESTED',
+       state_version = state_version + 1,
+       updated_at = clock_timestamp()
+ WHERE singleton_key = 1 AND mode = 'OPEN';
+-- Require exactly one row; append audit in this transaction.
+COMMIT;
+```
+
+After commit, poll the one-statement primary observation. Do not read count before the fence commits.
+
+### QUIESCE_REQUESTED → DRAINING
+
+```sql
+BEGIN ISOLATION LEVEL READ COMMITTED;
+SET LOCAL lock_timeout = '5s';
+SET LOCAL statement_timeout = '10s';
+SELECT pg_catalog.pg_advisory_xact_lock(16416, 1);
+-- Execute the one-statement active-count + anomaly observation now.
+-- Require primary, KNOWN, active_session_count = 0, anomaly_count = 0.
+SELECT mode FROM sports_ops.release_gate_state
+ WHERE singleton_key = 1 FOR UPDATE;
+UPDATE sports_ops.release_gate_state
+   SET mode = 'DRAINING',
+       active_session_count = 0,
+       active_state_anomaly_count = 0,
+       active_state_observed_at = :observed_at,
+       state_version = state_version + 1,
+       updated_at = clock_timestamp()
+ WHERE singleton_key = 1 AND mode = 'QUIESCE_REQUESTED';
+-- Require exactly one row; append audit in this transaction.
+COMMIT;
+```
+
+The exclusive write lock waits for every in-flight business transaction. New DML blocks until commit, then obtains the shared lock, sees DRAINING and is rejected. If the final observation is >0/UNKNOWN/anomalous, ROLLBACK, release lock and remain QUIESCE_REQUESTED/NO-GO.
+
+### Emergency known-active transition
+
+Emergency still takes the admission fence and write-barrier exclusive lock. It may proceed with a known count >0 and anomaly=0 only after two distinct approvers, incident, exact SHA/digest and audit are recorded. After exclusive barrier acquisition, mode becomes EMERGENCY_DEPLOYING and new business writes are rejected; active Sessions remain persisted at last committed state. Unknown state remains NO-GO.
 
