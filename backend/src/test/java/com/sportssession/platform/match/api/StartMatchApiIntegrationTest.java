@@ -629,6 +629,46 @@ class StartMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
     }
 
     @Test
+    void replacementDuringCallingCancelsOldCallAndRequiresReplacementAcknowledgement() throws Exception {
+        RuntimeFixture fixture = createFixture(1, 5);
+        List<UUID> starters = fixture.participantIds().subList(0, 4);
+        UUID replacedParticipantId = starters.getFirst();
+        UUID replacementParticipantId = fixture.participantIds().getLast();
+        UUID matchId = createMatchFor(fixture, 0, starters);
+
+        start(matchId).andExpect(status().isOk());
+        acknowledge(matchId, starters.get(1));
+        acknowledge(matchId, starters.get(2));
+        acknowledge(matchId, starters.get(3));
+
+        mockMvc.perform(post(
+                        "/api/matches/{matchId}/participants/{participantId}/replace",
+                        matchId,
+                        replacedParticipantId
+                )
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content("{\"replacementSessionParticipantId\":\""
+                        + replacementParticipantId + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CREATED"));
+
+        assertThat(match(matchId).status()).isEqualTo(MatchStatus.CREATED);
+        assertThat(turnCallCount(matchId)).isEqualTo(5);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM sports_private.turn_calls
+                WHERE match_id = ? AND cancelled_at IS NULL
+                """, Integer.class, matchId)).isEqualTo(4);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM sports_private.turn_calls
+                WHERE match_id = ? AND session_participant_id = ? AND cancelled_at IS NOT NULL
+                """, Integer.class, matchId, replacedParticipantId)).isEqualTo(1);
+
+        acknowledge(matchId, replacementParticipantId);
+        assertThat(match(matchId).status()).isEqualTo(MatchStatus.PLAYING);
+        assertThat(court(fixture.courtIds().getFirst()).status()).isEqualTo(SessionCourtStatus.PLAYING);
+    }
+
+    @Test
     void hostCanReplaceMissingPlayerInPlayingMatchAndRotateTurnCall() throws Exception {
         RuntimeFixture fixture = createFixture(1, 5);
         List<UUID> starters = fixture.participantIds().subList(0, 4);
