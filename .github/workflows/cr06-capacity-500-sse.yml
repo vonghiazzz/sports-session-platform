@@ -1,13 +1,8 @@
 name: CR-06C Capacity 500 SSE
 
 on:
-  pull_request:
-    branches:
-      - main
-    paths:
-      - '.github/workflows/cr06-capacity-500-sse.yml'
-      - 'docs/01_MASTER_PLAN.md'
-      - 'docs/08_VALIDATION_AND_CAPACITY_READINESS.md'
+  # Historical reviewed baseline. Re-run only by explicit operator dispatch;
+  # runtime candidates must use their candidate-specific capacity workflow.
   workflow_dispatch:
 
 permissions:
