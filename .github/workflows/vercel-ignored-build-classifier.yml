@@ -1,0 +1,31 @@
+name: Vercel Ignored Build Classifier
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'scripts/deployment/**'
+      - 'docs/01_MASTER_PLAN.md'
+      - 'docs/10_CR16A_IGNORED_BUILD_CLASSIFIER.md'
+      - '.github/workflows/vercel-ignored-build-classifier.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-classifier-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Run isolated Git fixture tests
+        run: node --test scripts/deployment/vercel-ignored-build.test.mjs
+      - name: Check patch whitespace
+        run: git diff --check "origin/${{ github.base_ref }}...HEAD"
