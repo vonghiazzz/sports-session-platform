@@ -1,5 +1,10 @@
 # Sports Session Platform — Master Plan
 
+## CR-14J follow-up — TBK bulk roster alias — 2026-12-03
+
+Status: **IMPLEMENTED / CI_PENDING / NOT_RELEASED**. Bulk roster import now recognizes the common shorthand `TBK` as the existing `UPPER_INTERMEDIATE` skill level displayed as `TB-Khá`. This is an input alias only: no new skill enum, rating value, schema, backend contract, or existing-player skill mutation is introduced. Parser regression covers `Sỹ TBK`; the setup hint explicitly documents `TBK (TB-Khá)`. Branch: `fix/bulk-roster-tbk-alias`. Exact-head CI is required before merge/release; keep the one-production-release policy.
+
+
 ## CR-15F/G — PR #94 reconciliation — 2026-12-03
 
 Production baseline PR #93: **RELEASED / HTTP_SMOKE_PASS / REAL_UAT_PENDING**. Application main `bf9f39143d15cd19749115558421c4d2c9b6bde8`; exact PR head `8b8a3fd2eb95da4c70bcac74bc9f596650a11377`; Compatibility [47065431418](https://github.com/vonghiazzz/sports-session-platform/actions/runs/47065431418) PASS (588/588 frontend, 771/771 backend, audit 0, Chromium/WebKit layout/reload/no-write at 320/390/768/1024/1440px), DR [47065431355](https://github.com/vonghiazzz/sports-session-platform/actions/runs/47065431355) PASS. Preview `dpl_HKatEwPBM7NtBMYnuYzjGE6E14sE` READY/HTTP 200; production `dpl_GNNPx3eNL52R2GU9ASa86pqsS75Q` READY; public root, player.html, manifest and entry JS/CSS returned HTTP 200. Manual screenshot review, functional production UAT and physical iPhone remain pending.
