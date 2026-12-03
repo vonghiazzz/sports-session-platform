@@ -759,4 +759,59 @@ describe('LiveSessionScreen', () => {
       }),
     ).not.toBeInTheDocument()
   })
+
+  it('opens and scrolls to the audit log only from an explicit Host action', async () => {
+    const user = userEvent.setup()
+    const scrollIntoView = vi.fn()
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scrollIntoView,
+    })
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: vi.fn().mockReturnValue({ matches: false }),
+    })
+
+    renderScreen(readyState())
+
+    expect(screen.queryByRole('heading', { name: 'Nhật ký phiên' }))
+      .not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Nhật ký' }))
+
+    expect(await screen.findByRole('heading', { name: 'Nhật ký phiên' }))
+      .toBeVisible()
+    expect(scrollIntoView).toHaveBeenCalledWith({
+      behavior: 'smooth',
+      block: 'start',
+    })
+
+    scrollIntoView.mockClear()
+    await user.click(screen.getByRole('button', { name: 'Nhật ký' }))
+    expect(scrollIntoView).toHaveBeenCalledTimes(1)
+  })
+
+  it('respects reduced motion when scrolling to the audit log', async () => {
+    const user = userEvent.setup()
+    const scrollIntoView = vi.fn()
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', {
+      configurable: true,
+      value: scrollIntoView,
+    })
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: vi.fn().mockReturnValue({ matches: true }),
+    })
+
+    renderScreen(readyState())
+    await user.click(screen.getByRole('button', { name: 'Nhật ký' }))
+
+    expect(await screen.findByRole('heading', { name: 'Nhật ký phiên' }))
+      .toBeVisible()
+    expect(scrollIntoView).toHaveBeenCalledWith({
+      behavior: 'auto',
+      block: 'start',
+    })
+  })
+
 })
