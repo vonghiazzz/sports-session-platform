@@ -1134,7 +1134,7 @@ export function SessionFinancePanel({
               </FinanceSection>
 
             <FinanceSection title="Tổng kết tài chính">
-            <section className="finance-summary" aria-label="Tổng kết tài chính">
+            <div className="finance-summary">
               <div>
                 <span>Tổng thu dự kiến</span>
                 <strong>{money(totals.participantRevenue)}</strong>
@@ -1151,14 +1151,11 @@ export function SessionFinancePanel({
                 <span>{totals.netAmount < 0 ? 'Lỗ tạm tính' : 'Còn lại / lãi'}</span>
                 <strong>{money(totals.netAmount)}</strong>
               </div>
-            </section>
+            </div>
             </FinanceSection>
 
             <FinanceSection title="Phân tích chi phí cầu">
-            <section
-              className="finance-analytics"
-              aria-label="Phân tích chi phí cầu"
-            >
+            <div className="finance-analytics">
               <div>
                 <span>Trận đã hoàn tất</span>
                 <strong>{completedMatchCount}</strong>
@@ -1183,7 +1180,7 @@ export function SessionFinancePanel({
                     : money(shuttleAnalytics.perParticipant)}
                 </strong>
               </div>
-            </section>
+            </div>
             </FinanceSection>
 
             <div className="finance-actions">
