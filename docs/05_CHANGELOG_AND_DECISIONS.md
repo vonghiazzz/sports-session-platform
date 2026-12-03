@@ -1,5 +1,15 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-03 — CR-06D post-O1 Hikari20 diagnostic
+
+- PR #87 ran exactly one isolated 1k SSE experiment and was closed unmerged after the capacity gate failed.
+- Hikari10→20 reduced p50 1429→1168 ms, p95 2268→1628 ms, p99 2355→1660 ms and pending 55→0.
+- All 1,020 SSE streams connected with 0 request errors.
+- p95 remains above the 1500 ms hard gate, so 1k remains FAIL and 2k remains blocked.
+- Backend process CPU peak ~91.5% while DB and load generator retained headroom.
+- Decision: do not change production pool. If further diagnosis is justified, test the same 1k/Hikari20 workload with only backend CPU 1.5→2.0.
+
+
 ## 2026-12-03 — CR-06 current-release capacity harness aligned
 
 - Found local capacity defaults still pinned to the pre-CR-06D application/backend tree after runtime release `32af4d07`.

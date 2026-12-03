@@ -1,5 +1,36 @@
 # Sports Session Platform — Master Plan
 
+## CR-06D post-O1 Hikari20 diagnostic — 2026-12-03
+
+Status: **1K_SSE_FAIL / POOL_CONTENTION_REMOVED / CPU_HEADROOM_NEXT**
+
+Diagnostic PR #87 / run `47042947724` used the current runtime backend `32af4d0729c53e6c445e59f175931419bb6d8124` and changed only isolated Hikari max pool 10→20.
+
+Evidence:
+- 1,000 synthetic Players across 20 Sessions;
+- 1,020/1,020 SSE streams connected; 0% request errors;
+- p50 1168.1 ms, p95 1628.3 ms, p99 1660.4 ms;
+- Hikari pending peak 0, down from 55 in the post-O1 Hikari10 run;
+- p95 still fails the <=1500 ms gate;
+- backend process CPU peak ~91.5%; container CPU peak ~152.3% under the 1.5 CPU limit;
+- DB CPU avg/max 8.71%/26.92%, max connections 21, temp files 0, deadlocks 0;
+- load generator CPU avg/max 8.64%/29.46%; no load-generator saturation;
+- JVM used peak ~355.5 MB; GC 30 pauses, 0.454 s total, max 154 ms.
+
+Comparison with post-O1 Hikari10:
+- p50 1429→1168 ms;
+- p95 2268→1628 ms;
+- p99 2355→1660 ms;
+- Hikari pending 55→0.
+
+Decision:
+- pool contention was material, but Hikari20 does **not** clear the 1k p95 gate;
+- do not apply Hikari20 to production from this evidence;
+- do not run 2k;
+- next allowed isolated diagnostic is same 1k/Hikari20 with backend CPU 1.5→2.0 as the sole additional variable, to test CPU headroom;
+- no horizontal scaling or architecture change is justified yet.
+
+
 ## CR-06 capacity harness current-release alignment — 2026-12-03
 
 Status: **PREPARED / NO_NEW_LOAD_RUN**
@@ -184,7 +215,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 - The P0–P2 release roadmap is complete. Do **not** invent a P2.5 item.
 - Next gate: **Sports Independent Readiness**. EOP/IAM integration is explicitly deferred to a separate workstream and does not block independent Sports hardening.
 - IAM architecture remains **DESIGN / UNVERIFIED** and is marked `DEFERRED_EOP_INTEGRATION`. Do not build replacement Authentication/User/Role/Permission in Sports.
-- Current independent execution: **CR-06 same-scale 1k pool-contention diagnostic preparation**. Local harness is aligned to runtime `32af4d07`; do not run 2k. Next measured experiment, if executed, keeps O(1) code/hardware fixed and changes only isolated Hikari10→20.
+- Current independent execution: **CR-06 same-scale 1k CPU-headroom diagnostic**. Hikari20 removed pool pending but p95 still fails at 1628 ms; do not run 2k. If testing continues, keep Hikari20 and all other limits fixed, change only backend CPU 1.5→2.0.
 - Vercel affected-project deployment skipping was enabled after P2.4 to reduce non-frontend deployment noise; verify it on the next natural docs/backend-only change rather than creating a synthetic deployment.
 
 ## Current status matrix

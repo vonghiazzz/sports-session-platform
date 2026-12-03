@@ -1,5 +1,18 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-06 next isolated diagnostic boundary — 2026-12-03
+
+The post-O1 Hikari20 1k run still fails p95. Therefore:
+- production remains untouched;
+- Hikari20 is not a production recommendation;
+- 2k/5k/10k remain blocked;
+- if one more diagnostic is run, keep 1,000 Players, 20 Sessions, Hikari20, DB 1 CPU/1 GiB, loadgen 1 CPU/768 MiB, 30 s duration and fresh PostgreSQL fixed;
+- change only backend CPU from 1.5 to 2.0;
+- compare p50/p95/p99, Hikari pending, process/container CPU, DB, GC and loadgen evidence.
+
+No auto-advance is permitted.
+
+
 ## CR-06 current-release local capacity commands — 2026-12-03
 
 Default current-release environment:
