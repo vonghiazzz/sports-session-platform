@@ -1,7 +1,7 @@
 # CR-16B — Acceptance Test Matrix
 
-**Task:** SPORTS-CR16B-DESIGN-01  
-**Status:** DESIGN ONLY / PM REVIEW REQUIRED / NOT EXECUTED  
+**Task:** SPORTS-CR16B-DESIGN-01
+**Status:** DESIGN ONLY / PM REVIEW REQUIRED / NOT EXECUTED
 **Baseline:** `main@d52adf6eafb76027a32e5c1238024e48305f452f`
 
 These are proposed acceptance criteria for a future implementation. No CR-16B runtime code or tests have been added in this design task.
