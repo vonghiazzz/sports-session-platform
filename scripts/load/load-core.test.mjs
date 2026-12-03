@@ -79,6 +79,7 @@ test('SSE pacing arguments fail closed when interval is configured without a bat
     env: {
       ...process.env,
       LOAD_DRY_RUN: 'true',
+      LOAD_SSE_CONNECT_BATCH: '0',
       LOAD_SSE_CONNECT_INTERVAL_MS: '100',
     },
   })

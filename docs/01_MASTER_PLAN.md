@@ -71,6 +71,8 @@ Next diagnostic:
 - pace arrivals at **50 connections / 100 ms**;
 - if staggered 1k passes while simultaneous 1k fails, classify the primary limit as connection-storm/thundering-herd rather than steady SSE fan-out.
 
+CR-06 current capacity target: **2,000 concurrent Players**. 5,000 and 10,000 are **DEFERRED_FUTURE_SCALE** and must not be executed in this phase.
+
 CR-06C remains evidence-driven:
 - 100 and 500 SSE were reviewed and accepted for progression; 1,000 SSE is now the only active capacity stage;
 - distinguish synthetic Player rows from concurrent SSE/client connections;

@@ -151,6 +151,8 @@ Interpretation: eliminating pool wait did not meet handshake latency. Do not kee
 
 ## 2. CR-06C — Capacity sequence
 
+Current CR-06 target: **2,000 concurrent Players**. The 5,000 and 10,000 stages are **DEFERRED_FUTURE_SCALE** and are not executed in the current phase.
+
 A stage creates synthetic Player rows first. That is **not** the same as simultaneous connected clients.
 
 Evidence fields:
@@ -168,8 +170,8 @@ Required progression:
 | 500 | 10 | 50 | 500 | only after evidence review |
 | 1,000 | 20 | 50 | 1,000 | only after evidence review |
 | 2,000 | 20 | 100 | 2,000 | only after evidence review |
-| 5,000 | 50 | 100 | 5,000 | only after evidence review |
-| 10,000 | 100 | 100 | 10,000 | final isolated target only |
+| 5,000 | 50 | 100 | 5,000 | **DEFERRED_FUTURE_SCALE** |
+| 10,000 | 100 | 100 | 10,000 | **DEFERRED_FUTURE_SCALE** |
 
 Run 100 SSE first:
 
