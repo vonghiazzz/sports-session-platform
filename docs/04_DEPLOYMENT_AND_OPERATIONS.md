@@ -786,3 +786,26 @@ P2.4 Preview quota incident:
 - A manual Preview request and the Git-linked automatic Preview fired nearly simultaneously for code SHA `189c822791fa823dece2c8d4aebd10877ebecf53`, producing `dpl_AKV2HNZa4jvtV1dHRwkFwA5eNURd` and `dpl_5TLsKexRAZTUhbuK8jpxgfFjrfs6`.
 - Both artifacts are READY and reference the same code SHA. Do not create another Preview for this batch.
 - Future Git-linked branches should first observe whether the branch push already produced a Vercel Preview before invoking a manual deployment.
+
+## CR-14 release/quota checkpoint (2026-12-03)
+
+- Working branch: `feature/cr-14-host-operational-ux`.
+- Base main: `f0a353d1af8e9ba0974066abc3e9a28e99cb6383`.
+- GitHub Actions: no hosted run observed for the CR-14 exact head; do not bypass required CI.
+- Vercel project: `sports-session-platform-web`.
+- Vercel inspection found **0 Preview deployments** for the CR-14 branch, so iterative branch commits have not consumed Preview deployments.
+- CR-14 has not created or promoted a Production deployment.
+- Recent Production history demonstrates that documentation-only main commits can still create/cancel deployment attempts; therefore CR-14 stays batched and must avoid repeated main pushes/redeploys.
+
+Release gate:
+1. finalize one exact CR-14 head;
+2. execute targeted and full regression;
+3. verify required CI on that exact head;
+4. inspect quota/deployment history;
+5. create at most one useful Preview if needed for browser/mobile verification;
+6. merge only after checks;
+7. allow/perform one Production deployment for the merged exact release SHA;
+8. run production smoke and runtime-error scan.
+
+Never manually redeploy an SHA that already has a suitable automatic deployment.
+

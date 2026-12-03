@@ -313,7 +313,7 @@ export function SessionReportPanel({
               <thead>
                 <tr>
                   <th>Người chơi</th>
-                  <th>Trận tính điểm</th>
+                  <th>Trận có xếp hạng</th>
                   <th>Trước</th>
                   <th>Sau</th>
                   <th>Thay đổi</th>
@@ -335,14 +335,14 @@ export function SessionReportPanel({
         </section>
 
         <section aria-labelledby="session-report-fairness-heading">
-          <h3 id="session-report-fairness-heading">Công bằng & tải chơi</h3>
+          <h3 id="session-report-fairness-heading">Công bằng & mức tải thi đấu</h3>
           <div className="session-report-kpis">
             <article>
               <span>Công bằng</span>
               <strong>{score(report.fairness.fairnessScore)}</strong>
             </article>
             <article>
-              <span>Tải chơi</span>
+              <span>Cân bằng tải chơi</span>
               <strong>{score(report.fairness.workloadBalanceScore)}</strong>
             </article>
             <article>

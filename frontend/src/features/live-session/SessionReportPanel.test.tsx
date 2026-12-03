@@ -101,7 +101,9 @@ it('renders printable/exportable session report without mutating session data', 
   expect(screen.getByText(/Sân Trung Tâm/)).toBeVisible()
   expect(screen.getByText(/Trạng thái:/)).toHaveTextContent('Đã kết thúc')
   expect(screen.getByText('Điểm công bằng')).toBeVisible()
-  expect(screen.getByRole('heading', { name: 'Công bằng & tải chơi' })).toBeVisible()
+  expect(
+    screen.getByRole('heading', { name: 'Công bằng & mức tải thi đấu' }),
+  ).toBeVisible()
   expect(screen.queryByText('COMPLETED')).not.toBeInTheDocument()
   expect(
     screen.queryByText(/Fairness|workload|check-in|rating history|methodology/i),

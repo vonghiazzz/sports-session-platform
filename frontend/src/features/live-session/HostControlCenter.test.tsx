@@ -148,7 +148,7 @@ it('shows operational exceptions, queue, finance and opens existing panels', asy
   expect(within(alertColumn!).queryByText('An Nguyen')).not.toBeInTheDocument()
   expect(screen.getByText('22 phút')).toBeVisible()
   expect(screen.getByText('Sân 2 • vị trí 1')).toBeVisible()
-  expect(screen.getByText(/180\.000/)).toBeVisible()
+  await waitFor(() => expect(screen.getByText(/180\.000/)).toBeVisible())
   expect(screen.getByText('Cần chú ý')).toBeVisible()
 
   fireEvent.click(screen.getByRole('button', { name: 'Xem kế hoạch' }))

@@ -2212,3 +2212,53 @@ Read this checkpoint; verify actual GitHub HEAD/PR/CI and provider deployment SH
 - Existing rows remain valid with null inventory columns.
 - Frontend capability-gates inventory controls using `inventoryTrackingSupported`, preserving Vercel/Render rollout compatibility.
 - Next after B2A: B2B cost-per-match/player + exportable settlement summary.
+
+## CR-14 — Host Operational UX & Workflow Improvements
+
+**Status (2026-12-03): LOCAL_FULL_REGRESSION_VERIFIED / PR_GATE_PENDING / NOT_RELEASED**
+
+Branch: `feature/cr-14-host-operational-ux` from exact main `f0a353d1af8e9ba0974066abc3e9a28e99cb6383`.
+
+### CR-14C — Playing state and TurnCall acknowledgement
+- Root cause: TurnCalls are created by the existing `MatchStarted` after-commit listener, while Host/Player presentation and reminders still treated missing acknowledgement as actionable during the already-`PLAYING` Match.
+- Implemented invariant: authoritative Match/Participant `PLAYING` state wins over notification acknowledgement.
+- Host Control Center excludes TurnCalls belonging to active Matches from actionable unacknowledged/overdue counts.
+- Host playing panel shows `Đang thi đấu`; it no longer elevates `Đã thấy/Chưa thấy` badges above real Match state. Player replacement remains available.
+- Player foreground wording changes from `Tới lượt bạn!` to `Đang thi đấu`; the TurnCall ACK card is not rendered while the player is `PLAYING`.
+- Backend retains the TurnCall record and one initial push delivery opportunity, but does not schedule reminder retries after the Match is already `PLAYING`.
+- Observability overdue gauge counts only still-actionable `CREATED`-Match calls.
+- No fake ACK and no audit-history deletion.
+- **Known limitation:** this slice does not redesign TurnCall creation to occur before Match start. Existing TurnCall creation remains attached to `MatchStarted`. A future pre-start call-state redesign would require a separate explicit contract and concurrency review.
+
+### CR-14A — Thu đủ
+- Uses the existing Session Finance save contract; no migration or endpoint added.
+- `Thu đủ` persists `amountPaid = amountOwed` rather than adding another payment.
+- Success state is shown only after the finance API succeeds; failure leaves the previous amount visible and reports an error.
+- Zero-owed rows show `Không cần thu`; manual editing remains available while finance is open.
+- Existing Session Finance locking/closed-ledger invariants remain authoritative.
+
+### CR-14B — Xóa mẫu cầu
+- Uses the existing Shuttle Catalog update contract and soft-deactivates with `active=false`.
+- Confirmation names the preset and states that historical Session shuttle cost is unchanged.
+- Inactive presets disappear from default selection without deleting historical snapshots.
+- No migration or new endpoint added.
+
+### CR-14E — Nhật ký hoạt động
+- Host action mounts the audit panel and scrolls to it through a React ref/effect lifecycle.
+- Re-click scrolls to the already-open panel.
+- Respects `prefers-reduced-motion`; no arbitrary timeout; refreshes do not retrigger scrolling.
+- Scroll target has margin spacing; current page has no outer sticky header/nested audit scroll container requiring extra routing.
+
+### CR-14D — Vietnamese presentation sweep
+- Localized remaining operational user-facing terms including Control Center, Host/Player View wording, Session report status/check-in/fairness/workload/rating-history labels, and `Newbie`.
+- API enums, database values, identifiers and business contracts remain unchanged.
+- Machine-oriented CSV schema headers remain unchanged in this batch to preserve compatibility; UI and printed report text are localized. Any CSV header localization requires an explicit compatibility/versioning decision.
+
+### Validation and release gate
+- Regression tests were added/updated for CR-14A/B/C/D/E.
+- Local targeted and full suites PASS: frontend 550/550, backend 770/770, dependency audits and builds PASS.
+- Hosted Chromium/WebKit and exact-head GitHub Actions remain required before merge.
+- Vercel Git project inspection on 2026-12-03 showed **0 Preview deployments** for this branch; no Production deployment was created by CR-14 development commits.
+- Release policy remains: one final candidate → required tests/CI → at most one useful Preview → merge → one Production deployment → smoke.
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+

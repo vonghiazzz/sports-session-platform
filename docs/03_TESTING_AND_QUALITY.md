@@ -995,3 +995,20 @@ Status: **TESTING**
 - git diff --check: PASS.
 - No backend, database migration, API contract, service worker or notification code changed.
 - Physical iPhone camera selection/torch/photo-library acceptance remains **UNVERIFIED-DEVICE**; Chromium/WebKit CI must not be described as a real-device PASS.
+
+## CR-14 validation matrix (2026-12-03)
+
+Status: **LOCAL FULL REGRESSION PASS / HOSTED EXACT-HEAD CI PENDING**
+
+Targeted regression source now covers:
+- CR-14A: partial payment → exact full collection through existing finance API; response updates summary/state; API failure does not show false success.
+- CR-14B: preset soft-deactivation through existing PUT contract and removal from active/default choices.
+- CR-14C: active PLAYING Match TurnCalls do not appear as actionable Control Center overdue items; Host shows playing state rather than stale ACK badges; Player foreground wording follows playing state; backend first claim leaves no retry scheduled.
+- CR-14E: audit panel opens then scrolls, re-click scrolls, and reduced-motion uses non-smooth behavior.
+
+Existing finance invariants remain relevant for zero fees, closed settlement, overpayment prevention, historical shuttle snapshots and serialized concurrent updates.
+
+Completed locally before release: targeted frontend/backend tests, full frontend regression/lint/build/audits, full backend Maven clean verify, and the existing TurnCall/SSE/polling/reconnect, finance/report, QR/PWA and audit suites.
+
+Remaining hosted gate: exact-head Chromium/WebKit simulation and GitHub Actions. No hosted result is claimed before the PR workflows finish.
+

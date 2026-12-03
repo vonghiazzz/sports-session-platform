@@ -1707,3 +1707,19 @@ AS-IS release candidate:
 - Rating-history queries are lazy because `SessionReportPanel` mounts only when Host opens the report.
 - CSV is generated client-side; print uses browser print CSS. No backend report/PDF service is introduced in this phase.
 - P2.4 changes no auth, SSE, Snapshot v2, PWA, Web Push, TurnCall, matchmaking, audit, finance persistence, database schema or migration.
+
+## CR-14 architecture note — operational state precedence (2026-12-03)
+
+CR-14 formalizes one presentation/runtime invariant: **Match and SessionParticipant runtime state is authoritative for whether a player is currently playing; TurnCall acknowledgement is notification history, not playing-state authority.**
+
+- Host and Player views must not derive `PLAYING` from ACK/arrival state.
+- Active-Match TurnCalls are retained for audit but are not actionable overdue items.
+- A `PLAYING` Match receives no reminder retry after the initial delivery claim.
+- Participant payment `Thu đủ` reuses the existing Session Finance aggregate/save transaction; no parallel payment aggregate was introduced.
+- Shuttle preset deletion is a catalog deactivation (`active=false`); historical Session Finance values remain snapshots.
+- Audit scrolling is presentation-only and does not affect polling/SSE/query semantics.
+- CR-14D changes presentation labels only; API/domain enums remain stable.
+- CSV machine headers are intentionally retained for compatibility in this batch.
+
+**Known TurnCall limitation:** the current architecture still creates TurnCalls from the after-commit `MatchStarted` event. CR-14C reconciles stale/actionable behavior after start but does not introduce a new pre-start notification lifecycle.
+
