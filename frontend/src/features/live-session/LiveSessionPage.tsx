@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   composeLiveSessionModel,
@@ -960,6 +960,29 @@ export function LiveSessionScreen({
   const [showSessionFinance, setShowSessionFinance] = useState(false)
   const [showSessionAudit, setShowSessionAudit] = useState(false)
   const [showSessionReport, setShowSessionReport] = useState(false)
+  const sessionAuditRef = useRef<HTMLDivElement>(null)
+
+  const scrollToSessionAudit = () => {
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    sessionAuditRef.current?.scrollIntoView({
+      behavior: reducedMotion ? 'auto' : 'smooth',
+      block: 'start',
+    })
+  }
+
+  const openSessionAudit = () => {
+    if (showSessionAudit) {
+      scrollToSessionAudit()
+      return
+    }
+    setShowSessionAudit(true)
+  }
+
+  useEffect(() => {
+    if (showSessionAudit) {
+      scrollToSessionAudit()
+    }
+  }, [showSessionAudit])
 
   if (state.status === 'loading') {
     return (
@@ -1045,7 +1068,7 @@ export function LiveSessionScreen({
         matchPlans={state.data.matchPlans}
         onOpenFinance={() => setShowSessionFinance(true)}
         onOpenHistory={() => setShowMatchPlanHistory(true)}
-        onOpenAudit={() => setShowSessionAudit(true)}
+        onOpenAudit={openSessionAudit}
       />
 
       <FairPlayAnalyticsPanel
@@ -1136,10 +1159,12 @@ export function LiveSessionScreen({
       )}
 
       {showSessionAudit && (
-        <SessionAuditPanel
-          sessionId={state.data.session.id}
-          onClose={() => setShowSessionAudit(false)}
-        />
+        <div ref={sessionAuditRef} className="session-audit-scroll-target">
+          <SessionAuditPanel
+            sessionId={state.data.session.id}
+            onClose={() => setShowSessionAudit(false)}
+          />
+        </div>
       )}
 
       {showMatchPlanHistory && (
