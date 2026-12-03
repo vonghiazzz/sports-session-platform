@@ -1,5 +1,26 @@
 # Sports Session Platform — Master Plan
 
+## CR-06 capacity harness current-release alignment — 2026-12-03
+
+Status: **PREPARED / NO_NEW_LOAD_RUN**
+
+Evidence-backed harness correction:
+- runtime application release is `32af4d0729c53e6c445e59f175931419bb6d8124`, but local capacity defaults still pinned the pre-CR-06D backend release;
+- historical 100/500 workflows remain intentionally pinned to their historical baseline and are not rewritten;
+- the isolated Compose file lacked the Hikari env wiring used by prior diagnostic branches, so `LOAD_HIKARI_MAX_POOL_SIZE` did not affect the current local backend container.
+
+Implementation:
+- default local capacity parity guard now pins runtime release `32af4d07` and backend tree `747c4d5c`;
+- test-only Compose maps `LOAD_HIKARI_MAX_POOL_SIZE` to Spring Hikari max pool;
+- environment verification fails closed if the running backend Hikari pool does not match the requested isolated value;
+- default stays Hikari10; production configuration is unchanged.
+
+Next diagnostic:
+- do **not** run 2k;
+- rerun the same 1k SSE workload only, with O(1) admission fix retained and Hikari10→20 as the sole intended variable;
+- compare against post-O(1) Hikari10 evidence before any optimization/config decision.
+
+
 ## CR-06D — O(1) Player SSE admission optimization — 2026-12-03
 
 Status: **PRODUCTION_VERIFIED_OPTIMIZATION / 1K_CAPACITY_STILL_FAIL / 2K_BLOCKED**
@@ -163,7 +184,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 - The P0–P2 release roadmap is complete. Do **not** invent a P2.5 item.
 - Next gate: **Sports Independent Readiness**. EOP/IAM integration is explicitly deferred to a separate workstream and does not block independent Sports hardening.
 - IAM architecture remains **DESIGN / UNVERIFIED** and is marked `DEFERRED_EOP_INTEGRATION`. Do not build replacement Authentication/User/Role/Permission in Sports.
-- Current independent execution: **Validation & Capacity Readiness after CR-06D production verification**. Do not run 2,000; remaining CR-06C modes (reconnect, polling fallback, concurrent writes, Match lifecycle, notification test sink, spike/recovery) require separate evidence.
+- Current independent execution: **CR-06 same-scale 1k pool-contention diagnostic preparation**. Local harness is aligned to runtime `32af4d07`; do not run 2k. Next measured experiment, if executed, keeps O(1) code/hardware fixed and changes only isolated Hikari10→20.
 - Vercel affected-project deployment skipping was enabled after P2.4 to reduce non-frontend deployment noise; verify it on the next natural docs/backend-only change rather than creating a synthetic deployment.
 
 ## Current status matrix

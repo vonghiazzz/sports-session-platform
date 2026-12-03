@@ -1,5 +1,14 @@
 # Sports Session Platform — Validation & Capacity Readiness
 
+## Current-release local-capacity execution note — 2026-12-03
+
+The local capacity harness now defaults to runtime release `32af4d0729c53e6c445e59f175931419bb6d8124` and its backend tree. No application runtime behavior changes in this harness slice.
+
+The next allowed capacity experiment is **1,000 SSE again**, not 2,000. Keep backend CPU/memory, DB limits, load generator limits, fixture topology and duration unchanged; change only the isolated Hikari max pool from 10 to 20. This directly tests the remaining connection-time pool contention suggested by Hikari pending 55 after the O(1) fix.
+
+Acceptance remains unchanged: p95 <=1500 ms, p99 <=2500 ms, error rate <=1%, all expected streams connected, and Hikari pending <=5. A PASS would still be local/sandbox evidence, not a 10k production claim.
+
+
 ## Current release checkpoint — CR-06D
 
 - main/application release: `32af4d0729c53e6c445e59f175931419bb6d8124`;

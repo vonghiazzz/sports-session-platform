@@ -1,5 +1,14 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-06 current-release harness verification — 2026-12-03
+
+- Local capacity defaults must resolve to application release `32af4d0729c53e6c445e59f175931419bb6d8124` and backend tree `747c4d5cf483ef24c90768a442134afee824e019`.
+- `local-verify.sh` must fail if DB/JDBC/Push identity or isolated Hikari max-pool value does not match the requested test configuration.
+- Default isolated Hikari remains 10.
+- No new capacity result is claimed by this harness correction.
+- The next allowed capacity measurement is the same 1k SSE workload with only test Hikari max pool changed to 20; 2k remains blocked.
+
+
 ## CR-06D production verification — 2026-12-03
 
 - final PR head `a57eec1f5236c105d71e34b45b287315614ed8de`;

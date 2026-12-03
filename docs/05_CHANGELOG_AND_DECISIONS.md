@@ -1,5 +1,15 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-03 — CR-06 current-release capacity harness aligned
+
+- Found local capacity defaults still pinned to the pre-CR-06D application/backend tree after runtime release `32af4d07`.
+- Found current Compose did not wire `LOAD_HIKARI_MAX_POOL_SIZE` into Spring, so that diagnostic input could be ineffective locally.
+- Updated only isolated load tooling: current runtime/tree defaults + explicit Hikari wiring + verification.
+- Historical 100/500 evidence workflows remain pinned and unchanged.
+- Production config/runtime is unchanged; no new load stage is run by this slice.
+- Next allowed measurement remains the same failing 1k workload with only isolated Hikari10→20; 2k remains blocked.
+
+
 ## 2026-12-03 — CR-06D optimization production verified
 
 - PR #80 final head `a57eec1f5236c105d71e34b45b287315614ed8de` passed Compatibility #215 (`47037252088`) and DR #88 (`47037252104`).

@@ -7,8 +7,8 @@ LOAD_PROJECT="sports-capacity"
 LOAD_DB_NAME="sports_load_test"
 LOAD_DB_USER="sports_load"
 LOAD_DB_PASSWORD="sports-load-test-only"
-LOAD_EXPECTED_APPLICATION_RELEASE_SHA="${EXPECTED_APPLICATION_RELEASE_SHA:-136eaa60ccdf2acfeba2009f57f6c4b3b269a03c}"
-LOAD_EXPECTED_BACKEND_TREE_SHA="${EXPECTED_BACKEND_TREE_SHA:-17829156f7615508005a392cda0435e42f177738}"
+LOAD_EXPECTED_APPLICATION_RELEASE_SHA="${EXPECTED_APPLICATION_RELEASE_SHA:-32af4d0729c53e6c445e59f175931419bb6d8124}"
+LOAD_EXPECTED_BACKEND_TREE_SHA="${EXPECTED_BACKEND_TREE_SHA:-747c4d5cf483ef24c90768a442134afee824e019}"
 LOAD_EXPECTED_FLYWAY_VERSION="${EXPECTED_FLYWAY_VERSION:-18}"
 
 load_fail() {
@@ -85,13 +85,16 @@ load_assert_backend_target() {
   [[ "$(load_label "$backend_container" io.sports-session.platform.application-release)" == "$LOAD_EXPECTED_APPLICATION_RELEASE_SHA" ]] ||
     load_fail "backend application-release marker does not match expected release"
 
-  local jdbc push_enabled
+  local jdbc push_enabled hikari_max
   jdbc="$(load_env_value "$backend_container" SPRING_DATASOURCE_URL)"
   push_enabled="$(load_env_value "$backend_container" APP_WEB_PUSH_ENABLED)"
+  hikari_max="$(load_env_value "$backend_container" SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE)"
   [[ "$jdbc" == "jdbc:postgresql://db:5432/$LOAD_DB_NAME" ]] ||
     load_fail "backend JDBC target is not the isolated capacity database: $jdbc"
   [[ "$push_enabled" == "false" ]] ||
     load_fail "Web Push must remain disabled in the capacity environment"
+  [[ "$hikari_max" == "${LOAD_HIKARI_MAX_POOL_SIZE:-10}" ]] ||
+    load_fail "backend Hikari max pool mismatch: expected=${LOAD_HIKARI_MAX_POOL_SIZE:-10} actual=${hikari_max:-missing}"
 }
 
 load_wait_for_db() {
