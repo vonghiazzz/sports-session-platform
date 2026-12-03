@@ -193,3 +193,98 @@ Until provider settings and graceful rollout are separately approved and verifie
 - Emergency security: audited two-person exception only when active state is known.
 
 **This document defines a future sequence. It does not authorize any provider-setting change or production deployment.**
+
+
+---
+
+# Revision 2 finalization — six-class release policy
+
+This section is normative for SPORTS-EOP-PARALLEL-02 and supersedes any earlier combined database-migration category.
+
+## 1. Safe frontend-only release
+
+GO with active Sessions only when all are true:
+- Artifact is static frontend-only; backend source/API/schema/runtime config are unchanged.
+- Existing frontend bundles remain compatible with the current backend.
+- No forced reload or service-worker behavior can discard active work.
+- Host/Player tabs continue to use their already-loaded bundle; update notice is non-blocking.
+- Finance dirty form state is retained; no false save success.
+- Exact SHA, frontend tests/build/browser checks and PM release approval are recorded.
+
+Do not automatically reload Host/Player. Offer a user-controlled update only after Session is terminal, no Match is playing, and no unsaved form exists. If any backend or schema dependency changes, reclassify.
+
+## 2. Backward-compatible backend release
+
+Backward-compatible means old clients and existing schema remain supported; it does not mean the process restart is interruption-free.
+
+**Current Render topology:** one instance, autoDeploy on main, no configured healthCheckPath and no verified graceful-shutdown settings. Therefore wait for zero active Sessions, quiesce, drain writes and verify readiness before reopening.
+
+**Future active-session rollout:** allowed only after a separate environment proves multiple healthy instances/rolling replacement, readiness-based routing, bounded graceful termination, old/new schema compatibility, shared durable state, SSE reconnect/snapshot recovery and no correctness dependency on JVM memory. No such proof currently exists.
+
+## 3. Risky backend release
+
+Examples include lifecycle/state changes, Match/Queue/Finance transaction semantics, locking, authorization, non-additive API changes, job scheduling/delivery behavior and data mutation.
+
+Sequence:
+1. PM approves exact source SHA and release class.
+2. Enter QUIESCE_REQUESTED under the Session-start admission fence.
+3. Reject all new PLANNED → IN_PROGRESS transitions.
+4. Allow current IN_PROGRESS Sessions to finish normally; Match/Queue/Finance remain available during this phase.
+5. Read active count and anomaly count from primary PostgreSQL after fence commit.
+6. If count > 0, continue waiting; if timeout, abort before deploy. If UNKNOWN or anomaly > 0, NO-GO.
+7. At count=0/anomaly=0, acquire exclusive business-write barrier. Wait for Finance, Match, Queue, Session and related writes to commit/rollback.
+8. Commit DRAINING; all subsequent mutations receive retryable maintenance response.
+9. Close SSE emitters gracefully; clients reconnect/refetch snapshots. No forced reload.
+10. Deploy exact approved backend artifact; run startup/schema/readiness/health checks.
+11. Reopen only after provider SHA, schema, smoke and gate audit are verified.
+
+## 4. Database expand migration
+
+- Additive tables/nullable columns/indexes only; old/new code must coexist.
+- Review table locks, index build, FK validation, statement timeout, backfill batch size and write amplification.
+- Current Flyway-on-startup + one-instance Render means migration is coupled to backend restart: use zero-active-session gate and write drain.
+- A future separate online migration job may run with active Sessions only after it proves lock safety, compatibility, independent lifecycle and recovery.
+- Keep old columns/data until all old application instances and rollback windows are retired.
+
+## 5. Database contract/destructive migration
+
+Examples: drop/rename columns, tighten constraints incompatible with old code, delete legacy data, or remove old representations.
+
+Requires:
+- zero active Sessions and zero in-flight writes;
+- old code/instances fully retired;
+- verified backup and restore drill appropriate to risk;
+- exact data/integrity checks and migration duration/lock review;
+- explicit PM + DB reviewer approval;
+- separate release from expand/backfill;
+- documented forward recovery. Do not assume a Flyway down migration or code rollback reverses committed DDL.
+
+Any unknown migration class is NO-GO.
+
+## 6. Emergency security release
+
+May bypass only the zero-active-session condition, and only when active state is known and anomaly-free.
+
+Required sequence:
+1. Incident ID, reason, exact source SHA and immutable artifact digest.
+2. Fresh primary-DB count and anomaly result recorded; UNKNOWN/stale state is NO-GO.
+3. Two distinct approvals (PM plus Security/designated incident commander); record both approver refs.
+4. Enter QUIESCE_REQUESTED to fence new Session starts.
+5. Acquire write barrier and drain in-flight writes, including Finance; persist active Session/Match/Queue state.
+6. Record EMERGENCY_DEPLOYING and append audit before deploying.
+7. Deploy the narrow artifact; no destructive migration in the bundle.
+8. Verify provider SHA, readiness, DB/schema integrity, Session/Match/Queue/Finance and notification behavior.
+9. Reopen writes only after successful verification; otherwise RECOVERY_REQUIRED.
+10. Reconcile affected active Sessions and complete post-incident review.
+
+The emergency path may interrupt live gameplay/connectivity, but it must not bypass data integrity, exact artifact provenance, write drain, two-person approval or audit. Unknown state can never be overridden.
+
+## 7. Canonical topology facts and holds
+
+- Render currently auto-deploys commits to main; one instance; healthCheckPath empty. No provider setting change is part of this task. Until a separate PM-approved setting/release-control task exists, merge can trigger backend deployment and therefore remains a release hazard.
+- Vercel project is Vite/Node 24.x; production deployment on d52adf6 is READY. Exact auto-deploy settings require read-only verification before future release automation; do not modify settings here.
+- PR #99 remains OPEN/UNMERGED. Ignored Build Step cancellation does not save deployment quota and does not solve the Hobby 100 deployments/day limit.
+- PR #95 CR-16A audit is historical evidence and is not repeated.
+- CR-15E is PRODUCTION_VERIFIED / REAL_UAT_PENDING. Shared management URL is trusted-operator-only, not Host IAM authorization.
+
+Related detailed artifacts: [source map](./CR16B_SOURCE_REQUIREMENT_MAP.md), [bounded implementation plan](./CR16B_IMPLEMENTATION_PLAN.md), [review-only migration proposal](./CR16B_MIGRATION_PROPOSAL.md).
