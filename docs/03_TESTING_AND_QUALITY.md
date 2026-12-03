@@ -1,5 +1,11 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-06D O(1) SSE admission regression — 2026-12-03
+
+Evidence: targeted `PlayerSessionRealtimeBrokerTest` PASS; after-run `47036654082` produced measurable p50/p95/p99/Hikari improvement but still failed the p95 and Hikari hard gates. Full exact-head Compatibility/DR remain required before merge. 2,000 is blocked.
+
+
+
 ## CR-06B / CR-06C validation gate — 2026-12-03
 
 CR-06B exact-head validation includes:

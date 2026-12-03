@@ -10,6 +10,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -24,6 +26,11 @@ public class PlayerSessionRealtimeBroker {
 
     private final ConcurrentMap<UUID, Subscription> subscriptions =
             new ConcurrentHashMap<>();
+    // Guarded by synchronized (subscriptions), together with admission/removal.
+    // Keeping this count avoids scanning every existing subscription on each
+    // new SSE connection.
+    private final Map<UUID, Integer> participantConnectionCounts =
+            new HashMap<>();
     private final AtomicLong eventSequence = new AtomicLong();
     private final AtomicLong acceptedConnections = new AtomicLong();
     private final AtomicLong rejectedConnections = new AtomicLong();
@@ -48,10 +55,8 @@ public class PlayerSessionRealtimeBroker {
         SseEmitter emitter = emitterFactory.apply(EMITTER_TIMEOUT_MS);
 
         synchronized (subscriptions) {
-            long participantConnections = subscriptions.values().stream()
-                    .filter(subscription ->
-                            subscription.participantId().equals(participantId))
-                    .count();
+            int participantConnections =
+                    participantConnectionCounts.getOrDefault(participantId, 0);
             if (subscriptions.size() >= MAX_CONNECTIONS
                     || participantConnections >= MAX_CONNECTIONS_PER_PARTICIPANT) {
                 rejectedConnections.incrementAndGet();
@@ -66,9 +71,13 @@ public class PlayerSessionRealtimeBroker {
                             emitter
                     )
             );
+            participantConnectionCounts.put(
+                    participantId,
+                    participantConnections + 1
+            );
         }
 
-        Runnable cleanup = () -> subscriptions.remove(subscriptionId);
+        Runnable cleanup = () -> removeSubscription(subscriptionId, participantId);
         emitter.onCompletion(cleanup);
         emitter.onTimeout(() -> {
             cleanup.run();
@@ -134,6 +143,23 @@ public class PlayerSessionRealtimeBroker {
         return subscriptions.size();
     }
 
+    private void removeSubscription(UUID subscriptionId, UUID participantId) {
+        synchronized (subscriptions) {
+            if (subscriptions.remove(subscriptionId) == null) {
+                return;
+            }
+            int remaining = participantConnectionCounts.getOrDefault(
+                    participantId,
+                    0
+            ) - 1;
+            if (remaining <= 0) {
+                participantConnectionCounts.remove(participantId);
+            } else {
+                participantConnectionCounts.put(participantId, remaining);
+            }
+        }
+    }
+
     private void sendInvalidation(
             Subscription subscription,
             PlayerSessionSnapshotChanged event
@@ -157,7 +183,7 @@ public class PlayerSessionRealtimeBroker {
             Subscription subscription,
             IOException exception
     ) {
-        subscriptions.remove(subscription.id());
+        removeSubscription(subscription.id(), subscription.participantId());
         subscription.emitter().completeWithError(exception);
     }
 

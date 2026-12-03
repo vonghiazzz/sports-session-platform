@@ -1,5 +1,14 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-06D capacity release boundary — 2026-12-03
+
+- The O(1) SSE-admission change is a backend runtime optimization with no API/schema contract change.
+- 1,000-player local capacity remains FAIL; production must not be described as supporting 1,000 concurrent reconnects from this evidence.
+- If merged, use normal backend release discipline: exact-head full regression, automatic single Render production deploy, Flyway remains V18, non-destructive health/log smoke.
+- Frontend is unchanged; no Vercel Preview is required and no manual Vercel deployment should be created.
+- 2,000/5,000/10,000 capacity stages remain blocked.
+
+
 ## CR-06B local capacity operations — 2026-12-03
 
 Primary commands:

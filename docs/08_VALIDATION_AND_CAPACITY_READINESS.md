@@ -1,77 +1,19 @@
 # Sports Session Platform — Validation & Capacity Readiness
 
-Last updated: 2026-12-03
+## CR-06D O(1) admission result
 
-## 1. CR-06B — Isolated local/sandbox environment
+Status: **IMPROVEMENT_VERIFIED / 1K_FAIL**
 
-Status: **VERIFIED — PR #77 / merge `a2297f6f0a4867efdb1856d31e9e8ed41895b838`**
+Same-workload before → after:
+- p50 **1,498 → 1,429 ms** (-4.6%);
+- p95 **2,489 → 2,268 ms** (-8.9%, still above 1,500 ms);
+- p99 **3,257 → 2,355 ms** (-27.7%, now below 2,500 ms);
+- Hikari pending **81 → 55** (-32.1%, still above <=5);
+- streams **1,020/1,020 → 1,020/1,020**;
+- request errors **0% → 0%**.
 
-The environment is intentionally independent from Vercel, Render and production Supabase.
+The O(N²) synchronized subscription scan was a real contributor, but not the only connection-storm bottleneck. 2,000 is blocked. Do not interpret this optimization as a 1k capacity PASS.
 
-Safety contract:
-
-- backend source must be byte-for-byte unchanged under `backend/` relative to application release `136eaa60ccdf2acfeba2009f57f6c4b3b269a03c`;
-- PostgreSQL is a dedicated Docker volume named for project `sports-capacity`;
-- database is exactly `sports_load_test`;
-- PostgreSQL port is not published to the host;
-- Docker runtime network is `internal`, blocking outbound runtime traffic;
-- Web Push is disabled;
-- test credentials are fixed test-only values and must never be reused for production;
-- Flyway must reach V18 before any load run;
-- reset is fail-closed and requires `LOAD_RESET_ACK=RESET_SPORTS_LOAD_TEST_ONLY`;
-- reset verifies Compose project/container/volume labels, database name and backend JDBC target before deleting the test volume.
-
-Local startup:
-
-```bash
-git checkout main
-git pull --ff-only
-
-bash scripts/load/local-up.sh
-```
-
-Backend is intentionally not published to the host; health/metrics probes run through the isolated load-generator container.
-
-Verify:
-
-```bash
-bash scripts/load/local-verify.sh
-```
-
-Reset between runs:
-
-```bash
-LOAD_RESET_ACK=RESET_SPORTS_LOAD_TEST_ONLY \
-  bash scripts/load/local-reset.sh
-```
-
-Stop without deleting the DB volume:
-
-```bash
-bash scripts/load/local-down.sh
-```
-
-## 1.1 CR-06B verified 100-player baseline
-
-Exact-head evidence:
-- CR-06B #10 / run `47029180021`: PASS;
-- Compatibility #205 / `47029180103`: PASS;
-- DR #82 / `47029180049`: PASS;
-- Flyway V18, 20 successful migrations;
-- no Vercel/Render runtime deployment was created by the branch.
-
-100 SSE:
-- synthetic Player rows: **100**;
-- actual connected SSE streams: **102**;
-- error rate: **0%**;
-- HTTP/SSE handshake p50/p95/p99: **178.9 / 256.9 / 262.8 ms**;
-- SSE event p95: **5 ms**;
-- Hikari pending peak: **0**;
-- backend memory max: **311 MiB / 1536 MiB**;
-- DB max connections: **11**, temp files **0**, deadlocks **0**;
-- load generator remained well below its CPU/RAM limits.
-
-Decision: 100 is accepted for progression to a separately reviewed **500 SSE** gate. This is not a production-capacity claim.
 
 ## 2. CR-06C — Capacity sequence
 

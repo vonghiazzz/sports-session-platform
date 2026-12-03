@@ -1,5 +1,15 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-03 — CR-06D O(1) SSE admission root cause
+
+- 1,000 SSE baseline failed p95/p99 and Hikari pending gates while all 1,020 streams connected and steady-state event latency stayed low.
+- Hikari20, CPU2 and staggered connection experiments did not meet the p95 gate.
+- Source inspection identified O(N²) per-participant counting inside synchronized Player SSE admission.
+- Implemented O(1) per-participant connection accounting with idempotent cleanup and regression coverage.
+- Same-workload after run `47036654082` improved p50 4.6%, p95 8.9%, p99 27.7% and Hikari pending 32.1%, but 1,000 still failed p95/pending hard gates. The O(N²) fix is measurable and retained; 2,000 remains blocked.
+
+
+
 ## 2026-12-03 — CR-06B local capacity environment + validation checklists
 
 - Selected Docker local/sandbox rather than creating another Render staging service.
