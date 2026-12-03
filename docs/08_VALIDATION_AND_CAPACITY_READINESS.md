@@ -1,5 +1,19 @@
 # Sports Session Platform — Validation & Capacity Readiness
 
+## Current release checkpoint — CR-06D
+
+- main/application release: `32af4d0729c53e6c445e59f175931419bb6d8124`;
+- Render: `dep-dc8f83hsrm7s73cid0og` LIVE;
+- Vercel frontend: unchanged; merge deployment record canceled;
+- Flyway: V18;
+- 100 SSE: PASS;
+- 500 SSE: PASS, near latency/CPU boundary;
+- 1,000 SSE: FAIL before and after O(1) admission optimization, although after evidence improved p50/p95/p99 and Hikari pending;
+- 2,000 / 5,000 / 10,000: NOT RUN / BLOCKED;
+- production load testing remains prohibited.
+
+
+
 ## CR-06D O(1) admission result
 
 Status: **IMPROVEMENT_VERIFIED / 1K_FAIL**

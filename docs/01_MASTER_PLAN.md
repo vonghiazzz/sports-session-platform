@@ -2,7 +2,7 @@
 
 ## CR-06D — O(1) Player SSE admission optimization — 2026-12-03
 
-Status: **MEASURABLE_IMPROVEMENT_VERIFIED / 1K_CAPACITY_STILL_FAIL / 2K_BLOCKED**
+Status: **PRODUCTION_VERIFIED_OPTIMIZATION / 1K_CAPACITY_STILL_FAIL / 2K_BLOCKED**
 
 Before evidence at 1,000 Players:
 - baseline run `47030668456`: 1,020/1,020 SSE, 0% errors, p50 **1,498 ms**, p95 **2,489 ms**, p99 **3,257 ms**, Hikari pending **81**;
@@ -37,6 +37,16 @@ Decision:
 - **do not run 2,000**;
 - next capacity work must investigate remaining connection-time DB/pool/thread contention with new evidence rather than increase resources blindly;
 - local/sandbox evidence is not a production-capacity claim.
+
+Production release evidence:
+- PR #80 final head `a57eec1f5236c105d71e34b45b287315614ed8de`: Compatibility #215 / `47037252088` PASS; DR #88 / `47037252104` PASS; targeted realtime broker regression PASS;
+- merged application release `32af4d0729c53e6c445e59f175931419bb6d8124`;
+- Vercel `dpl_GCd6Tczaeg95Doaqii15N36WAGf1` CANCELED by affected-project skipping; no frontend deployment;
+- automatic Render `dep-dc8f83hsrm7s73cid0og` LIVE on the exact merge SHA; no manual deploy;
+- production startup validated 20 Flyway migrations, schema V18, no migration necessary; Spring Boot started successfully;
+- post-LIVE checked window contains 0 error logs and 0 warning logs;
+- new-instance observability reports `turn_call_overdue=0`, `db_pending=0`, `http_5xx=0`; this does not retroactively classify the earlier `TURN_CALL_OVERDUE=2` rows.
+
 
 
 ## CR-13A business model and pricing decision framework — 2026-12-03
@@ -140,7 +150,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 
 ## Current checkpoint — 2026-12-03 (CR-14 production verified; Sports Independent Readiness continues)
 
-- Current application release baseline: `136eaa60ccdf2acfeba2009f57f6c4b3b269a03c` (PR #72); CR-14A/B/C/D/E are **PRODUCTION_VERIFIED**. Vercel `dpl_BpnKovPZrYCnCjMXQcNXc1xajTvG` is READY; Render `dep-dc8d8um7bikc73aomev0` is LIVE; Flyway remains V18.
+- Current application release baseline: `32af4d0729c53e6c445e59f175931419bb6d8124` (PR #80); CR-06D O(1) SSE admission optimization is production verified, while the 1,000-player isolated capacity gate remains FAIL and 2,000 stays blocked.
 - P0.6 remains **PRODUCTION_VERIFIED** from PR #37 / merge `6aad85ac529973db44558818400464e8d31fd9ab`.
 - P2.3 remains **PRODUCTION_VERIFIED** from PR #38 / merge `75f8b1f25bdf3fe98853d81422660322e3ba68b5`; physical iPhone camera/torch/photo-library acceptance remains **UNVERIFIED-DEVICE**.
 - P2.4 PR #39 merged as `4f257a835d64eeb55e0f565ddde39dbf3c9f85c4`.
@@ -152,7 +162,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 - The P0–P2 release roadmap is complete. Do **not** invent a P2.5 item.
 - Next gate: **Sports Independent Readiness**. EOP/IAM integration is explicitly deferred to a separate workstream and does not block independent Sports hardening.
 - IAM architecture remains **DESIGN / UNVERIFIED** and is marked `DEFERRED_EOP_INTEGRATION`. Do not build replacement Authentication/User/Role/Permission in Sports.
-- Current independent execution: **CR-06C 500-player SSE gate** after reviewed 100-player PASS. No auto-ramp to 1k, no production load, no Vercel/Render runtime deployment, no EOP/IAM or billing work.
+- Current independent execution: **Validation & Capacity Readiness after CR-06D production verification**. Do not run 2,000; remaining CR-06C modes (reconnect, polling fallback, concurrent writes, Match lifecycle, notification test sink, spike/recovery) require separate evidence.
 - Vercel affected-project deployment skipping was enabled after P2.4 to reduce non-frontend deployment noise; verify it on the next natural docs/backend-only change rather than creating a synthetic deployment.
 
 ## Current status matrix
@@ -190,7 +200,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 | CR-03 Security hardening | PRODUCTION_VERIFIED — CR-03A/CR-03B/CR-03C/CR-03D/CR-03E verified | P0 | Independent security hardening is live: capability validation/redaction, headers/no-store, bounded rate limits, SpringDoc default-off | Host auth/RBAC/tenant isolation deferred to EOP; multi-instance limiter needs shared store before horizontal scale | Re-audit residual independent security gaps; if none P0, advance to CR-04 Monitoring & Alerting |
 | CR-04 Monitoring / alerting | INDEPENDENT_BASELINE_COMPLETE | P1 | P0.4 + CR-04A cover backend/app/frontend signals, thresholds and incident triage; Render provides CPU/memory/limit time series; Prometheus/JVM/Hikari are opt-in | none | no CR-04B: external alert transport is provider/operations configuration, not a missing Sports subsystem; revisit only with a concrete alert destination/SLA |
 | CR-05 Performance | CR-05A + CR-05B1 + CR-05B2 PRODUCTION_VERIFIED | P1 | route split solved >500 kB; Player Detail render state cleaned; shared Player/Venue/Court cache policy aligned; terminal Check-In polling stops | none | no further CR-05 slice without a fresh measurable render/request/query finding |
-| CR-06 Load / scalability | CR-06B VERIFIED / CR-06C 100_SSE_PASS / 500_SSE_RUNNING | P2 | 100: 102/102 SSE, 0% errors, p95 257 ms, DB/loadgen headroom; isolated Docker environment verified | reviewed 500 evidence | Run only 500 SSE now; stop before 1k unless hard gates + resource review pass; remaining reconnect/poll/write/match/notification/spike/recovery modes stay open |
+| CR-06 Load / scalability | CR-06B VERIFIED / 100+500 SSE PASS / 1K FAIL / CR-06D OPTIMIZATION PRODUCTION_VERIFIED | P2 | O(1) admission fix improved 1k p95/p99/pool pressure but 1k still misses p95/pending gates; 2k blocked | new evidence on remaining connection-time contention / other CR-06C modes | Do not scale to 2k; test reconnect/poll/write/match/test-sink/spike/recovery independently and optimize only reproduced bottlenecks |
 | CR-07 Mobile / QR / PWA / notification | PHYSICAL_UAT_CHECKLIST_READY / UNVERIFIED_DEVICE | P1 | Automation + prior Android evidence retained; concise iPhone/Android checklist prepared | physical devices | Run `docs/08_VALIDATION_AND_CAPACITY_READINESS.md` checklist; do not infer device PASS from Chromium/WebKit |
 | CR-08 Finance / data integrity | CR-08A + CR-08B MERGED / VERIFIED | P1 | V16–V18 integrity plus explicit regression for settlement preservation, DB overpayment, HALF_UP rounding, Session-row lock serialization and immutable shuttle snapshots | none | no further finance slice without a concrete evidence-backed gap |
 | CR-09 Host / Player UX | CR-09A PRODUCTION_VERIFIED | P2 | Session Setup direct retry/pending feedback is live; Live Session and Player routes already expose retry/error states | none | run a fresh evidence-driven Host/Player journey audit before opening another UX slice; no Host account management |
