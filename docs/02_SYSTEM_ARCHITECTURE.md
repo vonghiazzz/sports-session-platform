@@ -1,5 +1,16 @@
 # Sports Session Platform — System Architecture
 
+## CR-14 operational-state contracts — 2026-12-03
+
+- Finance “Thu đủ” is a persisted mutation, not an optimistic cosmetic toggle. It reuses the authoritative Session Finance save contract and refreshes the React Query cache from the response.
+- Shuttle preset “delete” is `active=false`; no preset row or historical Session Finance snapshot is deleted or rewritten.
+- Match `PLAYING` is authoritative over TurnCall acknowledgement state. TurnCall rows remain audit history, but Host badges, Player CTA and Control Center alerts must not represent a playing participant as still awaiting acknowledgement.
+- TurnCall initial delivery remains valid when a Match starts. The claim transaction sets `next_reminder_at=NULL` for a PLAYING Match so no retry is scheduled. PostgreSQL requires the alternate CASE value to be explicitly cast to `timestamp with time zone`.
+- The overdue TurnCall metric counts only actionable calls whose Match is still `CREATED`; a `PLAYING` Match is intentionally excluded from both stale-alert presentation and overdue operational telemetry.
+- Audit navigation is a UI concern: open the panel, then scroll its stable DOM target into view. `prefers-reduced-motion: reduce` changes smooth scrolling to immediate scrolling.
+- Vietnamese copy changes only presentation strings. API enums, metrics, route segments, CSV machine headers and persistence identifiers remain stable.
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`; CR-14 adds no authentication, role, tenant or identity subsystem.
+
 ## CR-10A pilot analytics boundary — 2026-12-02
 
 Status: **PRODUCTION_VERIFIED** — PR #69 / merge `f4587fa911f5d0ee8f888e61bcc3d7d9cf175f91`; Render `dep-dc8465psrm7s73b0jbl0` LIVE; Flyway V18; Vercel frontend skipped.

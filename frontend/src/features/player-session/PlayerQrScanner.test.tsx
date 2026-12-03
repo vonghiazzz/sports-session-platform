@@ -91,7 +91,7 @@ describe('PlayerQrRescanButton', () => {
     await user.click(screen.getByRole('button', { name: 'Quét lại QR' }))
 
     expect(
-      screen.getByRole('heading', { name: 'Quét QR Player View' }),
+      screen.getByRole('heading', { name: 'Quét QR trang người chơi' }),
     ).toBeVisible()
     expect(getUserMedia).toHaveBeenCalledWith({
       audio: false,
@@ -106,11 +106,11 @@ describe('PlayerQrRescanButton', () => {
     ).toHaveTextContent(/iPhone\/iPad/)
     expect(screen.getByText(/Android:/)).toBeVisible()
     expect(screen.getByText('Quét từ ảnh')).toBeVisible()
-    expect(screen.getByLabelText('Hoặc dán link Player View')).toBeVisible()
+    expect(screen.getByLabelText('Hoặc dán liên kết trang người chơi')).toBeVisible()
 
     await user.click(screen.getByRole('button', { name: 'Đóng' }))
     expect(
-      screen.queryByRole('heading', { name: 'Quét QR Player View' }),
+      screen.queryByRole('heading', { name: 'Quét QR trang người chơi' }),
     ).not.toBeInTheDocument()
   })
 })
@@ -130,7 +130,7 @@ describe('PlayerQrScanner recovery inputs', () => {
 
     render(<PlayerQrScanner onClose={vi.fn()} onScanned={onScanned} />)
 
-    const input = screen.getByLabelText('Hoặc dán link Player View')
+    const input = screen.getByLabelText('Hoặc dán liên kết trang người chơi')
     await user.type(input, '/player-session/550e8400-e29b-41d4-a716-446655440002')
     await user.click(screen.getByRole('button', { name: 'Mở link' }))
 
@@ -158,14 +158,14 @@ describe('PlayerQrScanner recovery inputs', () => {
     render(<PlayerQrScanner onClose={vi.fn()} onScanned={onScanned} />)
 
     await user.type(
-      screen.getByLabelText('Hoặc dán link Player View'),
+      screen.getByLabelText('Hoặc dán liên kết trang người chơi'),
       '/player-session/not-a-uuid',
     )
     await user.click(screen.getByRole('button', { name: 'Mở link' }))
 
     expect(onScanned).not.toHaveBeenCalled()
     expect(
-      screen.getByText(/không phải Player View của website hiện tại/i),
+      screen.getByText(/không phải trang người chơi của website hiện tại/i),
     ).toBeVisible()
   })
 

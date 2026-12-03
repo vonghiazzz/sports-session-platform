@@ -1,5 +1,16 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-14 release policy — 2026-12-03
+
+- Batch changes both frontend and backend; Flyway remains V18 and no production database mutation is required.
+- Do not deploy while local full regression or exact-head CI is incomplete.
+- After exact-head CI passes, use at most one useful Vercel Preview for the complete CR-14 batch. Reuse an automatic exact-SHA Preview when available; do not create duplicates.
+- After merge, observe one automatic Vercel Production deployment and one automatic Render deployment. Do not manually redeploy the same SHA.
+- Production smoke must cover Host root/Live Session lazy asset, Player app/manifest, health, Render startup, PostgreSQL/Flyway V18, absence of runtime errors, and the non-destructive visible CR-14 labels.
+- Do not execute destructive payment/preset/Match fixtures against production. Mutation behavior is accepted through isolated PostgreSQL and Preview/local tests.
+- No hosting upgrade, multi-host pilot, cloud expansion, EOP/IAM or Sports authentication work is authorized by CR-14.
+- Local release gate is complete: dependency audits clean, frontend 550/550, backend 770/770, build/JAR PASS, fresh PostgreSQL 18.4 through Flyway V18 PASS. Hosted Chromium/WebKit, PR CI and Preview remain required before merge.
+
 ## CR-10A production release evidence — 2026-12-02
 
 - Final corrected code head: `2de2e7c73059e89d2ef1dade83253b527c65df22`.

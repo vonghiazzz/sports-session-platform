@@ -1,5 +1,20 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-03 — CR-14 local full regression verified
+
+- Continued the existing `feature/cr-14-host-operational-ux` branch rather than duplicating CR-14A/B/C/E work.
+- CR-14A persists “Thu đủ” through the authoritative Finance save before updating the visible settled state.
+- CR-14B deactivates shuttle presets while preserving historical Finance snapshots.
+- CR-14C makes Match `PLAYING` authoritative in Host/Player presentation and stops scheduling reminder retries after the initial claim.
+- CR-14D completes visible Vietnamese Host/Player terminology without changing machine contracts.
+- CR-14E scrolls to the audit log on first and repeated activation with reduced-motion support.
+- Targeted frontend: 136/136 PASS. PostgreSQL 18.4 Start Match integration: 23/23 PASS after fixing an explicit `timestamptz` cast found by the first real database run.
+- Full frontend gate: both dependency audits clean, lint PASS with two unchanged warnings, 550/550 tests and production build PASS.
+- Full backend gate: 770/770 PASS, fresh PostgreSQL 18.4 through all 20 Flyway migrations, Hibernate startup and JAR packaging PASS.
+- Full regression found and corrected one stale observability test contract: overdue TurnCall telemetry now explicitly asserts `CREATED` and rejects `PLAYING`, matching CR-14C rather than weakening the assertion.
+- No migration, seed, production data, EOP or IAM change. `DEFERRED_EOP_INTEGRATION` remains unchanged.
+- Decision: hold Preview/Production until full regression and exact-head CI; one Preview and one Production per completed batch.
+
 ## 2026-12-02 — CR-10A production verified
 
 - Final corrected code head `2de2e7c73059e89d2ef1dade83253b527c65df22` passed compatibility `46922775381` and DR `46922775529`; duplicate same-SHA recovery runs also passed.

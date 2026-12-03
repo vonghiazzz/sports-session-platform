@@ -1,5 +1,33 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-14 local release gate — 2026-12-03
+
+Frontend targeted gate:
+
+- **14 test files, 136 tests PASS**;
+- covers collect-full persistence/failure, preset soft deactivation, playing-state precedence, stale Control Center alert suppression, Player CTA removal during play, Vietnamese Host/Player labels, audit scrolling and reduced motion;
+- the existing Live Session realism test now scopes Player-name assertions to the Player region and History dialog, preserving its intent after replacement controls legitimately render additional names.
+
+Backend PostgreSQL 18.4 gate:
+
+- `StartMatchApiIntegrationTest`: **23 PASS, 0 failures, 0 errors, 0 skipped**;
+- fresh Testcontainers database validated and applied all 20 migrations through Flyway V18; Hibernate startup validation passed;
+- the first run exposed a real PostgreSQL type error in the new TurnCall retry CASE expression (`timestamptz` versus inferred `text`); the query now explicitly casts the next-reminder parameter and the rerun passed;
+- verifies concurrent claim behavior and that a PLAYING Match receives no subsequent reminder schedule.
+
+Full local regression:
+
+- `npm audit`: **0 vulnerabilities**; `npm audit --omit=dev`: **0 vulnerabilities**;
+- frontend lint PASS with two unchanged warnings (`react-refresh/only-export-components` and `react-hooks/set-state-in-effect`); no suppression was added;
+- frontend full suite: **69 files, 550 tests PASS**; production build PASS and no emitted JavaScript chunk exceeds 500 kB;
+- backend `mvn clean verify`: **770 tests PASS**, 0 failures, 0 errors, 0 skipped; JAR packaging PASS;
+- fresh PostgreSQL 18.4 Testcontainers databases repeatedly validate/apply all 20 Flyway migrations through V18 and complete Hibernate startup;
+- total local automated regression: **1,320 tests PASS**.
+
+The first full backend run found one stale metrics assertion expecting overdue alerts for `PLAYING` Matches. The assertion now pins the intended CR-14C contract (`CREATED` included, `PLAYING` excluded) and its focused rerun passed 2/2 before the 770-test clean verify. Tests were not removed or weakened to obtain PASS.
+
+Chromium/WebKit and hosted exact-head CI remain PR gates.
+
 ## CR-10A production verification — 2026-12-02
 
 - Final corrected code head: `2de2e7c73059e89d2ef1dade83253b527c65df22`.

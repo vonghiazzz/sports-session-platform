@@ -89,7 +89,7 @@ public class TurnCallRepository {
                             WHERE m.id = tc.match_id
                               AND m.status = 'PLAYING'
                         ) THEN NULL
-                        ELSE ?
+                        ELSE CAST(? AS timestamp with time zone)
                     END,
                     updated_at = ?
                 WHERE tc.id = ?

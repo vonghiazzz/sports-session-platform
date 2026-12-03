@@ -41,11 +41,12 @@ describe('Player iPhone install guide', () => {
     render(<PlayerPwaInstallGuide />)
 
     expect(
-      screen.getByRole('heading', { name: 'Giữ Player View và nhận thông báo' }),
+      screen.getByRole('heading', { name: 'Giữ trang người chơi và nhận thông báo' }),
     ).toBeVisible()
     expect(screen.getByText(/Chia sẻ trong Safari/)).toBeVisible()
     expect(screen.getByText(/Thêm vào màn hình chính/)).toBeVisible()
     expect(screen.getByText(/Bật thông báo tới lượt/)).toBeVisible()
+    expect(screen.queryByText(/Player View|host|web app/i)).not.toBeInTheDocument()
   })
 
   it('shows Chrome wording for Chrome on iPhone', () => {

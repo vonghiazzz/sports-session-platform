@@ -231,6 +231,6 @@ export function composeFairPlayAnalytics(
         left.participantCode - right.participantCode,
     ),
     methodology:
-      'Điểm ước tính = 40% cân bằng số trận + 40% cân bằng thời gian chờ + 20% đa dạng đồng đội/đối thủ. Thời gian chờ được suy ra từ check-in, timeline trận, trạng thái chờ hiện tại và tổng thời gian tạm nghỉ.',
+      'Điểm ước tính = 40% cân bằng số trận + 40% cân bằng thời gian chờ + 20% đa dạng đồng đội/đối thủ. Thời gian chờ được suy ra từ thời điểm điểm danh, dòng thời gian trận, trạng thái chờ hiện tại và tổng thời gian tạm nghỉ.',
   }
 }

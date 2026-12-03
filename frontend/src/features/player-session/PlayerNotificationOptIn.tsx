@@ -26,7 +26,7 @@ const PUSH_STATUS_MESSAGE: Record<Exclude<OptInStatus, 'unsupported' | 'denied'>
 function pushStatusMessage(status: OptInStatus): string {
   const environment = getPlayerPwaEnvironment()
   if (status === 'unsupported' && environment.isIos && !environment.isStandalone) {
-    return 'Trên iPhone, hãy thêm Player View vào Màn hình chính, mở ứng dụng “Người chơi”, rồi bật thông báo.'
+    return 'Trên iPhone, hãy thêm trang người chơi vào Màn hình chính, mở ứng dụng “Người chơi”, rồi bật thông báo.'
   }
   if (status === 'denied' && environment.isIos && environment.isStandalone) {
     return 'Thông báo đang bị tắt. Mở Cài đặt iPhone > Thông báo > Người chơi > bật Cho phép thông báo, rồi mở lại ứng dụng.'

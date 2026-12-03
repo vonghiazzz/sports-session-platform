@@ -41,7 +41,7 @@ export function ResolvedPlayerAccess({
         </h2>
         <p>
           Bạn có thể bỏ qua bước này và vẫn xem trạng thái, nhận thông báo
-          và xác nhận đã thấy bình thường. Số điện thoại chỉ giúp host nhận
+          và xác nhận đã thấy bình thường. Số điện thoại chỉ giúp người tổ chức nhận
           diện người chơi rõ hơn.
         </p>
       </div>

@@ -169,7 +169,7 @@ export function PlayerSessionScreen({
       {(model.sessionStatus === 'COMPLETED' || model.sessionStatus === 'CANCELLED') && (
         <section className="player-session-ended" role="status">
           <strong>Phiên này đã kết thúc.</strong>
-          <span>Để tham gia phiên mới, hãy quét QR mới do host cung cấp.</span>
+          <span>Để tham gia phiên mới, hãy quét QR mới do người tổ chức cung cấp.</span>
           <PlayerQrRescanButton label="Quét QR phiên mới" />
         </section>
       )}

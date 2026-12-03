@@ -122,7 +122,7 @@ describe('PlayerPwaLaunchPage', () => {
     expect(
       screen.getByRole('heading', { name: 'Cần quét lại QR' }),
     ).toBeVisible()
-    expect(screen.getByText(/quét lại mã cá nhân do host cung cấp/i)).toBeVisible()
+    expect(screen.getByText(/quét lại mã cá nhân do người tổ chức cung cấp/i)).toBeVisible()
     expect(resolveMock).not.toHaveBeenCalled()
   })
 

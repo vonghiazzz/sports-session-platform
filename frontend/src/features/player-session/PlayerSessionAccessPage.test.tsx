@@ -238,7 +238,7 @@ describe('PlayerSessionAccessPage', () => {
     expect(
       await screen.findByText('Phiên này đã kết thúc.'),
     ).toBeVisible()
-    expect(screen.getByText(/quét QR mới do host cung cấp/i)).toBeVisible()
+    expect(screen.getByText(/quét QR mới do người tổ chức cung cấp/i)).toBeVisible()
   })
 
   it('shows the safe not-found state for an unknown token', async () => {

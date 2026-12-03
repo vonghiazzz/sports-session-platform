@@ -1,9 +1,27 @@
 # Sports Session Platform — Master Plan
 
+## CR-14 operational UX batch — 2026-12-03
+
+Status: **LOCAL_FULL_REGRESSION_VERIFIED / PR_GATE_PENDING** on `feature/cr-14-host-operational-ux`, based on `main@f0a353d1af8e9ba0974066abc3e9a28e99cb6383`.
+
+| Slice | Status | Acceptance evidence |
+|---|---|---|
+| CR-14A | DONE LOCALLY | “Thu đủ” persists the full finance request before showing the saved state; zero/already-paid rows stay disabled |
+| CR-14B | DONE LOCALLY | deleting a shuttle preset is a soft deactivation through the existing update API; historical Session Finance snapshots remain immutable |
+| CR-14C | DONE LOCALLY | PLAYING Match state supersedes stale TurnCall acknowledgement badges in Host/Player UI; Control Center ignores stale playing-match alerts; first call remains deliverable but no reminder retry is scheduled |
+| CR-14D | DONE LOCALLY | visible Host/Player operational terms are Vietnamese; protocol/domain identifiers remain unchanged |
+| CR-14E | DONE LOCALLY | opening an already-visible or newly-opened audit panel scrolls to it; reduced-motion preference uses instant scrolling |
+
+Targeted evidence: frontend **136/136 PASS across 14 files**; PostgreSQL 18.4 `StartMatchApiIntegrationTest` **23/23 PASS** after correcting the CR-14C `timestamptz` SQL cast.
+
+Full local gate: frontend dependency audits report **0 vulnerabilities**, lint PASS with two pre-existing warnings, **550/550 tests across 69 files**, and production build PASS; backend `mvn clean verify` reports **770/770 PASS**, fresh PostgreSQL 18.4 Flyway V1–V18 migration/validation, Hibernate startup and packaged JAR PASS. Total automated local regression: **1,320 tests**. No migration, production data, EOP or IAM change.
+
+Next gate: exact-head PR CI including Chromium/WebKit, exactly one useful Preview, merge, one automatic Production release and production smoke. EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+
 Source baseline: main f4587fa911f5d0ee8f888e61bcc3d7d9cf175f91 after CR-10A production verification. Historical records below are dated snapshots; current task status belongs in this Master Plan.
 
 
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 Source of truth for optimization execution after Player PWA, TurnCall, finance, match planning, and QR rescan reached production.
 
 ## Current checkpoint — 2026-12-02 (P0–P2 production verified; Sports Independent Readiness active)
