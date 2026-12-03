@@ -1,8 +1,8 @@
 # CR-16B — Active Session Release Gate Architecture
 
-**Task:** SPORTS-CR16B-DESIGN-01  
-**Status:** DESIGN COMPLETE / PM REVIEW REQUIRED / IMPLEMENTATION NOT AUTHORIZED  
-**Baseline:** `main` at `d52adf6eafb76027a32e5c1238024e48305f452f`  
+**Task:** SPORTS-CR16B-DESIGN-01
+**Status:** DESIGN COMPLETE / PM REVIEW REQUIRED / IMPLEMENTATION NOT AUTHORIZED
+**Baseline:** `main` at `d52adf6eafb76027a32e5c1238024e48305f452f`
 **Scope:** Design only. No source, provider settings, production deployment, or PR #99 changes.
 
 ## 1. Executive decision
