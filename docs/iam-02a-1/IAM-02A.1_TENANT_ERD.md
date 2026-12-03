@@ -57,6 +57,7 @@
 | workspace_invitations | workspace_id | Invitation is local |
 | permission_overrides | workspace_id | Membership-local override |
 | players | workspace_id | One profile per Workspace |
+| player_identity_links | workspace_id + player_id | Optional future link to verified EOP identity; no global Player identity |
 | player_sport_profiles | workspace_id + player_id | Same Workspace Player |
 | player_ratings | workspace_id + player_id | Workspace-local Rating |
 | rating_events | workspace_id + Session/Match/Participant/Rating IDs | Same Workspace evidence |
@@ -90,13 +91,14 @@ The following candidate keys are required before the corresponding composite FKs
 | sports_workspaces | PK (id) |
 | workspace_memberships | PK (id); UNIQUE (workspace_id, id) |
 | players | PK (id); UNIQUE (workspace_id, id) |
+| player_identity_links | PK (id); partial UNIQUE active (workspace_id, player_id); no uniqueness on EOP subject |
 | player_sport_profiles | PK (id); UNIQUE (workspace_id, player_id, sport_code) |
 | player_ratings | PK (id); UNIQUE (workspace_id, id); UNIQUE (workspace_id, player_id, sport_code, match_format); UNIQUE (workspace_id, player_id, sport_code, match_format, id) |
 | venues | PK (id); UNIQUE (workspace_id, id) |
 | courts | PK (id); UNIQUE (venue_workspace_id, venue_id, id) |
 | venue_access_grants | PK (id); UNIQUE (grantee_workspace_id, owner_workspace_id, venue_id, id) |
 | venue_access_grant_courts | PK (id); UNIQUE (grantee_workspace_id, owner_workspace_id, venue_id, grant_id, court_id) |
-| sessions | PK (id); UNIQUE (workspace_id, id); UNIQUE (workspace_id, id, venue_id, venue_owner_workspace_id, venue_access_grant_id) |
+| sessions | PK (id); UNIQUE (workspace_id, id); UNIQUE (workspace_id, id, venue_id, venue_owner_workspace_id); UNIQUE (workspace_id, id, venue_access_grant_id); UNIQUE (workspace_id, id, venue_id, venue_owner_workspace_id, venue_access_grant_id) |
 | session_participants | PK (id); UNIQUE (workspace_id, session_id, id); UNIQUE (workspace_id, session_id, id, player_id); UNIQUE (workspace_id, session_id, player_id) |
 | session_courts | PK (id); UNIQUE (workspace_id, session_id, id); UNIQUE (workspace_id, session_id, court_id) |
 | matches | PK (id); UNIQUE (workspace_id, session_id, id); UNIQUE (workspace_id, session_id, id, session_court_id) |
@@ -138,7 +140,8 @@ Each child tuple below references the exact parent candidate key shown in Sectio
 | sessions (workspace_id, venue_owner_workspace_id, venue_id, venue_access_grant_id) | venue_access_grants (grantee_workspace_id, owner_workspace_id, venue_id, id) | UNIQUE exact; applies to borrowed path when grant ID is non-NULL |
 | session_participants (workspace_id, session_id) | sessions (workspace_id, id) | UNIQUE exact |
 | session_participants (workspace_id, player_id) | players (workspace_id, id) | UNIQUE exact |
-| session_courts (workspace_id, session_id, venue_id, venue_owner_workspace_id, venue_access_grant_id) | sessions (workspace_id, id, venue_id, venue_owner_workspace_id, venue_access_grant_id) | UNIQUE exact |
+| session_courts (workspace_id, session_id, venue_id, venue_owner_workspace_id) | sessions (workspace_id, id, venue_id, venue_owner_workspace_id) | UNIQUE exact; always applies to own and borrowed paths |
+| session_courts (workspace_id, session_id, venue_access_grant_id) | sessions (workspace_id, id, venue_access_grant_id) | UNIQUE exact; borrowed path only when grant ID is non-NULL |
 | session_courts (venue_owner_workspace_id, venue_id, court_id) | courts (venue_workspace_id, venue_id, id) | UNIQUE exact |
 | session_courts (workspace_id, venue_owner_workspace_id, venue_id, venue_access_grant_id, court_id) | grant_courts (grantee_workspace_id, owner_workspace_id, venue_id, grant_id, court_id) | UNIQUE exact; applies to borrowed path when grant ID is non-NULL |
 | matches (workspace_id, session_id) | sessions (workspace_id, id) | UNIQUE exact |
@@ -207,7 +210,7 @@ session_courts carries:
 - venue_access_grant_id
 - court_id
 
-It references the exact Session candidate key, the Court candidate key and, for borrowed use, the exact grant-Court candidate key.
+It uses two Session FKs: a non-null owner/Venue FK that always applies, and a nullable grant-ID FK that applies only to borrowed use. It also references the Court candidate key and, for borrowed use, the exact grant-Court candidate key. This avoids PostgreSQL MATCH SIMPLE skipping the only Session FK when grant_id is NULL on the own-Venue path.
 
 The same exactly-one-path CHECK applies. This ensures a SessionCourt cannot silently switch to another Venue, owner or grant.
 
