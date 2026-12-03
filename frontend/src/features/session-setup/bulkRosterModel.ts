@@ -10,6 +10,7 @@ const aliases = new Map<string, SkillLevel>(BADMINTON_SKILL_LEVELS.map(level => 
 aliases.set('y', 'WEAK')
 aliases.set('y-', 'WEAK_MINUS')
 aliases.set('y+', 'WEAK_PLUS')
+aliases.set('tbk', 'UPPER_INTERMEDIATE')
 
 export type BulkRow = {
   readonly line: number
