@@ -1,5 +1,21 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-06A isolated load operations — 2026-12-03
+
+Before a real remote load run:
+1. confirm the target is non-production;
+2. confirm the target runs the intended release SHA;
+3. confirm DB/storage is isolated and disposable/resettable, or explicitly accept retained synthetic fixtures;
+4. dry-run the exact footprint;
+5. begin at 100 players, not 10k;
+6. record HTTP/SSE latency, errors, CPU, JVM memory, Hikari active/pending and recovery;
+7. increase to 500→1k→2k→5k→10k only when the prior stage is healthy;
+8. stop on capacity instability rather than forcing the next stage.
+
+Existing Render staging services are Free/isolated but currently track older feature branches; they are not current-release capacity evidence. CR-06A does not change provider configuration or trigger a load.
+
+
+
 ## CR-13A commercial operations boundary — 2026-12-03
 
 - Do not create plans, subscriptions, credits or payment records in production from this design.

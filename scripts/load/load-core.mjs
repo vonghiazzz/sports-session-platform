@@ -10,6 +10,8 @@ const PRODUCTION_HOSTS = new Set([
   'sports-session-platform-web.vercel.app',
 ])
 
+const LOCAL_LOAD_HOSTS = new Set(['localhost', '127.0.0.1', '::1'])
+
 export function assertSafeLoadTarget(baseUrl, allowProduction = false) {
   const url = new URL(baseUrl)
   if (!['http:', 'https:'].includes(url.protocol)) {
@@ -21,6 +23,55 @@ export function assertSafeLoadTarget(baseUrl, allowProduction = false) {
     )
   }
   return url.origin
+}
+
+export function assertRemoteFixtureApproval(baseUrl, allowPersistentFixtures = false) {
+  const url = new URL(baseUrl)
+  if (LOCAL_LOAD_HOSTS.has(url.hostname)) return url.origin
+  if (!allowPersistentFixtures) {
+    throw new Error(
+      `Refusing remote load target ${url.hostname}: this harness creates persistent synthetic fixtures and has no cleanup path. Use an ephemeral/resettable isolated database, or set LOAD_ALLOW_PERSISTENT_FIXTURES=true only after explicitly accepting fixture retention.`,
+    )
+  }
+  return url.origin
+}
+
+function positiveInteger(name, value) {
+  const number = Number(value)
+  if (!Number.isInteger(number) || number < 1) {
+    throw new Error(`${name} must be a positive integer`)
+  }
+  return number
+}
+
+export function withScenarioOverrides(
+  scenario,
+  { sessions = null, playersPerSession = null, courtsPerSession = null } = {},
+) {
+  return {
+    ...scenario,
+    sessions: sessions === null || sessions === undefined
+      ? scenario.sessions
+      : positiveInteger('LOAD_SESSIONS', sessions),
+    playersPerSession: playersPerSession === null || playersPerSession === undefined
+      ? scenario.playersPerSession
+      : positiveInteger('LOAD_PLAYERS_PER_SESSION', playersPerSession),
+    courtsPerSession: courtsPerSession === null || courtsPerSession === undefined
+      ? scenario.courtsPerSession
+      : positiveInteger('LOAD_COURTS_PER_SESSION', courtsPerSession),
+  }
+}
+
+export function fixtureFootprint(scenario) {
+  const players = scenario.sessions * scenario.playersPerSession
+  return {
+    venues: 1,
+    courts: scenario.courtsPerSession,
+    sessions: scenario.sessions,
+    players,
+    participants: players,
+    personalAccessReads: players,
+  }
 }
 
 export function scaledScenario(name, scale = 1) {

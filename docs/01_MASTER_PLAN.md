@@ -1,5 +1,35 @@
 # Sports Session Platform — Master Plan
 
+## CR-06A load-harness safety and exact-ramp planning — 2026-12-03
+
+Status: **HARNESS_SAFETY_HARDENED / REMOTE_LOAD_NOT_RUN**
+
+Audit findings:
+- existing harness correctly blocks production, but remote staging was previously allowed by default;
+- fixture bootstrap creates persistent synthetic Venue/Court/Player/Session data and has no cleanup path;
+- existing Render staging services are isolated/free but point to older feature branches rather than the current CR-14 application release;
+- `LOAD_SCALE` scales both Sessions and players/Session, so it is not an exact 100→500→1k→2k→5k→10k player ramp.
+
+Implementation:
+- block real remote non-production fixture creation unless `LOAD_ALLOW_PERSISTENT_FIXTURES=true` is explicitly supplied;
+- keep localhost/local isolated runs allowed by default;
+- add exact Session/player/Court overrides;
+- add `LOAD_DRY_RUN=true` to print footprint with zero network requests;
+- add deterministic fixture-footprint calculation and a 100→10k planning table;
+- add load harness unit/syntax checks to shared CI.
+
+Release boundary:
+- **no load test is executed by CR-06A**;
+- current staging cannot be used as current-release capacity evidence until code SHA and DB reset/cleanup policy are aligned;
+- production load remains prohibited by default.
+
+Next:
+- provision or identify a current-release isolated resettable target without new unapproved cost;
+- run 100 first, inspect metrics/recovery, then ramp only when the prior stage is healthy;
+- 10k remains `NOT_PROVEN`.
+
+
+
 ## CR-13A business model and pricing decision framework — 2026-12-03
 
 Status: **DESIGN_COMPLETE / BILLING_NOT_AUTHORIZED**
@@ -113,7 +143,7 @@ Source of truth for optimization execution after Player PWA, TurnCall, finance, 
 - The P0–P2 release roadmap is complete. Do **not** invent a P2.5 item.
 - Next gate: **Sports Independent Readiness**. EOP/IAM integration is explicitly deferred to a separate workstream and does not block independent Sports hardening.
 - IAM architecture remains **DESIGN / UNVERIFIED** and is marked `DEFERRED_EOP_INTEGRATION`. Do not build replacement Authentication/User/Role/Permission in Sports.
-- Current independent execution: **CR-13A business-model/pricing design** after CR-12A preparation. No billing implementation or paid pilot is authorized; EOP/IAM remains deferred.
+- Current independent execution: **CR-06A load-harness safety hardening**. No remote load is executed until current-release isolated/resettable infrastructure is verified; production load remains prohibited.
 - Vercel affected-project deployment skipping was enabled after P2.4 to reduce non-frontend deployment noise; verify it on the next natural docs/backend-only change rather than creating a synthetic deployment.
 
 ## Current status matrix
@@ -151,7 +181,7 @@ Status: **DONE — source/config/deployment audit completed on main `b2775cb`**
 | CR-03 Security hardening | PRODUCTION_VERIFIED — CR-03A/CR-03B/CR-03C/CR-03D/CR-03E verified | P0 | Independent security hardening is live: capability validation/redaction, headers/no-store, bounded rate limits, SpringDoc default-off | Host auth/RBAC/tenant isolation deferred to EOP; multi-instance limiter needs shared store before horizontal scale | Re-audit residual independent security gaps; if none P0, advance to CR-04 Monitoring & Alerting |
 | CR-04 Monitoring / alerting | INDEPENDENT_BASELINE_COMPLETE | P1 | P0.4 + CR-04A cover backend/app/frontend signals, thresholds and incident triage; Render provides CPU/memory/limit time series; Prometheus/JVM/Hikari are opt-in | none | no CR-04B: external alert transport is provider/operations configuration, not a missing Sports subsystem; revisit only with a concrete alert destination/SLA |
 | CR-05 Performance | CR-05A + CR-05B1 + CR-05B2 PRODUCTION_VERIFIED | P1 | route split solved >500 kB; Player Detail render state cleaned; shared Player/Venue/Court cache policy aligned; terminal Check-In polling stops | none | no further CR-05 slice without a fresh measurable render/request/query finding |
-| CR-06 Load / scalability | HARNESS_READY | P2 | P0.5 harness supports 50, 1,000 and 5,000-player scenarios plus 1,000 Player SSE + 20 Host SSE; no 10k evidence | isolated test infra | Ramp 100→500→1k→2k→5k→10k only where staging capacity permits; record latency/errors/CPU/memory/DB/SSE/recovery |
+| CR-06 Load / scalability | CR-06A HARNESS_SAFETY_HARDENED / LOAD_NOT_RUN | P2 | Production blocked; remote persistent-fixture guard + dry-run footprint + exact ramp overrides added; existing staging is on old branches and harness has no cleanup | current-release isolated resettable test infra | Align staging SHA + disposable/resettable DB, then ramp 100→500→1k→2k→5k→10k; never infer 10k evidence from dry-run |
 | CR-07 Mobile / QR / PWA / notification | PARTIAL | P1 | Chromium/WebKit automated gates and prior Android Chrome native UAT PASS; physical iPhone remains UNVERIFIED_DEVICE | physical devices | Preserve iPhone features; real-device checklist for install, lock/background notification, routing, camera/torch/photo/manual/reconnect |
 | CR-08 Finance / data integrity | CR-08A + CR-08B MERGED / VERIFIED | P1 | V16–V18 integrity plus explicit regression for settlement preservation, DB overpayment, HALF_UP rounding, Session-row lock serialization and immutable shuttle snapshots | none | no further finance slice without a concrete evidence-backed gap |
 | CR-09 Host / Player UX | CR-09A PRODUCTION_VERIFIED | P2 | Session Setup direct retry/pending feedback is live; Live Session and Player routes already expose retry/error states | none | run a fresh evidence-driven Host/Player journey audit before opening another UX slice; no Host account management |

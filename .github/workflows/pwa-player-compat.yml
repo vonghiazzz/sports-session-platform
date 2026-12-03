@@ -8,6 +8,7 @@ on:
       - 'frontend/**'
       - 'backend/**'
       - 'scripts/cost/**'
+      - 'scripts/load/**'
       - '.github/workflows/pwa-player-compat.yml'
       - 'docs/02_SYSTEM_ARCHITECTURE.md'
       - 'docs/03_TESTING_AND_QUALITY.md'
@@ -48,6 +49,10 @@ jobs:
         run: npm run build
       - name: CR-11 infrastructure cost model tests
         run: node --test scripts/cost/infrastructure-cost.test.mjs
+      - name: CR-06 load harness safety tests
+        run: |
+          node --test scripts/load/load-core.test.mjs
+          node --check scripts/load/session-load.mjs
 
   backend-push:
     runs-on: ubuntu-latest

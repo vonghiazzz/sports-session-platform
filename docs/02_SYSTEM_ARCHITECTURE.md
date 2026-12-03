@@ -1,5 +1,17 @@
 # Sports Session Platform — System Architecture
 
+## CR-06A load-test boundary — 2026-12-03
+
+- Load tooling remains under `scripts/load/` and is not part of frontend/backend runtime.
+- Production hosts stay denylisted by default.
+- Remote non-production targets now require explicit acknowledgement because the harness creates persistent synthetic fixtures and currently has no cleanup path.
+- Dry-run performs no HTTP requests and exists only for capacity planning.
+- Exact Session/player/Court overrides avoid treating nonlinear `LOAD_SCALE` as exact player-count evidence.
+- A staging URL is not sufficient evidence by itself: the running commit and database isolation/reset policy must match the intended test.
+- No CR-06A load was sent to Render, Vercel or production.
+
+
+
 ## CR-13A commercial architecture boundary — 2026-12-03
 
 - Pricing design is documentation only; runtime architecture is unchanged.
