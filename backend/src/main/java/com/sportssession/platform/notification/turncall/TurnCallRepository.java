@@ -20,8 +20,8 @@ public class TurnCallRepository {
                    tc.next_reminder_at, tc.reminder_count, tc.last_reminder_at,
                    tc.cancelled_at, tc.updated_at
             FROM sports_private.turn_calls tc
-            LEFT JOIN courts c ON c.id = tc.court_id
-            JOIN players p ON p.id = tc.player_id
+            LEFT JOIN public.courts c ON c.id = tc.court_id
+            JOIN public.players p ON p.id = tc.player_id
             """;
 
     private final JdbcTemplate jdbc;
@@ -30,8 +30,8 @@ public class TurnCallRepository {
         this.jdbc = jdbc;
     }
 
-    public void insertForParticipant(MatchStarted event, UUID participantId) {
-        insertForParticipant(
+    public int insertForParticipant(MatchStarted event, UUID participantId) {
+        return insertForParticipant(
                 event.matchId(),
                 event.sessionId(),
                 event.courtId(),
@@ -40,20 +40,20 @@ public class TurnCallRepository {
         );
     }
 
-    public void insertForParticipant(
+    public int insertForParticipant(
             UUID matchId,
             UUID sessionId,
             UUID courtId,
             UUID participantId,
             Instant occurredAt
     ) {
-        jdbc.update("""
+        return jdbc.update("""
                 INSERT INTO sports_private.turn_calls (
                     id, match_id, session_id, session_participant_id, player_id, court_id,
                     created_at, expires_at, next_reminder_at, reminder_count, updated_at
                 )
                 SELECT ?, ?, ?, sp.id, sp.player_id, ?, ?, ?, ?, 0, ?
-                FROM session_participants sp
+                FROM public.session_participants sp
                 WHERE sp.id = ? AND sp.session_id = ?
                 ON CONFLICT (match_id, session_participant_id) DO NOTHING
                 """, UUID.randomUUID(), matchId, sessionId, courtId,
@@ -179,10 +179,13 @@ public class TurnCallRepository {
 
     public List<TurnCall> findForToken(UUID token) {
         return jdbc.query(SELECT_COLUMNS + """
-                JOIN session_participants owner ON owner.id = tc.session_participant_id
-                JOIN matches m ON m.id = tc.match_id
+                JOIN public.session_participants owner ON owner.id = tc.session_participant_id
+                JOIN public.matches m ON m.id = tc.match_id
                 WHERE owner.personal_access_token = ?
-                  AND m.status = 'CREATED'
+                  AND (
+                    m.status = 'CREATED'
+                    OR (m.status = 'PLAYING' AND tc.created_at > m.started_at)
+                  )
                   AND tc.cancelled_at IS NULL
                 ORDER BY tc.created_at DESC, tc.id
                 """, TurnCallRepository::map, token);
@@ -190,7 +193,7 @@ public class TurnCallRepository {
 
     public List<TurnCall> findForSession(UUID sessionId) {
         return jdbc.query(SELECT_COLUMNS + """
-                JOIN matches m ON m.id = tc.match_id
+                JOIN public.matches m ON m.id = tc.match_id
                 WHERE tc.session_id = ?
                   AND m.status IN ('CREATED', 'PLAYING')
                   AND tc.cancelled_at IS NULL
@@ -203,6 +206,36 @@ public class TurnCallRepository {
                 WHERE tc.match_id = ?
                 ORDER BY tc.created_at ASC, tc.session_participant_id
                 """, TurnCallRepository::map, matchId);
+    }
+
+    public boolean existsActiveCallForCourt(UUID courtId, UUID excludedMatchId) {
+        Boolean reserved = jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM sports_private.turn_calls tc
+                    JOIN public.matches m ON m.id = tc.match_id
+                    WHERE tc.court_id = ?
+                      AND m.status IN ('CREATED', 'PLAYING')
+                      AND tc.cancelled_at IS NULL
+                      AND (CAST(? AS uuid) IS NULL OR tc.match_id <> CAST(? AS uuid))
+                )
+                """, Boolean.class, courtId, excludedMatchId, excludedMatchId);
+        return Boolean.TRUE.equals(reserved);
+    }
+
+    public boolean existsActiveCallForParticipant(UUID participantId, UUID excludedMatchId) {
+        Boolean reserved = jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM sports_private.turn_calls tc
+                    JOIN public.matches m ON m.id = tc.match_id
+                    WHERE tc.session_participant_id = ?
+                      AND m.status IN ('CREATED', 'PLAYING')
+                      AND tc.cancelled_at IS NULL
+                      AND (CAST(? AS uuid) IS NULL OR tc.match_id <> CAST(? AS uuid))
+                )
+                """, Boolean.class, participantId, excludedMatchId, excludedMatchId);
+        return Boolean.TRUE.equals(reserved);
     }
 
     private static TurnCall map(ResultSet rs, int rowNumber) throws SQLException {

@@ -2,7 +2,6 @@ package com.sportssession.platform.notification.turncall;
 
 import com.sportssession.platform.match.application.MatchCancelled;
 import com.sportssession.platform.match.application.MatchParticipantReplaced;
-import com.sportssession.platform.match.application.MatchStarted;
 import com.sportssession.platform.session.realtime.PlayerSessionRealtimeReason;
 import com.sportssession.platform.session.realtime.PlayerSessionSnapshotChanged;
 import com.sportssession.platform.shared.observability.SportsPlatformMetrics;
@@ -38,18 +37,78 @@ public class TurnCallService {
         this.metrics = metrics;
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void createAfterCommit(MatchStarted event) {
-        event.participantIds().forEach(id ->
-                repository.insertForParticipant(event, id)
+    @Transactional
+    public void createForCall(
+            UUID matchId,
+            UUID sessionId,
+            UUID courtId,
+            List<UUID> participantIds,
+            Instant occurredAt
+    ) {
+        int created = 0;
+        for (UUID participantId : participantIds) {
+            created += repository.insertForParticipant(
+                    matchId, sessionId, courtId, participantId, occurredAt
+            );
+        }
+        if (created > 0) {
+            metrics.recordTurnCallsCreated(created);
+            events.publishEvent(PlayerSessionSnapshotChanged.participants(
+                    sessionId,
+                    Set.copyOf(participantIds),
+                    PlayerSessionRealtimeReason.TURN_CALL_CREATED,
+                    occurredAt
+            ));
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public boolean hasCalls(UUID matchId) {
+        return !repository.findForMatch(matchId).isEmpty();
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isFullyAcknowledged(UUID matchId) {
+        List<TurnCall> calls = repository.findForMatch(matchId);
+        return calls.size() == 4
+                && calls.stream().map(TurnCall::sessionParticipantId).distinct().count() == 4
+                && calls.stream().allMatch(call ->
+                        call.cancelledAt() == null
+                                && (call.acknowledgedAt() != null || call.arrivedAt() != null)
+                );
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isCourtReservedByAnotherMatch(UUID courtId, UUID currentMatchId) {
+        return repository.existsActiveCallForCourt(courtId, currentMatchId);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isParticipantReservedByAnotherMatch(UUID participantId, UUID currentMatchId) {
+        return repository.existsActiveCallForParticipant(participantId, currentMatchId);
+    }
+
+    @Transactional
+    public void replaceParticipant(
+            UUID matchId,
+            UUID sessionId,
+            UUID courtId,
+            UUID replacedParticipantId,
+            UUID replacementParticipantId,
+            Instant occurredAt
+    ) {
+        repository.cancelByMatchParticipant(matchId, replacedParticipantId, occurredAt);
+        int created = repository.insertForParticipant(
+                matchId, sessionId, courtId, replacementParticipantId, occurredAt
         );
-        metrics.recordTurnCallsCreated(event.participantIds().size());
-        events.publishEvent(PlayerSessionSnapshotChanged.participants(
-                event.sessionId(),
-                Set.copyOf(event.participantIds()),
-                PlayerSessionRealtimeReason.TURN_CALL_CREATED,
-                event.occurredAt()
-        ));
+        if (created > 0) {
+            events.publishEvent(PlayerSessionSnapshotChanged.participants(
+                    sessionId,
+                    Set.of(replacedParticipantId, replacementParticipantId),
+                    PlayerSessionRealtimeReason.PLAYER_REPLACED,
+                    occurredAt
+            ));
+        }
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
