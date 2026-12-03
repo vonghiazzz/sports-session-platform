@@ -223,3 +223,189 @@ Stop and report PM blocker if:
 - Emergency actor/approver identity cannot be independently verified.
 
 **No phase in this document is authorized for source implementation by the current DESIGN FINALIZATION assignment.**
+
+
+---
+
+# PM-required correction set — implementation prerequisites and bounded phases
+
+This section supersedes earlier abbreviated role/table/trigger steps. The current assignment remains DESIGN ONLY; no phase below is authorized for source implementation yet.
+
+## 1. Phase 0 must close two external bypasses before implementation can be released
+
+### 0A — Render deployment trigger
+- Separate PM-approved provider task must set Render Auto-Deploy to Manual/Off.
+- Restrict manual deploy and deploy API credentials to release coordinator/authorized operators.
+- Verify an ordinary merge to main cannot trigger a production deployment.
+- Verify release coordinator can trigger only an approved exact SHA/artifact and confirm provider-reported SHA.
+- Until verified, all backend production release is NO-GO.
+
+### 0B — Database identity/privilege separation
+Current `application.yml` enables startup Flyway and uses the same datasource credential hierarchy. Actual Render DB role is unknown. Before any executable migration:
+- Establish a NOLOGIN schema/table owner.
+- Establish a separate migration login used only by a migration job; do not place its credential in the runtime application process.
+- Disable startup Flyway in runtime after the migration job is operational.
+- App runtime and every background-job role are restricted DML roles; no owner/migrator/gate-owner membership.
+- Gate and audit function owners are NOLOGIN; release coordinator has EXECUTE only on controlled transition functions.
+- Capture role attributes, memberships, table owners, schema privileges, sequence grants and enabled triggers from a disposable PostgreSQL environment and later from an approved non-production environment.
+
+Exit tests:
+- Runtime/job roles cannot TRUNCATE, CREATE, ALTER, DROP, disable triggers, set session_replication_role, SET ROLE to owner, or modify flyway_schema_history.
+- Runtime cannot directly mutate session_audit_events.
+- Trigger-bound DML works without granting runtime direct EXECUTE on SECURITY DEFINER trigger functions.
+- Migration job can upgrade from V18 using its isolated credential.
+
+## 2. Phase 1 — Complete inventory and additive database proposal
+
+The migration inventory contains 21 mutable V18 business tables plus `players_player_code_seq`. Attach the generic write barrier to all 21, including:
+- all 19 public tables;
+- `sports_private.player_push_subscriptions`;
+- `sports_private.turn_calls`;
+- `public.session_audit_events`, including V15/V16 indirect trigger writes.
+
+The complete list and migration versions are in `CR16B_STATE_MATRIX.md`. There are no business-table exclusions. Flyway metadata, system catalogs and the sequence are separately controlled as described there.
+
+Trigger package must include:
+- Generic BEFORE INSERT/UPDATE/DELETE row trigger on every business table.
+- BEFORE TRUNCATE statement trigger on every business table as defense in depth.
+- Session admission trigger on `public.sessions` for INSERT with status IN_PROGRESS and UPDATE entering IN_PROGRESS.
+- Deterministic trigger naming/order so the generic barrier runs before the Session admission trigger.
+- V15/V16 audit functions converted to SECURITY DEFINER only after review of owner, fixed search_path, schema qualification and minimal privileges.
+
+No Team C Match/TurnCall/notification source files may be changed. The current V18 TurnCall table is in the write barrier; Team C's future CALLING/reservation state is added to the active-state integrity query only after its schema is accepted.
+
+## 3. Phase 2 — One-statement active-state observation
+
+Candidate Team A-owned source:
+- `releasegate/application/ActiveSessionStateReader`.
+- `releasegate/infrastructure/ActiveSessionStateRepository`.
+
+One SQL statement must return:
+- active count (COUNT DISTINCT Session IDs);
+- session-runtime anomaly count;
+- primary/replica indicator;
+- database/server identity;
+- statement timestamp.
+
+Use READ COMMITTED. The statement checks Session/Participant/Court/Match/MatchPlan/Finance/TurnCall/Push/Audit reference integrity and cross-Session relationships. Any missing parent or mismatch => UNKNOWN and active count NULL. Do not split count and anomaly queries.
+
+Tests before proceeding:
+- zero/one/multiple active Session;
+- two playing Courts in one Session count once;
+- parent IN_PROGRESS between queue turns counts;
+- missing parent/cross-session mismatch => UNKNOWN;
+- replica, failover, timeout or malformed query => UNKNOWN;
+- same-statement snapshot evidence.
+
+## 4. Phase 3 — Session admission fence and transaction lock protocol
+
+Candidate Team A-owned source:
+- `session/application/SessionService.java#startSession`.
+- `session/infrastructure/SessionRepository.java`.
+- new gate guard SQL functions/triggers from approved migration.
+
+Admission trigger must protect:
+1. INSERT with status IN_PROGRESS;
+2. UPDATE where status enters IN_PROGRESS.
+
+Both require admission shared transaction lock `(16416,2)` and gate mode OPEN. Runtime/job roles cannot bypass it.
+
+Lock protocol:
+- Generic business DML obtains shared write lock `(16416,1)` first.
+- Session start then obtains shared admission lock `(16416,2)`.
+- OPEN→QUIESCE_REQUESTED obtains exclusive admission lock only, writes state/audit, commits.
+- After active Sessions finish, DRAINING obtains exclusive write lock only, rechecks active count/anomalies in one fresh statement while holding it, updates state/audit and commits.
+- Never hold both exclusive locks in one transaction.
+- Candidate advisory keys require a database-wide collision check; repository source scan alone is not enough.
+
+Isolation/timeouts:
+- READ COMMITTED for every coordinator transaction.
+- Initial proposed lock_timeout 5s; active-state statement_timeout 10s.
+- Write-drain retries until configured deadline; never kill in-flight transactions.
+- 55P03 lock timeout: rollback/re-read/retry bounded.
+- 40P01 deadlock and 40001 serialization failure: whole transaction rollback; at most three idempotent retries with jitter; persistent failure => RECOVERY_REQUIRED.
+- 57014, connection failure or replica => UNKNOWN/NO-GO.
+- Only the stable token SPORTS_RELEASE_GATE_CLOSED maps to HTTP 503.
+
+Concurrency tests:
+- Session start lock wins; gate waits and counts new Session.
+- Quiesce lock wins; INSERT/UPDATE waits then rejects.
+- Race many app/job connections against the fence.
+- Verify no Session can commit after accepted zero.
+
+## 5. Phase 4 — Full write barrier and Finance protection
+
+Protect every mutable V18 business table, not only Session-scoped tables. Include scheduled Rating writes, Team C-owned TurnCall/Push writes, Shuttle Catalog and indirect audit rows.
+
+Finance source paths:
+- GET /api/sessions/{id}/finance — read-only.
+- PUT /api/sessions/{id}/finance — save.
+- POST /api/sessions/{id}/finance/close — close.
+- Shuttle Catalog create/update — separate global write.
+
+Save is a transactional aggregate replacement:
+- session_finances upsert;
+- shuttle snapshot delete/reinsert;
+- optional participant payment delete/reinsert with absolute amounts;
+- V15/V16 audit inserts.
+Close is transactional and uses COALESCE(closed_at), so repeated close is idempotent.
+
+Implementation must:
+- map gate token to HTTP 503 + Retry-After;
+- ensure all source/indirect DML rolls back as one transaction;
+- keep Finance form dirty and preserve values on 503;
+- no automatic POST/PUT replay;
+- explicit retry after refetch; same absolute PUT must not increment amount_paid;
+- optionally add an idempotency key only if PM accepts the API contract for duplicate audit-event suppression.
+
+Tests:
+- hold Finance save/close and verify DRAINING waits;
+- Finance 503 is all-or-nothing;
+- repeated PUT does not double payment;
+- repeated close is idempotent;
+- V15/V16 audit writes share the barrier;
+- catalog, rating and TurnCall worker DML are blocked after DRAINING.
+
+## 6. Phase 5 — Graceful shutdown and client continuity
+
+Keep existing Host/Player snapshot recovery:
+- Host reconnect invalidates/refetches Session, roster, Courts, Matches, MatchPlans and TurnCalls.
+- Player reconnect refetches authoritative snapshot; 5-second polling fallback remains.
+- No force reload while active Session/Match or dirty Finance form.
+- Close SSE emitters deliberately; do not wait 30-minute emitter timeout.
+- Graceful shutdown/readiness must be tested against current one-instance Render topology.
+- No Team C Service Worker/notification source changes in Team A scope.
+
+## 7. Phase 6 — Release coordinator and external provider gate
+
+No application release workflow can be considered safe while Render auto-deploy remains enabled.
+
+The release coordinator:
+1. verifies provider Auto-Deploy is Off and deploy authority restricted;
+2. verifies exact source SHA + immutable artifact digest and PM approval;
+3. engages QUIESCE_REQUESTED;
+4. waits for zero/known active state as required;
+5. drains all writes;
+6. marks DEPLOYING;
+7. invokes provider deployment;
+8. verifies exact deployed SHA/digest;
+9. checks readiness/schema/business integrity;
+10. opens gate only after successful verification.
+
+Any unknown provider response => RECOVERY_REQUIRED. Never auto-open on lease expiry.
+
+## 8. Updated implementation stop conditions
+
+Stop and report PM blocker if:
+- actual Render DB role cannot be separated from migration ownership;
+- any app/job role is owner/superuser or can disable/skip triggers;
+- Render autoDeploy cannot be closed/restricted;
+- any of the 21 mutable tables lacks a barrier or indirect trigger write path is not covered;
+- Session INSERT IN_PROGRESS is not guarded;
+- count and anomaly are not one primary snapshot;
+- any missing parent/mismatched session reference is treated as zero;
+- Finance 503 path can partially commit, double-apply payment, or clear dirty form;
+- advisory lock namespace collision cannot be ruled out;
+- Team C schema requires editing Team C-owned files.
+
+**Current state remains DESIGN ONLY. No implementation or migration is authorized by this correction set.**
