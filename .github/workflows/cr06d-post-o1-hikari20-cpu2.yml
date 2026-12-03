@@ -1,0 +1,68 @@
+name: CR-06D Post-O1 1000 SSE Hikari20 CPU2 Diagnostic
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/cr06d-post-o1-hikari20-cpu2.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-1000-sse-hikari20-cpu2:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EXPECTED_APPLICATION_RELEASE_SHA: 32af4d0729c53e6c445e59f175931419bb6d8124
+      EXPECTED_BACKEND_TREE_SHA: 747c4d5cf483ef24c90768a442134afee824e019
+      LOAD_RESET_ACK: RESET_SPORTS_LOAD_TEST_ONLY
+      LOAD_BACKEND_CPUS: "2.0"
+      LOAD_BACKEND_MEMORY: 1536m
+      LOAD_DB_CPUS: "1.0"
+      LOAD_DB_MEMORY: 1024m
+      LOAD_GENERATOR_CPUS: "1.0"
+      LOAD_GENERATOR_MEMORY: 768m
+      LOAD_HIKARI_MAX_POOL_SIZE: "20"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate current-release load tooling
+        run: |
+          node --test scripts/load/load-core.test.mjs
+          node --check scripts/load/session-load.mjs
+          node --check scripts/load/evaluate-stage.mjs
+          bash -n scripts/load/common.sh
+          bash -n scripts/load/local-up.sh
+          bash -n scripts/load/local-verify.sh
+          bash -n scripts/load/local-reset.sh
+          bash -n scripts/load/run-local-stage.sh
+      - name: Build and verify isolated current-release environment
+        run: bash scripts/load/local-up.sh
+      - name: Run exactly one post-O1 1000-player SSE stage with Hikari20 and CPU2
+        run: bash scripts/load/run-local-stage.sh 1000 sse 30
+      - name: Print diagnostic evidence
+        if: always()
+        run: |
+          cat .load-artifacts/*/evaluation.json 2>/dev/null || true
+          cat .load-artifacts/*/resource-summary.txt 2>/dev/null || true
+          cat .load-artifacts/*/environment.txt 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cr06d-post-o1-hikari20-cpu2-1000
+          path: .load-artifacts/
+          if-no-files-found: warn
+          retention-days: 7
+          include-hidden-files: true
+      - name: Isolated Docker logs
+        if: failure()
+        run: docker compose -p sports-capacity -f scripts/load/docker-compose.capacity.yml logs --no-color || true
+      - name: Tear down isolated environment
+        if: always()
+        run: docker compose -p sports-capacity -f scripts/load/docker-compose.capacity.yml down -v --remove-orphans || true
