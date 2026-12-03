@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-LOAD_ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+LOAD_ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 LOAD_COMPOSE_FILE="$LOAD_ROOT_DIR/scripts/load/docker-compose.capacity.yml"
 LOAD_PROJECT="sports-capacity"
 LOAD_DB_NAME="sports_load_test"
