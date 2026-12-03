@@ -158,3 +158,111 @@ The original scenarios remain required. The following additional cases close the
 - Do not run failure injection, emergency override or production DB tests in production.
 - Team C's call-to-court acceptance tests remain Team C-owned; Team A tests only that parent IN_PROGRESS Session and accepted child reservations are included in release-gate state.
 - Exact-head documentation validation and PR diff inspection are required before handover.
+
+
+---
+
+# PM-required correction set — extended PostgreSQL/security/Finance acceptance matrix
+
+## 1. Evidence status rules
+
+Every scenario is classified as one of:
+
+- **PROPOSED — NOT EXECUTED:** acceptance contract only; no runtime implementation/test exists in this design PR.
+- **EXECUTED — TEST EVIDENCE LINKED:** may be used only when an actual command, environment, result and CI/test artifact are recorded.
+- **VERIFIED PRODUCTION EVIDENCE:** read-only provider/runtime evidence for a deployed commit; it does not prove CR-16B gate behavior unless the gate itself is deployed and exercised.
+
+Scenarios AT-001 through AT-048 above remain documented and are **PROPOSED — NOT EXECUTED**. The additional scenarios below are also **PROPOSED — NOT EXECUTED**. No CR-16B runtime code or migration exists in this PR.
+
+CR-15E PR #97 CI/deployment evidence is a verified current-topology baseline only; it is not an executed CR-16B acceptance test.
+
+## 2. Additional PostgreSQL admission-fence tests
+
+| ID | Scenario | Action | Expected result | Status |
+|---|---|---|---|---|
+| CR16B-AT-049 | INSERT IN_PROGRESS while OPEN | Insert a new Session with status IN_PROGRESS using restricted runtime role. | Allowed only while gate OPEN; row is counted by the next fresh observation. | PROPOSED |
+| CR16B-AT-050 | INSERT IN_PROGRESS while quiescing | Insert a Session with status IN_PROGRESS after QUIESCE_REQUESTED. | BEFORE INSERT admission trigger rejects; transaction rolls back; no active Session is created. | PROPOSED |
+| CR16B-AT-051 | UPDATE PLANNED→IN_PROGRESS while quiescing | Update an existing PLANNED Session after fence commit. | BEFORE UPDATE OF status admission trigger rejects; row remains PLANNED. | PROPOSED |
+| CR16B-AT-052 | Start wins lock race | Start transaction obtains admission shared lock before gate obtains exclusive lock. | Gate waits; start commits; gate commits QUIESCE_REQUESTED afterwards; fresh count includes the Session. | PROPOSED |
+| CR16B-AT-053 | Quiesce wins lock race | Gate obtains admission exclusive lock and commits QUIESCE_REQUESTED before Session start. | Start waits then reads closed mode and rejects; no Session starts after accepted zero. | PROPOSED |
+| CR16B-AT-054 | Concurrent start storm | Race many INSERT/UPDATE Session starts from multiple app instances and job connections against one quiesce. | Every start commits before the fence and is counted, or executes after fence and is rejected. No uncounted start. | PROPOSED |
+| CR16B-AT-055 | Runtime/job roles cannot bypass trigger | Attempt SET ROLE to owner, ALTER TABLE DISABLE TRIGGER, DROP TRIGGER, change session_replication_role, or write as table owner. | All attempts denied for app/job roles; trigger remains enabled. | PROPOSED |
+| CR16B-AT-056 | TRUNCATE bypass | Attempt TRUNCATE on each protected table as runtime and job roles. | Permission denied; BEFORE TRUNCATE defense trigger also rejects if a privilege is accidentally granted. | PROPOSED |
+| CR16B-AT-057 | DDL bypass | Attempt CREATE TABLE/SCHEMA, ALTER/DROP table, CREATE/DROP TRIGGER, GRANT, and sequence ALTER as runtime/job roles. | Permission denied; no DDL/ownership capability. | PROPOSED |
+| CR16B-AT-058 | Job role admission | Rating/notification job role attempts INSERT/UPDATE Session into IN_PROGRESS. | Same admission trigger and privilege envelope as app runtime; cannot bypass. | PROPOSED |
+| CR16B-AT-059 | Trigger function privileges | Revoke PUBLIC/runtime EXECUTE; verify migrator can create triggers and restricted runtime DML still fires the bound trigger. | Runtime cannot invoke SECURITY DEFINER functions directly but DML triggers execute correctly; only migration role creates triggers. | PROPOSED |
+
+## 3. Write-barrier inventory and indirect-write tests
+
+| ID | Scenario | Action | Expected result | Status |
+|---|---|---|---|---|
+| CR16B-AT-060 | Complete V18 table coverage | Query pg_trigger for all 21 mutable V18 tables in public and sports_private. | Every table has the required generic DML barrier; no business table is silently excluded. | PROPOSED |
+| CR16B-AT-061 | V15 audit trigger drain | Hold a Session/Match/Queue/Finance source transaction that causes V15 audit insert; request exclusive write barrier. | Gate waits for source and indirect session_audit_events insert to commit/rollback. | PROPOSED |
+| CR16B-AT-062 | V16 payment audit trigger drain | Hold participant-payment INSERT/UPDATE/DELETE and V16 audit trigger; request drain. | Gate waits for payment and indirect audit row in the same transaction. | PROPOSED |
+| CR16B-AT-063 | Cascading delete coverage | Exercise approved cascade paths in disposable DB (Session→Finance/audit, Participant→Push/Payment, Match→TurnCall). | Child/cascade mutations are protected; gate cannot report drained while cascade transaction is active. | PROPOSED |
+| CR16B-AT-064 | Private schema barrier | Mutate sports_private.turn_calls and player_push_subscriptions as app/job roles. | Both tables acquire barrier; schema USAGE/DML is explicit; PUBLIC access remains revoked. | PROPOSED |
+| CR16B-AT-065 | Sequence privilege boundary | Runtime inserts Player while OPEN; then attempt setval/ALTER sequence. | nextval works with USAGE; setval/ALTER/ownership denied; rejected insert may consume a gap but creates no Player. | PROPOSED |
+| CR16B-AT-066 | Flyway metadata isolation | Runtime attempts DML on flyway_schema_history; migration job performs an approved migration. | Runtime denied; only isolated migrator can modify history during DEPLOYING. | PROPOSED |
+| CR16B-AT-067 | Audit table direct-write denial | Runtime attempts direct INSERT/UPDATE/DELETE/TRUNCATE on session_audit_events. | Direct DML denied; V15/V16 SECURITY DEFINER trigger paths still append audit within source transaction. | PROPOSED |
+| CR16B-AT-068 | Rating reconciliation drain | Hold RatingReconciliationService transaction updating player_ratings/rating_events while gate enters DRAINING. | Exclusive barrier waits; scheduler cannot mutate after DRAINING. | PROPOSED |
+| CR16B-AT-069 | TurnCall worker drain | Hold TurnCall claim/update transaction while gate enters DRAINING. | Barrier waits; worker writes are rejected after DRAINING; persisted TurnCall state is preserved. Team C owns worker implementation. | PROPOSED |
+
+## 4. One-observation and reference-integrity tests
+
+| ID | Scenario | Action | Expected result | Status |
+|---|---|---|---|---|
+| CR16B-AT-070 | Count + anomaly same snapshot | Query active count, anomaly count, observed timestamp and primary indicator from the one CTE statement. | One statement/one READ COMMITTED snapshot supplies all values; no split-query race. | PROPOSED |
+| CR16B-AT-071 | Missing Session parent | Synthetic orphan Participant/SessionCourt/Match/Finance/TurnCall reference in disposable DB with constraints deliberately disabled by migration test role. | Observation returns UNKNOWN, count NULL, NO-GO; never zero. | PROPOSED |
+| CR16B-AT-072 | Cross-Session reference mismatch | Create mismatched MatchParticipant, MatchPlan/Participant, TurnCall/Player/Court references in isolated fixture. | Anomaly > 0; UNKNOWN/NO-GO. | PROPOSED |
+| CR16B-AT-073 | Replica read | Execute observation against a PostgreSQL standby or simulate pg_is_in_recovery() true. | UNKNOWN/NO-GO; no fallback to replica count. | PROPOSED |
+| CR16B-AT-074 | Primary failover during observation | Drop writer connection or trigger controlled failover during query/lock. | Query failure/role uncertainty => UNKNOWN; no deploy; new primary must be re-identified and queried afresh. | PROPOSED |
+| CR16B-AT-075 | Final recheck under exclusive barrier | Initial poll returns zero; introduce a committed write before gate acquires exclusive barrier; then acquire barrier and recheck. | Final one-statement recheck sees the committed state; if active/anomalous, release barrier and remain QUIESCE_REQUESTED. | PROPOSED |
+| CR16B-AT-076 | Team C pending call after schema acceptance | After Team C DDL is accepted, test pending CALLING/reservation under IN_PROGRESS and terminal parent. | IN_PROGRESS parent counts active even if Match not PLAYING; pending/reserved child under terminal parent is anomaly. Do not assume unapproved enum names. | PROPOSED |
+
+## 5. Lock, timeout and coordinator tests
+
+| ID | Scenario | Action | Expected result | Status |
+|---|---|---|---|---|
+| CR16B-AT-077 | Admission lock timeout | Hold admission lock beyond 5s proposed lock_timeout. | Coordinator transaction rolls back; gate mode unchanged; retry bounded; no deploy. | PROPOSED |
+| CR16B-AT-078 | Write-barrier lock timeout | Hold a business transaction longer than one lock attempt. | Coordinator retries only within overall drain deadline; no forced DB cancellation; timeout aborts before deploy. | PROPOSED |
+| CR16B-AT-079 | Deadlock SQLSTATE 40P01 | Force a controlled deadlock in two isolated transactions involving reviewed lock order. | Entire coordinator transaction rolls back; at most three idempotent retries; persistent failure => RECOVERY_REQUIRED/NO-GO. | PROPOSED |
+| CR16B-AT-080 | Serialization SQLSTATE 40001 | Simulate serialization failure in a future coordinator path. | Transaction rolls back and is retried in a new transaction only if idempotent; no partial state transition. | PROPOSED |
+| CR16B-AT-081 | Observation statement timeout | Force active-state CTE to exceed statement_timeout. | UNKNOWN/NO-GO; never reuse last cached count. | PROPOSED |
+| CR16B-AT-082 | Advisory-lock collision review | Search source, jobs and live DB pg_locks for candidate key pairs. | Namespace is reserved only after no collision is verified; otherwise new pair selected before migration. | PROPOSED |
+| CR16B-AT-083 | Isolation-level guard | Run coordinator with READ COMMITTED and deliberately attempt REPEATABLE READ. | READ COMMITTED path passes; REPEATABLE READ coordinator path is rejected by config/test because snapshot can predate lock wait. | PROPOSED |
+
+## 6. Finance retry and frontend continuity tests
+
+| ID | Scenario | Action | Expected result | Status |
+|---|---|---|---|---|
+| CR16B-AT-084 | Finance PUT same payload retry | Commit PUT but drop response; retry identical payload after gate OPEN. | Participant amount_paid/owed remains the absolute submitted value, not doubled; payment composite PK prevents duplicate rows. | PROPOSED |
+| CR16B-AT-085 | Finance close retry | Commit POST /close but drop response; retry same close. | closed_at remains set once via COALESCE; no duplicate ledger/payment rows. | PROPOSED |
+| CR16B-AT-086 | Finance PUT blocked during DRAINING | Submit PUT after DRAINING. | HTTP 503 + stable code + Retry-After; transaction fully rolls back; no partial aggregate/shuttle/payment/audit mutation. | PROPOSED |
+| CR16B-AT-087 | Finance close blocked during DRAINING | Submit POST /close after DRAINING. | HTTP 503; no close mutation; no success response. | PROPOSED |
+| CR16B-AT-088 | Dirty Finance form preservation | Receive 503 while Host has edited Finance. | All values/rows remain dirty and visible; no automatic POST/PUT replay; no false success. | PROPOSED |
+| CR16B-AT-089 | Finance indirect audit barrier | Hold V15/V16 audit insert while Finance save/close is in flight. | Gate waits for the complete transaction; audit and source state commit/rollback together. | PROPOSED |
+| CR16B-AT-090 | Maintenance error mapping | Trigger SQLSTATE 55P03 with message token SPORTS_RELEASE_GATE_CLOSED and separately trigger lock_timeout 55P03 without token. | Only gate token maps to 503; generic lock timeout is not misreported as maintenance. | PROPOSED |
+| CR16B-AT-091 | Catalog preset write drain | Create/update Shuttle Catalog preset during DRAINING. | Global preset write is rejected by barrier; no preset change. | PROPOSED |
+
+## 7. Render/provider bypass and emergency tests
+
+| ID | Scenario | Action | Expected result | Status |
+|---|---|---|---|---|
+| CR16B-AT-092 | Render autoDeploy still enabled | Attempt backend release while Render autoDeploy=yes. | NO-GO before gate engagement; application gate cannot prevent provider-initiated deploy. | PROPOSED |
+| CR16B-AT-093 | Unauthorized manual deploy | Attempt production deploy with ordinary contributor/runtime identity after autoDeploy is disabled. | Denied; only release coordinator/authorized operators can trigger deploy. | PROPOSED |
+| CR16B-AT-094 | Exact artifact mismatch | Provider reports a different SHA/digest from approved release record. | Gate stays closed / RECOVERY_REQUIRED; no automatic reopen or second deploy. | PROPOSED |
+| CR16B-AT-095 | Emergency known active state | Count > 0, anomaly=0, incident ID, exact SHA/digest and two distinct approvals. | New Session starts fenced; write barrier drains; emergency mode records accepted interruption risk; active business state remains persisted. | PROPOSED |
+| CR16B-AT-096 | Emergency unknown state | Count query fails, source is replica or reference anomaly exists. | Override denied even with two approvals; append denial audit; no deploy. | PROPOSED |
+| CR16B-AT-097 | Emergency same approver twice | Same identity supplies both approval slots. | Rejected; approver refs must be distinct and independently verified. | PROPOSED |
+| CR16B-AT-098 | Runtime Flyway separation | Start app runtime with no migration credential; separately run approved migration job. | App runtime cannot execute DDL/Flyway; migration job uses isolated credential; no shared secret in app process. | PROPOSED |
+
+## 8. Scenario totals and execution state
+
+- Existing scenarios retained: AT-001 through AT-048 (48 scenarios).
+- Additional scenarios: AT-049 through AT-098 (50 scenarios).
+- Total documented acceptance scenarios: **98**.
+- Executed CR-16B runtime tests: **0** — design-only task.
+- Verified production evidence for CR-16B: **0** — gate is not implemented/deployed.
+- CR-15E PR #97 CI/provider evidence remains a separate verified baseline, not CR-16B test evidence.
+- Documentation validation is recorded separately in the PR handover; it must not be represented as runtime acceptance.
+
