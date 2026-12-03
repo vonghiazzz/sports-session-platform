@@ -773,7 +773,7 @@ describe('LiveSessionScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Thu gọn Bảng sân' }))
     expect(screen.getByRole('heading', { name: 'Bảng sân' })).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'Court One' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Bảng sân', exact: true }))
+    await user.click(screen.getByRole('button', { name: 'Bảng sân' }))
     expect(screen.getByRole('heading', { name: 'Court One' })).toBeVisible()
     expect(scrollIntoView).toHaveBeenCalled()
   })
