@@ -243,6 +243,32 @@ describe('LiveAddPlayer', () => {
     )
   })
 
+  it('warns about names already in the session and gates intentional duplicate creation', async () => {
+    const user = userEvent.setup()
+    render(<LiveAddPlayer sessionId="session-1" sessionStatus="IN_PROGRESS" players={players} participants={[participant('existing')]} />)
+    await user.click(screen.getByRole('button', { name: '+ Thêm người chơi' }))
+    await user.type(screen.getByLabelText('Tìm người chơi'), 'Người đã tham gia')
+    await user.click(screen.getByRole('button', { name: 'Tạo người chơi mới' }))
+    expect(screen.getByRole('button', { name: 'Tạo và thêm vào phiên' })).toBeDisabled()
+    expect(screen.getByText('Đã có trong phiên / đã chọn')).toBeVisible()
+    expect(createAndAddPlayer).not.toHaveBeenCalled()
+    await user.click(screen.getByLabelText('Đây là người khác, vẫn tạo hồ sơ mới'))
+    await user.click(screen.getByRole('button', { name: 'Tạo và thêm vào phiên' }))
+    expect(createAndAddPlayer).toHaveBeenCalledOnce()
+  })
+
+  it('chooses an existing matching profile without creating a record', async () => {
+    const user = userEvent.setup()
+    render(<LiveAddPlayer sessionId="session-1" sessionStatus="IN_PROGRESS" players={players} participants={[]} />)
+    await user.click(screen.getByRole('button', { name: '+ Thêm người chơi' }))
+    await user.type(screen.getByLabelText('Tìm người chơi'), 'Nguyễn Mới')
+    await user.click(screen.getByRole('button', { name: 'Tạo người chơi mới' }))
+    await user.click(screen.getByRole('button', { name: 'Dùng P000002' }))
+    await user.click(screen.getByRole('button', { name: 'Thêm vào phiên' }))
+    expect(addExistingPlayer).toHaveBeenCalledWith(players[1])
+    expect(createAndAddPlayer).not.toHaveBeenCalled()
+  })
+
   it('creates a Player with BADMINTON and the selected backend Skill enum', async () => {
     const user = userEvent.setup()
     render(

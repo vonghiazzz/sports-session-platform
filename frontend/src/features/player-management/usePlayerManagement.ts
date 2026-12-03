@@ -27,10 +27,11 @@ export const playerQueryKeys = {
   ) => ['playerRatingHistory', playerId, sportCode, matchFormat] as const,
 }
 
-export function usePlayerList(search: string) {
+export function usePlayerList(search: string, enabled = true) {
   return useQuery({
     queryKey: playerQueryKeys.list(search),
     queryFn: ({ signal }) => getPlayers(search, signal),
+    enabled,
     retry: false,
   })
 }

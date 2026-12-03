@@ -15,10 +15,18 @@ export function PlayerListPage() {
   const [searchDraft, setSearchDraft] = useState('')
   const [search, setSearch] = useState('')
   const playersQuery = usePlayerList(search)
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
+  const total = playersQuery.data?.length ?? 0
+  const pageCount = Math.max(1, Math.ceil(total / pageSize))
+  const currentPage = Math.min(page, pageCount)
+  const start = (currentPage - 1) * pageSize
+  const visiblePlayers = playersQuery.data?.slice(start, start + pageSize) ?? []
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSearch(normalizePlayerSearch(searchDraft))
+    setPage(1)
   }
 
   return (
@@ -50,7 +58,7 @@ export function PlayerListPage() {
               <input
                 id="player-search-input"
                 value={searchDraft}
-                placeholder="Nhập tên cần tìm"
+                placeholder="Nhập tên hoặc mã người chơi"
                 onChange={(event) => setSearchDraft(event.target.value)}
               />
               <button disabled={playersQuery.isFetching}>
@@ -76,7 +84,20 @@ export function PlayerListPage() {
               : 'Không tìm thấy người chơi phù hợp.'}
           </p>
         ) : (
-          <div className="player-table-wrap">
+          <>
+          <div className="player-list-toolbar">
+            <p role="status" aria-live="polite">Hiển thị {start + 1}–{Math.min(start + pageSize, total)} / {total} người chơi</p>
+            <label>
+              <span>Số người chơi mỗi trang</span>
+              <select value={pageSize} onChange={event => {
+                setPageSize(Number(event.target.value))
+                setPage(1)
+              }}>
+                {[10, 20, 50].map(size => <option key={size} value={size}>{size}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="player-table-wrap" id="player-management-page">
             <table className="player-table">
               <thead>
                 <tr>
@@ -87,7 +108,7 @@ export function PlayerListPage() {
                 </tr>
               </thead>
               <tbody>
-                {playersQuery.data.map((player) => {
+                {visiblePlayers.map((player) => {
                   const profile = badmintonProfile(player.sportProfiles)
                   return (
                     <tr key={player.id}>
@@ -132,6 +153,16 @@ export function PlayerListPage() {
               </tbody>
             </table>
           </div>
+          {pageCount > 1 && (
+            <nav className="player-list-pagination" aria-label="Phân trang người chơi">
+              <button type="button" aria-controls="player-management-page" disabled={currentPage === 1}
+                onClick={() => setPage(currentPage - 1)}>Trước</button>
+              <span aria-live="polite">Trang {currentPage} / {pageCount}</span>
+              <button type="button" aria-controls="player-management-page" disabled={currentPage === pageCount}
+                onClick={() => setPage(currentPage + 1)}>Sau</button>
+            </nav>
+          )}
+          </>
         )}
       </section>
     </main>

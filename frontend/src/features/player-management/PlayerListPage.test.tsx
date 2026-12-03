@@ -83,6 +83,36 @@ describe('PlayerListPage', () => {
     vi.mocked(getPlayers).mockResolvedValue([initialPlayer, persistedPlayer])
   })
 
+  it('paginates the full search response and preserves UUID detail links', async () => {
+    const roster = Array.from({ length: 45 }, (_, index) => ({
+      ...initialPlayer, id: `roster-${index + 1}`,
+      playerCode: `P${String(index + 1).padStart(6, '0')}`,
+      displayName: `Người chơi ${index + 1}`,
+    }))
+    vi.mocked(getPlayers).mockResolvedValue(roster)
+    const { user } = renderPage()
+    expect(await screen.findAllByRole('link', { name: 'Xem chi tiết' })).toHaveLength(20)
+    expect(screen.getByText('Hiển thị 1–20 / 45 người chơi')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Trước' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Sau' }))
+    expect(screen.getByText('Trang 2 / 3')).toBeVisible()
+    expect(screen.getAllByRole('link', { name: 'Xem chi tiết' })[0]).toHaveAttribute('href', '/players/roster-21')
+    await user.click(screen.getByRole('button', { name: 'Sau' }))
+    expect(screen.getAllByRole('link', { name: 'Xem chi tiết' })).toHaveLength(5)
+    expect(screen.getByRole('button', { name: 'Sau' })).toBeDisabled()
+    expect(getPlayers).toHaveBeenCalledTimes(1)
+    await user.selectOptions(screen.getByLabelText('Số người chơi mỗi trang'), '10')
+    expect(screen.getByText('Trang 1 / 5')).toBeVisible()
+    expect(screen.getAllByRole('link', { name: 'Xem chi tiết' })).toHaveLength(10)
+    await user.click(screen.getByRole('button', { name: 'Sau' }))
+    vi.mocked(getPlayers).mockResolvedValueOnce([roster[44]])
+    await user.type(screen.getByLabelText('Tên người chơi'), 'P000045')
+    await user.click(screen.getByRole('button', { name: 'Tìm kiếm' }))
+    expect(await screen.findByText('Hiển thị 1–1 / 1 người chơi')).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Xem chi tiết' })).toHaveAttribute('href', '/players/roster-45')
+    expect(screen.queryByRole('navigation', { name: 'Phân trang người chơi' })).not.toBeInTheDocument()
+  })
+
   it('shows a dedicated loading state', () => {
     vi.mocked(getPlayers).mockReturnValue(deferred<readonly PlayerResponse[]>().promise)
     renderPage()

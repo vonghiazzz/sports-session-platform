@@ -200,11 +200,9 @@
 
 .player-choice-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   gap: 0.5rem;
-  max-height: 24rem;
   margin-top: 0.8rem;
-  overflow-y: auto;
 }
 
 .choice-card {
@@ -325,3 +323,29 @@
     width: 100%;
   }
 }
+
+.setup-player-page-toolbar,
+.setup-player-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: 0.8rem;
+  font-size: 0.8rem;
+  color: var(--muted-text);
+}
+.setup-player-page-toolbar p { margin: 0; }
+.setup-player-page-toolbar label { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+.setup-player-page-toolbar select {
+  min-height: 2.5rem;
+  border: 1px solid #aebdb8;
+  border-radius: 0.65rem;
+  padding: 0.35rem 0.55rem;
+  color: #172033;
+  background: var(--surface);
+}
+.setup-player-page-toolbar select:focus-visible { outline: 3px solid #8dd7c7; outline-offset: 2px; }
+.setup-player-pagination { justify-content: center; }
+.setup-player-pagination .secondary-setup-button { width: auto; min-height: 2.5rem; padding: 0.45rem 0.85rem; }
+.setup-player-pagination .secondary-setup-button:disabled { cursor: not-allowed; }

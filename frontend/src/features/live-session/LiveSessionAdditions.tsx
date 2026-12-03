@@ -12,7 +12,11 @@ import { skillLevelLabel } from '../../lib/presentation'
 import {
   matchesPlayerIdentitySearch,
   playerIdentityLabel,
+  playerPhoneLabel,
+  possibleDuplicatePlayers,
+  duplicateConfirmationKey,
 } from '../../lib/playerIdentity'
+import { DuplicatePlayerNotice } from '../player-management/DuplicatePlayerNotice'
 import {
   useLiveAddCourt,
   useLiveAddPlayer,
@@ -44,6 +48,10 @@ export function LiveAddPlayer({
   const [selectedPlayerId, setSelectedPlayerId] = useState('')
   const [showCreate, setShowCreate] = useState(false)
   const [displayName, setDisplayName] = useState('')
+  const [confirmedDuplicateKey, setConfirmedDuplicateKey] = useState('')
+  const duplicateCandidates = possibleDuplicatePlayers(players, displayName)
+  const duplicateKey = duplicateConfirmationKey(displayName, duplicateCandidates)
+  const duplicateConfirmed = confirmedDuplicateKey === duplicateKey
   const [skillLevel, setSkillLevel] = useState<SkillLevel>('INTERMEDIATE')
 
   const participantPlayerIds = useMemo(
@@ -76,7 +84,7 @@ export function LiveAddPlayer({
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const name = displayName.trim()
-    if (name.length === 0 || action.isPending || action.createOutcomeUnknown) {
+    if (name.length === 0 || action.isPending || action.createOutcomeUnknown || action.hasUnknownAddOutcome || action.recoveryPlayer || (duplicateCandidates.length > 0 && !duplicateConfirmed)) {
       return
     }
     if (
@@ -109,7 +117,7 @@ export function LiveAddPlayer({
             <input
               type="search"
               value={search}
-              placeholder="Nhập tên người chơi"
+              placeholder="Tên, mã hoặc 4 số cuối SĐT"
               disabled={action.isPending}
               onChange={(event) => {
                 setSearch(event.target.value)
@@ -132,7 +140,7 @@ export function LiveAddPlayer({
                     disabled={action.isPending || action.hasUnknownAddOutcome}
                     onChange={() => setSelectedPlayerId(player.id)}
                   />
-                  <span>{playerIdentityLabel(player)}</span>
+                  <span>{playerIdentityLabel(player)}<small className="player-phone-hint">{playerPhoneLabel(player)}</small></span>
                   <small>{profile ? skillLevelLabel(profile.skillLevel) : '—'}</small>
                 </label>
               )
@@ -161,6 +169,7 @@ export function LiveAddPlayer({
               onClick={() => {
                 setShowCreate((current) => !current)
                 setDisplayName(search.trim())
+                setConfirmedDuplicateKey('')
               }}
             >
               Tạo người chơi mới
@@ -175,7 +184,10 @@ export function LiveAddPlayer({
                   maxLength={120}
                   required
                   disabled={action.isPending || action.createOutcomeUnknown}
-                  onChange={(event) => setDisplayName(event.target.value)}
+                  onChange={(event) => {
+                    setDisplayName(event.target.value)
+                    setConfirmedDuplicateKey('')
+                  }}
                 />
               </label>
               <label className="live-addition-field">
@@ -194,9 +206,23 @@ export function LiveAddPlayer({
                   ))}
                 </select>
               </label>
+              <DuplicatePlayerNotice
+                candidates={duplicateCandidates}
+                selected={player => participantPlayerIds.has(player.id)}
+                canSelect={player => player.sportProfiles.some(profile => profile.sport === 'BADMINTON')}
+                onSelect={player => {
+                  setSelectedPlayerId(player.id)
+                  setSearch('')
+                  setShowCreate(false)
+                  setConfirmedDuplicateKey('')
+                }}
+                confirmed={duplicateConfirmed}
+                onConfirm={checked => setConfirmedDuplicateKey(checked ? duplicateKey : '')}
+                disabled={action.isPending || action.createOutcomeUnknown || action.hasUnknownAddOutcome || action.recoveryPlayer !== null}
+              />
               <button
                 className="primary-action-button"
-                disabled={action.isPending || action.createOutcomeUnknown}
+                disabled={action.isPending || action.createOutcomeUnknown || action.hasUnknownAddOutcome || action.recoveryPlayer !== null || (duplicateCandidates.length > 0 && !duplicateConfirmed)}
               >
                 {action.isPending ? 'Đang tạo và thêm…' : 'Tạo và thêm vào phiên'}
               </button>

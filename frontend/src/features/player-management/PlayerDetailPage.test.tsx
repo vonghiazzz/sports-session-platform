@@ -12,6 +12,7 @@ import type {
 import { HttpError } from '../../api/http'
 import {
   getPlayer,
+  getPlayers,
   getPlayerRatingHistory,
   updatePlayerIdentity,
   updatePlayerSkillLevel,
@@ -152,6 +153,7 @@ describe('PlayerDetailPage', () => {
   beforeEach(() => {
     vi.resetAllMocks()
     vi.mocked(getPlayer).mockResolvedValue(initialPlayer)
+    vi.mocked(getPlayers).mockResolvedValue([])
     vi.mocked(getPlayerRatingHistory).mockResolvedValue(ratingHistory([]))
     vi.mocked(updatePlayerIdentity).mockResolvedValue(initialPlayer)
     vi.mocked(updatePlayerSkillLevel).mockResolvedValue(initialPlayer)
@@ -282,6 +284,16 @@ describe('PlayerDetailPage', () => {
     expect(await screen.findByText('Người chơi chưa có hồ sơ Cầu lông.'))
       .toBeInTheDocument()
     expect(getPlayerRatingHistory).not.toHaveBeenCalled()
+  })
+
+  it('warns about matching masked phone suffix without claiming an exact duplicate', async () => {
+    vi.mocked(getPlayers).mockResolvedValue([{ ...initialPlayer, id: 'other', playerCode: 'P000002', phoneLast4: '5678' }])
+    const { user } = renderPage()
+    await screen.findByLabelText('Tên người chơi')
+    await user.type(screen.getByLabelText('Số điện thoại mới'), '0912345678')
+    expect(await screen.findByText(/Có hồ sơ trùng 4 số cuối SĐT/)).toBeVisible()
+    expect(screen.getByText('P000002 · Nguyễn An')).toBeVisible()
+    expect(getPlayers).toHaveBeenCalledWith('', expect.anything())
   })
 
   it('resets the identity draft from the authoritative mutation response', async () => {

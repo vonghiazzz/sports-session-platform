@@ -3,7 +3,11 @@ import { Link } from 'react-router-dom'
 import {
   matchesPlayerIdentitySearch,
   playerIdentityLabel,
+  playerPhoneLabel,
+  possibleDuplicatePlayers,
+  duplicateConfirmationKey,
 } from '../../lib/playerIdentity'
+import { DuplicatePlayerNotice } from '../player-management/DuplicatePlayerNotice'
 import type { SkillLevel } from '../../api/contracts'
 import { BADMINTON_SKILL_LEVELS } from '../../lib/badmintonSkillLevels'
 import {
@@ -18,6 +22,8 @@ import {
 import './SessionSetupPage.css'
 import { useSessionSetupData } from './useSessionSetupData'
 import { useSessionSetupExecution } from './useSessionSetupExecution'
+
+const PLAYER_PAGE_SIZES = [10, 20, 50] as const
 
 function toggleSelection(current: readonly string[], id: string): string[] {
   return current.includes(id)
@@ -34,6 +40,8 @@ export function SessionSetupPage() {
   const [selectedCourtIds, setSelectedCourtIds] = useState<string[]>([])
   const [selectedPlayerIds, setSelectedPlayerIds] = useState<string[]>([])
   const [playerSearch, setPlayerSearch] = useState('')
+  const [playerPage, setPlayerPage] = useState(1)
+  const [playerPageSize, setPlayerPageSize] = useState<number>(20)
   const [validationErrors, setValidationErrors] = useState<readonly string[]>([])
 
   const [showVenueForm, setShowVenueForm] = useState(false)
@@ -43,9 +51,13 @@ export function SessionSetupPage() {
   const [courtName, setCourtName] = useState('')
   const [showPlayerForm, setShowPlayerForm] = useState(false)
   const [playerName, setPlayerName] = useState('')
+  const [confirmedDuplicateKey, setConfirmedDuplicateKey] = useState('')
   const [skillLevel, setSkillLevel] = useState<SkillLevel | ''>('')
 
   const data = useSessionSetupData(venueId)
+  const duplicateCandidates = possibleDuplicatePlayers(data.players, playerName)
+  const duplicateKey = duplicateConfirmationKey(playerName, duplicateCandidates)
+  const duplicateConfirmed = confirmedDuplicateKey === duplicateKey
   const execution = useSessionSetupExecution()
   const draftLocked = execution.sessionId !== null || execution.unknownCreateOutcome
 
@@ -53,16 +65,23 @@ export function SessionSetupPage() {
   const eligibleCourts = data.courts.filter(
     (court) => court.active && court.sport === 'BADMINTON',
   )
-  const badmintonPlayers = data.players.filter((player) =>
-    player.sportProfiles.some((profile) => profile.sport === 'BADMINTON'),
+  const badmintonPlayers = useMemo(
+    () => data.players.filter((player) =>
+      player.sportProfiles.some((profile) => profile.sport === 'BADMINTON'),
+    ),
+    [data.players],
   )
-  const visiblePlayers = useMemo(
+  const filteredPlayers = useMemo(
     () =>
       badmintonPlayers.filter(
         (player) => matchesPlayerIdentitySearch(player, playerSearch),
       ),
     [badmintonPlayers, playerSearch],
   )
+  const playerPageCount = Math.max(1, Math.ceil(filteredPlayers.length / playerPageSize))
+  const currentPlayerPage = Math.min(playerPage, playerPageCount)
+  const playerPageStart = (currentPlayerPage - 1) * playerPageSize
+  const visiblePlayers = filteredPlayers.slice(playerPageStart, playerPageStart + playerPageSize)
   const selectedCourts = eligibleCourts.filter((court) =>
     selectedCourtIds.includes(court.id),
   )
@@ -120,7 +139,9 @@ export function SessionSetupPage() {
     if (
       displayName.length === 0 ||
       skillLevel === '' ||
-      data.playerCreationPending
+      data.playerCreationPending || data.playersLoading || data.playersError ||
+      (data.issue?.kind === 'player' && data.issue.unknownOutcome) ||
+      (duplicateCandidates.length > 0 && !duplicateConfirmed)
     ) {
       return
     }
@@ -425,9 +446,12 @@ export function SessionSetupPage() {
           <input
             type="search"
             value={playerSearch}
-            placeholder="Nhập tên người chơi"
+            placeholder="Tên, mã hoặc 4 số cuối SĐT"
             disabled={draftLocked}
-            onChange={(event) => setPlayerSearch(event.target.value)}
+            onChange={(event) => {
+              setPlayerSearch(event.target.value)
+              setPlayerPage(1)
+            }}
           />
         </label>
         {data.playersLoading ? (
@@ -447,7 +471,28 @@ export function SessionSetupPage() {
             </button>
           </div>
         ) : (
-          <div className="player-choice-list">
+          <>
+          <div className="setup-player-page-toolbar">
+            <p role="status" aria-live="polite">
+              {filteredPlayers.length === 0
+                ? '0 người chơi phù hợp'
+                : `Hiển thị ${playerPageStart + 1}–${Math.min(playerPageStart + playerPageSize, filteredPlayers.length)} / ${filteredPlayers.length} người chơi`}
+            </p>
+            <label>
+              <span>Số người chơi mỗi trang</span>
+              <select
+                value={playerPageSize}
+                disabled={draftLocked}
+                onChange={(event) => {
+                  setPlayerPageSize(Number(event.target.value))
+                  setPlayerPage(1)
+                }}
+              >
+                {PLAYER_PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="player-choice-list" id="setup-player-page">
             {visiblePlayers.map((player) => {
               const profile = player.sportProfiles.find(
                 (candidate) => candidate.sport === 'BADMINTON',
@@ -464,7 +509,7 @@ export function SessionSetupPage() {
                       )
                     }
                   />
-                  <span>{playerIdentityLabel(player)}</span>
+                  <span>{playerIdentityLabel(player)}<small className="player-phone-hint">{playerPhoneLabel(player)}</small></span>
                   <small>{profile ? skillLevelLabel(profile.skillLevel) : '—'}</small>
                 </label>
               )
@@ -473,6 +518,24 @@ export function SessionSetupPage() {
               <p className="setup-note">Không tìm thấy người chơi phù hợp.</p>
             )}
           </div>
+          {playerPageCount > 1 && (
+            <nav className="setup-player-pagination" aria-label="Phân trang người chơi">
+              <button type="button" className="secondary-setup-button"
+                aria-controls="setup-player-page"
+                disabled={currentPlayerPage === 1}
+                onClick={() => setPlayerPage(currentPlayerPage - 1)}>
+                Trước
+              </button>
+              <span aria-live="polite">Trang {currentPlayerPage} / {playerPageCount}</span>
+              <button type="button" className="secondary-setup-button"
+                aria-controls="setup-player-page"
+                disabled={currentPlayerPage === playerPageCount}
+                onClick={() => setPlayerPage(currentPlayerPage + 1)}>
+                Sau
+              </button>
+            </nav>
+          )}
+          </>
         )}
         {!draftLocked && (
           <button
@@ -481,6 +544,7 @@ export function SessionSetupPage() {
             onClick={() => {
               setShowPlayerForm((current) => !current)
               setPlayerName(playerSearch.trim())
+              setConfirmedDuplicateKey('')
               data.clearIssue()
             }}
           >
@@ -497,6 +561,7 @@ export function SessionSetupPage() {
                 required
                 onChange={(event) => {
                   setPlayerName(event.target.value)
+                  setConfirmedDuplicateKey('')
                   data.clearIssue()
                 }}
               />
@@ -518,9 +583,24 @@ export function SessionSetupPage() {
                 ))}
               </select>
             </label>
+            <DuplicatePlayerNotice
+              candidates={duplicateCandidates}
+              selected={player => selectedPlayerIds.includes(player.id)}
+              canSelect={player => player.sportProfiles.some(profile => profile.sport === 'BADMINTON')}
+              onSelect={player => {
+                setSelectedPlayerIds(current => current.includes(player.id) ? current : [...current, player.id])
+                setShowPlayerForm(false)
+                setConfirmedDuplicateKey('')
+              }}
+              confirmed={duplicateConfirmed}
+              onConfirm={checked => setConfirmedDuplicateKey(checked ? duplicateKey : '')}
+              disabled={data.playerCreationPending || data.playersLoading || data.playersError || (data.issue?.kind === 'player' && data.issue.unknownOutcome)}
+            />
             <button
               className="secondary-setup-button"
               disabled={
+                data.playersLoading || data.playersError ||
+                (duplicateCandidates.length > 0 && !duplicateConfirmed) ||
                 skillLevel === '' ||
                 data.playerCreationPending ||
                 (data.issue?.kind === 'player' && data.issue.unknownOutcome)
