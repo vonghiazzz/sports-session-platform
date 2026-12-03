@@ -77,8 +77,7 @@ function paymentStatus(item: PaymentDraft): string {
   if (item.amountOwed === 0) return 'Không phải thu'
   if (item.amountPaid === 0) return 'Chưa thu'
   if (item.amountPaid < item.amountOwed) return 'Thu một phần'
-  if (item.amountPaid === item.amountOwed) return 'Đã thu đủ'
-  return 'Thu dư'
+  return 'Đã thu đủ'
 }
 
 export function SessionFinancePanel({
@@ -245,7 +244,9 @@ export function SessionFinancePanel({
     retry: false,
   })
 
-  const buildRequest = (): SaveSessionFinanceRequest => ({
+  const buildRequest = (
+    paymentDrafts: readonly PaymentDraft[] = payments,
+  ): SaveSessionFinanceRequest => ({
     maleCount,
     maleFeePerPerson: maleFee,
     femaleCount,
@@ -277,7 +278,7 @@ export function SessionFinancePanel({
       })),
     ...(settlementSupported
       ? {
-          participantPayments: payments.map((item) => ({
+          participantPayments: paymentDrafts.map((item) => ({
             sessionParticipantId: item.sessionParticipantId,
             amountOwed: item.amountOwed,
             amountPaid: item.amountPaid,
@@ -322,6 +323,38 @@ export function SessionFinancePanel({
     mutationFn: (request: SaveSessionFinanceRequest) =>
       saveSessionFinance(sessionId, request),
     onSuccess: (finance) => {
+      queryClient.setQueryData(queryKey, finance)
+    },
+  })
+
+  const collectFullPaymentMutation = useMutation({
+    mutationFn: (sessionParticipantId: string) => {
+      const nextPayments = payments.map((payment) =>
+        payment.sessionParticipantId === sessionParticipantId
+          ? { ...payment, amountPaid: payment.amountOwed }
+          : payment,
+      )
+      return saveSessionFinance(sessionId, buildRequest(nextPayments))
+    },
+    onSuccess: (finance) => {
+      const savedPayments = new Map(
+        (finance.participantPayments ?? []).map((payment) => [
+          payment.sessionParticipantId,
+          payment,
+        ]),
+      )
+      setPayments((current) =>
+        current.map((payment) => {
+          const saved = savedPayments.get(payment.sessionParticipantId)
+          return saved === undefined
+            ? payment
+            : {
+                ...payment,
+                amountOwed: saved.amountOwed,
+                amountPaid: saved.amountPaid,
+              }
+        }),
+      )
       queryClient.setQueryData(queryKey, finance)
     },
   })
@@ -381,8 +414,14 @@ export function SessionFinancePanel({
   }
 
   const closed = financeQuery.data?.closed ?? false
-  const busy = mutation.isPending || closeMutation.isPending
-  const actionError = mutation.error ?? closeMutation.error
+  const busy =
+    mutation.isPending ||
+    collectFullPaymentMutation.isPending ||
+    closeMutation.isPending
+  const actionError =
+    collectFullPaymentMutation.error ??
+    mutation.error ??
+    closeMutation.error
 
   const exportSettlement = () => {
     const csv = buildSessionFinanceCsv(
@@ -585,16 +624,26 @@ export function SessionFinancePanel({
                         <button
                           className="secondary-action-button"
                           type="button"
-                          disabled={payment.amountPaid === payment.amountOwed}
+                          disabled={
+                            payment.amountOwed === 0 ||
+                            payment.amountPaid === payment.amountOwed ||
+                            collectFullPaymentMutation.isPending
+                          }
                           onClick={() =>
-                            updatePayment(payment.sessionParticipantId, {
-                              amountPaid: payment.amountOwed,
-                            })
+                            collectFullPaymentMutation.mutate(
+                              payment.sessionParticipantId,
+                            )
                           }
                         >
-                          {payment.amountPaid === payment.amountOwed
-                            ? '✓ Đã thu đủ'
-                            : 'Thu đủ'}
+                          {payment.amountOwed === 0
+                            ? 'Không cần thu'
+                            : payment.amountPaid === payment.amountOwed
+                              ? '✓ Đã thu đủ'
+                              : collectFullPaymentMutation.isPending &&
+                                  collectFullPaymentMutation.variables ===
+                                    payment.sessionParticipantId
+                                ? 'Đang lưu…'
+                                : 'Thu đủ'}
                         </button>
                         <div className="finance-payment-remaining">
                           Còn <strong>{money(
