@@ -64,7 +64,7 @@ public class PlayerTurnPushDeliveryService {
             if (ttl <= 0 || Thread.currentThread().isInterrupted() || !turnCalls.isDeliverable(call.id())) {
                 return;
             }
-            PlayerTurnMessage message = PlayerTurnMessage.forMatch(call.matchId(), courtName);
+            PlayerTurnMessage message = PlayerTurnMessage.forCall(call, courtName);
             try {
                 int status = gateway.send(new WebPushGateway.PushTarget(
                         subscription.getEndpoint(), subscription.getP256dh(), subscription.getAuth()

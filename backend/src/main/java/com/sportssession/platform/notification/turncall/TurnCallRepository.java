@@ -68,6 +68,7 @@ public class TurnCallRepository {
                   AND tc.acknowledged_at IS NULL
                   AND tc.arrived_at IS NULL
                   AND tc.cancelled_at IS NULL
+                  AND tc.reminder_count < 3
                   AND ? < tc.expires_at
                 ORDER BY tc.next_reminder_at, tc.id
                 LIMIT ?
@@ -91,6 +92,7 @@ public class TurnCallRepository {
                   AND tc.arrived_at IS NULL
                   AND tc.cancelled_at IS NULL
                   AND tc.reminder_count = ?
+                  AND tc.reminder_count < 3
                 """, nextCount, ts(now), nextCount, nextCount, ts(now), id, previousCount);
     }
 
