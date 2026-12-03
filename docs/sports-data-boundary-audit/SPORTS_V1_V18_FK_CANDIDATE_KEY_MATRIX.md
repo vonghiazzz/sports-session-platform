@@ -1,8 +1,10 @@
 # Sports V1–V18 FK & Candidate-Key Matrix — TEAM B
 
-**Task:** SPORTS-V1-V18-FK-CANDIDATE-KEY-MATRIX  
-**Issue:** #104 | **Existing PR:** #106  
-**Baseline:** main@d52adf6eafb76027a32e5c1238024e48305f452f  
+**Task:** SPORTS-V1-V18-FK-CANDIDATE-KEY-MATRIX
+
+**Issue:** #104 | **Existing PR:** #106
+
+**Baseline:** main@d52adf6eafb76027a32e5c1238024e48305f452f
 **Mode:** READ-ONLY. No production DB, executable migration, source change, merge or deployment.
 
 ## 1. Executive findings
@@ -161,8 +163,9 @@ Application evidence: MatchPlanService create/planned/recommended validates Sess
 
 ## 6. Team C proposed DDL — exact FK/candidate-key review
 
-**Reviewed artifact:** Team C Issue #105 comment 7385262978, section “V19 exact proposed DDL — REVIEW ONLY”.  
-**PM disposition:** comment 7385471162 — DDL CHANGES REQUESTED; no executable migration authorized.  
+**Reviewed artifact:** Team C Issue #105 comment 7385262978, section “V19 exact proposed DDL — REVIEW ONLY”.
+
+**PM disposition:** comment 7385471162 — DDL CHANGES REQUESTED; no executable migration authorized.
 **Team C branch at audit time:** feature/sports-notify-04-call-to-court-ack-gate still points to V18 base SHA; no migration file is present. This is a review of the issue-comment proposal, not an applied or committed migration.
 
 ### 6.1 Explicit proposed FK tuple validation
@@ -363,6 +366,7 @@ Any reservation or notification FK must not replace SessionParticipant IDs used 
 - MatchPlan create/participant validation: backend/src/main/java/com/sportssession/platform/matchplan/application/MatchPlanService.java:80-180
 - MatchPlan start: MatchPlanService.java:400-450
 - TurnCall insert/claim/ACK/list: backend/src/main/java/com/sportssession/platform/notification/turncall/TurnCallRepository.java:30-205
+- Push subscription registration: backend/src/main/java/com/sportssession/platform/session/application/PlayerPushSubscriptionService.java, register method
 - TurnCall lifecycle service: backend/src/main/java/com/sportssession/platform/notification/turncall/TurnCallService.java:35-160
 - Finance validation: backend/src/main/java/com/sportssession/platform/sessionfinance/application/SessionFinanceService.java:35-115
 - Finance read/write: backend/src/main/java/com/sportssession/platform/sessionfinance/infrastructure/SessionFinanceRepository.java:20-215
