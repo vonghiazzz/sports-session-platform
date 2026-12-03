@@ -1,5 +1,26 @@
 # Sports Session Platform — Testing and Quality
 
+
+## CR-11A infrastructure cost-model gate — 2026-12-02
+
+Status: **PASS / MERGED** — exact head `62b527a3909959bb9984356841e3a926ca448990`; Compatibility `46930275858` PASS; DR `46930275589` PASS.
+
+Planned targeted verification:
+- `node --test scripts/cost/infrastructure-cost.test.mjs`;
+- verified Vercel/Render zero-base facts remain fixed while Supabase/domain/monitoring/backup stay explicit unknowns;
+- complete fixture produces 18 Host/package scenarios for 5/10/50/100/500/1000 Hosts × 99k/199k/299k;
+- cost/Host, cost/Session, cost/player-entry, margin and break-even arithmetic are pinned by deterministic assertions;
+- zero-session inputs produce null denominator-derived costs;
+- negative monetary inputs fail validation.
+
+Shared release gate remains unchanged:
+- backend `mvn -B -ntp clean verify`;
+- frontend `npm ci`, both `npm audit` commands, lint, full tests, production build;
+- Chromium + WebKit PWA compatibility;
+- isolated CR DR Restore Drill through V18.
+
+No production DB, billing provider, EOP/IAM or real-payment path is exercised by CR-11A.
+
 ## CR-14 local release gate — 2026-12-03
 
 Frontend targeted gate:

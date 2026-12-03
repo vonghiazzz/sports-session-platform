@@ -1,5 +1,39 @@
 # Sports Session Platform — Deployment and Operations
 
+
+## CR-11A infrastructure cost baseline — 2026-12-02
+
+Status: **MERGED / VERIFIED** — main `1d0c0b424a6be8afb97f9eadc5f0ad0f63366f78`. Vercel `dpl_DQi8BJiXLFX33eKD4NoMxnwaWEVC` was CANCELED before runtime build; Render remained on `dep-dc8465psrm7s73b0jbl0`.
+
+Verified account facts:
+- Vercel workspace plan: **Hobby**; current base plan price is 0/month. Public Vercel pricing lists Pro at USD 20/month; this is upgrade context only, not current Sports spend.
+- Render service `sports-session-platform-api`: **Free**, one instance; current base service price is 0/month. Render explicitly documents Free as non-production/preview-oriented and subject to free-instance limitations.
+- Current Sports Supabase account plan/charge: **UNVERIFIED_ACCOUNT_FACT**. Public Supabase pricing lists Free at 0/month and Pro from USD 25/month, but neither value is assumed to be the Sports account charge.
+- Domain renewal, paid monitoring and backup-storage spend: **UNVERIFIED_ACCOUNT_FACT**.
+
+Repeatable model:
+```bash
+node scripts/cost/infrastructure-cost.mjs \
+  --supabase-vnd=<monthly VND> \
+  --domain-vnd=<monthly VND> \
+  --monitoring-vnd=<monthly VND> \
+  --backup-vnd=<monthly VND>
+```
+
+Optional:
+- `--other-vnd`
+- `--sessions-per-host` (default projection: 20)
+- `--players-per-session` (default projection: 16)
+- `--hosts=5,10,50,100,500,1000`
+- `--packages=99000,199000,299000`
+
+Policy:
+- missing required provider/account costs make the report incomplete and suppress break-even scenarios;
+- assumptions are projections, not actual pilot measurements;
+- do not convert public USD prices to VND without an explicit exchange-rate assumption;
+- do not upgrade Vercel/Render/Supabase or buy monitoring/backup services as part of CR-11A;
+- no frontend Preview or production redeploy is required for this offline scripts/docs/workflow batch.
+
 ## CR-14 release policy — 2026-12-03
 
 - Batch changes both frontend and backend; Flyway remains V18 and no production database mutation is required.

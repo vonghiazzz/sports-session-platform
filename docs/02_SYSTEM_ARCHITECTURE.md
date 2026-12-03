@@ -1,5 +1,17 @@
 # Sports Session Platform — System Architecture
 
+
+## CR-11A cost-model boundary — 2026-12-02
+
+Status: **MERGED / VERIFIED** — PR #71 → `1d0c0b424a6be8afb97f9eadc5f0ad0f63366f78`; tooling-only boundary unchanged.
+
+- CR-11A is offline engineering/operations tooling under `scripts/cost/`; it does not change browser, API, domain, persistence or deployment topology.
+- Verified account-plan facts are kept separate from operator-entered monthly VND costs.
+- Unknown provider/account costs are represented as `null`/unknown, never silently replaced with zero.
+- Revenue and break-even calculations are projections only and are not persisted as Sports business state.
+- Package prices 99k/199k/299k are scenario inputs, not implemented subscriptions.
+- EOP/IAM remains `DEFERRED_EOP_INTEGRATION`.
+
 ## CR-14 operational-state contracts — 2026-12-03
 
 - Finance “Thu đủ” is a persisted mutation, not an optimistic cosmetic toggle. It reuses the authoritative Session Finance save contract and refreshes the React Query cache from the response.
