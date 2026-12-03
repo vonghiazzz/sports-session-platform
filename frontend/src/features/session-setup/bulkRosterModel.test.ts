@@ -23,7 +23,7 @@ describe('bulk roster parser', () => {
   })
 
   it('keeps repeated normalized names unresolved and prevents repeated new decisions', () => {
-    const rows = parseBulkRoster('1 Test Á Y\n2 test a TB', [])
+    const rows = parseBulkRoster('1 Test Á Y\n2 test á TB', [])
     expect(rows.map(row => row.decision)).toEqual(['', ''])
     expect(duplicateBulkDecision(rows.map(row => ({ ...row, decision: 'new' })))).toBe(true)
   })
