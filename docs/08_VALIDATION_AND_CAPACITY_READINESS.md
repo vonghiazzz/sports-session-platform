@@ -1,5 +1,24 @@
 # Sports Session Platform — Validation & Capacity Readiness
 
+## CR-06D O(1) admission experiment
+
+The 1,000-player failure is now tied to a concrete source-level hot path rather than a guessed resource setting.
+
+Before:
+- every Player SSE connection performed one indexed token lookup, then entered `PlayerSessionRealtimeBroker.subscribe()`;
+- inside the synchronized admission section, the broker scanned all existing subscriptions to count connections for the same participant;
+- at N simultaneous distinct participants this produces O(N²) participant comparisons during admission.
+
+Fix under test:
+- per-participant admission counts are maintained in O(1);
+- global/per-participant caps are unchanged;
+- cleanup remains idempotent;
+- the after run keeps 1.5 backend CPU, Hikari10, DB/loadgen/memory limits and the exact 1,000-player workload unchanged.
+
+Acceptance remains the existing hard gate: p95 <=1,500 ms, p99 <=2,500 ms, Hikari pending <=5, 1,020 streams connected, <=1% errors, no OOM/restart/deadlock. A PASS here still does not authorize 2,000 automatically.
+
+
+
 Last updated: 2026-12-03
 
 ## 1. CR-06B — Isolated local/sandbox environment

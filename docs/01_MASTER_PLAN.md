@@ -1,5 +1,37 @@
 # Sports Session Platform — Master Plan
 
+## CR-06D — O(1) Player SSE admission optimization — 2026-12-03
+
+Status: **IMPLEMENTED / AFTER_EVIDENCE_PENDING**
+
+Before evidence at 1,000 Players:
+- baseline: 1,020/1,020 SSE and 0% request errors, but p95 **2,489 ms**, p99 **3,257 ms**, Hikari pending **81**;
+- Hikari 10→20 improved p95 to **1,602 ms** and pending to **22**, but still failed;
+- Hikari20 + backend CPU 2.0 removed pending wait but p95 regressed to **2,293 ms**;
+- staggered 50 connections / 100 ms reduced pending to **2**, but p95 still **2,147 ms**;
+- steady-state event p95 remained **15–23 ms**, DB/loadgen/memory were not saturated.
+
+Concrete root cause from source:
+- `PlayerSessionRealtimeBroker.subscribe()` admits each new Player SSE inside a synchronized section;
+- for every new connection it scanned all existing subscriptions to count that participant's current connections;
+- the admission path therefore performed O(N²) participant comparisons during a connection storm.
+
+Implementation:
+- maintain the per-participant connection count alongside subscription admission/removal;
+- admission check becomes O(1) while preserving the existing global 1,000 Player-SSE cap and 3-connections-per-participant cap;
+- cleanup decrements the count only when the subscription was actually removed, preserving idempotence across completion/timeout/error callbacks;
+- add regression coverage that releases a participant slot after connection completion.
+
+Validation plan:
+- targeted `PlayerSessionRealtimeBrokerTest`;
+- full backend regression through shared Compatibility;
+- same isolated 1,000-player / 1,020-stream workload, **same 1.5 CPU / Hikari10 / memory/DB/loadgen limits**;
+- do not run 2,000 unless the exact after run passes hard thresholds and resource evidence is reviewed.
+
+No horizontal scaling, production load or provider upgrade is part of this optimization.
+
+
+
 ## Validation & Capacity Readiness — CR-06B/06C/06D, CR-07, CR-14 — 2026-12-03
 
 Current focus: **CR-06C reviewed capacity ramp — 500-player SSE gate**.

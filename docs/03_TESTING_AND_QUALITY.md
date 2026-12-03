@@ -1,5 +1,16 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-06D O(1) SSE admission regression — 2026-12-03
+
+Required exact-head evidence:
+- targeted `PlayerSessionRealtimeBrokerTest` PASS, including participant-slot release after completion;
+- shared Compatibility full backend/frontend/browser regression PASS;
+- isolated CR-06D 1,000 SSE after-run on unchanged resources;
+- compare against baseline p50/p95/p99, Hikari pending, CPU, memory, DB and load-generator evidence;
+- 2,000 remains blocked unless the after-run passes and is reviewed.
+
+
+
 ## CR-06B / CR-06C validation gate — 2026-12-03
 
 CR-06B exact-head validation includes:
