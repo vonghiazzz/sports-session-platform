@@ -166,6 +166,39 @@ An EOP account is not automatically a Player. Linking requires explicit verified
 
 No linking implementation is authorized by IAM-02A.1.
 
+### ADR-09A — Optional EOP account to Player profile linking
+
+**Status: PROPOSED / FUTURE ONLY**
+
+An EOP account is not automatically a Player. A Player profile remains a Workspace-local business record even when it is linked to an authenticated EOP account.
+
+Proposed link lifecycle:
+1. The person authenticates through the approved EOP identity contract.
+2. The person explicitly selects a Player profile within a Workspace they are authorized to access; no global Player search is offered.
+3. The person completes a separately approved claim proof for that exact profile.
+4. The UI presents the profile and linking consequences and obtains explicit consent.
+5. Sports records the verified link, proof method/reference, consent version and timestamp.
+6. The person may revoke the link; revocation removes the association, not the Player profile or its business history.
+
+Proposed logical link key:
+- One active EOP identity may link to multiple Player profiles across different Workspaces.
+- One Player profile may have at most one active EOP identity link.
+- Uniqueness is Workspace-local; there is no global Player identity directory.
+- The external identity pair is not frozen until IAM-01R confirms issuer/subject stability.
+
+Verification constraints:
+- A phone OTP alone proves control of a phone number, not that two Player profiles represent the same person.
+- A Player capability token may prove control of a particular SessionParticipant context, but is not by itself proof of civil identity.
+- A Host-assisted claim requires an auditable confirmation process.
+- The exact accepted proof methods are BLOCKED pending a separate security/product decision.
+
+Linking never:
+- Merges Player profiles.
+- Synchronizes display name, phone, skill level or notes.
+- Copies Rating, RatingEvents, Match history or Finance.
+- Grants access to another Workspace.
+- Changes Workspace ownership.
+
 ### ADR-10 — Rating reconstruction
 
 **Status: ACCEPTED OPTION B / EXECUTION BLOCKED**
