@@ -2,6 +2,16 @@
 
 ## CR-15E — Shared planned-session host collaboration — 2026-12-03
 
+Status: **PRODUCTION_VERIFIED / REAL_UAT_PENDING**. PR #97 merged as `d52adf6eafb76027a32e5c1238024e48305f452f`. Exact tested PR head `589f607800b52af2d2093d2fae6b6381233d6ff7`; Player PWA Compatibility run [47079291054](https://github.com/vonghiazzz/sports-session-platform/actions/runs/47079291054) passed all three exact-head jobs: frontend-unit, backend-push and player-pwa-browser-simulation. Vercel production deployment `dpl_mWLXL24n791pDHb7BRWQHDr4PG6G` READY on merge SHA; Render deployment `dep-dc8jm74s728c7388mal0` LIVE on the same SHA, build and deploy succeeded. Functional Host UAT and physical-device UAT remain pending.
+
+Security boundary: shared management URL is for trusted operators only. Host IAM/tenant authorization is not implemented/verified; the URL is not a credential and must not be shared publicly. No authenticated per-Host permission, tenant ownership or audit attribution is claimed. Team B owns IAM/tenant authorization.
+
+## CR-16A-02 — Vercel Ignored Build Step follow-up
+
+Status: **IMPLEMENTED_LOCALLY / PR_REVIEW_PENDING / PROVIDER_SETTINGS_UNCHANGED**. Added an offline, fail-open classifier comparing the last successful deployment SHA (`VERCEL_GIT_PREVIOUS_SHA`) to the current candidate SHA. Docs-only/backend-only can skip only after both exact commits are available and the full relevant diff is empty; frontend/mixed/multi-commit frontend changes build; missing baseline, fetch failure, unavailable history or unexpected git errors build. Added isolated Git-fixture tests and a dedicated workflow. The prior docs-only deployment log showed the parent-SHA command ran `vercel build`; fetch stderr was suppressed, so root cause is not asserted. No Vercel/Render settings changed and no production deployment was created. See `docs/10_CR16A_IGNORED_BUILD_CLASSIFIER.md`.
+
+## CR-15E — Shared planned-session host collaboration — 2026-12-03
+
 Status: **IMPLEMENTED / CI_PENDING / NOT_RELEASED**. Owner requires two Hosts to view and manage the same pre-start setup. Reuse the existing authoritative server-side `Session` in `PLANNED` state instead of introducing a second shared-draft persistence model: local browser draft remains recovery/staging only; “Đăng phiên dùng chung (chưa bắt đầu)” publishes the selected setup to the existing Session APIs and navigates to one canonical `/sessions/:sessionId` Control Room URL. While `PLANNED`, Host UI now permits adding Players and Courts using the already-supported backend allocation rules. Session participant/court mutations emit Host realtime invalidations; participant updates also invalidate the Player directory so a newly created-and-added Player resolves correctly on another Host. Control Room exposes a “Sao chép link quản lý” action for trusted co-host sharing. No schema/Flyway change and no second draft source of truth.
 
 Security boundary: Host IAM/tenant authorization is still deferred. The Session management URL is therefore a trusted-operator link, not a security credential; do not share it publicly. This slice improves same-session collaboration but does not claim authenticated per-host permissions, ownership, or audit attribution. Exact-head frontend/backend/browser CI is required before merge; release once only after PASS.
