@@ -1,5 +1,10 @@
 # Sports Session Platform — Changelog and Decisions
 
+## CR-14J — Paste roster into new session — 2026-12-03
+
+Status: **IMPLEMENTED / CI_PENDING**. Host pastes up to 100 numbered or unnumbered lines, previews name and supported badminton skill aliases, chooses existing UUID or creates missing profiles, assigns missing skill individually or explicitly in bulk, and reviews unsupported aliases (Y++ is not a current enum). Preserve existing skill/Rating; exact normalized name suggestions only, ambiguous/repeated names require review, reject repeated UUID/new normalized name. Refresh roster before mutations; sequential existing create API, no blind retry after failure, preserve confirmed selections, block concurrent session creation while importing. No schema/backend/EOP changes, no production data mutation by engineering; CR-06 remains paused. Tests parser, review, matching, missing skills, stale roster and partial failure. Prior CR-14F/G/H/I release verified: main 0079e988, Compatibility 47051563744 PASS (771 backend/559 frontend), DR 47051563767 PASS, Vercel dpl_AQuzTGk4yxZCdYUAA17fT3iSgzjr READY, HTTP 3/3, UAT pending. New exact-head CI required.
+
+
 ## CR-14I — Player management pagination — 2026-12-03
 
 Status: **IMPLEMENTED / INTEGRATED_CI_PENDING**. Add default 20, selectable 10/20/50, range and previous/next controls to Player Management, matching Setup. Keep existing explicit backend name/code search, slice complete query result, reset page on search/page size, clamp on reduced results and retain UUID detail navigation. No extra API requests on page navigation; client-side pagination only. Added component regression for 45 players, boundaries, search reset and detail links. One combined CR-14F/G/H/I release via PR #85, capacity paused by owner. No backend/schema/EOP change.

@@ -22,6 +22,7 @@ import {
 import './SessionSetupPage.css'
 import { useSessionSetupData } from './useSessionSetupData'
 import { useSessionSetupExecution } from './useSessionSetupExecution'
+import { BulkRosterImport } from './BulkRosterImport'
 
 const PLAYER_PAGE_SIZES = [10, 20, 50] as const
 
@@ -42,6 +43,7 @@ export function SessionSetupPage() {
   const [playerSearch, setPlayerSearch] = useState('')
   const [playerPage, setPlayerPage] = useState(1)
   const [playerPageSize, setPlayerPageSize] = useState<number>(20)
+  const [bulkBusy, setBulkBusy] = useState(false)
   const [validationErrors, setValidationErrors] = useState<readonly string[]>([])
 
   const [showVenueForm, setShowVenueForm] = useState(false)
@@ -139,7 +141,7 @@ export function SessionSetupPage() {
     if (
       displayName.length === 0 ||
       skillLevel === '' ||
-      data.playerCreationPending || data.playersLoading || data.playersError ||
+      bulkBusy || execution.isPending || data.playerCreationPending || data.playersLoading || data.playersError ||
       (data.issue?.kind === 'player' && data.issue.unknownOutcome) ||
       (duplicateCandidates.length > 0 && !duplicateConfirmed)
     ) {
@@ -161,6 +163,7 @@ export function SessionSetupPage() {
   }
 
   function handleExecute() {
+    if (bulkBusy || data.playerCreationPending) return
     const validation = validateSessionSetupDraft({
       title,
       date,
@@ -441,6 +444,19 @@ export function SessionSetupPage() {
             <p>Đã chọn {selectedPlayerIds.length} người chơi.</p>
           </div>
         </div>
+        {!draftLocked && (
+          <BulkRosterImport
+            players={data.players}
+            disabled={execution.isPending || data.playersLoading || data.playersError || (data.playerCreationPending && !bulkBusy) || (data.issue?.kind === 'player' && data.issue.unknownOutcome)}
+            refreshPlayers={async () => {
+              const result = await data.retryPlayers()
+              return result.isSuccess ? result.data : null
+            }}
+            createPlayer={data.createSetupPlayer}
+            onSelect={player => setSelectedPlayerIds(current => current.includes(player.id) ? current : [...current, player.id])}
+            onBusy={setBulkBusy}
+          />
+        )}
         <label className="setup-field">
           <span>Tìm người chơi</span>
           <input
@@ -541,6 +557,7 @@ export function SessionSetupPage() {
           <button
             className="setup-link-button"
             type="button"
+            disabled={bulkBusy || execution.isPending}
             onClick={() => {
               setShowPlayerForm((current) => !current)
               setPlayerName(playerSearch.trim())
@@ -594,12 +611,12 @@ export function SessionSetupPage() {
               }}
               confirmed={duplicateConfirmed}
               onConfirm={checked => setConfirmedDuplicateKey(checked ? duplicateKey : '')}
-              disabled={data.playerCreationPending || data.playersLoading || data.playersError || (data.issue?.kind === 'player' && data.issue.unknownOutcome)}
+              disabled={bulkBusy || execution.isPending || data.playerCreationPending || data.playersLoading || data.playersError || (data.issue?.kind === 'player' && data.issue.unknownOutcome)}
             />
             <button
               className="secondary-setup-button"
               disabled={
-                data.playersLoading || data.playersError ||
+                bulkBusy || execution.isPending || data.playersLoading || data.playersError ||
                 (duplicateCandidates.length > 0 && !duplicateConfirmed) ||
                 skillLevel === '' ||
                 data.playerCreationPending ||
@@ -668,7 +685,7 @@ export function SessionSetupPage() {
         <button
           className="primary-setup-button"
           type="button"
-          disabled={execution.isPending || execution.unknownCreateOutcome}
+          disabled={bulkBusy || data.playerCreationPending || execution.isPending || execution.unknownCreateOutcome}
           onClick={handleExecute}
         >
           {execution.isPending
