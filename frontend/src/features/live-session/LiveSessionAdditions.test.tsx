@@ -147,27 +147,35 @@ beforeEach(() => {
 })
 
 describe('LiveAddPlayer', () => {
-  it('is available only while the Session is IN_PROGRESS', () => {
-    const { rerender } = render(
-      <LiveAddPlayer
-        sessionId="session-1"
-        sessionStatus="IN_PROGRESS"
-        players={players}
-        participants={[participant('existing')]}
-      />,
-    )
-    expect(screen.getByRole('button', { name: '+ Thêm người chơi' })).toBeVisible()
+  it.each(['PLANNED', 'IN_PROGRESS'] as const)(
+    'is available while the Session is %s',
+    (sessionStatus) => {
+      render(
+        <LiveAddPlayer
+          sessionId="session-1"
+          sessionStatus={sessionStatus}
+          players={players}
+          participants={[participant('existing')]}
+        />,
+      )
+      expect(screen.getByRole('button', { name: '+ Thêm người chơi' })).toBeVisible()
+    },
+  )
 
-    rerender(
-      <LiveAddPlayer
-        sessionId="session-1"
-        sessionStatus="COMPLETED"
-        players={players}
-        participants={[participant('existing')]}
-      />,
-    )
-    expect(screen.queryByRole('button', { name: '+ Thêm người chơi' })).not.toBeInTheDocument()
-  })
+  it.each(['COMPLETED', 'CANCELLED'] as const)(
+    'is hidden after the Session is %s',
+    (sessionStatus) => {
+      render(
+        <LiveAddPlayer
+          sessionId="session-1"
+          sessionStatus={sessionStatus}
+          players={players}
+          participants={[participant('existing')]}
+        />,
+      )
+      expect(screen.queryByRole('button', { name: '+ Thêm người chơi' })).not.toBeInTheDocument()
+    },
+  )
 
   it('searches eligible Players and excludes a Player already in the Session', async () => {
     const user = userEvent.setup()
@@ -294,6 +302,20 @@ describe('LiveAddPlayer', () => {
 })
 
 describe('LiveAddCourt', () => {
+  it('is available before the shared Session starts', () => {
+    render(
+      <LiveAddCourt
+        sessionId="session-1"
+        sessionStatus="PLANNED"
+        venueId="venue-1"
+        sport="BADMINTON"
+        venueCourts={courts}
+        sessionCourts={sessionCourts}
+      />,
+    )
+    expect(screen.getByRole('button', { name: '+ Thêm sân' })).toBeVisible()
+  })
+
   it('offers only active, compatible, unallocated Courts and adds the selection', async () => {
     const user = userEvent.setup()
     render(
@@ -416,8 +438,8 @@ describe('LiveAddCourt', () => {
     expect(retryCreatedCourt).toHaveBeenCalledOnce()
   })
 
-  it.each(['PLANNED', 'COMPLETED', 'CANCELLED'] as const)(
-    'does not expose runtime Court creation for a %s Session',
+  it.each(['COMPLETED', 'CANCELLED'] as const)(
+    'does not expose Court creation for a %s Session',
     (sessionStatus) => {
       render(
         <LiveAddCourt

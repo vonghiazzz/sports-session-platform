@@ -65,7 +65,7 @@ export function LiveAddPlayer({
       matchesPlayerIdentitySearch(player, search),
   )
 
-  if (sessionStatus !== 'IN_PROGRESS') {
+  if (sessionStatus !== 'PLANNED' && sessionStatus !== 'IN_PROGRESS') {
     return null
   }
 
@@ -296,7 +296,7 @@ export function LiveAddCourt({
       !allocatedCourtIds.has(court.id),
   )
 
-  if (sessionStatus !== 'IN_PROGRESS' || venueId.length === 0) {
+  if ((sessionStatus !== 'PLANNED' && sessionStatus !== 'IN_PROGRESS') || venueId.length === 0) {
     return null
   }
 

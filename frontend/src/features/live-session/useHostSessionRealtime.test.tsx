@@ -73,6 +73,10 @@ describe('useHostSessionRealtime', () => {
     ])
     expect(hostRealtimeQueryKeys('s1', 'PARTICIPANT_UPDATED')).toEqual([
       ['sessionParticipants', 's1'],
+      ['players'],
+    ])
+    expect(hostRealtimeQueryKeys('s1', 'COURT_UPDATED')).toEqual([
+      ['sessionCourts', 's1'],
     ])
     expect(hostRealtimeQueryKeys('s1', 'TURN_CALL_CREATED')).toEqual([
       ['sessionTurnCalls', 's1'],
@@ -104,9 +108,13 @@ describe('useHostSessionRealtime', () => {
         'event-1',
       )
     })
-    expect(invalidate).toHaveBeenCalledTimes(1)
+    expect(invalidate).toHaveBeenCalledTimes(2)
     expect(invalidate).toHaveBeenCalledWith({
       queryKey: ['sessionParticipants', 'session/1'],
+      exact: true,
+    })
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ['players'],
       exact: true,
     })
     client.clear()

@@ -3,6 +3,7 @@ package com.sportssession.platform.session.realtime;
 public enum PlayerSessionRealtimeReason {
     SESSION_UPDATED,
     PARTICIPANT_UPDATED,
+    COURT_UPDATED,
     MATCH_PLAN_UPDATED,
     MATCH_STARTED,
     MATCH_FINISHED,
