@@ -13,6 +13,7 @@ import {
 import {
   createShuttleCatalogPreset,
   listShuttleCatalogPresets,
+  updateShuttleCatalogPreset,
 } from '../../api/shuttleCatalogApi'
 import type { ParticipantView } from './liveSessionModel'
 import { buildSessionFinanceCsv } from './sessionFinanceExport'
@@ -76,7 +77,8 @@ function paymentStatus(item: PaymentDraft): string {
   if (item.amountOwed === 0) return 'Không phải thu'
   if (item.amountPaid === 0) return 'Chưa thu'
   if (item.amountPaid < item.amountOwed) return 'Thu một phần'
-  return 'Đã thu'
+  if (item.amountPaid === item.amountOwed) return 'Đã thu đủ'
+  return 'Thu dư'
 }
 
 export function SessionFinancePanel({
@@ -295,6 +297,24 @@ export function SessionFinancePanel({
       setPresetName('')
       setPresetTubePrice(0)
       setPresetPiecesPerTube(12)
+    },
+  })
+
+  const deactivatePresetMutation = useMutation({
+    mutationFn: (preset: ShuttleCatalogPresetResponse) =>
+      updateShuttleCatalogPreset(preset.id, {
+        name: preset.name,
+        defaultTubePrice: preset.defaultTubePrice,
+        defaultPiecesPerTube: preset.defaultPiecesPerTube,
+        active: false,
+      }),
+    onSuccess: (updated) => {
+      queryClient.setQueryData<readonly ShuttleCatalogPresetResponse[]>(
+        ['shuttleCatalogPresets'],
+        (current = []) => current
+          .map((preset) => preset.id === updated.id ? updated : preset)
+          .sort((left, right) => left.name.localeCompare(right.name, 'vi')),
+      )
     },
   })
 
@@ -562,6 +582,20 @@ export function SessionFinancePanel({
                             }
                           />
                         </label>
+                        <button
+                          className="secondary-action-button"
+                          type="button"
+                          disabled={payment.amountPaid === payment.amountOwed}
+                          onClick={() =>
+                            updatePayment(payment.sessionParticipantId, {
+                              amountPaid: payment.amountOwed,
+                            })
+                          }
+                        >
+                          {payment.amountPaid === payment.amountOwed
+                            ? '✓ Đã thu đủ'
+                            : 'Thu đủ'}
+                        </button>
                         <div className="finance-payment-remaining">
                           Còn <strong>{money(
                             Math.max(0, payment.amountOwed - payment.amountPaid),
@@ -746,6 +780,38 @@ export function SessionFinancePanel({
                       </button>
                     </div>
 
+                    {(presetQuery.data ?? []).filter((preset) => preset.active).length > 0 && (
+                      <div className="finance-preset-list" aria-label="Danh sách mẫu cầu">
+                        {(presetQuery.data ?? [])
+                          .filter((preset) => preset.active)
+                          .map((preset) => (
+                            <div key={preset.id} className="finance-preset-row">
+                              <span>
+                                <strong>{preset.name}</strong>
+                                {' · '}
+                                {money(preset.defaultTubePrice)} / ống
+                                {' · '}
+                                {preset.defaultPiecesPerTube} trái
+                              </span>
+                              <button
+                                className="danger-action-button"
+                                type="button"
+                                disabled={deactivatePresetMutation.isPending}
+                                onClick={() => {
+                                  if (window.confirm(
+                                    'Bạn có muốn xóa mẫu cầu này không? Chi phí cầu đã ghi nhận trong các phiên trước sẽ không bị thay đổi.',
+                                  )) {
+                                    deactivatePresetMutation.mutate(preset)
+                                  }
+                                }}
+                              >
+                                Xóa mẫu {preset.name}
+                              </button>
+                            </div>
+                          ))}
+                      </div>
+                    )}
+
                     {presetQuery.isPending && <p>Đang tải mẫu cầu…</p>}
                     {presetQuery.isError && (
                       <p className="action-feedback" role="alert">
@@ -757,6 +823,13 @@ export function SessionFinancePanel({
                         {presetMutation.error instanceof HttpError
                           ? presetMutation.error.message
                           : 'Không thể lưu mẫu cầu.'}
+                      </p>
+                    )}
+                    {deactivatePresetMutation.isError && (
+                      <p className="action-feedback" role="alert">
+                        {deactivatePresetMutation.error instanceof HttpError
+                          ? deactivatePresetMutation.error.message
+                          : 'Không thể xóa mẫu cầu.'}
                       </p>
                     )}
                   </div>
