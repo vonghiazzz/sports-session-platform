@@ -123,7 +123,7 @@ bash scripts/load/local-up.sh
 bash scripts/load/local-verify.sh
 ```
 
-The scripts enforce backend parity with application release `136eaa60ccdf2acfeba2009f57f6c4b3b269a03c`, use PostgreSQL 18 on the internal `sports-capacity` Docker network, keep Web Push disabled, expose only the backend on localhost port 18080, and require Flyway V18.
+The scripts enforce backend parity with application release `136eaa60ccdf2acfeba2009f57f6c4b3b269a03c`, use PostgreSQL 18 on the internal `sports-capacity` Docker network, keep Web Push disabled, publish no backend/database port to the host, probe health/metrics from the internal load-generator container, and require Flyway V18.
 
 Destructive reset is fail-closed:
 

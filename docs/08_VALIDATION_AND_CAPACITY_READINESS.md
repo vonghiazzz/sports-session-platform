@@ -30,7 +30,7 @@ git pull --ff-only
 bash scripts/load/local-up.sh
 ```
 
-Expected local backend: `http://127.0.0.1:18080`.
+Backend is intentionally not published to the host; health/metrics probes run through the isolated load-generator container.
 
 Verify:
 

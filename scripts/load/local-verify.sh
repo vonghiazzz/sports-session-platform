@@ -23,17 +23,17 @@ migration_count="$(
 [[ "$migration_count" -ge 20 ]] ||
   load_fail "Expected at least 20 successful Flyway entries through V18, found $migration_count"
 
-curl --fail --silent --max-time 3 "http://127.0.0.1:$LOAD_BACKEND_PORT/actuator/metrics/process.cpu.usage" >/dev/null ||
-  load_fail "Actuator metrics endpoint is unavailable; capacity evidence would be incomplete"
-curl --fail --silent --max-time 3 "http://127.0.0.1:$LOAD_BACKEND_PORT/actuator/metrics/hikaricp.connections.pending" >/dev/null ||
-  load_fail "Hikari metrics endpoint is unavailable; capacity evidence would be incomplete"
+load_internal_get "http://backend:8080/actuator/metrics/process.cpu.usage" >/dev/null ||
+  load_fail "Actuator CPU metrics endpoint is unavailable inside the isolated network"
+load_internal_get "http://backend:8080/actuator/metrics/hikaricp.connections.pending" >/dev/null ||
+  load_fail "Hikari metrics endpoint is unavailable inside the isolated network"
 
 backend_container="$(load_container_id backend)"
 db_container="$(load_container_id db)"
 
 printf 'PASS: CR-06B isolated environment verified\n'
 printf '  application_release=%s\n' "$LOAD_EXPECTED_APPLICATION_RELEASE_SHA"
-printf '  backend_url=http://127.0.0.1:%s\n' "$LOAD_BACKEND_PORT"
+printf '  backend_url=internal://backend:8080 (no host port published)\n'
 printf '  database=%s (not published to host)\n' "$LOAD_DB_NAME"
 printf '  flyway=%s successful_entries=%s\n' "$flyway_version" "$migration_count"
 printf '  web_push=false runtime_network=internal\n'

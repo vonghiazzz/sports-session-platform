@@ -40,8 +40,6 @@ services:
       APP_OBSERVABILITY_ENDPOINTS: health,metrics,prometheus
       APP_SPRINGDOC_API_DOCS_ENABLED: "false"
       APP_SPRINGDOC_SWAGGER_UI_ENABLED: "false"
-    ports:
-      - "127.0.0.1:${LOAD_BACKEND_PORT:-18080}:8080"
     cpus: "${LOAD_BACKEND_CPUS:-2.0}"
     mem_limit: "${LOAD_BACKEND_MEMORY:-2g}"
     labels:
@@ -54,7 +52,6 @@ services:
     image: node:22-bookworm-slim
     profiles: ["loadgen"]
     working_dir: /workspace
-    entrypoint: ["sleep", "infinity"]
     cpus: "${LOAD_GENERATOR_CPUS:-1.0}"
     mem_limit: "${LOAD_GENERATOR_MEMORY:-1g}"
     labels:

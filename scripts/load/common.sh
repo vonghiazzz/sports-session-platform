@@ -10,7 +10,6 @@ LOAD_DB_PASSWORD="sports-load-test-only"
 LOAD_EXPECTED_APPLICATION_RELEASE_SHA="${EXPECTED_APPLICATION_RELEASE_SHA:-136eaa60ccdf2acfeba2009f57f6c4b3b269a03c}"
 LOAD_EXPECTED_BACKEND_TREE_SHA="${EXPECTED_BACKEND_TREE_SHA:-17829156f7615508005a392cda0435e42f177738}"
 LOAD_EXPECTED_FLYWAY_VERSION="${EXPECTED_FLYWAY_VERSION:-18}"
-LOAD_BACKEND_PORT="${LOAD_BACKEND_PORT:-18080}"
 
 load_fail() {
   printf 'ERROR: %s\n' "$*" >&2
@@ -106,15 +105,28 @@ load_wait_for_db() {
   load_fail "PostgreSQL readiness timeout"
 }
 
+load_internal_get() {
+  local url="$1"
+  load_compose --profile loadgen run --rm -T \
+    -e CHECK_URL="$url" \
+    loadgen node -e '
+      const response = await fetch(process.env.CHECK_URL);
+      const text = await response.text();
+      if (!response.ok) {
+        console.error(`GET ${process.env.CHECK_URL} -> ${response.status}: ${text.slice(0, 300)}`);
+        process.exit(1);
+      }
+      process.stdout.write(text);
+    '
+}
+
 load_wait_for_backend() {
-  load_require_command curl
   for _ in $(seq 1 180); do
-    if curl --fail --silent --max-time 2 "http://127.0.0.1:$LOAD_BACKEND_PORT/api/health" |
-      grep -Fq '"UP"'; then
+    if load_internal_get "http://backend:8080/api/health" 2>/dev/null | grep -Fq '"UP"'; then
       return 0
     fi
     sleep 1
   done
   load_compose logs backend >&2 || true
-  load_fail "backend readiness timeout"
+  load_fail "backend readiness timeout inside isolated Docker network"
 }
