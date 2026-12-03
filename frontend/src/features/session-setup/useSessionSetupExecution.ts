@@ -3,6 +3,8 @@ import { useCallback, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { CreateSessionRequest } from '../../api/contracts'
 import { HttpError } from '../../api/http'
+import { publishDraft } from './publishDraft'
+import { readJournal } from './draftWorkspace'
 import {
   addSessionCourt,
   addSessionParticipant,
@@ -17,6 +19,8 @@ export interface SessionSetupExecutionInput {
   readonly session: CreateSessionRequest
   readonly courtIds: readonly string[]
   readonly playerIds: readonly string[]
+  readonly draftRevision?: number
+  readonly startImmediately?: boolean
 }
 
 type ExecutionStage =
@@ -61,17 +65,33 @@ function failureFor(stage: ExecutionStage, error: unknown): ExecutionFailure {
   return { unknownCreateOutcome: false, message: messages[stage] }
 }
 
-export function useSessionSetupExecution() {
+export function useSessionSetupExecution(draftId?: string) {
   const navigate = useNavigate()
-  const sessionIdRef = useRef<string | null>(null)
+  const [savedJournal] = useState(() => { try { return draftId ? readJournal(draftId) : null } catch { return null } })
+  const sessionIdRef = useRef<string | null>(savedJournal?.sessionId ?? null)
   const inFlight = useRef(false)
-  const unknownCreateOutcomeRef = useRef(false)
-  const [sessionId, setSessionId] = useState<string | null>(null)
+  const unknownCreateOutcomeRef = useRef(Boolean(savedJournal?.pending))
+  const [sessionId, setSessionId] = useState<string | null>(savedJournal?.sessionId ?? null)
+  const [draftProgress, setDraftProgress] = useState<string | null>(null)
   const [stage, setStage] = useState<ExecutionStage | null>(null)
-  const [failure, setFailure] = useState<ExecutionFailure | null>(null)
+  const [failure, setFailure] = useState<ExecutionFailure | null>(savedJournal?.pending ? { unknownCreateOutcome: true, message: 'Có yêu cầu chưa rõ kết quả. Kiểm tra dữ liệu; không gửi lại tự động.' } : null)
 
   const mutation = useMutation({
     mutationFn: async (input: SessionSetupExecutionInput) => {
+      if (draftId && input.draftRevision !== undefined) {
+        try {
+          return await publishDraft(draftId, input.draftRevision, input.startImmediately !== false, (message, id) => {
+            setDraftProgress(message)
+            if (id) { sessionIdRef.current = id; setSessionId(id) }
+          })
+        } catch (error) {
+          let unknown = false
+          try { unknown = Boolean(readJournal(draftId)?.pending) } catch { unknown = true }
+          unknownCreateOutcomeRef.current = unknown
+          setFailure({ unknownCreateOutcome: unknown, message: unknown ? 'Có yêu cầu chưa rõ kết quả. Kiểm tra dữ liệu đã tạo; không gửi lại tự động.' : error instanceof Error ? error.message : 'Không thể xác nhận phiên. Thử tiếp tục.' })
+          throw error
+        }
+      }
       let currentStage: ExecutionStage = 'creating-session'
       try {
         let currentSessionId = sessionIdRef.current
@@ -145,6 +165,7 @@ export function useSessionSetupExecution() {
     onSettled: () => {
       inFlight.current = false
       setStage(null)
+      setDraftProgress(null)
     },
   })
 
@@ -163,7 +184,7 @@ export function useSessionSetupExecution() {
   return {
     execute,
     isPending: mutation.isPending,
-    progressMessage: stage === null ? null : STAGE_MESSAGES[stage],
+    progressMessage: draftProgress ?? (stage === null ? null : STAGE_MESSAGES[stage]),
     sessionId,
     errorMessage: failure?.message ?? null,
     unknownCreateOutcome: failure?.unknownCreateOutcome ?? false,

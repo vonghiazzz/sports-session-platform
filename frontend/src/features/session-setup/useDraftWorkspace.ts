@@ -1,0 +1,25 @@
+import { useRef, useState } from 'react'
+import { emptyDraft, readDraft, saveDraft, type DraftWorkspace } from './draftWorkspace'
+
+export function useDraftWorkspace(id: string) {
+  const [initial] = useState(() => {
+    try { return { draft: readDraft(id) ?? emptyDraft(id), error: '' } }
+    catch { return { draft: emptyDraft(id), error: 'Không đọc được bản nháp. Kiểm tra bộ nhớ trình duyệt.' } }
+  })
+  const [draft, setDraft] = useState(initial.draft)
+  const [storageError, setStorageError] = useState(initial.error)
+  const current = useRef(initial.draft)
+  function update(patch: Partial<DraftWorkspace> | ((draft: DraftWorkspace) => Partial<DraftWorkspace>)): boolean {
+    try {
+      const previous = current.current
+      const next = saveDraft(previous, typeof patch === 'function' ? patch(previous) : patch)
+      current.current = next
+      setDraft(next); setStorageError('')
+      return true
+    } catch (error) {
+      setStorageError(error instanceof Error ? error.message : 'Không thể lưu bản nháp.')
+      return false
+    }
+  }
+  return { draft, update, storageError }
+}

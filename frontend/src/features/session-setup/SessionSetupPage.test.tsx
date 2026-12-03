@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { listDrafts, readDraft } from './draftWorkspace'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PropsWithChildren } from 'react'
 import type { CourtResponse, PlayerResponse, VenueResponse } from '../../api/contracts'
@@ -155,12 +156,14 @@ function arrangeHooks(
   })
 }
 
-function renderPage() {
+function renderPage(draftId?: string) {
   const queryClient = new QueryClient()
   function Wrapper({ children }: PropsWithChildren) {
     return (
       <QueryClientProvider client={queryClient}>
-        <MemoryRouter>{children}</MemoryRouter>
+        <MemoryRouter initialEntries={draftId ? ['/sessions/drafts/' + draftId] : ['/']}>
+          {draftId ? <Routes><Route path="/sessions/drafts/:draftId" element={children} /></Routes> : children}
+        </MemoryRouter>
       </QueryClientProvider>
     )
   }
@@ -169,8 +172,37 @@ function renderPage() {
 
 describe('SessionSetupPage', () => {
   beforeEach(() => {
+    localStorage.clear()
     vi.resetAllMocks()
     arrangeHooks()
+  })
+
+  it('restores a saved workspace including new venue, court and player without any API writes', async () => {
+    const first = renderPage('restore-test')
+    await first.user.type(screen.getByLabelText('Tiêu đề phiên'), 'Phiên nháp thứ Bảy')
+    await first.user.click(screen.getByRole('button', { name: '+ Tạo địa điểm mới' }))
+    await first.user.type(screen.getByLabelText('Tên địa điểm'), 'Địa điểm nháp')
+    await first.user.click(screen.getByRole('button', { name: 'Tạo địa điểm' }))
+    await first.user.click(screen.getByRole('button', { name: '+ Thêm sân' }))
+    await first.user.type(screen.getByLabelText('Tên sân'), 'Sân nháp')
+    await first.user.click(screen.getByRole('button', { name: 'Thêm sân' }))
+    await first.user.click(screen.getByRole('button', { name: '+ Tạo người chơi mới' }))
+    await first.user.type(screen.getByLabelText('Tên hiển thị'), 'Người nháp')
+    await first.user.selectOptions(screen.getByLabelText('Trình độ'), 'WEAK')
+    await first.user.click(screen.getByRole('button', { name: 'Tạo người chơi' }))
+    const saved = readDraft('restore-test')!
+    expect(saved.venues).toHaveLength(1)
+    expect(saved.courts).toHaveLength(1)
+    expect(saved.players).toHaveLength(1)
+    expect(createVenueMock).not.toHaveBeenCalled()
+    expect(createCourtMock).not.toHaveBeenCalled()
+    expect(createPlayerMock).not.toHaveBeenCalled()
+    first.unmount()
+    renderPage('restore-test')
+    expect(screen.getByLabelText('Tiêu đề phiên')).toHaveValue('Phiên nháp thứ Bảy')
+    expect(screen.getByRole('checkbox', { name: 'Sân nháp (Nháp)' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /Nháp · Người nháp/ })).toBeChecked()
+    expect(listDrafts()).toHaveLength(1)
   })
 
   it('paginates the filtered roster and retains exact selected IDs across pages and search', async () => {
@@ -265,22 +297,16 @@ describe('SessionSetupPage', () => {
     await user.type(screen.getByLabelText('Địa chỉ hoặc mô tả (không bắt buộc)'), 'Quận 7')
     await user.click(screen.getByRole('button', { name: 'Tạo địa điểm' }))
 
-    expect(createVenueMock).toHaveBeenCalledWith({
-      name: 'Nhà thi đấu mới',
-      locationText: 'Quận 7',
-      active: true,
-    })
+    expect(createVenueMock).not.toHaveBeenCalled()
+    expect(screen.getByRole('option', { name: /Nhà thi đấu mới.*Nháp/ })).toBeInTheDocument()
 
     await user.selectOptions(screen.getByLabelText('Chọn địa điểm'), 'venue-1')
     await user.click(screen.getByRole('button', { name: '+ Thêm sân' }))
     await user.type(screen.getByLabelText('Tên sân'), 'Sân mới')
     await user.click(screen.getByRole('button', { name: 'Thêm sân' }))
 
-    expect(createCourtMock).toHaveBeenCalledWith('venue-1', {
-      name: 'Sân mới',
-      sport: 'BADMINTON',
-      active: true,
-    })
+    expect(createCourtMock).not.toHaveBeenCalled()
+    expect(screen.getByRole('checkbox', { name: 'Sân mới (Nháp)' })).toBeChecked()
   })
 
   it('requires an explicit Skill when creating a new Player', async () => {
@@ -314,7 +340,8 @@ describe('SessionSetupPage', () => {
     await user.click(screen.getByLabelText('Đây là người khác, vẫn tạo hồ sơ mới'))
     createPlayerMock.mockResolvedValue({ ...players[0], id: 'new-duplicate' })
     await user.click(screen.getByRole('button', { name: 'Tạo người chơi' }))
-    expect(createPlayerMock).toHaveBeenCalledOnce()
+    expect(createPlayerMock).not.toHaveBeenCalled()
+    expect(screen.getByText('Đã chọn 2 người chơi.')).toBeInTheDocument()
   })
 
   it('creates a missing Player with the backend Skill enum and selects its ID', async () => {
@@ -330,11 +357,8 @@ describe('SessionSetupPage', () => {
     await user.selectOptions(screen.getByLabelText('Trình độ'), 'GOOD')
     await user.click(screen.getByRole('button', { name: 'Tạo người chơi' }))
 
-    expect(createPlayerMock).toHaveBeenCalledWith({
-      displayName: 'Lê Chi',
-      sport: 'BADMINTON',
-      skillLevel: 'GOOD',
-    })
+    expect(createPlayerMock).not.toHaveBeenCalled()
+    expect(screen.getByRole('checkbox', { name: /Nháp · Lê Chi/ })).toBeChecked()
     expect(screen.getByText('Đã chọn 1 người chơi.')).toBeInTheDocument()
   })
 
@@ -423,6 +447,8 @@ describe('SessionSetupPage', () => {
       },
       courtIds: ['court-1'],
       playerIds: ['player-1'],
+      draftRevision: expect.any(Number),
+      startImmediately: true,
     })
   })
 

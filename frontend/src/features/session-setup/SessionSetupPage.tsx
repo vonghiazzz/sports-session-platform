@@ -1,7 +1,11 @@
 import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { useMemo, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
+import { useDraftWorkspace } from './useDraftWorkspace'
+import { newDraftId, temporaryId, isTemporaryId, previewVenue, previewCourt, previewPlayer, readJournal, type PublishJournal } from './draftWorkspace'
+import type { CreatePlayerRequest } from '../../api/contracts'
 import {
+  normalizedIdentityName,
   matchesPlayerIdentitySearch,
   playerIdentityLabel,
   playerPhoneLabel,
@@ -34,13 +38,16 @@ function toggleSelection(current: readonly string[], id: string): string[] {
 }
 
 export function SessionSetupPage() {
-  const [title, setTitle] = useState('')
-  const [date, setDate] = useState('')
-  const [startTime, setStartTime] = useState('')
-  const [endTime, setEndTime] = useState('')
-  const [venueId, setVenueId] = useState('')
-  const [selectedCourtIds, setSelectedCourtIds] = useState<string[]>([])
-  const [selectedPlayerIds, setSelectedPlayerIds] = useState<string[]>([])
+  const { draftId: routeDraftId } = useParams()
+  const [draftId] = useState(() => routeDraftId || newDraftId())
+  const { draft, update, storageError } = useDraftWorkspace(draftId)
+  const { title, date, startTime, endTime, venueId, courtIds: selectedCourtIds, playerIds: selectedPlayerIds } = draft
+  const setTitle = (value: string) => update({ title: value })
+  const setDate = (value: string) => update({ date: value })
+  const setStartTime = (value: string) => update({ startTime: value })
+  const setEndTime = (value: string) => update({ endTime: value })
+  const setSelectedCourtIds = (fn: (current: readonly string[]) => readonly string[]) => update(current => ({ courtIds: fn(current.courtIds) }))
+  const setSelectedPlayerIds = (fn: (current: readonly string[]) => readonly string[]) => update(current => ({ playerIds: fn(current.playerIds) }))
   const [playerSearch, setPlayerSearch] = useState('')
   const [playerPage, setPlayerPage] = useState(1)
   const [playerPageSize, setPlayerPageSize] = useState<number>(20)
@@ -57,22 +64,28 @@ export function SessionSetupPage() {
   const [confirmedDuplicateKey, setConfirmedDuplicateKey] = useState('')
   const [skillLevel, setSkillLevel] = useState<SkillLevel | ''>('')
 
-  const data = useSessionSetupData(venueId)
-  const duplicateCandidates = possibleDuplicatePlayers(data.players, playerName)
+  const data = useSessionSetupData(isTemporaryId(venueId) ? '' : venueId)
+  const allVenues = [...data.venues, ...draft.venues.map(previewVenue)]
+  const allCourts = [...data.courts, ...draft.courts.filter(court => court.venueId === venueId).map(previewCourt)]
+  const allPlayers = useMemo(() => [...data.players, ...draft.players.map(previewPlayer)], [data.players, draft.players])
+  const duplicateCandidates = possibleDuplicatePlayers(allPlayers, playerName)
   const duplicateKey = duplicateConfirmationKey(playerName, duplicateCandidates)
   const duplicateConfirmed = confirmedDuplicateKey === duplicateKey
-  const execution = useSessionSetupExecution()
-  const draftLocked = execution.sessionId !== null || execution.unknownCreateOutcome
+  const execution = useSessionSetupExecution(draftId)
+  let journal: PublishJournal | null = null
+  let journalError = false
+  try { journal = readJournal(draftId) } catch { journalError = true }
+  const draftLocked = journalError || execution.isPending || execution.sessionId !== null || execution.unknownCreateOutcome || journal !== null
 
-  const selectedVenue = data.venues.find((venue) => venue.id === venueId)
-  const eligibleCourts = data.courts.filter(
+  const selectedVenue = allVenues.find((venue) => venue.id === venueId)
+  const eligibleCourts = allCourts.filter(
     (court) => court.active && court.sport === 'BADMINTON',
   )
   const badmintonPlayers = useMemo(
-    () => data.players.filter((player) =>
+    () => allPlayers.filter((player) =>
       player.sportProfiles.some((profile) => profile.sport === 'BADMINTON'),
     ),
-    [data.players],
+    [allPlayers],
   )
   const filteredPlayers = useMemo(
     () =>
@@ -92,94 +105,59 @@ export function SessionSetupPage() {
     selectedPlayerIds.includes(player.id),
   )
 
-  async function handleCreateVenue(event: FormEvent<HTMLFormElement>) {
+  function handleCreateVenue(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const name = venueName.trim()
-    if (name.length === 0 || data.venueCreationPending) {
-      return
-    }
-    const created = await data.createSetupVenue({
-      name,
-      locationText: venueLocation.trim() || null,
-      active: true,
-    })
-    if (created !== null) {
-      setVenueId(created.id)
-      setSelectedCourtIds([])
-      setVenueName('')
-      setVenueLocation('')
-      setShowVenueForm(false)
+    if (!name || draftLocked || bulkBusy || data.venuesError || data.venuesLoading) return
+    const match = allVenues.find(venue => normalizedIdentityName(venue.name) === normalizedIdentityName(name))
+    if (match) { setValidationErrors(['Địa điểm cùng tên đã tồn tại. Hãy chọn địa điểm đó.']); return }
+    const created = { id: temporaryId(), request: { name, locationText: venueLocation.trim() || null, active: true } }
+    if (update(current => ({ venues: [...current.venues, created], venueId: created.id, courtIds: [] }))) {
+      setVenueName(''); setVenueLocation(''); setShowVenueForm(false); setValidationErrors([])
     }
   }
 
-  async function handleCreateCourt(event: FormEvent<HTMLFormElement>) {
+  function handleCreateCourt(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const name = courtName.trim()
-    if (
-      name.length === 0 ||
-      venueId.length === 0 ||
-      data.courtCreationPending
-    ) {
-      return
+    if (!name || !venueId || draftLocked || bulkBusy || data.courtsError || data.courtsLoading) return
+    if (allCourts.some(court => normalizedIdentityName(court.name) === normalizedIdentityName(name))) {
+      setValidationErrors(['Sân cùng tên đã tồn tại. Hãy chọn sân đó.']); return
     }
-    const created = await data.createSetupCourt(venueId, {
-      name,
-      sport: 'BADMINTON',
-      active: true,
-    })
-    if (created !== null) {
-      setSelectedCourtIds((current) =>
-        current.includes(created.id) ? current : [...current, created.id],
-      )
-      setCourtName('')
-      setShowCourtForm(false)
+    const created = { id: temporaryId(), venueId, request: { name, sport: 'BADMINTON' as const, active: true } }
+    if (update(current => ({ courts: [...current.courts, created], courtIds: [...current.courtIds, created.id] }))) {
+      setCourtName(''); setShowCourtForm(false); setValidationErrors([])
     }
+  }
+
+  async function stagePlayer(request: CreatePlayerRequest) {
+    if (draftLocked || data.playersError || data.playersLoading) return null
+    const created = { id: temporaryId(), request,
+      knownMatches: possibleDuplicatePlayers(data.players, request.displayName).map(player => player.id) }
+    if (!update(current => ({ players: [...current.players, created], playerIds: [...current.playerIds, created.id] }))) return null
+    return previewPlayer(created)
   }
 
   async function handleCreatePlayer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const displayName = playerName.trim()
-    if (
-      displayName.length === 0 ||
-      skillLevel === '' ||
-      bulkBusy || execution.isPending || data.playerCreationPending || data.playersLoading || data.playersError ||
-      (data.issue?.kind === 'player' && data.issue.unknownOutcome) ||
-      (duplicateCandidates.length > 0 && !duplicateConfirmed)
-    ) {
-      return
-    }
-    const created = await data.createSetupPlayer({
-      displayName,
-      sport: 'BADMINTON',
-      skillLevel,
-    })
-    if (created !== null) {
-      setSelectedPlayerIds((current) =>
-        current.includes(created.id) ? current : [...current, created.id],
-      )
-      setPlayerName('')
-      setSkillLevel('')
-      setShowPlayerForm(false)
-    }
+    if (!displayName || !skillLevel || draftLocked || bulkBusy || data.playersLoading || data.playersError ||
+        (duplicateCandidates.length > 0 && !duplicateConfirmed)) return
+    const created = await stagePlayer({ displayName, sport: 'BADMINTON', skillLevel })
+    if (created) { setPlayerName(''); setSkillLevel(''); setShowPlayerForm(false) }
   }
 
-  function handleExecute() {
-    if (bulkBusy || data.playerCreationPending) return
-    const validation = validateSessionSetupDraft({
-      title,
-      date,
-      startTime,
-      endTime,
-      venueId,
-      courtIds: selectedCourtIds,
-      playerIds: selectedPlayerIds,
-    })
+  function handleExecute(startImmediately = true) {
+    if (bulkBusy || execution.isPending || storageError || journalError || journal?.pending || execution.unknownCreateOutcome) return
+    const validation = validateSessionSetupDraft(draft)
     setValidationErrors(validation.errors)
     if (validation.request !== null) {
       execution.execute({
         session: validation.request,
         courtIds: selectedCourtIds,
         playerIds: selectedPlayerIds,
+        draftRevision: draft.revision,
+        startImmediately: journal?.startImmediately ?? startImmediately,
       })
     }
   }
@@ -194,9 +172,17 @@ export function SessionSetupPage() {
             Chuẩn bị địa điểm, sân và người chơi trước khi vào phòng điều hành.
           </p>
         </div>
-        <Link to="/">Về trang chủ</Link>
+        <Link to="/">Lưu và thoát</Link>
       </header>
 
+      <div className="setup-draft-notice">
+        <strong>{storageError ? 'Chưa lưu được bản nháp' : draft.revision > 0 ? 'Đã lưu nháp trên thiết bị này' : 'Phiên nháp mới'}</strong>
+        <p>Người chơi, sân và địa điểm mới chỉ lưu tạm. Chỉ các mục đã chọn được ghi lên hệ thống khi xác nhận tạo phiên. Không đồng bộ giữa thiết bị.</p>
+        {storageError && <p role="alert">{storageError}</p>}
+        {journalError && <p role="alert">Không đọc được nhật ký xác nhận. Không gửi lại yêu cầu; kiểm tra dữ liệu trước.</p>}
+        {journal?.pending && <p role="alert">Có yêu cầu chưa rõ kết quả: {journal.pending}. Không gửi lại; kiểm tra hệ thống.</p>}
+        {journal?.sessionId && <Link to={'/sessions/' + journal.sessionId}>Mở phiên đã tạo</Link>}
+      </div>
       <CollapsibleSection className="setup-panel" labelledBy="session-info-title" label="Thông tin phiên"
         heading={<div className="setup-section-title">
           <span>1</span>
@@ -264,16 +250,15 @@ export function SessionSetupPage() {
             value={venueId}
             disabled={draftLocked || data.venuesLoading}
             onChange={(event) => {
-              setVenueId(event.target.value)
-              setSelectedCourtIds([])
+              update({ venueId: event.target.value, courtIds: [] })
               setShowCourtForm(false)
               data.clearIssue()
             }}
           >
             <option value="">Chọn địa điểm</option>
-            {data.venues.map((venue) => (
+            {allVenues.map((venue) => (
               <option key={venue.id} value={venue.id} disabled={!venue.active}>
-                {venue.name}{venue.locationText ? ` — ${venue.locationText}` : ''}
+                {venue.name}{isTemporaryId(venue.id) ? ' (Nháp)' : ''}{venue.locationText ? ` — ${venue.locationText}` : ''}
                 {!venue.active ? ' (ngừng hoạt động)' : ''}
               </option>
             ))}
@@ -390,7 +375,7 @@ export function SessionSetupPage() {
                     )
                   }
                 />
-                <span>{court.name}</span>
+                <span>{court.name}{isTemporaryId(court.id) ? ' (Nháp)' : ''}</span>
               </label>
             ))}
           </div>
@@ -447,13 +432,13 @@ export function SessionSetupPage() {
         </div>}>
         {!draftLocked && (
           <BulkRosterImport
-            players={data.players}
+            players={allPlayers}
             disabled={execution.isPending || data.playersLoading || data.playersError || (data.playerCreationPending && !bulkBusy) || (data.issue?.kind === 'player' && data.issue.unknownOutcome)}
             refreshPlayers={async () => {
               const result = await data.retryPlayers()
-              return result.isSuccess ? result.data : null
+              return result.isSuccess ? [...result.data, ...draft.players.map(previewPlayer)] : null
             }}
-            createPlayer={data.createSetupPlayer}
+            createPlayer={stagePlayer}
             onSelect={player => setSelectedPlayerIds(current => current.includes(player.id) ? current : [...current, player.id])}
             onBusy={setBulkBusy}
           />
@@ -665,6 +650,26 @@ export function SessionSetupPage() {
           </div>
         </dl>
 
+        {!draftLocked && (draft.players.length > 0 || draft.courts.length > 0) && (
+          <div className="setup-draft-resources">
+            <h3>Hồ sơ mới đang lưu tạm</h3>
+            <p className="setup-note">Bỏ chọn hoặc xóa mục không cần; chưa thay đổi database.</p>
+            {draft.players.map(player => (
+              <div key={player.id}>
+                <span>{player.request.displayName} · {skillLevelLabel(player.request.skillLevel)}</span>
+                <button type="button" className="setup-link-button" disabled={bulkBusy}
+                  onClick={() => update(current => ({ players: current.players.filter(item => item.id !== player.id), playerIds: current.playerIds.filter(id => id !== player.id) }))}>Xóa nháp {player.request.displayName}</button>
+              </div>
+            ))}
+            {draft.courts.map(court => (
+              <div key={court.id}>
+                <span>{court.request.name}</span>
+                <button type="button" className="setup-link-button" disabled={bulkBusy}
+                  onClick={() => update(current => ({ courts: current.courts.filter(item => item.id !== court.id), courtIds: current.courtIds.filter(id => id !== court.id) }))}>Xóa nháp {court.request.name}</button>
+              </div>
+            ))}
+          </div>
+        )}
         {validationErrors.length > 0 && (
           <div className="validation-summary" role="alert">
             <strong>Hãy hoàn tất thông tin:</strong>
@@ -686,15 +691,20 @@ export function SessionSetupPage() {
         <button
           className="primary-setup-button"
           type="button"
-          disabled={bulkBusy || data.playerCreationPending || execution.isPending || execution.unknownCreateOutcome}
-          onClick={handleExecute}
+          disabled={bulkBusy || Boolean(storageError) || journalError || execution.isPending || execution.unknownCreateOutcome || Boolean(journal?.pending)}
+          onClick={() => handleExecute(true)}
         >
           {execution.isPending
             ? execution.progressMessage ?? 'Đang tạo phiên…'
-            : execution.sessionId !== null
+            : journal || execution.sessionId !== null
               ? 'Tiếp tục thiết lập'
               : 'Tạo và bắt đầu phiên'}
         </button>
+        {!journal && execution.sessionId === null && !execution.unknownCreateOutcome && (
+          <button type="button" className="secondary-setup-button" disabled={bulkBusy || Boolean(storageError) || journalError || execution.isPending}
+            onClick={() => handleExecute(false)}>Tạo phiên (chưa bắt đầu)</button>
+        )}
+        <Link to="/">Lưu và thoát</Link>
       </CollapsibleSection>
     </main>
   )
