@@ -1,7 +1,7 @@
 # IAM-02A.1 — Workspace Membership, Invitation Lifecycle & RBAC
 
-**Status:** PRIMARY ROLE + OVERRIDES ACCEPTED / DETAIL REFINEMENT SUBMITTED  
-**Classification:** DESIGN ONLY  
+**Status:** PRIMARY ROLE + OVERRIDES ACCEPTED / DETAIL REFINEMENT SUBMITTED
+**Classification:** DESIGN ONLY
 **EOP dependency:** IAM-01R.1–1.4 BLOCKED
 
 ## 1. Accepted model
@@ -83,6 +83,8 @@ Codes use the three-segment module.resource.action shape observed in the EOP IAM
 No custom permission codes or user-defined role builder are supported.
 
 ## 4. Role baseline matrix
+
+**Status: PROPOSED ROLE-TO-PERMISSION BASELINE**
 
 A = allowed by role baseline; D = denied by default; G = explicit ALLOW override required.
 

@@ -1,7 +1,7 @@
 # IAM-02A.1 — Player Identity, Capability Tokens & Rating Migration
 
-**Status:** OPTION B ACCEPTED / DATA PREFLIGHT AND CUTOVER BLOCKED  
-**Classification:** DESIGN ONLY  
+**Status:** OPTION B ACCEPTED / DATA PREFLIGHT AND CUTOVER BLOCKED
+**Classification:** DESIGN ONLY
 **Sports baseline:** Flyway V18 / d52adf6eafb76027a32e5c1238024e48305f452f
 
 ## 1. Purpose and accepted decisions

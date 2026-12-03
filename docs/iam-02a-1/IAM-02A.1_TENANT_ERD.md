@@ -1,7 +1,7 @@
 # IAM-02A.1 — Multi-Tenant Logical ERD & PostgreSQL Integrity
 
-**Status:** LOGICAL DESIGN REFINED / PM FINAL REVIEW REQUIRED  
-**Classification:** DESIGN ONLY — NOT EXECUTABLE SQL  
+**Status:** LOGICAL DESIGN REFINED / PM FINAL REVIEW REQUIRED
+**Classification:** DESIGN ONLY — NOT EXECUTABLE SQL
 **Sports baseline:** d52adf6eafb76027a32e5c1238024e48305f452f / Flyway V18
 
 ## 1. Design rules
@@ -74,6 +74,7 @@
 | match_plan_participants | workspace_id + plan + session participant | Same Session |
 | session_finances | workspace_id + session_id | Inherits Session |
 | session_finance_participant_payments | workspace_id + session + participant | Same Session |
+| session_finance_shuttle_items | workspace_id + session_id | Inherits Finance Session |
 | turn_calls | workspace_id + session + match + participant + player + session_court | Same Match/Participant |
 | session_audit_events | workspace_id + session_id | Inherits Session |
 | player_push_subscriptions | workspace_id + session + participant | Inherits participant |
@@ -103,6 +104,7 @@ The following candidate keys are required before the corresponding composite FKs
 | match_plans | PK (id); UNIQUE (workspace_id, session_id, id) |
 | session_finances | PK (workspace_id, session_id) |
 | session_finance_participant_payments | PK (workspace_id, session_id, session_participant_id) |
+| session_finance_shuttle_items | PK (id); UNIQUE (workspace_id, session_id, id) |
 | rating_events | PK (id); UNIQUE (workspace_id, match_id, result_version, player_rating_id) |
 | session_audit_events | PK (id) |
 | sports_private.player_push_subscriptions | PK (id); endpoint uniqueness remains a transport constraint |
@@ -152,6 +154,7 @@ Each child tuple below references the exact parent candidate key shown in Sectio
 | rating_events (workspace_id, session_id, match_id, session_participant_id, player_id) | match_participants (workspace_id, session_id, match_id, session_participant_id, player_id) | UNIQUE exact |
 | session_finances (workspace_id, session_id) | sessions (workspace_id, id) | UNIQUE exact |
 | finance_payments (workspace_id, session_id) | session_finances (workspace_id, session_id) | PK exact |
+| session_finance_shuttle_items (workspace_id, session_id) | session_finances (workspace_id, session_id) | PK exact |
 | finance_payments (workspace_id, session_id, session_participant_id) | session_participants (workspace_id, session_id, id) | UNIQUE exact / payment PK exact |
 | turn_calls (workspace_id, session_id, match_id) | matches (workspace_id, session_id, id) | UNIQUE exact |
 | turn_calls (workspace_id, session_id, match_id, session_court_id) | matches (workspace_id, session_id, id, session_court_id) | UNIQUE exact |
@@ -235,7 +238,7 @@ The exact FKs in Section 5 prove:
 
 ### 7.2. FinancePayment
 
-session_finances uses composite key (workspace_id, session_id). session_finance_participant_payments uses composite primary key (workspace_id, session_id, session_participant_id).
+session_finances uses composite key (workspace_id, session_id). session_finance_participant_payments uses composite primary key (workspace_id, session_id, session_participant_id). session_finance_shuttle_items also carries workspace_id and session_id and references the exact session_finances candidate key.
 
 This preserves the V16 relationship that a payment belongs to a participant in the same Session, while adding Workspace consistency.
 

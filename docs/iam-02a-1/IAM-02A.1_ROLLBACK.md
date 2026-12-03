@@ -1,8 +1,8 @@
 # IAM-02A.1 — Migration Rollback, Recovery & Compatibility Plan
 
-**Status:** DATA-PRESERVATION POLICY ACCEPTED / RECOVERY DESIGN PROPOSED  
-**Classification:** DESIGN ONLY  
-**Current Sports schema:** Flyway V18  
+**Status:** DATA-PRESERVATION POLICY ACCEPTED / RECOVERY DESIGN PROPOSED
+**Classification:** DESIGN ONLY
+**Current Sports schema:** Flyway V18
 **Current V11 constraint:** Global partial unique phone index
 
 ## 1. Purpose

@@ -1,12 +1,12 @@
 # IAM-02A.1 — ADR Reconciliation & Architecture Refinement
 
-**Team:** TEAM B — Sports EOP Integration & Multi-Tenant  
-**Task:** IAM-02A.1  
-**Status:** REVISED DESIGN PACKAGE / FINAL PM REVIEW REQUIRED  
-**Classification:** DESIGN ONLY  
-**Date:** 2026-12-03  
-**Sports baseline:** main / d52adf6eafb76027a32e5c1238024e48305f452f  
-**EOP discovery baseline:** develop / 877acbb30076639ea62b8f6134e0ec0152973ddf  
+**Team:** TEAM B — Sports EOP Integration & Multi-Tenant
+**Task:** IAM-02A.1
+**Status:** REVISED DESIGN PACKAGE / FINAL PM REVIEW REQUIRED
+**Classification:** DESIGN ONLY
+**Date:** 2026-12-03
+**Sports baseline:** main / d52adf6eafb76027a32e5c1238024e48305f452f
+**EOP discovery baseline:** develop / 877acbb30076639ea62b8f6134e0ec0152973ddf
 **PM review addressed:** PR #100 comment 7382528062
 
 ## 1. Document control
@@ -176,7 +176,7 @@ An EOP account is not automatically a Player. Linking is optional and future-onl
 - A phone OTP alone is not proof that two profiles represent the same person.
 - Exact proof methods and external subject semantics remain BLOCKED.
 
-This is the single canonical Player-linking ADR. The former duplicate ADR-09A is removed.
+This is the single canonical Player-linking ADR. The former duplicate Player-linking ADR is consolidated here.
 
 ### ADR-10 — Session ownership and Venue grant revocation
 

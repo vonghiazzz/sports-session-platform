@@ -1,6 +1,6 @@
 # IAM-02A.1 — Venue Ownership, Access Grants & Concurrency
 
-**Status:** CORE POLICY ACCEPTED / DETAILED TRANSACTION DESIGN SUBMITTED  
+**Status:** CORE POLICY ACCEPTED / DETAILED TRANSACTION DESIGN SUBMITTED
 **Classification:** DESIGN ONLY
 
 ## 1. Accepted policy
