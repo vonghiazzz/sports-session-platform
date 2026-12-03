@@ -12,6 +12,7 @@ import { getPlayerRatingHistory } from '../../api/playerApi'
 import { getSessionFinance } from '../../api/sessionFinanceApi'
 import { buildSessionReportCsv } from './sessionReportExport'
 import { composeSessionReport } from './sessionReportModel'
+import { statusLabel } from '../../lib/presentation'
 
 function money(value: number): string {
   return new Intl.NumberFormat('vi-VN', {
@@ -203,7 +204,7 @@ export function SessionReportPanel({
         </header>
 
         <div className="session-report-meta">
-          <span>Trạng thái: <strong>{session.status}</strong></span>
+          <span>Trạng thái: <strong>{statusLabel(session.status)}</strong></span>
           <span>Bắt đầu: <strong>{dateTime(session.startedAt)}</strong></span>
           <span>Kết thúc: <strong>{dateTime(session.completedAt)}</strong></span>
         </div>
@@ -214,10 +215,10 @@ export function SessionReportPanel({
             <article>
               <span>Người trong phiên</span>
               <strong>{report.participantCount}</strong>
-              <small>{report.checkedInCount} đã check-in</small>
+              <small>{report.checkedInCount} đã điểm danh</small>
             </article>
             <article>
-              <span>Chưa check-in</span>
+              <span>Chưa điểm danh</span>
               <strong>{report.notCheckedInCount}</strong>
               <small>{report.leftCount} đã rời phiên</small>
             </article>
@@ -227,7 +228,7 @@ export function SessionReportPanel({
               <small>{report.cancelledMatchCount} hủy · {report.playingMatchCount} đang chơi</small>
             </article>
             <article>
-              <span>Fairness score</span>
+              <span>Điểm công bằng</span>
               <strong>{score(report.fairness.fairnessScore)}</strong>
               <small>Chênh số trận: {report.fairness.matchCountSpread}</small>
             </article>
@@ -300,11 +301,11 @@ export function SessionReportPanel({
         <section aria-labelledby="session-report-rating-heading">
           <div className="session-report-section-heading">
             <h3 id="session-report-rating-heading">Thay đổi điểm xếp hạng</h3>
-            {ratingHistoryPending && <span>Đang tải rating history…</span>}
+            {ratingHistoryPending && <span>Đang tải lịch sử điểm xếp hạng…</span>}
           </div>
           {ratingHistoryError && (
             <p className="action-feedback" role="status">
-              Một phần rating history không tải được; các dòng thiếu dữ liệu được để trống.
+              Một phần lịch sử điểm xếp hạng không tải được; các dòng thiếu dữ liệu được để trống.
             </p>
           )}
           <div className="session-report-table-wrap">
@@ -312,7 +313,7 @@ export function SessionReportPanel({
               <thead>
                 <tr>
                   <th>Người chơi</th>
-                  <th>Trận có rating</th>
+                  <th>Trận có xếp hạng</th>
                   <th>Trước</th>
                   <th>Sau</th>
                   <th>Thay đổi</th>
@@ -334,14 +335,14 @@ export function SessionReportPanel({
         </section>
 
         <section aria-labelledby="session-report-fairness-heading">
-          <h3 id="session-report-fairness-heading">Công bằng & workload</h3>
+          <h3 id="session-report-fairness-heading">Công bằng & mức tải thi đấu</h3>
           <div className="session-report-kpis">
             <article>
-              <span>Fairness</span>
+              <span>Công bằng</span>
               <strong>{score(report.fairness.fairnessScore)}</strong>
             </article>
             <article>
-              <span>Workload</span>
+              <span>Cân bằng tải chơi</span>
               <strong>{score(report.fairness.workloadBalanceScore)}</strong>
             </article>
             <article>
@@ -354,7 +355,7 @@ export function SessionReportPanel({
             </article>
           </div>
           <p className="session-report-note">
-            * Thời gian chờ là số ước tính theo cùng methodology của Fair-play Analytics.
+            * Thời gian chờ là số ước tính theo cùng phương pháp của phần phân tích công bằng.
           </p>
         </section>
 
@@ -429,7 +430,7 @@ export function SessionReportPanel({
 
         {!report.ratingHistoryComplete && !ratingHistoryPending && (
           <p className="session-report-note">
-            Rating history chưa đầy đủ; CSV và bản in phản ánh đúng dữ liệu hiện tải được.
+            Lịch sử điểm xếp hạng chưa đầy đủ; CSV và bản in phản ánh đúng dữ liệu hiện tải được.
           </p>
         )}
       </section>
