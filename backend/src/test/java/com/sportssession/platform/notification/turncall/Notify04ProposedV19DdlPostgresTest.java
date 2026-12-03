@@ -35,13 +35,13 @@ class Notify04ProposedV19DdlPostgresTest {
                 .migrate();
 
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
-        Integer migrationHead = jdbc.queryForObject("""
+        String migrationHead = jdbc.queryForObject("""
                 SELECT version
                 FROM flyway_schema_history
                 WHERE success = TRUE AND version IS NOT NULL
                 ORDER BY installed_rank DESC
                 LIMIT 1
-                """, Integer.class);
+                """, String.class);
         assertThat(migrationHead).isEqualTo("18");
 
         new ResourceDatabasePopulator(
