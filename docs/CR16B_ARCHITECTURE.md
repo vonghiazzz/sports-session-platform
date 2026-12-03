@@ -278,3 +278,65 @@ The deployment orchestrator must classify the artifact before merge/deploy. A PR
 6. Approve current-topology rule: no backend restart during active Sessions until zero-downtime deployment is demonstrated.
 
 **No implementation is authorized by this document.**
+
+
+---
+
+# Revision 2 finalization — SPORTS-EOP-PARALLEL-02
+
+**Canonical task:** Issue #103 / Master Plan #102 Revision 2. This section supersedes any earlier abbreviated classification or migration wording in this document.
+
+## A. CR-15E release reconciliation
+
+**Status: PRODUCTION_VERIFIED / REAL_UAT_PENDING.**
+
+- PR #97 merged from exact head `589f607800b52af2d2093d2fae6b6381233d6ff7` to merge SHA `d52adf6eafb76027a32e5c1238024e48305f452f`.
+- Exact-head workflow [47079291054](https://github.com/vonghiazzz/sports-session-platform/actions/runs/47079291054) completed SUCCESS. Jobs `frontend-unit`, `backend-push`, and `player-pwa-browser-simulation` all succeeded.
+- Vercel production deployment `dpl_mWLXL24n791pDHb7BRWQHDr4PG6G` is READY, source SHA d52adf6, with alias `sports-session-platform-web.vercel.app`.
+- Render production deployment `dep-dc8jm74s728c7388mal0` is LIVE on d52adf6. Build and startup succeeded; Flyway validated 20 migration entries, schema stayed at V18, and no migration was required. Render startup/error scan reported clean.
+- Generic external HTTP smoke was unavailable from the runner due DNS/network restrictions. This remains a limitation; provider-native deployment, startup, alias, CI and runtime-error evidence are verified.
+
+Security caveat: the shared Session management URL is for trusted operators only. It is not a credential and does not implement Host IAM, tenant authorization, per-Host permission or audit attribution. Do not share it publicly.
+
+PR #99 remains OPEN / UNMERGED under the quota/deployment hold. Vercel Ignored Build Step cancellation does not save deployment quota or solve the Hobby 100 deployments/day limit. Do not merge PR #99 or change provider settings in this task. CR-16A audit in PR #95 is not repeated.
+
+## B. Final release classes — normative policy
+
+| Class | GO | WAIT | NO-GO |
+|---|---|---|---|
+| Safe frontend-only | Active Sessions may continue when backend/API/schema is unchanged, old tabs remain functional, no forced reload occurs, and exact frontend CI/artifact checks pass. | Wait for PM release approval or compatibility evidence. | Any hidden backend/schema dependency, forced reload, dirty-form loss, or unknown artifact provenance. |
+| Backward-compatible backend | On a future proven multi-instance/rolling topology, active Sessions may continue only after readiness, graceful termination, shared durable state and old/new compatibility are demonstrated. | On current Render one-instance topology, wait for active count = 0, then drain writes. | Unknown active count, unverified readiness, unbounded shutdown or incompatible old frontend/schema. |
+| Risky backend | GO only after quiesce fence, count = 0, anomalies = 0, write drain, exact-head tests and recovery plan. | While existing Sessions finish in QUIESCE_REQUESTED. | Count > 0, UNKNOWN, anomaly, incomplete drain or unverified rollback/forward recovery. |
+| Expand migration | Additive DDL may be online only with a separately proven migration job, lock budget and old/new code compatibility. | Current startup-Flyway + one-instance Render path waits for zero active Sessions and write drain. | Unknown lock behavior, incompatible old code, missing backup/recovery evidence or migration bundled without approval. |
+| Contract/destructive migration | Only after old code is retired, active count = 0, no writes, verified backup/restore, exact integrity checks and explicit PM/DB approval. | Separate later release after expand/backfill window. | Any active Session, unknown state, old code dependency, missing restore proof or unreviewed destructive DDL. |
+| Emergency security | May bypass zero-count requirement only with known count, anomaly=0, two distinct approvals, incident ID, exact source SHA + immutable artifact digest, scoped patch and append-only audit. Still fences new starts and drains in-flight writes. | Await second approval or fresh active-state observation. | UNKNOWN/stale/inconsistent state, missing artifact provenance, missing incident/approvers, or destructive migration in the emergency bundle. |
+
+Backward compatibility is an API/schema property; it does not prove zero-downtime process replacement. Current Render has one instance, auto-deploys main commits, and has no configured healthCheckPath. Treat any backend restart as interruptive until a separately approved topology test proves otherwise.
+
+## C. Race-free quiesce and write-drain contract
+
+The previous high-level proposal is refined to two independent transaction barriers. Proposed advisory keys are `(16416, 2)` for Session-start admission and `(16416, 1)` for business-write drain; these values require collision review before implementation.
+
+1. Every PLANNED → IN_PROGRESS transition acquires the admission key shared lock and checks the durable gate mode is OPEN. A DB trigger enforces this so an old application instance cannot bypass it.
+2. OPEN → QUIESCE_REQUESTED acquires the admission key exclusive lock, updates the gate row and appends audit in one transaction. If a Session start held the shared lock first, it commits before quiesce and is included in the subsequent count. If quiesce holds the exclusive lock first, the later Session start waits and is rejected after it sees QUIESCE_REQUESTED.
+3. While QUIESCE_REQUESTED, existing IN_PROGRESS Sessions may finish normally. Their Match/Queue/Finance writes remain allowed.
+4. When the primary DB reports active count 0 and anomaly count 0, DRAINING acquires the write-barrier exclusive lock. DB triggers on business tables hold the shared write-barrier lock for each mutation transaction. The exclusive lock waits for in-flight Finance, Session, Match, Queue, rating and notification writes to commit/rollback.
+5. While holding the exclusive write barrier, gate updates mode to DRAINING and appends audit. After commit, later writes obtain shared lock, see DRAINING and receive retryable maintenance rejection. Reads remain available when service health permits.
+
+Lock order and trigger attachment must be integration-tested on PostgreSQL. The complete proposed DDL and table inventory are in [CR16B_MIGRATION_PROPOSAL.md](./CR16B_MIGRATION_PROPOSAL.md). It is review-only, not an executable migration.
+
+## D. Team C call-to-court compatibility
+
+The call-to-court phase is part of the existing parent Session and does not create another Session. The parent Session remains IN_PROGRESS while waiting for per-player acknowledgement; therefore it remains counted as active even though Match has not yet officially entered PLAYING. Team A does not edit Match, TurnCall, scheduler, Player notification, Host ACK UI or Service Worker files. After Team C's schema contract is accepted, Team A's consistency query and generic write-barrier trigger inventory must include any new pending-call/reservation tables and states.
+
+## E. Source map and bounded implementation
+
+- [Source-to-requirement map](./CR16B_SOURCE_REQUIREMENT_MAP.md) traces lifecycle, Match/MatchPlan, Queue, Finance, SSE/PWA, TurnCall, Flyway, Render, Vercel and exact PR #97 evidence to source/configuration.
+- [Bounded implementation plan](./CR16B_IMPLEMENTATION_PLAN.md) defines seven independently tested phases, stop conditions, ownership and rollback/recovery.
+- [Migration proposal](./CR16B_MIGRATION_PROPOSAL.md) contains proposed state/audit DDL, active-count SQL and lock protocol. It is not a Flyway migration and is not authorized for execution.
+
+## F. Governance boundary
+
+Master Plan #102 is canonical. The repository root `docs/01_MASTER_PLAN.md` is PM-owned and is intentionally not modified by Team A. Team A reports status in Issue #103 and these Team A-owned documents. No Team B audit files or Team C Match/TurnCall/notification files are changed by this PR.
+
+**No source implementation, executable migration, provider setting, merge or deployment is included.**
