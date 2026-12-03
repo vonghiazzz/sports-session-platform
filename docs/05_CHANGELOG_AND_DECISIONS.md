@@ -1,5 +1,17 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-03 — CR-06D optimization production verified
+
+- PR #80 final head `a57eec1f5236c105d71e34b45b287315614ed8de` passed Compatibility #215 (`47037252088`) and DR #88 (`47037252104`).
+- Merged as `32af4d0729c53e6c445e59f175931419bb6d8124`.
+- Render automatic deploy `dep-dc8f83hsrm7s73cid0og` reached LIVE; Flyway stayed V18 with no migration.
+- Vercel correctly canceled frontend deployment `dpl_GCd6Tczaeg95Doaqii15N36WAGf1`.
+- Post-LIVE error/warning scans were clean.
+- Production observability later reports `turn_call_overdue=0`; earlier `TURN_CALL_OVERDUE=2` remains historical evidence and is not retroactively classified or mutated.
+- CR-06D is a verified runtime optimization, **not** a 1,000-player capacity PASS. 2,000 remains blocked.
+
+
+
 ## 2026-12-03 — CR-06D O(1) SSE admission root cause
 
 - 1,000 SSE baseline failed p95/p99 and Hikari pending gates while all 1,020 streams connected and steady-state event latency stayed low.

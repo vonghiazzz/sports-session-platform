@@ -1,5 +1,19 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-06D production verification — 2026-12-03
+
+- final PR head `a57eec1f5236c105d71e34b45b287315614ed8de`;
+- Compatibility #215 / `47037252088`: PASS full frontend, backend and Chromium/WebKit;
+- DR #88 / `47037252104`: PASS;
+- targeted `PlayerSessionRealtimeBrokerTest`: PASS;
+- measured 1,000 after-run `47036654082`: improvement verified but p95/pending hard gates remain FAIL;
+- merge/application SHA `32af4d0729c53e6c445e59f175931419bb6d8124`;
+- Render `dep-dc8f83hsrm7s73cid0og`: LIVE; Flyway V18/no migration; checked post-LIVE error/warning logs 0;
+- Vercel frontend deployment correctly CANCELED;
+- 2,000 capacity stage remains blocked.
+
+
+
 ## CR-06D O(1) SSE admission regression — 2026-12-03
 
 Evidence: targeted `PlayerSessionRealtimeBrokerTest` PASS; after-run `47036654082` produced measurable p50/p95/p99/Hikari improvement but still failed the p95 and Hikari hard gates. Full exact-head Compatibility/DR remain required before merge. 2,000 is blocked.

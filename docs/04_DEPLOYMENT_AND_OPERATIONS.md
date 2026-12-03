@@ -1,5 +1,18 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-06D production release evidence — 2026-12-03
+
+- Application release: `32af4d0729c53e6c445e59f175931419bb6d8124` (PR #80).
+- Automatic Render deploy: `dep-dc8f83hsrm7s73cid0og` LIVE; no manual redeploy.
+- Vercel record: `dpl_GCd6Tczaeg95Doaqii15N36WAGf1` CANCELED; frontend unchanged.
+- Startup: 20 Flyway migrations validated, current schema V18, no migration necessary, Spring Boot started.
+- Post-LIVE checked error logs: 0; warning logs: 0.
+- New-instance aggregate observability: `turn_call_overdue=0`, `db_pending=0`, `http_5xx=0`.
+- No production load test was performed. Capacity remains an isolated-environment result.
+- 1,000-player capacity remains FAIL; do not run/claim 2,000+ until new evidence clears the current gate.
+
+
+
 ## CR-06D capacity release boundary — 2026-12-03
 
 - The O(1) SSE-admission change is a backend runtime optimization with no API/schema contract change.
