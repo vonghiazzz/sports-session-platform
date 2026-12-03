@@ -140,7 +140,7 @@ public class TurnCallRepository {
                     next_reminder_at = NULL, updated_at = ?
                 WHERE tc.id = ?
                   AND tc.session_participant_id = (
-                    SELECT sp.id FROM session_participants sp WHERE sp.personal_access_token = ?
+                    SELECT sp.id FROM public.session_participants sp WHERE sp.personal_access_token = ?
                   )
                   AND tc.cancelled_at IS NULL
                 """, ts(now), ts(now), callId, token);
@@ -165,7 +165,7 @@ public class TurnCallRepository {
 
     public TurnCall findForToken(UUID token, UUID callId) {
         return jdbc.query(SELECT_COLUMNS + """
-                JOIN session_participants owner ON owner.id = tc.session_participant_id
+                JOIN public.session_participants owner ON owner.id = tc.session_participant_id
                 WHERE tc.id = ? AND owner.personal_access_token = ?
                 """, TurnCallRepository::map, callId, token).stream()
                 .findFirst().orElseThrow(TurnCallNotFoundException::new);
@@ -204,6 +204,14 @@ public class TurnCallRepository {
     public List<TurnCall> findForMatch(UUID matchId) {
         return jdbc.query(SELECT_COLUMNS + """
                 WHERE tc.match_id = ?
+                ORDER BY tc.created_at ASC, tc.session_participant_id
+                """, TurnCallRepository::map, matchId);
+    }
+
+    public List<TurnCall> findActiveForMatch(UUID matchId) {
+        return jdbc.query(SELECT_COLUMNS + """
+                WHERE tc.match_id = ?
+                  AND tc.cancelled_at IS NULL
                 ORDER BY tc.created_at ASC, tc.session_participant_id
                 """, TurnCallRepository::map, matchId);
     }

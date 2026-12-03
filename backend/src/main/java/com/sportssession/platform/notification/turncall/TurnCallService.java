@@ -64,12 +64,12 @@ public class TurnCallService {
 
     @Transactional(readOnly = true)
     public boolean hasCalls(UUID matchId) {
-        return !repository.findForMatch(matchId).isEmpty();
+        return !repository.findActiveForMatch(matchId).isEmpty();
     }
 
     @Transactional(readOnly = true)
     public boolean isFullyAcknowledged(UUID matchId) {
-        List<TurnCall> calls = repository.findForMatch(matchId);
+        List<TurnCall> calls = repository.findActiveForMatch(matchId);
         return calls.size() == 4
                 && calls.stream().map(TurnCall::sessionParticipantId).distinct().count() == 4
                 && calls.stream().allMatch(call ->
@@ -113,12 +113,21 @@ public class TurnCallService {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void cancelAfterCommit(MatchCancelled event) {
-        List<TurnCall> calls = repository.findForMatch(event.matchId());
-        repository.cancelByMatchId(event.matchId(), event.occurredAt());
+        cancelCalls(event.matchId(), event.occurredAt());
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void cancelAfterCommit(UUID matchId, Instant occurredAt) {
+        cancelCalls(matchId, occurredAt);
+    }
+
+    private void cancelCalls(UUID matchId, Instant occurredAt) {
+        List<TurnCall> calls = repository.findForMatch(matchId);
+        repository.cancelByMatchId(matchId, occurredAt);
         publishForCalls(
                 calls,
                 PlayerSessionRealtimeReason.TURN_CALL_CANCELLED,
-                event.occurredAt()
+                occurredAt
         );
     }
 
