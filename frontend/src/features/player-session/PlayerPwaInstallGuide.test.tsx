@@ -41,7 +41,7 @@ describe('Player iPhone install guide', () => {
     render(<PlayerPwaInstallGuide />)
 
     expect(
-      screen.getByRole('heading', { name: 'Giữ Player View và nhận thông báo' }),
+      screen.getByRole('heading', { name: 'Giữ màn hình Người chơi và nhận thông báo' }),
     ).toBeVisible()
     expect(screen.getByText(/Chia sẻ trong Safari/)).toBeVisible()
     expect(screen.getByText(/Thêm vào màn hình chính/)).toBeVisible()

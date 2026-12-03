@@ -100,7 +100,7 @@ export function PlayerQrScanner({
       const path = parsePlayerQrPath(rawValue)
       if (path === null) {
         setMessage(
-          'QR/link này không phải màn hình Người chơi của website hiện tại. Hãy dùng mã do host cung cấp.',
+          'QR/link này không phải màn hình Người chơi của website hiện tại. Hãy dùng mã do người quản lý cung cấp.',
         )
         return false
       }

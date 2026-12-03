@@ -148,7 +148,7 @@ describe('LiveSessionScreen', () => {
     expect(screen.getByRole('heading', { name: 'Court One' })).toBeVisible()
     expect(screen.getAllByRole('heading', { name: 'Court Two' })).toHaveLength(1)
     expect(screen.getByRole('heading', { name: 'Court Three' })).toBeVisible()
-    expect(screen.getAllByText('An Nguyen')).toHaveLength(1)
+    expect(screen.getAllByText('An Nguyen').filter((node) => node.tagName !== 'OPTION')).toHaveLength(1)
     expect(screen.getByText('Chờ 30 phút')).toBeVisible()
     expect(
       screen.queryByRole('heading', { name: 'Trận chờ bắt đầu' }),

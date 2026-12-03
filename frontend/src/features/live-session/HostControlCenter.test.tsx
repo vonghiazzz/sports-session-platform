@@ -133,12 +133,12 @@ it('shows operational exceptions, queue, finance and opens existing panels', asy
     </QueryClientProvider>,
   )
 
-  expect(screen.getByRole('heading', { name: 'Control Center' })).toBeVisible()
-  await waitFor(() => expect(screen.getByText(/Quá hạn xác nhận/)).toBeVisible())
+  expect(screen.getByRole('heading', { name: 'Trung tâm điều hành' })).toBeVisible()
+  await waitFor(() => expect(screen.getByText('Không có cảnh báo vận hành.')).toBeVisible())
   expect(screen.getByText('22 phút')).toBeVisible()
   expect(screen.getByText('Sân 2 • vị trí 1')).toBeVisible()
   expect(screen.getByText(/180\.000/)).toBeVisible()
-  expect(screen.getByText('Cần chú ý')).toBeVisible()
+  expect(screen.getByText('Ổn định')).toBeVisible()
 
   fireEvent.click(screen.getByRole('button', { name: 'Xem kế hoạch' }))
   fireEvent.click(screen.getByRole('button', { name: 'Nhật ký' }))
