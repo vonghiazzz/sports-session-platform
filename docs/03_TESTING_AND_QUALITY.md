@@ -1,5 +1,10 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-14I — Player management pagination — 2026-12-03
+
+Status: **IMPLEMENTED / INTEGRATED_CI_PENDING**. Add default 20, selectable 10/20/50, range and previous/next controls to Player Management, matching Setup. Keep existing explicit backend name/code search, slice complete query result, reset page on search/page size, clamp on reduced results and retain UUID detail navigation. No extra API requests on page navigation; client-side pagination only. Added component regression for 45 players, boundaries, search reset and detail links. One combined CR-14F/G/H/I release via PR #85, capacity paused by owner. No backend/schema/EOP change.
+
+
 ## 2026-12-03 — Owner-directed capacity pause and consolidated frontend release
 
 **CR-06: PAUSED_BY_OWNER / 2K_DEFERRED / 5K_10K_DEFERRED.** Stop further load escalation, CPU profiling and capacity experiments for now; prioritize actual user acceptance. Earlier 100/500 isolated PASS and 1,000 hard-gate PASS with CPU headroom warning (run 47044112345, 2 CPU/Hikari20) remain historical evidence only. No 2,000 run, no production capacity claim, no provider configuration or upgrade, no production load. Supersedes older next-step instructions below; resume only on explicit owner request.
