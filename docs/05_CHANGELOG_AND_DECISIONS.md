@@ -1,8 +1,23 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-03 — CR-15F/G draft UX and safety implemented locally
+
+- Restored the actual current checkpoint before editing: PR #92 merged; main/Production `5ffbed26ead5c78c54d89c6b527c7890a94cd278`; no open PR; Vercel Production `dpl_CbqfBaE5EU44ojAWv2mNa6pR52vk` READY.
+- Created `feature/cr-15f-draft-ui` from exact main. EOP was not inspected or changed; `DEFERRED_EOP_INTEGRATION` and all EOP push locks remain untouched.
+- Standardized draft actions on shared Primary/Secondary/Danger/Ghost styles and Vietnamese labels that distinguish local staging from database creation.
+- Added truthful save/publish/recovery status and last-save time. A rejected localStorage write now shows `Chưa lưu được`, cannot show a false saved state and blocks publish.
+- Added collapsed summaries for schedule, Venue, Court/Player selections and staged resources.
+- Added Home draft search and six-item pagination while preserving Player 10/20/50 and Finance 10 pagination.
+- Added explicit removal of staged Player/Court/Venue resources. Removing a staged Venue cleans its dependent staged Courts; no API mutation occurs.
+- Added/expanded regression for multiple drafts, delete confirmation, journal lock, storage failure, responsive summaries, staged deletion, Web Locks concurrent publish, PLANNED/start paths, new-on-other-device duplicate detection, partial recovery and existing Rating preservation.
+- Decision: the publish flow remains journaled/reconcilable but non-atomic. Do not describe it as a transaction. Same-device/browser storage, unsubmitted inline input and uncommitted bulk text remain documented limits.
+- Added the complete CR-16 P0/P1/P2 roadmap and maintenance principles to the Master Plan. CR-16 implementation has not started.
+- Evidence: frontend 585/585, backend 771/771 with PostgreSQL 18.4/Flyway V18, lint/build PASS, npm audit 0, mobile/desktop geometry PASS. Exact-head CI, Chromium/WebKit, Preview and release remain pending.
+- No backend/schema/production data/Render/provider configuration change; no capacity run; CR-06 remains `PAUSED_BY_OWNER`.
+
 ## CR-15A/B/C/D — Local session draft workspace — 2026-12-03
 
-Status: **IMPLEMENTED / CI_PENDING**. Stable draft URLs; per-draft localStorage with revision, automatic persistence on input and selection, multiple drafts listed at Home, explicit discard only before publishing. New venue/court/player (single and bulk) staged locally using temporary IDs; no database write until confirmation. Selected resources only resolved to real IDs at publish, fresh validation and normalized-name collision check, preserve existing profiles/Rating. Create planned session or create-and-start; journal before non-idempotent resource/session creation, resume known IDs and reconcile allocations; unknown outcome locks blind retry across reload. Web Locks where supported; same-device storage only; no backend/schema changes, no cross-device sync or atomic server transaction. Local form inputs not yet applied and bulk text not committed to draft are not persisted. CR-15E deferred pending authenticated tenant boundary. Exact-head CI required; CR-06 paused. Previous CR-14J/K/L release da6d78f verified, 771 backend/570 frontend PASS, Vercel READY dpl_5VxhuJVFguQv3Sco4jSPp4ueVakr, real UAT pending.
+Status: **PRODUCTION_VERIFIED** — PR #92 / `5ffbed26ead5c78c54d89c6b527c7890a94cd278`; backend 771, frontend 577, Chromium/WebKit PASS and Vercel Production READY. Stable draft URLs; per-draft localStorage with revision, automatic persistence on input and selection, multiple drafts listed at Home, explicit discard only before publishing. New venue/court/player (single and bulk) staged locally using temporary IDs; no database write until confirmation. Selected resources only resolved to real IDs at publish, fresh validation and normalized-name collision check, preserve existing profiles/Rating. Create planned session or create-and-start; journal before non-idempotent resource/session creation, resume known IDs and reconcile allocations; unknown outcome locks blind retry across reload. Web Locks where supported; same-device storage only; no backend/schema changes, no cross-device sync or atomic server transaction. Local form inputs not yet applied and bulk text not committed to draft are not persisted. CR-15E deferred pending authenticated tenant boundary; CR-06 paused.
 
 
 ## CR-14L — Shared section disclosures and simplified settlement — 2026-12-03

@@ -1,5 +1,9 @@
 /* Shared Host controls: both lazy routes import this stylesheet directly. */
 .primary-action-button {
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: center;
   border: 1px solid var(--accent-strong);
   border-radius: 0.6rem;
   padding: 0.6rem 0.85rem;
@@ -7,6 +11,10 @@
   background: var(--accent-strong);
   font-size: 0.78rem;
   font-weight: 800;
+}
+
+.primary-action-button:hover:not(:disabled) {
+  filter: brightness(1.08);
 }
 
 .primary-action-button:disabled {
@@ -20,6 +28,10 @@
 }
 
 .danger-action-button {
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: center;
   border: 1px solid #a94858;
   border-radius: 0.6rem;
   padding: 0.6rem 0.85rem;
@@ -27,6 +39,11 @@
   background: #fff5f6;
   font-size: 0.78rem;
   font-weight: 800;
+}
+
+.danger-action-button:hover:not(:disabled) {
+  border-color: var(--danger-text);
+  background: var(--danger-bg);
 }
 
 .danger-action-button:disabled {
@@ -103,6 +120,10 @@
 }
 
 .secondary-action-button {
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: center;
   border: 1px solid #aebdb8;
   border-radius: 0.55rem;
   padding: 0.45rem 0.65rem;
@@ -112,12 +133,46 @@
   font-weight: 750;
 }
 
+.secondary-action-button:hover:not(:disabled) {
+  border-color: var(--accent-strong);
+  background: var(--accent);
+}
+
 .secondary-action-button:disabled {
   cursor: wait;
   opacity: 0.6;
 }
 
 .secondary-action-button:focus-visible {
+  outline: 3px solid #8dd7c7;
+  outline-offset: 2px;
+}
+
+.ghost-action-button {
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 0.55rem;
+  padding: 0.45rem 0.65rem;
+  color: var(--accent-strong);
+  background: transparent;
+  font-size: 0.74rem;
+  font-weight: 750;
+}
+
+.ghost-action-button:hover:not(:disabled) {
+  border-color: var(--border);
+  background: var(--surface-subtle);
+}
+
+.ghost-action-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.ghost-action-button:focus-visible {
   outline: 3px solid #8dd7c7;
   outline-offset: 2px;
 }

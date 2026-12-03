@@ -1,5 +1,14 @@
 # Sports Session Platform — Validation & Capacity Readiness
 
+## 2026-12-03 — CR-15F/G local validation complete
+
+- Actual release baseline before the slice: PR #92 / `5ffbed26ead5c78c54d89c6b527c7890a94cd278`, Vercel Production READY, backend 771/frontend 577/Chromium+WebKit PASS.
+- CR-15F/G local implementation evidence: frontend 585/585, backend 771/771 with fresh PostgreSQL 18.4/Flyway V18, lint/build PASS, npm audit 0.
+- Chrome geometry at emulated 390 px and 1440 px has `scrollWidth === clientWidth`; physical-device/user acceptance remains separate.
+- The 15-scenario draft safety matrix is recorded in `docs/03_TESTING_AND_QUALITY.md`. Publish is journaled/reconcilable, not atomic; same-device storage and unsubmitted-input limits remain.
+- Exact-head CI, Chromium/WebKit, Preview, merge and Production smoke remain pending.
+- This validation does not resume CR-06: 2k/5k/10k remain `PAUSED_BY_OWNER`; no load or production capacity claim was made.
+
 ## 2026-12-03 — Owner-directed capacity pause and consolidated frontend release
 
 **CR-06: PAUSED_BY_OWNER / 2K_DEFERRED / 5K_10K_DEFERRED.** Stop further load escalation, CPU profiling and capacity experiments for now; prioritize actual user acceptance. Earlier 100/500 isolated PASS and 1,000 hard-gate PASS with CPU headroom warning (run 47044112345, 2 CPU/Hikari20) remain historical evidence only. No 2,000 run, no production capacity claim, no provider configuration or upgrade, no production load. Supersedes older next-step instructions below; resume only on explicit owner request.

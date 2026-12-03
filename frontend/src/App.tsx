@@ -3,6 +3,7 @@ import { Link, Navigate, Route, Routes, useParams } from 'react-router-dom'
 import { newDraftId } from './features/session-setup/draftWorkspace'
 import { SessionDraftList } from './features/session-setup/SessionDraftList'
 import './App.css'
+import './features/host-controls.css'
 import { SessionDiscoveryList } from './features/session-discovery/SessionDiscoveryList'
 
 const LiveSessionPage = lazy(() =>

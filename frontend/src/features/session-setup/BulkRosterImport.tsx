@@ -88,8 +88,8 @@ export function BulkRosterImport({ players, disabled, refreshPlayers, createPlay
 
   return (
     <div className="bulk-roster">
-      <button type="button" className="setup-link-button" disabled={busy || disabled}
-        aria-expanded={open} onClick={() => setOpen(value => !value)}>+ Thêm nhanh nhiều người chơi</button>
+      <button type="button" className="secondary-action-button setup-inline-action" disabled={busy || disabled}
+        aria-expanded={open} onClick={() => setOpen(value => !value)}>{open ? 'Đóng nhập nhanh' : 'Thêm nhanh nhiều người chơi vào nháp'}</button>
       {open && (
         <section className="bulk-roster-panel" aria-label="Thêm nhanh nhiều người chơi">
           <label className="setup-field">
@@ -99,7 +99,7 @@ export function BulkRosterImport({ players, disabled, refreshPlayers, createPlay
               onChange={event => { setText(event.target.value); setRows([]); setMessage('') }} />
           </label>
           <p className="setup-note">Hỗ trợ số thứ tự, Y-/Y/Y+, TBY-/TBY/TBY+, TB-/TB/TB+ và các trình hiện có. Không tự đổi trình của hồ sơ cũ.</p>
-          <button type="button" className="secondary-setup-button" disabled={locked || !text.trim()} onClick={analyze}>Kiểm tra danh sách</button>
+          <button type="button" className="secondary-action-button" disabled={locked || !text.trim()} onClick={analyze}>Kiểm tra danh sách</button>
           {rows.length > 0 && (
             <>
               <div className="bulk-roster-toolbar">
@@ -111,7 +111,7 @@ export function BulkRosterImport({ players, disabled, refreshPlayers, createPlay
                     {BADMINTON_SKILL_LEVELS.map(level => <option key={level} value={level}>{skillLevelLabel(level)}</option>)}
                   </select>
                 </label>
-                <button type="button" className="secondary-setup-button" disabled={locked || !defaultSkill}
+                <button type="button" className="secondary-action-button" disabled={locked || !defaultSkill}
                   onClick={() => setRows(current => current.map(row => !row.done && row.decision === 'new' && !row.skill && !row.unknownSkill ? { ...row, skill: defaultSkill } : row))}>Áp dụng cho dòng thiếu trình</button>
               </div>
               <div className="bulk-roster-rows">
@@ -150,8 +150,8 @@ export function BulkRosterImport({ players, disabled, refreshPlayers, createPlay
                 })}
               </div>
               {duplicateBulkDecision(rows) && <p className="setup-error" role="alert">Có hồ sơ hoặc tên tạo mới bị lặp trong danh sách. Chọn hồ sơ khác hoặc bỏ qua dòng lặp.</p>}
-              <button type="button" className="primary-setup-button" disabled={locked || invalid || !pending.length} onClick={() => void apply()}>
-                {busy ? 'Đang xử lý…' : 'Thêm danh sách vào phiên'}
+              <button type="button" className="primary-action-button setup-primary-action" disabled={locked || invalid || !pending.length} onClick={() => void apply()}>
+                {busy ? 'Đang lưu danh sách vào nháp…' : 'Thêm danh sách vào nháp'}
               </button>
             </>
           )}

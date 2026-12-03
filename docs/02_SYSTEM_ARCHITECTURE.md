@@ -1,5 +1,17 @@
 # Sports Session Platform — System Architecture
 
+## CR-15F/G draft workspace boundary — 2026-12-03
+
+- Release baseline is PR #92 / `5ffbed26ead5c78c54d89c6b527c7890a94cd278`; CR-15F/G changes frontend presentation, local draft state/tests and canonical documentation only.
+- Draft identity remains a stable UUID URL and a versioned, per-draft localStorage record. A successful write advances revision and `updatedAt`; UI save status is derived from the write result, publish journal and execution state.
+- Venue/Court/Player resources marked “vào nháp” use temporary IDs and do not call create APIs. Removing them mutates the local draft only. Removing a staged Venue also removes dependent staged Courts to prevent orphaned temporary selections.
+- Home discovery reads device-local drafts, searches normalized title/date/staged Player names and paginates client-side by six. This does not alter backend Session discovery.
+- `CollapsibleSection.summary` is presentation-only and appears only while collapsed; content stays mounted so form/draft state is not reset.
+- The shared Host action CSS now defines Primary, Secondary, Danger and Ghost controls for draft and runtime surfaces; no new component library/provider is added.
+- Publish performs fresh reference validation, persists a step journal before each non-idempotent create, reconciles known IDs and fails closed on unknown outcomes. It is a saga-like client workflow, **not a backend atomic transaction**.
+- Web Locks are a same-browser best-effort mutex. Revision compare and persisted journals remain required because Web Locks may be unavailable and do not provide cross-device coordination.
+- There is no backend endpoint, schema/Flyway, Render runtime, authentication or tenant change. EOP/IAM remains `DEFERRED_EOP_INTEGRATION`; CR-15E remains deferred.
+
 ## 2026-12-03 — Owner-directed capacity pause and consolidated frontend release
 
 **CR-06: PAUSED_BY_OWNER / 2K_DEFERRED / 5K_10K_DEFERRED.** Stop further load escalation, CPU profiling and capacity experiments for now; prioritize actual user acceptance. Earlier 100/500 isolated PASS and 1,000 hard-gate PASS with CPU headroom warning (run 47044112345, 2 CPU/Hikari20) remain historical evidence only. No 2,000 run, no production capacity claim, no provider configuration or upgrade, no production load. Supersedes older next-step instructions below; resume only on explicit owner request.

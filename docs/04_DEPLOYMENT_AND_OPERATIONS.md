@@ -1,5 +1,28 @@
 # Sports Session Platform — Deployment and Operations
 
+## CR-15F/G frontend release policy — 2026-12-03
+
+Current verified baseline:
+
+- GitHub main and Vercel Production: `5ffbed26ead5c78c54d89c6b527c7890a94cd278` (PR #92);
+- latest Production deployment: `dpl_CbqfBaE5EU44ojAWv2mNa6pR52vk`, READY;
+- no open PR existed when CR-15F began;
+- baseline gates: backend 771, frontend 577, Chromium/WebKit PASS.
+
+This slice is frontend/tests/docs only:
+
+- no backend, Flyway, PostgreSQL, Render, EOP/IAM, hosting plan or provider configuration change;
+- local full gates: frontend 585 PASS, backend 771 PASS with PostgreSQL 18.4/Flyway V18, lint/build PASS and npm audit 0 vulnerabilities;
+- 390 px and 1440 px Chrome geometry has no horizontal overflow;
+- exact-head GitHub Player PWA Compatibility and DR Restore Drill must pass before merge;
+- use exactly one useful Vercel Preview for the completed CR-15F/G batch; do not manually duplicate Git Integration;
+- Render must remain unchanged because `backend/` is untouched;
+- after review and CI, merge once and accept the single automatic Vercel Production release;
+- production smoke must verify `/`, `/sessions/new`, a generated `/sessions/drafts/:id` route, Player route/manifest, lazy Setup asset and runtime errors without mutating production data;
+- do not force reload an active Host Session. This frontend UI slice has no backend compatibility change, but the future active-Session deployment gate belongs to CR-16B and is not claimed as implemented here.
+
+Release state: **LOCAL_READY / PR_CI_PREVIEW_MERGE_PRODUCTION_PENDING**.
+
 ## 2026-12-03 — Owner-directed capacity pause and consolidated frontend release
 
 **CR-06: PAUSED_BY_OWNER / 2K_DEFERRED / 5K_10K_DEFERRED.** Stop further load escalation, CPU profiling and capacity experiments for now; prioritize actual user acceptance. Earlier 100/500 isolated PASS and 1,000 hard-gate PASS with CPU headroom warning (run 47044112345, 2 CPU/Hikari20) remain historical evidence only. No 2,000 run, no production capacity claim, no provider configuration or upgrade, no production load. Supersedes older next-step instructions below; resume only on explicit owner request.

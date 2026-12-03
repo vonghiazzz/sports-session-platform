@@ -47,6 +47,23 @@ describe('publish local draft', () => {
     expect(api.startSetupSession).not.toHaveBeenCalled()
     expect(readDraft(draft.id)).toBeNull()
   })
+  it('starts immediately with existing resources without recreating or changing the existing Player profile', async () => {
+    const existingRating = realPlayer.sportProfiles[0].rating
+    const draft = saveDraft(emptyDraft('existing-player'), {
+      title: 'Phiên dùng hồ sơ cũ', date: '2026-12-05', startTime: '18:00', endTime: '20:00',
+      venueId: 'v1', courtIds: ['c1'], playerIds: ['p1'],
+    })
+    vi.mocked(api.getVenues).mockResolvedValue([realVenue])
+    vi.mocked(api.getSetupPlayers).mockResolvedValue([realPlayer])
+    vi.mocked(api.getSetupVenueCourts).mockResolvedValue([realCourt])
+    expect(await publishDraft(draft.id, draft.revision, true, vi.fn())).toBe('s1')
+    expect(api.createVenue).not.toHaveBeenCalled()
+    expect(api.createCourt).not.toHaveBeenCalled()
+    expect(api.createPlayer).not.toHaveBeenCalled()
+    expect(api.addSessionParticipant).toHaveBeenCalledWith('s1', { playerId: 'p1' })
+    expect(api.startSetupSession).toHaveBeenCalledWith('s1')
+    expect(realPlayer.sportProfiles[0].rating).toBe(existingRating)
+  })
   it('rejects newly discovered matching player before any database mutation', async () => {
     const draft = prepare()
     vi.mocked(api.getSetupPlayers).mockResolvedValue([realPlayer])
@@ -80,5 +97,25 @@ describe('publish local draft', () => {
     await expect(publishDraft(draft.id, draft.revision, false, vi.fn())).rejects.toThrow(/chưa xác định/)
     expect(api.createPlayer).toHaveBeenCalledOnce()
     expect(api.createSession).not.toHaveBeenCalled()
+  })
+  it('allows only one publish for the same draft when Web Locks is available', async () => {
+    const draft = prepare()
+    const originalLocks = navigator.locks
+    let active = false
+    const request = vi.fn(async (_name: string, _options: LockOptions, callback: (lock: Lock | null) => Promise<string>) => {
+      if (active) return callback(null)
+      active = true
+      try { return await callback({} as Lock) }
+      finally { active = false }
+    })
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: { request } })
+    try {
+      const first = publishDraft(draft.id, draft.revision, false, vi.fn())
+      await expect(publishDraft(draft.id, draft.revision, false, vi.fn())).rejects.toThrow(/tab khác/)
+      await expect(first).resolves.toBe('s1')
+      expect(api.createSession).toHaveBeenCalledOnce()
+    } finally {
+      Object.defineProperty(navigator, 'locks', { configurable: true, value: originalLocks })
+    }
   })
 })

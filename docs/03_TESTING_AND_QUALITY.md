@@ -1,8 +1,58 @@
 # Sports Session Platform — Testing and Quality
 
+## CR-15F/G — Draft UI and safety evidence — 2026-12-03
+
+Status: **LOCAL_REGRESSION_PASS / EXACT_HEAD_CI_PENDING**.
+
+CR-15F automated and local evidence:
+
+- `SessionSetupPage.test.tsx`: truthful save failure, restore, staged-resource deletion without API writes, Vietnamese action labels, useful collapsed summaries and unchanged 10/20/50 Player pagination;
+- `SessionDraftList.test.tsx`: six-per-page pagination, diacritic-insensitive search, independent drafts, explicit delete confirmation and publish-journal delete protection;
+- `CollapsibleSection.test.tsx`: collapsed summary is visible while mounted form state is retained;
+- `BulkRosterImport.test.tsx`: reviewed bulk staging, partial failure stop, duplicate review and no blind retry;
+- Chrome DOM geometry: 390 px mobile `clientWidth=390, scrollWidth=390, main=374, left=8, right=382`; 1440 px desktop `clientWidth=1425, scrollWidth=1425, main=1216`. No horizontal overflow.
+
+CR-15G safety matrix:
+
+| # | Scenario | Evidence/result |
+|---:|---|---|
+| 1 | Reload/reopen browser | Saved Venue/Court/Player and selections restore from the stable draft URL; component remount PASS. Same browser profile/device only. |
+| 2 | Multiple independent drafts | `draftWorkspace.test.ts` and seven-draft Home list PASS; revisions and keys remain independent. |
+| 3 | Add Player/Court before confirmation | Staged temporary IDs persist locally; create APIs remain uncalled until publish. PASS. |
+| 4 | Delete draft without real data | Explicit two-step draft deletion and staged-resource deletion remove localStorage only; publish-journal drafts cannot be deleted. PASS. |
+| 5 | Duplicate Player names | Existing UUID selection/explicit-new confirmation and bulk duplicate decisions PASS. Duplicate names are allowed only after review. |
+| 6 | New profile created on another device | Publish refreshes Players and rejects a changed normalized-name candidate set before database mutation. PASS. |
+| 7 | Network loss during confirmation | Journal retains confirmed mappings/session ID; known partial allocation resumes without recreating resources. Ambiguous create fails closed. PASS. |
+| 8 | Browser closes during confirmation | Persisted journal reopens with recovery/unknown-outcome state and blocks blind replay. PASS within same browser profile. |
+| 9 | Repeated create click | UI disables while pending; Web Locks test permits one same-draft publisher and rejects the concurrent attempt. Without Web Locks there is no cross-tab atomic guarantee. |
+| 10 | Same draft in two tabs | Revision compare rejects stale edits without overwrite; Web Locks covers publish where supported. PASS with stated browser limitation. |
+| 11 | localStorage full/unavailable | Simulated write rejection shows `Chưa lưu được`, retains no false saved claim and blocks publish. PASS. |
+| 12 | Recover after partial writes | Known IDs are reconciled and only missing allocations/start are retried; unknown non-idempotent result remains locked for manual inspection. PASS. |
+| 13 | Create PLANNED without start | Publish test creates/allocates, does not call start and clears the completed draft. PASS. |
+| 14 | Create and start | Existing and staged-resource paths call start only after reconciliation; recovery verifies authoritative `IN_PROGRESS`. PASS. |
+| 15 | Preserve existing Player Rating | Existing Player UUID path never calls Player create/update; the Rating object/value is unchanged. PASS. |
+
+Limitations that remain explicit:
+
+- the workflow is a client-orchestrated sequence of backend requests with a local journal; it is **not an atomic transaction**;
+- draft data does not sync across browsers/devices;
+- text typed into an inline Venue/Court/Player form is persisted only after “Thêm … vào nháp” succeeds;
+- bulk pasted text and row decisions are persisted only after reviewed rows are added to the draft;
+- clearing browser site data removes local drafts;
+- browsers without Web Locks retain revision/journal safeguards but not a cross-tab publish mutex.
+
+Regression evidence:
+
+- frontend full suite: **585/585 PASS** across 75 files;
+- backend full Maven verification: **771/771 PASS**, PostgreSQL 18.4 Testcontainers, 20 Flyway migrations through V18, BUILD SUCCESS;
+- frontend lint: PASS with two unchanged warnings in `SessionAuditPanel.tsx` and `SessionFinancePanel.tsx`, outside this slice;
+- TypeScript + Vite production build: PASS;
+- npm audit: **0 vulnerabilities**;
+- exact-head GitHub Actions and Chromium/WebKit simulation: pending PR head.
+
 ## CR-15A/B/C/D — Local session draft workspace — 2026-12-03
 
-Status: **IMPLEMENTED / CI_PENDING**. Stable draft URLs; per-draft localStorage with revision, automatic persistence on input and selection, multiple drafts listed at Home, explicit discard only before publishing. New venue/court/player (single and bulk) staged locally using temporary IDs; no database write until confirmation. Selected resources only resolved to real IDs at publish, fresh validation and normalized-name collision check, preserve existing profiles/Rating. Create planned session or create-and-start; journal before non-idempotent resource/session creation, resume known IDs and reconcile allocations; unknown outcome locks blind retry across reload. Web Locks where supported; same-device storage only; no backend/schema changes, no cross-device sync or atomic server transaction. Local form inputs not yet applied and bulk text not committed to draft are not persisted. CR-15E deferred pending authenticated tenant boundary. Exact-head CI required; CR-06 paused. Previous CR-14J/K/L release da6d78f verified, 771 backend/570 frontend PASS, Vercel READY dpl_5VxhuJVFguQv3Sco4jSPp4ueVakr, real UAT pending.
+Status: **PRODUCTION_VERIFIED** — PR #92 / `5ffbed26ead5c78c54d89c6b527c7890a94cd278`; backend 771, frontend 577, Chromium/WebKit PASS and Vercel Production READY. Stable draft URLs; per-draft localStorage with revision, automatic persistence on input and selection, multiple drafts listed at Home, explicit discard only before publishing. New venue/court/player (single and bulk) staged locally using temporary IDs; no database write until confirmation. Selected resources only resolved to real IDs at publish, fresh validation and normalized-name collision check, preserve existing profiles/Rating. Create planned session or create-and-start; journal before non-idempotent resource/session creation, resume known IDs and reconcile allocations; unknown outcome locks blind retry across reload. Web Locks where supported; same-device storage only; no backend/schema changes, no cross-device sync or atomic server transaction. Local form inputs not yet applied and bulk text not committed to draft are not persisted. CR-15E deferred pending authenticated tenant boundary; CR-06 paused.
 
 
 ## CR-14L — Shared section disclosures and simplified settlement — 2026-12-03
