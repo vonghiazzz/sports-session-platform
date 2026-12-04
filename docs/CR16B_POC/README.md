@@ -1,6 +1,6 @@
 # CR16B PostgreSQL disposable proof-of-concept
 
-**STATUS: ROUND 5 DIAGNOSTIC CAST FIX / FULL RERUN REQUIRED.** No production DB, provider, Flyway, app source or Team C changes.
+**STATUS: TRANSPORT CORRECTION / OFFLINE TESTED / POSTGRESQL RERUN REQUIRED.** No production DB, provider, Flyway, app source or Team C changes.
 
 This package is intentionally under docs, not backend resources. `gate.sql` is the sole SQL proposal; `fixture.sql` seeds synthetic V18 rows; `run.py` uses Python 3 standard library and an isolated PostgreSQL 18 Docker container. Existing 20 baseline SQL files are applied directly in Flyway version order (including 9.1 and 10.1), outside Flyway. The fixture history table is only a privilege probe; this is not a Flyway integration test. The harness never reads DATABASE_URL, .env, secrets, a live database, host mounts or provider API.
 
@@ -92,3 +92,22 @@ SELECT tgname::text || '|' || tgenabled::text || '|' || pg_get_triggerdef(oid)
 Static review: this is the only SQL concatenation using || in run.py; remaining occurrences are Python assertions of UNKNOWN output. The pg_locks/pg_stat_activity diagnostic uses typed JSONB aggregation (OID identifiers already explicitly converted), and pg_trigger/pg_proc/pg_roles count assertions use direct comparisons, not mixed-type concatenation. No other equivalent ambiguity identified. Preserve all assertions, timeout values, P01–P10, gate.sql, fixture.sql and 98 acceptance IDs. No application, Flyway or provider changes.
 
 QA: use the exact new handover SHA from Issue #103 in a fresh detached worktree (e.g. /tmp/sports-cr16b-poc-r5), retain the previous PostgreSQL 18.6 image ID and run the full suite with output in /tmp/cr16b-poc-r5.log. Return exit code, actual image/version, P03 negative control and both main race SQLSTATE + primary ERROR, blocker evidence, all ten outcomes and cleanup. The corrected head has not been executed in PostgreSQL; 10/10 PASS is a target, not evidence. Stop after handover pending QA results.
+
+
+## Transport correction — PM directive 7399746396
+
+[Codex evidence](https://github.com/vonghiazzz/sports-session-platform/issues/103#issuecomment-7399607244), tested SHA `0137484b2618a1efe3910bab16dc4774c75359e6`: PostgreSQL 18.6 / Docker 27.4.1, P01 PASS, P02 FAIL, P03–P10 NOT RUN, exit 1, cleanup PASS. SQLSTATE 42725 no longer reproduced. Server reported P0001/DRAIN_NO_GO, but the client read a SQLSTATE marker with primary_errors=[] and correctly rejected the missing primary ERROR. The raw log (206 lines, SHA256 d65d3e77a4115c3f5b80940e13e52902e53898534be91a60be232a694c8a1a1e) was reported retained locally; requested in [7399778972](https://github.com/vonghiazzz/sports-session-platform/issues/103#issuecomment-7399778972), not independently obtained. Separate Docker stdout/stderr multiplexing is a plausible transport failure, not a verified historical root cause. P03's earlier race failure also remains unconfirmed.
+
+Persistent psql commands now merge stderr into stdout inside the disposable container, before Docker transport, using a constant POSIX shell script and positional argv:
+```sh
+sh -c 'exec "$@" 2>&1' cr16b-psql stdbuf -o0 -e0 psql ...
+```
+No TTY, no shell SQL interpolation. Debian coreutils stdbuf disables both C stdio buffers. SQL remains stdin. A random per-command nonce binds BEGIN and END SQLSTATE sentinels; each frame must start with its own BEGIN and finish with its matching END. Stale/unframed/malformed markers fail. Exact expected marker SQLSTATE and exactly one verbose primary ERROR with the same SQLSTATE and exact token are required for expected errors; duplicate, missing, unrelated and intermediate errors fail. Never use server logs to satisfy client assertions. No new sleeps or timeout changes. One-shot admin queries and lock evidence are unchanged. All P01–P10 test bodies and 98 acceptance scenarios remain unchanged.
+
+Offline preflight (Python standard library, no database/network/Docker needed):
+```bash
+python3 -B docs/CR16B_POC/test_protocol.py
+```
+Team A actually ran 9/9 offline tests on Python 3.13.5 in a Linux container. Includes a real local POSIX-shell merged pipe with fragmented ERROR writes and positional argv preservation (not actual Docker/psql), success, expected/missing/unexpected/duplicate error, reordered/stale output, unique frames, and immediate success after rejection. Tested protocol.py Git blob 6ae794789f6e3470f4e803de6dd8e252b4f6027c; test_protocol.py blob f1e7e5057ccf85437b0fdffea5e6be566d589302. No PostgreSQL runtime execution on the corrected head in this chat.
+
+QA/owner: use exact corrected SHA from Issue #103, new detached worktree (/tmp/sports-cr16b-poc-transport), same immutable PostgreSQL 18.6 image ID, run offline tests and then `python3 -B -u docs/CR16B_POC/run.py` with a new log. Verify all groups, nonce-linked client SQLSTATE/primary ERROR (especially P02, P03 negative control and both race workers), lock evidence, exit and cleanup. Server logs are supplementary only. No production change authorized.

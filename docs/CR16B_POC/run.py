@@ -6,9 +6,14 @@ from pathlib import Path
 import queue
 import re
 import subprocess
+import sys
 import threading
 import time
 import uuid
+
+# Keep the clean-worktree guard valid even when invoked without python -B.
+sys.dont_write_bytecode = True
+from protocol import command_frame, ordered_command, primary_errors, read_frame, validate_result
 
 HERE = Path(__file__).resolve().parent
 BASE = "d52adf6eafb76027a32e5c1238024e48305f452f"
@@ -42,38 +47,22 @@ def passed_case(label):
     passed += 1
     print(f"PASS {label}", flush=True)
 
-def psql_args(role, name):
-    return ["docker", "exec", "-i", "-e", f"PGAPPNAME={name}", DB_ID,
-            "psql", "-X", "-qAt", "-h", "/var/run/postgresql", "-U", role, "-d", DB]
+def psql_args(role, name, ordered=False):
+    argv = ["psql", "-X", "-qAt", "-h", "/var/run/postgresql", "-U", role, "-d", DB]
+    if ordered:
+        # Only persistent sessions use framing. Debian image has coreutils stdbuf.
+        argv = ordered_command(["stdbuf", "-o0", "-e0", *argv])
+    return ["docker", "exec", "-i", "-e", f"PGAPPNAME={name}", DB_ID, *argv]
 
 def sql(text, role=ADMIN, timeout=30):
     return run(psql_args(role, "cr16b_admin_query") + ["-v", "ON_ERROR_STOP=1"],
                data=text + "\n", timeout=timeout)
 
 
-def primary_errors(lines):
-    # VERBOSITY=verbose includes the SQLSTATE. Match primary ERROR only,
-    # not CONTEXT, echoed SQL, or a token mentioned in a traceback.
-    return [m.group(1) for line in lines
-            if (m := re.match(r"^ERROR:\s+(?:[0-9A-Z]{5}:\s+)?(.*)$", line))]
-
-
-def validate_result(name, actual, lines, code, token=None):
-    errors = primary_errors(lines)
-    require(actual == code, f"{name}: expected SQLSTATE {code}, got {actual}: {lines}")
-    if code == "00000":
-        require(not any(re.search(r"\b(?:ERROR|FATAL|PANIC):", row) for row in lines),
-                f"{name}: intermediate SQL failure: {lines}")
-    else:
-        require(len(errors) == 1, f"{name}: expected exactly one primary ERROR: {lines}")
-    if token:
-        require(errors == [token], f"{name}: expected primary ERROR {token}, got {errors}: {lines}")
-
-
 class Conn:
     def __init__(self, role, name):
         self.name = name
-        self.p = subprocess.Popen(psql_args(role, name) + ["-v", "ON_ERROR_STOP=0", "-v", "VERBOSITY=verbose", "-v", "SHOW_CONTEXT=always"],
+        self.p = subprocess.Popen(psql_args(role, name, ordered=True) + ["-v", "ON_ERROR_STOP=0", "-v", "VERBOSITY=verbose", "-v", "SHOW_CONTEXT=always"],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=subprocess.STDOUT, text=True, bufsize=1)
         self.lines = queue.Queue()
@@ -94,35 +83,43 @@ class Conn:
         self.busy = True
         self.sent_at = time.monotonic()
         self.command = text
-        print(f"SQL_SEND {self.name} t={self.sent_at:.3f} {text!r}", flush=True)
-        self.p.stdin.write(text.rstrip() + "\n\\echo __CR16B_RESULT__ :SQLSTATE\n")
+        self.nonce, payload = command_frame(text)
+        print(f"SQL_SEND {self.name} frame={self.nonce} t={self.sent_at:.3f} {text!r}", flush=True)
+        self.p.stdin.write(payload)
         self.p.stdin.flush()
     def receive(self, code="00000", token=None):
         require(self.busy, f"{self.name} not busy")
         deadline = self.sent_at + CLIENT_TIMEOUT_S
         lines = []
-        while True:
+
+        def read_line():
             remaining = deadline - time.monotonic()
             if remaining <= 0:
-                raise TimeoutError(f"{self.name}: {lines}")
+                raise TimeoutError(f"{self.name}: {self.command!r}: {lines}")
             try:
                 line = self.lines.get(timeout=remaining)
             except queue.Empty as exc:
                 raise TimeoutError(f"{self.name}: {self.command!r}: {lines}") from exc
             if line is None:
                 raise RuntimeError(f"{self.name} exited: {lines}")
-            if line.startswith("__CR16B_RESULT__ "):
-                self.busy = False
-                actual = line.split()[-1]
-                elapsed = time.monotonic() - self.sent_at
-                print(f"SQL_RESULT {self.name} elapsed={elapsed:.3f}s SQLSTATE={actual} "
-                      f"expected={code} primary_errors={primary_errors(lines)!r}", flush=True)
-                if actual != "00000" or primary_errors(lines):
-                    print(f"RAW_PSQL {self.name} BEGIN\n" + "\n".join(lines)
-                          + f"\nRAW_PSQL {self.name} END", flush=True)
-                validate_result(self.name, actual, lines, code, token)
-                return "\n".join(lines).strip()
-            lines.append(line)
+            return line
+
+        try:
+            actual = read_frame(read_line, self.nonce, lines)
+            elapsed = time.monotonic() - self.sent_at
+            print(f"SQL_RESULT {self.name} frame={self.nonce} elapsed={elapsed:.3f}s SQLSTATE={actual} "
+                  f"expected={code} primary_errors={primary_errors(lines)!r}", flush=True)
+            validate_result(self.name, actual, lines, code, token)
+        except Exception:
+            print(f"FRAME_FAILURE {self.name} frame={self.nonce} expected={code}", flush=True)
+            print(f"RAW_PSQL {self.name} BEGIN\n" + "\n".join(lines)
+                  + f"\nRAW_PSQL {self.name} END", flush=True)
+            raise
+        if actual != "00000":
+            print(f"RAW_PSQL {self.name} BEGIN\n" + "\n".join(lines)
+                  + f"\nRAW_PSQL {self.name} END", flush=True)
+        self.busy = False
+        return "\n".join(lines).strip()
     def ok(self, text):
         self.send(text)
         return self.receive()
@@ -505,7 +502,8 @@ def main():
                    key=lambda p: tuple(int(x) for x in re.split(r"[._]", p.name.split("__")[0][1:])))
     require(len(files) == 20 and files[-1].name.startswith("V18__"), "unexpected migration baseline")
     print(f"HEAD={head} BASE={BASE}", flush=True)
-    for p in [HERE / "gate.sql", HERE / "fixture.sql", HERE / "run.py"]:
+    for p in [HERE / "gate.sql", HERE / "fixture.sql", HERE / "run.py",
+              HERE / "protocol.py", HERE / "test_protocol.py"]:
         print(f"SHA256 {p.name} {hashlib.sha256(p.read_bytes()).hexdigest()}", flush=True)
     image_id = run(["docker", "image", "inspect", IMAGE, "--format", "{{.Id}}"])
     print(f"IMAGE={image_id}", flush=True)
