@@ -1,6 +1,20 @@
 -- TEST-ONLY DDL proposal. This file is outside Flyway locations and is never auto-applied.
 -- PM approval is required before translating this into a versioned Flyway migration.
 
+-- Cutover must occur while writers are fenced. Reject any active pre-start
+-- calls rather than misclassifying them as legacy and losing their reminders.
+DO $notify04_cutover$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM sports_private.turn_calls tc
+        JOIN public.matches m ON m.id=tc.match_id
+        WHERE m.status='CREATED' AND tc.cancelled_at IS NULL
+    ) THEN
+        RAISE EXCEPTION 'NOTIFY04 cutover blocked: active CALLING TurnCalls';
+    END IF;
+END;
+$notify04_cutover$;
+
 ALTER TABLE public.matches
     ADD CONSTRAINT uk_matches_call_reservation_identity
     UNIQUE (id, session_id, session_court_id);
@@ -237,11 +251,14 @@ DECLARE
     target UUID;
     is_active BOOLEAN;
     active_count INTEGER;
+    parent_released_at TIMESTAMPTZ;
+    parent_reason VARCHAR(16);
 BEGIN
     IF TG_OP = 'DELETE' THEN target := OLD.match_id;
     ELSE target := NEW.match_id;
     END IF;
-    SELECT released_at IS NULL INTO is_active
+    SELECT released_at IS NULL, released_at, release_reason
+      INTO is_active, parent_released_at, parent_reason
       FROM sports_private.match_call_reservations WHERE match_id = target;
     IF NOT FOUND THEN RETURN NULL; END IF;
     SELECT count(*) INTO active_count
@@ -259,8 +276,24 @@ BEGIN
             ) THEN
             RAISE EXCEPTION 'active reservation requires exactly four current Match participants';
         END IF;
-    ELSIF active_count <> 0 THEN
-        RAISE EXCEPTION 'released reservation cannot retain active children';
+        IF EXISTS (SELECT 1 FROM sports_private.match_call_reservation_participants
+            WHERE match_id=target AND released_at IS NOT NULL AND release_reason<>'REPLACED') THEN
+            RAISE EXCEPTION 'active reservation may only contain historical REPLACED releases';
+        END IF;
+    ELSE
+        IF active_count <> 0 THEN
+            RAISE EXCEPTION 'released reservation cannot retain active children';
+        END IF;
+        IF (SELECT count(*) FROM sports_private.match_call_reservation_participants
+            WHERE match_id=target AND release_reason=parent_reason AND released_at=parent_released_at) <> 4
+            OR EXISTS (SELECT 1 FROM sports_private.match_call_reservation_participants
+                WHERE match_id=target AND (
+                    released_at>parent_released_at OR
+                    (release_reason<>'REPLACED' AND
+                      (release_reason IS DISTINCT FROM parent_reason OR released_at IS DISTINCT FROM parent_released_at))
+                )) THEN
+            RAISE EXCEPTION 'terminal reservation release must match four current children';
+        END IF;
     END IF;
     RETURN NULL;
 END;

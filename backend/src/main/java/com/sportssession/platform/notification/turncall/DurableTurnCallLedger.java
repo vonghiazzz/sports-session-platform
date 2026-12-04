@@ -194,6 +194,11 @@ final class DurableTurnCallLedger {
                     UPDATE sports_private.turn_call_notification_attempts SET status='DELIVERED',delivered_at=?
                     WHERE turn_call_id=? AND generation=1 AND attempt_number=? AND status='CLAIMED'
                     """, ts(now), call, attempt);
+        } else if ("SUPPRESSED_OR_EXPIRED".equals(outcome)) {
+            jdbc.update("""
+                    UPDATE sports_private.turn_call_notification_attempts SET status='SUPPRESSED'
+                    WHERE turn_call_id=? AND generation=1 AND attempt_number=? AND status='CLAIMED'
+                    """, call, attempt);
         } else {
             jdbc.update("""
                     UPDATE sports_private.turn_call_notification_attempts

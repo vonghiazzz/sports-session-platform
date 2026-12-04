@@ -167,10 +167,30 @@ class Notify04DurableRuntimeIntegrationTest {
                 .hasRootCauseInstanceOf(org.postgresql.util.PSQLException.class);
         assertThat(count("SELECT count(*) FROM sports_private.turn_calls WHERE match_id=?", missing)).isZero();
 
+        // Simulate pre-cutover V18 application having written an active CALLING.
+        // DDL must fail atomically before repairing legacy rows or clearing pointers.
+        UUID activeId=UUID.randomUUID();
+        UUID activeMember=unavailable.participantIds().getFirst();
+        jdbc.update("""
+                INSERT INTO sports_private.turn_calls
+                    (id,match_id,session_id,session_participant_id,player_id,court_id,
+                     created_at,expires_at,next_reminder_at,reminder_count,updated_at)
+                SELECT ?,?,sp.session_id,sp.id,sp.player_id,sc.court_id,
+                    now(),now()+interval '30 seconds',now(),0,now()
+                FROM public.session_participants sp JOIN public.session_courts sc ON sc.session_id=sp.session_id
+                WHERE sp.id=?
+                """,activeId,missing,activeMember);
+        assertThatThrownBy(() -> apply("db/notify04/proposed-v19.sql"))
+                .isInstanceOf(java.sql.SQLException.class).hasMessageContaining("active CALLING TurnCalls");
+        assertThat(jdbc.queryForObject("SELECT to_regclass('sports_private.turn_call_notification_attempts') IS NULL",Boolean.class)).isTrue();
+        assertThat(count("SELECT count(*) FROM sports_private.turn_calls WHERE id=? AND next_reminder_at IS NOT NULL",activeId)).isOne();
+        assertThat(count("SELECT count(*) FROM sports_private.turn_calls WHERE arrived_at IS NOT NULL AND acknowledged_at IS NULL")).isOne();
+        jdbc.update("UPDATE sports_private.turn_calls SET cancelled_at=now(),next_reminder_at=NULL,updated_at=now() WHERE id=?",activeId);
+
         // No automatic migration. Apply populated fixture and proposal to this test's
         // dedicated disposable container only, in single SQL transactions.
         apply("db/notify04/proposed-v19.sql");
-        assertThat(count("SELECT count(*) FROM sports_private.turn_call_notification_attempts WHERE status='LEGACY'")).isEqualTo(12);
+        assertThat(count("SELECT count(*) FROM sports_private.turn_call_notification_attempts WHERE status='LEGACY'")).isEqualTo(15);
         assertThat(turnCalls.claimDue()).isEmpty();
 
         RuntimeFixture fixture = createFixture(1, 5);
@@ -185,6 +205,39 @@ class Notify04DurableRuntimeIntegrationTest {
         assertThat(count("SELECT count(*) FROM sports_private.match_call_reservation_participants WHERE match_id=? AND released_at IS NULL", match)).isEqualTo(4);
         assertThat(count("SELECT count(*) FROM sports_private.turn_call_notification_generations g JOIN sports_private.turn_calls tc ON tc.id=g.turn_call_id WHERE tc.match_id=?", match)).isEqualTo(4);
         assertThat(count("SELECT count(*) FROM sports_private.turn_call_notification_attempts a JOIN sports_private.turn_calls tc ON tc.id=a.turn_call_id WHERE tc.match_id=?", match)).isEqualTo(12);
+        // 0 children cannot commit; valid four from the actual API are accepted.
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO sports_private.match_call_reservations
+                    (match_id,session_id,session_court_id,court_id,reserved_at)
+                SELECT m.id,m.session_id,m.session_court_id,sc.court_id,now()
+                FROM public.matches m JOIN public.session_courts sc ON sc.id=m.session_court_id
+                WHERE m.id=?
+                """,missing)).isInstanceOf(org.springframework.dao.DataAccessException.class);
+        // 5 children cannot commit, and equal cardinality with wrong membership cannot commit.
+        assertThatThrownBy(() -> insertReservationChild(match,b)).isInstanceOf(org.springframework.dao.DataAccessException.class);
+        assertThatThrownBy(() -> transactions.executeWithoutResult(tx -> {
+            jdbc.update("""
+                    UPDATE sports_private.match_call_reservation_participants
+                    SET released_at=now()+interval '1 hour',release_reason='REPLACED'
+                    WHERE match_id=? AND session_participant_id=? AND released_at IS NULL
+                    """,match,a);
+            insertReservationChild(match,b);
+        })).isInstanceOf(org.springframework.dao.DataAccessException.class);
+        // Corrupt terminal release reasons/times must fail as a unit.
+        assertThatThrownBy(() -> transactions.executeWithoutResult(tx -> {
+            jdbc.update("""
+                    UPDATE sports_private.match_call_reservation_participants
+                    SET released_at=now()+interval '1 hour',release_reason='COMPLETED'
+                    WHERE match_id=? AND released_at IS NULL
+                    """,match);
+            jdbc.update("""
+                    UPDATE sports_private.match_call_reservations
+                    SET released_at=now()+interval '1 hour',release_reason='CANCELLED'
+                    WHERE match_id=?
+                    """,match);
+        })).isInstanceOf(org.springframework.dao.DataAccessException.class);
+        assertThat(count("SELECT count(*) FROM sports_private.match_call_reservation_participants WHERE match_id=? AND released_at IS NULL",match)).isEqualTo(4);
+
 
         // Competing workers claim the same T0 slot at most once.
         List<TurnCall> first;
@@ -384,6 +437,16 @@ class Notify04DurableRuntimeIntegrationTest {
             jdbc.update("UPDATE sports_private.turn_call_acknowledgements SET action='ARRIVED' WHERE turn_call_id=?",call);
         })).isInstanceOf(org.springframework.dao.DataAccessException.class);
         mockMvc.perform(post("/api/matches/{matchId}/cancel",match)).andExpect(status().isOk());
+    }
+
+    private void insertReservationChild(UUID match,UUID participant) {
+        jdbc.update("""
+                INSERT INTO sports_private.match_call_reservation_participants
+                    (reservation_id,match_id,session_id,session_participant_id,player_id,reserved_at)
+                SELECT gen_random_uuid(),r.match_id,r.session_id,sp.id,sp.player_id,now()
+                FROM sports_private.match_call_reservations r JOIN public.session_participants sp ON sp.session_id=r.session_id
+                WHERE r.match_id=? AND sp.id=?
+                """,match,participant);
     }
 
     private int count(String sql,Object... args) { return jdbc.queryForObject(sql,Integer.class,args); }
