@@ -35,7 +35,7 @@ CREATE TABLE sports_private.turn_call_notification_generations (
     CONSTRAINT uk_turn_call_notification_generation_idempotency
         UNIQUE (turn_call_id, idempotency_key),
     CONSTRAINT chk_turn_call_notification_generation_number
-        CHECK (generation = 1) -- Host generation extension requires separate approval,
+        CHECK (generation = 1),
     CONSTRAINT chk_turn_call_notification_generation_reason
         CHECK (reason IN ('INITIAL_CALL', 'LEGACY_CUTOVER')),
     CONSTRAINT chk_turn_call_notification_generation_actor
@@ -277,6 +277,39 @@ CREATE CONSTRAINT TRIGGER trg_call_reservation_current_composition
 AFTER INSERT OR UPDATE OR DELETE ON public.match_participants
 DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
 EXECUTE FUNCTION sports_private.check_call_reservation_membership();
+
+-- Each generation must own the three fixed attempt slots at transaction commit.
+CREATE FUNCTION sports_private.check_call_attempt_slots()
+RETURNS TRIGGER LANGUAGE plpgsql AS $
+DECLARE
+    cid UUID;
+    gen INTEGER;
+    base_time TIMESTAMPTZ;
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        cid := OLD.turn_call_id; gen := OLD.generation;
+    ELSE
+        cid := NEW.turn_call_id; gen := NEW.generation;
+    END IF;
+    SELECT created_at INTO base_time FROM sports_private.turn_call_notification_generations
+        WHERE turn_call_id = cid AND generation = gen;
+    IF NOT FOUND THEN RETURN NULL; END IF;
+    IF (SELECT count(*) FROM sports_private.turn_call_notification_attempts
+        WHERE turn_call_id = cid AND generation = gen
+        AND scheduled_at = base_time + ((attempt_number - 1) * INTERVAL '10 seconds')) <> 3 THEN
+        RAISE EXCEPTION 'generation requires exactly three scheduled attempt slots';
+    END IF;
+    RETURN NULL;
+END;
+$;
+CREATE CONSTRAINT TRIGGER trg_call_generation_slots
+AFTER INSERT OR UPDATE ON sports_private.turn_call_notification_generations
+DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+EXECUTE FUNCTION sports_private.check_call_attempt_slots();
+CREATE CONSTRAINT TRIGGER trg_call_attempt_slots
+AFTER INSERT OR UPDATE OR DELETE ON sports_private.turn_call_notification_attempts
+DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+EXECUTE FUNCTION sports_private.check_call_attempt_slots();
 
 -- Existing TurnCalls are legacy post-PLAYING calls. Backfill their history as
 -- LEGACY and never replay them as new notifications.
