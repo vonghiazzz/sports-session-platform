@@ -760,3 +760,12 @@ A #101@49231591af2cb1692d855cd80ca3b120e0e000b6: harness handover accepted, exec
 - B PR #106 @b3c7a4934964769ff36690a3b968f6ea13657b88: static review accepted; bounded DB/runtime/security reviewer role only. #104 comment 7398384292.
 - Codex: independent QA completed for pinned heads; provide raw failure evidence to A/C and targeted revalidation after new commits; no competing push. EOP separate repository access now verified; transfer/history/source-use authorization remains unverified. Private repository details stay outside public Sports reports. PR #100 frozen. No EOP source work or integration authorized.
 - PM decision #102 comment 7398385722. All merge/deploy/provider/production DB changes remain held. No V19 executable migration approved. No new unrelated features.
+
+
+## PM Round 4 — Team A/B handovers and Team D activation (2026-12-04)
+
+- A #101 @67537a2abe9dc4775f257ea81a84ed42eea408d7: two-file harness correction accepted for execution; P03 historical root cause unconfirmed; corrected P01–P10 NOT RUN. Freeze branch pending D results. Decision #103 comment 7398518804.
+- B #106 @2558820bae757e091147161a95d2dad3e269c76c: static review accepted at reviewed C e7daaf87, not runtime approval. Active CALLING mixed-version cutover, role boundary, rollback and reservation invariants remain gates. Freeze until C candidate and D evidence. #104 comment 7398519454.
+- C #107 @b2dc69f225cd88103dd42f6d111ad6c703bbd66e: 48 files, draft; durable ledger and integration test present, CI 47248388500 in progress at observation. Prior 781/600 pass does not transfer. Continue Round 4 only, incorporate B/D findings and pin final candidate. #105 comment 7398520247.
+- Team D (Sport GitHub) officially assigned database QA/CI; local runtime unavailable, static review and CI inspection completed partially. D-04 conditionally authorized one branch-scoped isolated GitHub Actions CR16B QA workflow on test/sports-team-d-database-validation, exact A SHA + harness SHA, unchanged assertions, least privilege, no secrets/production DB/deploy, actual PG image identity and logs/cleanup. Verify provider deployment exclusions before push; if unknown, stop and report. Reuse C CI, no duplicate runs or main merge. No workflow created by PM. See #102 comment 7398520836.
+- Codex quota reserved for final independent QA and macOS WebKit/device-specific reproduction; no baseline rerun or EOP work now. All production, executable migration, Host mutation and EOP integration gates remain held.
