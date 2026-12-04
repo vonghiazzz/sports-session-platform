@@ -475,6 +475,7 @@ public class MatchService {
         matchEntity.applyRuntimeState(playingMatch);
         sessionRuntimeLookup.applyMatchRuntimeState(playingCourt, playingParticipants);
         matchRepository.flush();
+        turnCallService.releaseStarted(match.id(), startTime);
         publishStarted(matchEntity.toDomain(), sessionCourt.courtId(), composition);
     }
 
@@ -628,6 +629,7 @@ public class MatchService {
             SessionParticipant promoted = replacement.startMatch(replacementTime);
             sessionRuntimeLookup.applyMatchRuntimeState(sessionCourt, List.of(released, promoted));
         }
+        matchParticipantRepository.flush();
         if (calling || turnCallService.hasCalls(match.id())) {
             turnCallService.replaceParticipant(
                     match.id(), match.sessionId(), sessionCourt.courtId(),

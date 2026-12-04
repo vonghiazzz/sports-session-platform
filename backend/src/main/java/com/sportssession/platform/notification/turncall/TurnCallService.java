@@ -52,6 +52,7 @@ public class TurnCallService {
                     matchId, sessionId, courtId, participantId, occurredAt
             );
         }
+        repository.reserve(matchId, occurredAt);
         if (created > 0) {
             metrics.recordTurnCallsCreated(created);
             events.publishEvent(PlayerSessionSnapshotChanged.participants(
@@ -116,6 +117,7 @@ public class TurnCallService {
             UUID replacementParticipantId,
             Instant occurredAt
     ) {
+        repository.replaceReservation(matchId, replacedParticipantId, replacementParticipantId, occurredAt);
         repository.cancelByMatchParticipant(matchId, replacedParticipantId, occurredAt);
         int created = repository.insertForParticipant(
                 matchId, sessionId, courtId, replacementParticipantId, occurredAt
@@ -181,6 +183,7 @@ public class TurnCallService {
     @Transactional
     public List<TurnCall> claimDue() {
         Instant now = clock.instant();
+        repository.recoverAttempts(now);
         List<TurnCall> due = repository.lockDue(now, CLAIM_LIMIT);
         due.forEach(call -> repository.markClaimed(call.id(), now, call.reminderCount()));
         return due;
@@ -220,6 +223,36 @@ public class TurnCallService {
         );
         events.publishEvent(new TurnCallAcknowledged(call.matchId(), now));
         return call;
+    }
+
+    public boolean usesDurableSchema() { return repository.usesDurableSchema(); }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void releaseStarted(UUID matchId, Instant now) {
+        repository.release(matchId, "STARTED", now);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void cancelInTransaction(UUID matchId, Instant now, String reason) {
+        repository.release(matchId, reason, now);
+        cancelCalls(matchId, now);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void cancelSessionInTransaction(UUID sessionId, Instant now) {
+        List<TurnCall> calls = repository.findForSession(sessionId);
+        repository.cancelBySessionId(sessionId, now);
+        publishForCalls(calls, PlayerSessionRealtimeReason.TURN_CALL_CANCELLED, now);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isAttemptDeliverable(TurnCall call) {
+        return repository.isAttemptDeliverable(call.id(), call.reminderCount()+1, clock.instant());
+    }
+
+    @Transactional
+    public void finishAttempt(TurnCall call, String outcome) {
+        repository.finishAttempt(call.id(), call.reminderCount()+1, outcome, clock.instant());
     }
 
     @Transactional(readOnly = true)

@@ -25,9 +25,29 @@ public class TurnCallRepository {
             """;
 
     private final JdbcTemplate jdbc;
+    private final DurableTurnCallLedger ledger;
+
+    @org.springframework.beans.factory.annotation.Value("\${app.turn-call.durable-schema:false}")
+    private boolean durableSchema;
 
     public TurnCallRepository(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
+        this.ledger = new DurableTurnCallLedger(jdbc);
+    }
+
+    public boolean usesDurableSchema() { return durableSchema; }
+
+    public void reserve(UUID match, Instant now) { if (durableSchema) ledger.reserve(match, now); }
+    public void release(UUID match, String reason, Instant now) { if (durableSchema) ledger.release(match, reason, now); }
+    public void replaceReservation(UUID match, UUID old, UUID replacement, Instant now) {
+        if (durableSchema) ledger.replace(match, old, replacement, now);
+    }
+    public void recoverAttempts(Instant now) { if (durableSchema) ledger.recover(now); }
+    public boolean isAttemptDeliverable(UUID call, int attempt, Instant now) {
+        return isDeliverable(call, now) && (!durableSchema || ledger.deliverable(call, attempt, now));
+    }
+    public void finishAttempt(UUID call, int attempt, String outcome, Instant now) {
+        if (durableSchema) ledger.finish(call, attempt, outcome, now);
     }
 
     public int insertForParticipant(MatchStarted event, UUID participantId) {
@@ -47,7 +67,8 @@ public class TurnCallRepository {
             UUID participantId,
             Instant occurredAt
     ) {
-        return jdbc.update("""
+        UUID callId = UUID.randomUUID();
+        int inserted = jdbc.update("""
                 INSERT INTO sports_private.turn_calls (
                     id, match_id, session_id, session_participant_id, player_id, court_id,
                     created_at, expires_at, next_reminder_at, reminder_count, updated_at
@@ -56,10 +77,12 @@ public class TurnCallRepository {
                 FROM public.session_participants sp
                 WHERE sp.id = ? AND sp.session_id = ?
                 ON CONFLICT (match_id, session_participant_id) WHERE cancelled_at IS NULL DO NOTHING
-                """, UUID.randomUUID(), matchId, sessionId, courtId,
+                """, callId, matchId, sessionId, courtId,
                 ts(occurredAt), ts(occurredAt.plusSeconds(30)),
                 ts(occurredAt), ts(occurredAt),
                 participantId, sessionId);
+        if (durableSchema && inserted == 1) ledger.initialize(callId);
+        return inserted;
     }
 
     public List<TurnCall> lockDue(Instant now, int limit) {
@@ -89,7 +112,7 @@ public class TurnCallRepository {
 
     public void markClaimed(UUID id, Instant now, int previousCount) {
         int nextCount = previousCount + 1;
-        jdbc.update("""
+        int updated = jdbc.update("""
                 UPDATE sports_private.turn_calls tc
                 SET reminder_count = ?,
                     last_reminder_at = ?,
@@ -105,6 +128,10 @@ public class TurnCallRepository {
                   AND tc.reminder_count = ?
                   AND tc.reminder_count < 3
                 """, nextCount, ts(now), nextCount, nextCount, ts(now), id, previousCount);
+        if (durableSchema) {
+            if (updated != 1) throw new IllegalStateException("Claim lost before ledger write");
+            ledger.claim(id, nextCount, now);
+        }
     }
 
     public boolean isDeliverable(UUID id, Instant now) {
@@ -139,6 +166,7 @@ public class TurnCallRepository {
                 SET cancelled_at = COALESCE(cancelled_at, ?), next_reminder_at = NULL, updated_at = ?
                 WHERE match_id = ? AND cancelled_at IS NULL
                 """, ts(now), ts(now), matchId);
+        if (durableSchema) { ledger.suppressCancelled(matchId, "match_id"); }
     }
 
     public void cancelByMatchParticipant(
@@ -155,6 +183,7 @@ public class TurnCallRepository {
                   AND session_participant_id = ?
                   AND cancelled_at IS NULL
                 """, ts(now), ts(now), matchId, sessionParticipantId);
+        if (durableSchema) { ledger.suppressCancelled(matchId, "match_id"); }
     }
 
     // Serialize ACK/ARRIVED against Match replacement and cancellation before touching a call.
@@ -178,7 +207,7 @@ public class TurnCallRepository {
     }
 
     public int acknowledge(UUID token, UUID callId, Instant now) {
-        return jdbc.update("""
+        int updated = jdbc.update("""
                 UPDATE sports_private.turn_calls tc
                 SET acknowledged_at = COALESCE(tc.acknowledged_at, ?),
                     next_reminder_at = NULL, updated_at = ?
@@ -199,10 +228,12 @@ public class TurnCallRepository {
                       AND s.status = 'IN_PROGRESS'
                   )
                 """, ts(now), ts(now), callId, token);
+        if (durableSchema && updated == 1) ledger.acknowledge(callId, "ACKNOWLEDGED", now);
+        return updated;
     }
 
     public int arrive(UUID token, UUID callId, Instant now) {
-        return jdbc.update("""
+        int updated = jdbc.update("""
                 UPDATE sports_private.turn_calls tc
                 SET acknowledged_at = COALESCE(tc.acknowledged_at, ?),
                     arrived_at = COALESCE(tc.arrived_at, ?),
@@ -227,6 +258,8 @@ public class TurnCallRepository {
                       AND s.status = 'IN_PROGRESS'
                   )
                 """, ts(now), ts(now), ts(now), callId, token);
+        if (durableSchema && updated == 1) ledger.acknowledge(callId, "ARRIVED", now);
+        return updated;
     }
 
     public TurnCall findForToken(UUID token, UUID callId) {
@@ -359,6 +392,7 @@ public class TurnCallRepository {
                 WHERE session_id = ?
                   AND cancelled_at IS NULL
                 """, ts(now), ts(now), sessionId);
+        if (durableSchema) { ledger.suppressCancelled(sessionId, "session_id"); ledger.releaseSession(sessionId, now); }
     }
 
     private static TurnCall map(ResultSet rs, int rowNumber) throws SQLException {
