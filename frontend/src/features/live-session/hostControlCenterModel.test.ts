@@ -81,6 +81,17 @@ it('summarizes courts, queue, waiting exceptions, turn calls and finance', () =>
   expect(summary.availableCourtCount).toBe(1)
   expect(summary.unavailableCourtCount).toBe(1)
   expect(summary.currentMatches).toEqual([{ matchId: 'match-1', courtName: 'Sân 1' }])
+  expect(summary.callingMatches).toHaveLength(2)
+  expect(summary.callingMatches).toContainEqual(expect.objectContaining({
+    matchId: 'match-1',
+    acknowledgedCount: 0,
+    totalCount: 2,
+  }))
+  expect(summary.callingMatches).toContainEqual(expect.objectContaining({
+    matchId: 'm1',
+    acknowledgedCount: 1,
+    totalCount: 1,
+  }))
   expect(summary.nextQueuedMatch).toEqual({ planId: 'q1', courtName: 'Sân 2', queuePosition: 1 })
   expect(summary.plannedMatchCount).toBe(1)
   expect(summary.waitingCount).toBe(4)

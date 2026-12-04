@@ -60,6 +60,9 @@ class RatingReadBoundariesIntegrationTest extends PostgreSqlIntegrationTest {
     private MockMvc mockMvc;
 
     @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate callingJdbc;
+
+    @Autowired
     private ObjectMapper objectMapper;
 
     @Autowired
@@ -328,6 +331,7 @@ class RatingReadBoundariesIntegrationTest extends PostgreSqlIntegrationTest {
     private void start(UUID matchId) throws Exception {
         mockMvc.perform(post("/api/matches/{matchId}/start", matchId))
                 .andExpect(status().isOk());
+        com.sportssession.platform.support.CallingMatchTestSupport.acknowledgeAll(mockMvc, callingJdbc, matchId);
     }
 
     private void complete(

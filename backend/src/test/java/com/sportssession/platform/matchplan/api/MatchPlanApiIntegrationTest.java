@@ -638,40 +638,22 @@ class MatchPlanApiIntegrationTest extends PostgreSqlIntegrationTest {
     }
 
     @Test
-    void successfulStartCreatesPlayingMatchAndCompactsQueueAtomically() {
+    void successfulStartCreatesCallingMatchAndCompactsQueueAtomically() {
         Fixture fixture = waitingFixture(1, 8);
-        MatchPlanDetails first = create(
-                fixture, 0, fixture.participantIds().subList(0, 4)
-        );
-        MatchPlanDetails second = create(
-                fixture, 0, fixture.participantIds().subList(4, 8)
-        );
+        MatchPlanDetails first = create(fixture, 0, fixture.participantIds().subList(0, 4));
+        MatchPlanDetails second = create(fixture, 0, fixture.participantIds().subList(4, 8));
 
         StartedMatchPlan result = service.start(first.plan().id());
         Match actualMatch = result.match().match();
-        assertThat(events.stream(MatchStarted.class).toList()).singleElement().satisfies(event -> {
-            assertThat(event.matchId()).isEqualTo(actualMatch.id());
-            assertThat(event.participantIds()).containsExactlyInAnyOrderElementsOf(
-                    fixture.participantIds().subList(0, 4));
-        });
-
-        assertThat(result.matchPlan().plan().status())
-                .isEqualTo(MatchPlanStatus.STARTED);
-        assertThat(result.matchPlan().plan().startedMatchId())
-                .isEqualTo(actualMatch.id());
-        assertThat(result.matchPlan().plan().startedAt())
-                .isEqualTo(actualMatch.startedAt());
-        assertThat(actualMatch.status()).isEqualTo(MatchStatus.PLAYING);
+        assertThat(events.stream(MatchStarted.class)).isEmpty();
+        assertThat(result.matchPlan().plan().status()).isEqualTo(MatchPlanStatus.STARTED);
+        assertThat(result.matchPlan().plan().startedMatchId()).isEqualTo(actualMatch.id());
+        assertThat(result.matchPlan().plan().startedAt()).isNotNull();
+        assertThat(actualMatch.startedAt()).isNull();
+        assertThat(actualMatch.status()).isEqualTo(MatchStatus.CREATED);
         assertThat(actualMatch.source()).isEqualTo(MatchSource.MANUAL);
         assertThat(result.match().participants()).hasSize(4);
-        assertThat(court(fixture.courtIds().getFirst()).status())
-                .isEqualTo(SessionCourtStatus.PLAYING);
-        assertThat(participantStatuses(
-                fixture.participantIds().subList(0, 4)
-        )).containsOnly(ParticipantStatus.PLAYING);
-        assertThat(participantStatuses(
-                fixture.participantIds().subList(4, 8)
-        )).containsOnly(ParticipantStatus.WAITING);
+        assertThat(court(fixture.courtIds().getFirst()).status()).isEqualTo(SessionCourtStatus.AVAILABLE);
         assertThat(plan(second).queuePosition()).isEqualTo(1);
         assertThatThrownBy(() -> service.cancel(first.plan().id()))
                 .isInstanceOf(MatchPlanConflictException.class);
@@ -742,7 +724,7 @@ class MatchPlanApiIntegrationTest extends PostgreSqlIntegrationTest {
         mockMvc.perform(post("/api/match-plans/{planId}/start", planId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.matchPlan.status").value("STARTED"))
-                .andExpect(jsonPath("$.match.status").value("PLAYING"));
+                .andExpect(jsonPath("$.match.status").value("CREATED"));
 
         MatchPlanDetails cancellable = create(
                 fixture, 0, fixture.participantIds().subList(0, 4)

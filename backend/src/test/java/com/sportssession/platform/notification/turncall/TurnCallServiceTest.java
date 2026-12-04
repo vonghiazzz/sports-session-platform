@@ -33,7 +33,6 @@ class TurnCallServiceTest {
             TurnCallService service = service(repository, now);
 
             assertThat(service.claimDue()).containsExactly(call);
-            verify(repository).expire(now);
             verify(repository).markClaimed(call.id(), now, count);
         }
 
@@ -41,7 +40,6 @@ class TurnCallServiceTest {
         TurnCallRepository repository = mock(TurnCallRepository.class);
         when(repository.lockDue(expiry, 32)).thenReturn(List.of());
         assertThat(service(repository, expiry).claimDue()).isEmpty();
-        verify(repository).expire(expiry);
     }
 
     @Test
@@ -53,14 +51,14 @@ class TurnCallServiceTest {
         TurnCall call = call(1, START.plusSeconds(5));
         when(repository.acknowledge(token, callId, START)).thenReturn(1);
         when(repository.findForToken(token, callId)).thenReturn(call);
-        when(repository.arrive(sessionId, callId, START)).thenReturn(1);
-        when(repository.findForSession(sessionId, callId)).thenReturn(call);
+        when(repository.arrive(token, callId, START)).thenReturn(1);
+        when(repository.findForToken(token, callId)).thenReturn(call);
         TurnCallService service = service(repository, START);
 
         assertThat(service.acknowledge(token, callId)).isSameAs(call);
         assertThat(service.acknowledge(token, callId)).isSameAs(call);
-        assertThat(service.markArrived(sessionId, callId)).isSameAs(call);
-        assertThat(service.markArrived(sessionId, callId)).isSameAs(call);
+        assertThat(service.markArrived(token, callId)).isSameAs(call);
+        assertThat(service.markArrived(token, callId)).isSameAs(call);
     }
 
     @Test

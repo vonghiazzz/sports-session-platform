@@ -29,13 +29,13 @@ public class TurnCallController {
         return TurnCallResponse.from(service.acknowledge(token, turnCallId), clock);
     }
 
+    @PostMapping("/api/player-session-access/{token}/turn-calls/{turnCallId}/arrive")
+    public TurnCallResponse markArrived(@PathVariable UUID token, @PathVariable UUID turnCallId) {
+        return TurnCallResponse.from(service.markArrived(token, turnCallId), clock);
+    }
+
     @GetMapping("/api/sessions/{sessionId}/turn-calls")
     public List<TurnCallResponse> sessionCalls(@PathVariable UUID sessionId) {
         return service.listForSession(sessionId).stream().map(call -> TurnCallResponse.from(call, clock)).toList();
-    }
-
-    @PostMapping("/api/sessions/{sessionId}/turn-calls/{turnCallId}/arrive")
-    public TurnCallResponse markArrived(@PathVariable UUID sessionId, @PathVariable UUID turnCallId) {
-        return TurnCallResponse.from(service.markArrived(sessionId, turnCallId), clock);
     }
 }

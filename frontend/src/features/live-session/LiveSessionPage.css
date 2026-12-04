@@ -1560,6 +1560,29 @@
   font-size: 0.875rem;
 }
 
+/* Native WebKit selects on macOS otherwise ignore the shared control metrics.
+   Retain the native select element, keyboard and accessible option semantics. */
+.session-finance-panel .finance-fields select {
+  -webkit-appearance: none;
+  appearance: none;
+  min-height: max(2.5rem, 40px);
+  border-radius: 0.55rem;
+  padding-inline-end: 2rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%23334455' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.65rem center;
+  background-size: 0.85rem 0.85rem;
+}
+
+@media (forced-colors: active) {
+  .session-finance-panel .finance-fields select {
+    -webkit-appearance: auto;
+    appearance: auto;
+    background-image: none;
+    padding-inline-end: 0.65rem;
+  }
+}
+
 .finance-fields input:focus-visible,
 .finance-fields select:focus-visible {
   outline: 3px solid #8dd7c7;

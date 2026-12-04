@@ -1051,6 +1051,7 @@ class RatingProcessingServiceIntegrationTest extends PostgreSqlIntegrationTest {
     ) throws Exception {
         mockMvc.perform(post("/api/matches/{matchId}/start", matchId))
                 .andExpect(status().isOk());
+        com.sportssession.platform.support.CallingMatchTestSupport.acknowledgeAll(mockMvc, jdbcTemplate, matchId);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("winnerTeam", winnerTeam);
         result.put("teamAScore", teamAScore);

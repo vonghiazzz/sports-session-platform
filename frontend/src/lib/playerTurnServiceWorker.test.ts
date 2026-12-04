@@ -14,12 +14,15 @@ const playerAppPath = '/player-app'
 const turn = {
   type: 'PLAYER_TURN',
   matchId: '550e8400-e29b-41d4-a716-446655440000',
+  turnCallId: '650e8400-e29b-41d4-a716-446655440000',
+  notificationGeneration: 1,
+  notificationAttempt: 1,
   title: 'Tới lượt bạn!',
   body: 'Vui lòng vào Sân 2.',
   courtName: 'Sân 2',
   url: '/sessions/host-session',
 }
-const tag = `player-turn:${turn.matchId}`
+const tag = `player-turn:${turn.turnCallId}:1:1`
 
 function worker() {
   const handlers = new Map<string, (event: unknown) => void>()
@@ -65,16 +68,22 @@ function worker() {
 }
 
 describe('player turn service worker', () => {
-  it('shows PLAYER_TURN without putting a personal token or route in notification data', async () => {
+  it('shows background notification with TurnCall/generation/attempt dedupe identity', async () => {
     const { push, showNotification, waitUntil } = worker()
     push({ json: () => turn })
+    await expect(waitUntil.mock.calls[0][0]).resolves.toBeUndefined()
 
     expect(showNotification).toHaveBeenCalledExactlyOnceWith(turn.title, {
       body: turn.body,
       icon: '/icons/sports-192.png',
       tag,
-      renotify: true,
-      data: { playerApp: true },
+      renotify: false,
+      data: {
+        playerApp: true,
+        turnCallId: turn.turnCallId,
+        notificationGeneration: 1,
+        notificationAttempt: 1,
+      },
     })
     expect(JSON.stringify(showNotification.mock.calls[0])).not.toContain(
       '274a166c-b9d9-43f4-a1d2-058721849b04',
@@ -83,7 +92,27 @@ describe('player turn service worker', () => {
       '/sessions/host-session',
     )
     expect(existsSync(new URL('icons/sports-192.png', publicDir))).toBe(true)
+  })
+
+  it('routes a visible Player event to foreground audio without also showing a system notification', async () => {
+    const { push, showNotification, matchAll, waitUntil } = worker()
+    const postMessage = vi.fn()
+    matchAll.mockResolvedValueOnce([{
+      url: origin + playerAppPath,
+      visibilityState: 'visible',
+      postMessage,
+    }])
+
+    push({ json: () => turn })
     await expect(waitUntil.mock.calls[0][0]).resolves.toBeUndefined()
+
+    expect(postMessage).toHaveBeenCalledExactlyOnceWith({
+      type: 'PLAYER_TURN_FOREGROUND',
+      turnCallId: turn.turnCallId,
+      notificationGeneration: 1,
+      notificationAttempt: 1,
+    })
+    expect(showNotification).not.toHaveBeenCalled()
   })
 
   it('ignores absent, malformed, unrelated, and incomplete messages', () => {
@@ -92,6 +121,7 @@ describe('player turn service worker', () => {
     push({ json: () => { throw new SyntaxError() } })
     push({ json: () => ({ ...turn, type: 'OTHER' }) })
     push({ json: () => ({ ...turn, matchId: 'invalid' }) })
+    push({ json: () => ({ ...turn, notificationAttempt: 4 }) })
     push({ json: () => ({ ...turn, body: '' }) })
 
     expect(showNotification).not.toHaveBeenCalled()

@@ -89,7 +89,8 @@ class JavaWebPushGatewayTest {
 
         var gateway = new JavaWebPushGateway(vapid.publicKey(), vapid.privateKey(),
                 "mailto:sports@example.test", json, http);
-        var message = PlayerTurnMessage.forMatch(UUID.randomUUID(), "Sân 2");
+        var message = new PlayerTurnMessage("PLAYER_TURN", UUID.randomUUID(), UUID.randomUUID(), 1, 2,
+                "Tới lượt bạn!", "Vui lòng vào Sân 2 — hãy xác nhận đã thấy.", "Sân 2");
         var target = new WebPushGateway.PushTarget("https://fcm.googleapis.com/wp/local-fixture",
                 browser.publicKey(), Base64.getUrlEncoder().withoutPadding().encodeToString(new byte[16]));
         assertThat(gateway.send(target, message, 90)).isEqualTo(410);
@@ -101,7 +102,10 @@ class JavaWebPushGatewayTest {
         assertThat(decoded.get("courtName").asText()).isEqualTo("Sân 2");
         assertThat(decoded.get("matchId").asText()).isEqualTo(message.matchId().toString());
         assertThat(decoded.has("url")).isFalse();
-        assertThat(decoded.size()).isEqualTo(5);
+        assertThat(decoded.get("turnCallId").asText()).isEqualTo(message.turnCallId().toString());
+        assertThat(decoded.get("notificationGeneration").asInt()).isEqualTo(1);
+        assertThat(decoded.get("notificationAttempt").asInt()).isEqualTo(2);
+        assertThat(decoded.size()).isEqualTo(8);
         assertThat(message.toString()).doesNotContain("/player-session/");
         assertThat(target.toString()).isEqualTo("PushTarget[redacted]");
     }

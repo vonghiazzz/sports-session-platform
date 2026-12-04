@@ -51,7 +51,8 @@ class PlayerTurnPushDeliveryServiceTest {
 
         service.deliver(call);
 
-        PlayerTurnMessage expected = new PlayerTurnMessage("PLAYER_TURN", call.matchId(), "Tới lượt bạn!",
+        PlayerTurnMessage expected = new PlayerTurnMessage(
+                "PLAYER_TURN", call.matchId(), call.id(), 1, 1, "Tới lượt bạn!",
                 "Vui lòng vào Sân 2 — hãy xác nhận đã thấy.", "Sân 2");
         verify(gateway).send(target(phone), expected, 30);
         verify(gateway).send(target(laptop), expected, 30);

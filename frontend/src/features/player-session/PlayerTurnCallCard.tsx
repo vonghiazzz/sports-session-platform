@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef } from 'react'
 import {
   acknowledgeTurnCall,
+  arriveTurnCall,
   getPlayerTurnCalls,
 } from '../../api/playerSessionAccessApi'
 import type { TurnCallResponse } from '../../api/contracts'
@@ -41,7 +42,10 @@ export function PlayerTurnCallCard({
     refetchInterval: snapshotCall === undefined ? POLL_INTERVAL_MS : false,
   })
   const acknowledgement = useMutation({
-    mutationFn: (turnCallId: string) => acknowledgeTurnCall(token, turnCallId),
+    mutationFn: ({ turnCallId, action }: { readonly turnCallId: string; readonly action: 'ACK' | 'ARRIVE' }) =>
+      action === 'ARRIVE'
+        ? arriveTurnCall(token, turnCallId)
+        : acknowledgeTurnCall(token, turnCallId),
     onSuccess: (updated) => {
       if (snapshotCall === undefined) {
         queryClient.setQueryData<readonly TurnCallResponse[]>(queryKey, (current) =>
@@ -78,18 +82,32 @@ export function PlayerTurnCallCard({
       <p className="player-turn-call-court">{call.courtName ?? 'Sân thi đấu'}</p>
       <p>{stateLabel(call)}</p>
       {call.acknowledgedAt === null && call.status !== 'ARRIVED' && (
-        <button
-          className="primary-action-button"
-          type="button"
-          disabled={acknowledgement.isPending}
-          onClick={() => {
-            if (acknowledging.current) return
-            acknowledging.current = true
-            acknowledgement.mutate(call.id)
-          }}
-        >
-          {acknowledgement.isPending ? 'ĐANG XÁC NHẬN…' : 'TÔI ĐÃ THẤY'}
-        </button>
+        <div className="player-turn-call-actions">
+          <button
+            className="primary-action-button"
+            type="button"
+            disabled={acknowledgement.isPending}
+            onClick={() => {
+              if (acknowledging.current) return
+              acknowledging.current = true
+              acknowledgement.mutate({ turnCallId: call.id, action: 'ACK' })
+            }}
+          >
+            {acknowledgement.isPending ? 'ĐANG XÁC NHẬN…' : 'ĐÃ THẤY'}
+          </button>
+          <button
+            className="secondary-action-button"
+            type="button"
+            disabled={acknowledgement.isPending}
+            onClick={() => {
+              if (acknowledging.current) return
+              acknowledging.current = true
+              acknowledgement.mutate({ turnCallId: call.id, action: 'ARRIVE' })
+            }}
+          >
+            ĐÃ THẤY VÀ VÀO SÂN
+          </button>
+        </div>
       )}
       {acknowledgement.isError && (
         <p className="player-session-warning" role="alert">

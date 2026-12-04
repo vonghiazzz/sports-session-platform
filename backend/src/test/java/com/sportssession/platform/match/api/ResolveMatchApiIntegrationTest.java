@@ -10,6 +10,8 @@ import com.sportssession.platform.match.infrastructure.MatchEntity;
 import com.sportssession.platform.match.infrastructure.MatchParticipantEntity;
 import com.sportssession.platform.match.infrastructure.MatchParticipantRepository;
 import com.sportssession.platform.match.infrastructure.MatchRepository;
+import com.sportssession.platform.notification.turncall.TurnCall;
+import com.sportssession.platform.notification.turncall.TurnCallService;
 import com.sportssession.platform.player.domain.Player;
 import com.sportssession.platform.player.infrastructure.PlayerEntity;
 import com.sportssession.platform.player.infrastructure.PlayerRepository;
@@ -74,6 +76,9 @@ class ResolveMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
 
     @Autowired
     private MatchRepository matchRepository;
+
+    @Autowired
+    private TurnCallService turnCallService;
 
     @Autowired
     private MatchParticipantRepository matchParticipantRepository;
@@ -754,7 +759,20 @@ class ResolveMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
     }
 
     private ResultActions start(UUID matchId) throws Exception {
-        return mockMvc.perform(post("/api/matches/{matchId}/start", matchId));
+        ResultActions result = mockMvc.perform(post("/api/matches/{matchId}/start", matchId));
+        var response = result.andReturn();
+        if (response.getResponse().getStatus() == 200) {
+            UUID sessionId = match(matchId).sessionId();
+            for (TurnCall call : turnCallService.listForSession(sessionId)) {
+                if (!call.matchId().equals(matchId)) {
+                    continue;
+                }
+                UUID token = sessionParticipantRepository.findById(call.sessionParticipantId())
+                        .orElseThrow().getPersonalAccessToken();
+                turnCallService.acknowledge(token, call.id());
+            }
+        }
+        return result;
     }
 
     private ResultActions complete(UUID matchId, ResultBody body) throws Exception {

@@ -44,7 +44,7 @@ it('renders the authoritative active call and reconciles one ACK request', async
 
   expect(await screen.findByRole('heading', { name: 'TỚI LƯỢT BẠN' })).toBeVisible()
   expect(screen.getByText('Sân 2')).toBeVisible()
-  const button = screen.getByRole('button', { name: 'TÔI ĐÃ THẤY' })
+  const button = screen.getByRole('button', { name: 'ĐÃ THẤY' })
   fireEvent.click(button)
   fireEvent.click(button)
 
@@ -53,7 +53,29 @@ it('renders the authoritative active call and reconciles one ACK request', async
   expect(fetch.mock.calls[1][0]).toBe(
     '/api/player-session-access/player-token/turn-calls/call-1/ack',
   )
-  expect(screen.queryByRole('button', { name: 'TÔI ĐÃ THẤY' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'ĐÃ THẤY' })).not.toBeInTheDocument()
+})
+
+it('lets the Player acknowledge arrival through their own capability token', async () => {
+  const arrived = {
+    ...call,
+    status: 'ARRIVED' as const,
+    acknowledgedAt: '2026-11-30T10:00:03Z',
+    arrivedAt: '2026-11-30T10:00:03Z',
+  }
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify([call]), { status: 200 }))
+    .mockResolvedValueOnce(new Response(JSON.stringify(arrived), { status: 200 }))
+  vi.stubGlobal('fetch', fetch)
+  renderCard()
+
+  expect(await screen.findByRole('button', { name: 'ĐÃ THẤY VÀ VÀO SÂN' })).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'ĐÃ THẤY VÀ VÀO SÂN' }))
+
+  expect(await screen.findByText('Đã tới sân')).toBeVisible()
+  expect(fetch.mock.calls[1][0]).toBe(
+    '/api/player-session-access/player-token/turn-calls/call-1/arrive',
+  )
 })
 
 it('shows ARRIVED without an ACK control and renders nothing without an active call', async () => {
@@ -63,7 +85,7 @@ it('shows ARRIVED without an ACK control and renders nothing without an active c
   vi.stubGlobal('fetch', fetch)
   const rendered = renderCard()
   expect(await screen.findByText('Đã tới sân')).toBeVisible()
-  expect(screen.queryByRole('button', { name: 'TÔI ĐÃ THẤY' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'ĐÃ THẤY' })).not.toBeInTheDocument()
   rendered.unmount()
   renderCard()
   await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
@@ -82,11 +104,11 @@ it('reconciles a late acknowledgement to ACKNOWLEDGED after 30 seconds', async (
   renderCard()
 
   expect(await screen.findByText('Quá 30 giây — chưa xác nhận đã thấy')).toBeVisible()
-  fireEvent.click(screen.getByRole('button', { name: 'TÔI ĐÃ THẤY' }))
+  fireEvent.click(screen.getByRole('button', { name: 'ĐÃ THẤY' }))
 
   await vi.waitFor(() => expect(fetch.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1))
   expect(await screen.findByText('Đã xác nhận')).toBeVisible()
-  expect(screen.queryByRole('button', { name: 'TÔI ĐÃ THẤY' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'ĐÃ THẤY' })).not.toBeInTheDocument()
 })
 
 
@@ -111,7 +133,7 @@ it('uses a snapshot TurnCall without starting the legacy polling GET', async () 
   expect(screen.getByRole('heading', { name: 'TỚI LƯỢT BẠN' })).toBeVisible()
   expect(fetch).not.toHaveBeenCalled()
 
-  fireEvent.click(screen.getByRole('button', { name: 'TÔI ĐÃ THẤY' }))
+  fireEvent.click(screen.getByRole('button', { name: 'ĐÃ THẤY' }))
 
   expect(await screen.findByText('Đã xác nhận')).toBeVisible()
   expect(fetch).toHaveBeenCalledTimes(1)

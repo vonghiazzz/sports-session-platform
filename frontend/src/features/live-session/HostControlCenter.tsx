@@ -116,6 +116,36 @@ export function HostControlCenter({
 
       <div className="control-center-details">
         <div className="control-center-column">
+          <h3>Gọi vào sân</h3>
+          {summary.callingMatches.length === 0 ? (
+            <p className="control-center-empty">Chưa có lệnh gọi vào sân.</p>
+          ) : (
+            <ul className="control-center-current-matches">
+              {summary.callingMatches.map((match) => (
+                <li key={match.matchId}>
+                  <strong>{match.courtName} • {match.acknowledgedCount}/{match.totalCount}</strong>
+                  <ul>
+                    {match.participants.map((participant) => (
+                      <li key={participant.id}>
+                        {participant.playerDisplayName} — {
+                          participant.state === 'ARRIVED' ? 'Đã vào sân'
+                            : participant.state === 'ACKNOWLEDGED' ? 'Đã thấy'
+                              : participant.state === 'OVERDUE' ? 'Quá hạn'
+                                : 'Chưa xác nhận'
+                        }
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="control-center-empty">
+            Xác nhận thay và gửi lại thông báo đang chờ phê duyệt Host Capability.
+          </p>
+        </div>
+
+        <div className="control-center-column">
           <h3>Cần xử lý</h3>
           {summary.unacknowledgedTurnCalls.length === 0 && summary.unavailableCourtCount === 0 ? (
             <p className="control-center-empty">Không có cảnh báo vận hành.</p>

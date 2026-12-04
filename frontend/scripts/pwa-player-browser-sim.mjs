@@ -349,7 +349,20 @@ async function runHostLayout(name, browserType) {
           }
           for (const element of dialog.querySelectorAll('input:not([type=checkbox]), select, button')) {
             const style = getComputedStyle(element)
-            if (parseFloat(style.borderRadius) < 6 || element.getBoundingClientRect().height < 38) result.push('unstyled finance control')
+            if (parseFloat(style.borderRadius) < 6 || element.getBoundingClientRect().height < 38) {
+              const rect = element.getBoundingClientRect()
+              result.push('unstyled finance control: ' + JSON.stringify({
+                tag: element.tagName, type: element.getAttribute('type'),
+                label: element.getAttribute('aria-label') || element.closest('label')?.textContent || element.textContent,
+                className: element.className, radius: style.borderRadius,
+                minHeight: style.minHeight, height: rect.height, width: rect.width,
+                display: style.display, visibility: style.visibility,
+                appearance: style.appearance, boxSizing: style.boxSizing,
+                fontSize: style.fontSize, rootFontSize: getComputedStyle(document.documentElement).fontSize,
+                viewport: [innerWidth, innerHeight], devicePixelRatio,
+                stylesheets: [...document.styleSheets].map(sheet => sheet.href || 'inline'),
+              }))
+            }
           }
           const header = dialog.querySelector('.session-finance-header')
           if (body && header && body.getBoundingClientRect().top < header.getBoundingClientRect().bottom - 1) result.push('header overlaps scroll body')
