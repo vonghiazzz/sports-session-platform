@@ -292,6 +292,7 @@ public class MatchService {
                     operationName + " Participants could not be locked exactly"
             );
         }
+        turnCallService.lockPhysicalPlayers(participantIds);
         for (SessionParticipant participant : participants) {
             if (!participant.sessionId().equals(sessionId)) {
                 throw new MatchResourceConflictException(
@@ -392,6 +393,7 @@ public class MatchService {
                     "Match must have exactly four locked participants before CALLING"
             );
         }
+        turnCallService.lockPhysicalPlayers(participantIds);
         for (SessionParticipant participant : participants) {
             if (!participant.sessionId().equals(match.sessionId())) {
                 throw new MatchResourceConflictException(
@@ -458,6 +460,12 @@ public class MatchService {
             throw new MatchResourceConflictException("Reserved participants are no longer available");
         }
 
+        turnCallService.lockPhysicalPlayers(participantIds);
+        if (turnCallService.isCourtReservedByAnotherMatch(sessionCourt.courtId(), match.id())
+                || participantIds.stream().anyMatch(id -> turnCallService.isParticipantReservedByAnotherMatch(id, match.id()))) {
+            throw new MatchResourceConflictException("Reserved resources conflict with another Match");
+        }
+
         Instant startTime = clock.instant();
         Match playingMatch = match.start(startTime);
         SessionCourt playingCourt = sessionCourt.startMatch(startTime);
@@ -503,6 +511,9 @@ public class MatchService {
         MatchEntity matchEntity = matchRepository.findByIdForUpdate(matchId)
                 .orElseThrow(() -> new MatchNotFoundException(matchId));
         Match match = matchEntity.toDomain();
+        if (sessionRuntimeLookup.requireSessionForUpdate(match.sessionId()).status() != SessionStatus.IN_PROGRESS) {
+            throw new MatchResourceConflictException("Session is no longer active");
+        }
         boolean playing = match.status() == MatchStatus.PLAYING;
         boolean calling = match.status() == MatchStatus.CREATED && turnCallService.hasCalls(match.id());
         if (!playing && !calling) {
@@ -514,6 +525,8 @@ public class MatchService {
         SessionCourt sessionCourt = sessionRuntimeLookup.requireScopedSessionCourtForUpdate(
                 match.sessionId(), match.sessionCourtId()
         );
+        courtRepository.findByIdForUpdate(sessionCourt.courtId())
+                .orElseThrow(() -> new MatchResourceConflictException("Physical Court is unavailable"));
         SessionCourtStatus requiredCourtStatus = playing
                 ? SessionCourtStatus.PLAYING
                 : SessionCourtStatus.AVAILABLE;
@@ -599,6 +612,7 @@ public class MatchService {
             }
         }
 
+        turnCallService.lockPhysicalPlayers(lockedParticipantIds);
         if (turnCallService.isParticipantReservedByAnotherMatch(
                 replacementSessionParticipantId, match.id()
         )) {
@@ -799,6 +813,7 @@ public class MatchService {
                         participantIds
                 );
 
+        turnCallService.lockPhysicalPlayers(participantIds);
         for (SessionParticipant participant : participants) {
             if (!participant.sessionId().equals(match.sessionId())) {
                 throw new MatchResourceConflictException(

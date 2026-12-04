@@ -79,6 +79,11 @@ public class TurnCallService {
                 );
     }
 
+    @Transactional
+    public void lockPhysicalPlayers(List<UUID> participantIds) {
+        repository.lockPhysicalPlayers(participantIds);
+    }
+
     @Transactional(readOnly = true)
     public boolean isCourtReservedByAnotherMatch(UUID courtId, UUID currentMatchId) {
         return repository.existsActiveCallForCourt(courtId, currentMatchId);

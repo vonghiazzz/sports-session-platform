@@ -282,16 +282,35 @@ public class TurnCallRepository {
                 """, TurnCallRepository::map, matchId);
     }
 
+    // The physical player row is common across SessionParticipant records.
+    // Lock in a globally deterministic order before checking competing allocation.
+    public void lockPhysicalPlayers(List<UUID> participantIds) {
+        if (participantIds.isEmpty()) return;
+        String placeholders = String.join(",", java.util.Collections.nCopies(participantIds.size(), "?"));
+        jdbc.queryForList("""
+                SELECT p.id FROM public.players p
+                WHERE p.id IN (
+                    SELECT sp.player_id FROM public.session_participants sp
+                    WHERE sp.id IN (""" + placeholders + """
+                    )
+                )
+                ORDER BY p.id FOR UPDATE OF p
+                """, UUID.class, participantIds.toArray());
+    }
+
     public boolean existsActiveCallForCourt(UUID courtId, UUID excludedMatchId) {
         Boolean reserved = jdbc.queryForObject("""
                 SELECT EXISTS (
-                    SELECT 1
-                    FROM sports_private.turn_calls tc
-                    JOIN public.matches m ON m.id = tc.match_id
-                    WHERE tc.court_id = ?
-                      AND m.status IN ('CREATED', 'PLAYING')
-                      AND tc.cancelled_at IS NULL
-                      AND (CAST(? AS uuid) IS NULL OR tc.match_id <> CAST(? AS uuid))
+                    SELECT 1 FROM public.matches m
+                    JOIN public.session_courts sc ON sc.id = m.session_court_id
+                    JOIN public.sessions s ON s.id = m.session_id
+                    WHERE sc.court_id = ?
+                      AND (m.status = 'PLAYING' OR
+                        (m.status = 'CREATED' AND s.status = 'IN_PROGRESS' AND EXISTS (
+                            SELECT 1 FROM sports_private.turn_calls tc
+                            WHERE tc.match_id = m.id AND tc.cancelled_at IS NULL
+                        )))
+                      AND (CAST(? AS uuid) IS NULL OR m.id <> CAST(? AS uuid))
                 )
                 """, Boolean.class, courtId, excludedMatchId, excludedMatchId);
         return Boolean.TRUE.equals(reserved);
@@ -300,13 +319,18 @@ public class TurnCallRepository {
     public boolean existsActiveCallForParticipant(UUID participantId, UUID excludedMatchId) {
         Boolean reserved = jdbc.queryForObject("""
                 SELECT EXISTS (
-                    SELECT 1
-                    FROM sports_private.turn_calls tc
-                    JOIN public.matches m ON m.id = tc.match_id
-                    WHERE tc.session_participant_id = ?
-                      AND m.status IN ('CREATED', 'PLAYING')
-                      AND tc.cancelled_at IS NULL
-                      AND (CAST(? AS uuid) IS NULL OR tc.match_id <> CAST(? AS uuid))
+                    SELECT 1 FROM public.match_participants mp
+                    JOIN public.session_participants sp ON sp.id = mp.session_participant_id
+                    JOIN public.matches m ON m.id = mp.match_id
+                    JOIN public.sessions s ON s.id = m.session_id
+                    WHERE sp.player_id = (SELECT owner.player_id
+                        FROM public.session_participants owner WHERE owner.id = ?)
+                      AND (m.status = 'PLAYING' OR
+                        (m.status = 'CREATED' AND s.status = 'IN_PROGRESS' AND EXISTS (
+                            SELECT 1 FROM sports_private.turn_calls tc
+                            WHERE tc.match_id = m.id AND tc.cancelled_at IS NULL
+                        )))
+                      AND (CAST(? AS uuid) IS NULL OR m.id <> CAST(? AS uuid))
                 )
                 """, Boolean.class, participantId, excludedMatchId, excludedMatchId);
         return Boolean.TRUE.equals(reserved);
