@@ -110,6 +110,7 @@ class Notify04DurableRuntimeIntegrationTest {
         @Override public ZoneId getZone() { return ZoneOffset.UTC; }
         @Override public Clock withZone(ZoneId zone) { return Clock.fixed(instant(), zone); }
         void advance(long seconds) { time.updateAndGet(t -> t.plusSeconds(seconds)); }
+        void align() { time.updateAndGet(t -> t.isAfter(Instant.now()) ? t : Instant.now().plusSeconds(2).truncatedTo(ChronoUnit.MICROS)); }
     }
 
     @Autowired
@@ -161,6 +162,7 @@ class Notify04DurableRuntimeIntegrationTest {
         apply("db/notify04/legacy-v18-fixture.sql");
         RuntimeFixture unavailable = createFixture(1, 4);
         UUID missing = createMatchFor(unavailable, 0, unavailable.participantIds());
+        durableClock.align();
         assertThatThrownBy(() -> mockMvc.perform(post("/api/matches/{matchId}/start", missing)))
                 .hasRootCauseInstanceOf(org.postgresql.util.PSQLException.class);
         assertThat(count("SELECT count(*) FROM sports_private.turn_calls WHERE match_id=?", missing)).isZero();
@@ -175,6 +177,7 @@ class Notify04DurableRuntimeIntegrationTest {
         List<UUID> starters = fixture.participantIds().subList(0, 4);
         UUID a = starters.getFirst(), b = fixture.participantIds().getLast();
         UUID match = createMatchFor(fixture, 0, starters);
+        durableClock.align();
         start(match);
         start(match);
         assertThat(matchState(match)).isEqualTo(MatchStatus.CREATED);
@@ -211,6 +214,24 @@ class Notify04DurableRuntimeIntegrationTest {
         mockMvc.perform(post("/api/player-session-access/{token}/turn-calls/{id}/ack", token(a), oldA)).andExpect(status().isNotFound());
         assertThat(count("SELECT count(*) FROM sports_private.turn_call_acknowledgements WHERE turn_call_id=?", oldA)).isOne();
         assertThat(count("SELECT count(*) FROM sports_private.turn_call_acknowledgements WHERE turn_call_id=?", newA)).isZero();
+        assertThatThrownBy(() -> jdbc.update("""
+                UPDATE sports_private.match_call_reservation_participants
+                SET released_at=now()+interval '1 hour',release_reason='REPLACED'
+                WHERE match_id=? AND session_participant_id=? AND released_at IS NULL
+                """,match,a)).isInstanceOf(org.springframework.dao.DataAccessException.class);
+        assertThatThrownBy(() -> jdbc.update("""
+                UPDATE sports_private.match_call_reservation_participants SET match_id=?
+                WHERE match_id=? AND session_participant_id=? AND released_at IS NULL
+                """,missing,match,a)).isInstanceOf(org.springframework.dao.DataAccessException.class);
+        assertThatThrownBy(() -> jdbc.update("""
+                UPDATE sports_private.turn_call_notification_generations SET turn_call_id=?
+                WHERE turn_call_id=?
+                """,oldA,newA)).isInstanceOf(org.springframework.dao.DataAccessException.class);
+        // Host mutations must remain unmapped (a public Session UUID is not authorization).
+        mockMvc.perform(post("/api/sessions/{sessionId}/turn-calls/{id}/ack",fixture.sessionId(),newA)).andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/sessions/{sessionId}/turn-calls/{id}/arrive",fixture.sessionId(),newA)).andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/sessions/{sessionId}/turn-calls/resend",fixture.sessionId())).andExpect(status().isNotFound());
+
 
         List<TurnCall> newFirst = turnCalls.claimDue();
         assertThat(newFirst).hasSize(1);
@@ -250,6 +271,7 @@ class Notify04DurableRuntimeIntegrationTest {
         // Cancellation while CALLING releases reservation and suppresses all pending slots.
         RuntimeFixture other = createFixture(1,4);
         UUID cancelled = createMatchFor(other,0,other.participantIds());
+        durableClock.align();
         start(cancelled);
         mockMvc.perform(post("/api/sessions/{sessionId}/cancel",other.sessionId())).andExpect(status().isOk());
         assertThat(count("SELECT count(*) FROM sports_private.match_call_reservations WHERE match_id=? AND release_reason='CANCELLED'",cancelled)).isOne();

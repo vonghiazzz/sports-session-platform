@@ -45,7 +45,11 @@ final class DurableTurnCallLedger {
     }
 
     void replace(UUID match, UUID previous, UUID replacement, Instant now) {
-        if (!lockActiveParent(match)) return; // post-PLAYING replacement has no CALLING reservation
+        if (!lockActiveParent(match)) {
+            String state = jdbc.queryForObject("SELECT status FROM public.matches WHERE id=?", String.class, match);
+            if ("CREATED".equals(state)) throw new MatchResourceConflictException("Missing active call reservation");
+            return; // post-PLAYING replacement has no CALLING reservation
+        }
         if (jdbc.update("""
                 UPDATE sports_private.match_call_reservation_participants
                 SET released_at=?, release_reason='REPLACED'
@@ -66,7 +70,10 @@ final class DurableTurnCallLedger {
     }
 
     void release(UUID match, String reason, Instant now) {
-        if (!lockActiveParent(match)) return;
+        if (!lockActiveParent(match)) {
+            if ("STARTED".equals(reason)) throw new MatchResourceConflictException("Missing active call reservation");
+            return;
+        }
         jdbc.update("""
                 UPDATE sports_private.match_call_reservation_participants
                 SET released_at=?,release_reason=? WHERE match_id=? AND released_at IS NULL

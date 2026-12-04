@@ -312,7 +312,7 @@ FOR EACH STATEMENT EXECUTE FUNCTION sports_private.reject_call_attempt_replay();
 CREATE FUNCTION sports_private.guard_reservation_identity()
 RETURNS TRIGGER LANGUAGE plpgsql AS $reservation_guard$
 BEGIN
-    IF TG_OP = 'DELETE' THEN
+    IF TG_OP IN ('DELETE', 'TRUNCATE') THEN
         RAISE EXCEPTION 'reservation history cannot be deleted';
     END IF;
     IF TG_TABLE_NAME = 'match_call_reservation_participants' THEN
@@ -343,6 +343,13 @@ CREATE TRIGGER trg_reservation_child_identity
 BEFORE INSERT OR UPDATE OR DELETE ON sports_private.match_call_reservation_participants
 FOR EACH ROW EXECUTE FUNCTION sports_private.guard_reservation_identity();
 
+CREATE TRIGGER trg_reservation_no_truncate
+BEFORE TRUNCATE ON sports_private.match_call_reservations
+FOR EACH STATEMENT EXECUTE FUNCTION sports_private.guard_reservation_identity();
+CREATE TRIGGER trg_reservation_child_no_truncate
+BEFORE TRUNCATE ON sports_private.match_call_reservation_participants
+FOR EACH STATEMENT EXECUTE FUNCTION sports_private.guard_reservation_identity();
+
 CREATE FUNCTION sports_private.reject_generation_mutation()
 RETURNS TRIGGER LANGUAGE plpgsql AS $generation_guard$
 BEGIN
@@ -360,15 +367,23 @@ FOR EACH STATEMENT EXECUTE FUNCTION sports_private.reject_generation_mutation();
 -- would bypass OLD-parent validation. Reject that identity move.
 CREATE FUNCTION sports_private.guard_match_participant_parent()
 RETURNS TRIGGER LANGUAGE plpgsql AS $member_guard$
+DECLARE
+    target UUID;
 BEGIN
-    IF NEW.match_id IS DISTINCT FROM OLD.match_id THEN
+    IF TG_OP = 'UPDATE' AND NEW.match_id IS DISTINCT FROM OLD.match_id THEN
         RAISE EXCEPTION 'MatchParticipant parent is immutable';
     END IF;
+    IF TG_OP = 'DELETE' THEN target := OLD.match_id;
+    ELSE target := NEW.match_id;
+    END IF;
+    PERFORM 1 FROM public.matches WHERE id=target FOR UPDATE;
+    PERFORM 1 FROM sports_private.match_call_reservations WHERE match_id=target FOR UPDATE;
+    IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
     RETURN NEW;
 END;
 $member_guard$;
 CREATE TRIGGER trg_match_participant_parent_immutable
-BEFORE UPDATE ON public.match_participants
+BEFORE INSERT OR UPDATE OR DELETE ON public.match_participants
 FOR EACH ROW EXECUTE FUNCTION sports_private.guard_match_participant_parent();
 
 -- Each generation must own the three fixed attempt slots at transaction commit.

@@ -27,8 +27,18 @@ public class TurnCallRepository {
     private final JdbcTemplate jdbc;
     private final DurableTurnCallLedger ledger;
 
-    @org.springframework.beans.factory.annotation.Value("${app.turn-call.durable-schema:false}")
     private boolean durableSchema;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void configureDurableSchema(
+            @org.springframework.beans.factory.annotation.Value("${app.turn-call.durable-schema:false}") boolean enabled,
+            org.springframework.core.env.Environment environment
+    ) {
+        if (enabled && !environment.acceptsProfiles(org.springframework.core.env.Profiles.of("notify04-durable-test"))) {
+            throw new IllegalStateException("Durable TurnCall schema is restricted to isolated integration tests pending PM approval");
+        }
+        durableSchema = enabled;
+    }
 
     public TurnCallRepository(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
