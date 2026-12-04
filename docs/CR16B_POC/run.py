@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Disposable PostgreSQL 18 POC. No external DB connection options or provider calls."""
 import hashlib
+import json
 from pathlib import Path
 import queue
 import re
@@ -19,6 +20,11 @@ NAME = "cr16b-poc-" + uuid.uuid4().hex[:12]
 DB_ID = None
 sessions = []
 passed = 0
+# Harness-only budgets, NOT the proposed production coordinator timeout policy.
+LOCK_TIMEOUT_S = 60
+STATEMENT_TIMEOUT_S = 90
+OBSERVATION_TIMEOUT_S = 15
+CLIENT_TIMEOUT_S = 110
 
 def run(args, *, data=None, timeout=60, cwd=None):
     p = subprocess.run(args, input=data, text=True, capture_output=True,
@@ -40,14 +46,34 @@ def psql_args(role, name):
     return ["docker", "exec", "-i", "-e", f"PGAPPNAME={name}", DB_ID,
             "psql", "-X", "-qAt", "-h", "/var/run/postgresql", "-U", role, "-d", DB]
 
-def sql(text, role=ADMIN):
+def sql(text, role=ADMIN, timeout=30):
     return run(psql_args(role, "cr16b_admin_query") + ["-v", "ON_ERROR_STOP=1"],
-               data=text + "\n", timeout=30)
+               data=text + "\n", timeout=timeout)
+
+
+def primary_errors(lines):
+    # VERBOSITY=verbose includes the SQLSTATE. Match primary ERROR only,
+    # not CONTEXT, echoed SQL, or a token mentioned in a traceback.
+    return [m.group(1) for line in lines
+            if (m := re.match(r"^ERROR:\s+(?:[0-9A-Z]{5}:\s+)?(.*)$", line))]
+
+
+def validate_result(name, actual, lines, code, token=None):
+    errors = primary_errors(lines)
+    require(actual == code, f"{name}: expected SQLSTATE {code}, got {actual}: {lines}")
+    if code == "00000":
+        require(not any(re.search(r"\b(?:ERROR|FATAL|PANIC):", row) for row in lines),
+                f"{name}: intermediate SQL failure: {lines}")
+    else:
+        require(len(errors) == 1, f"{name}: expected exactly one primary ERROR: {lines}")
+    if token:
+        require(errors == [token], f"{name}: expected primary ERROR {token}, got {errors}: {lines}")
+
 
 class Conn:
     def __init__(self, role, name):
         self.name = name
-        self.p = subprocess.Popen(psql_args(role, name) + ["-v", "ON_ERROR_STOP=0"],
+        self.p = subprocess.Popen(psql_args(role, name) + ["-v", "ON_ERROR_STOP=0", "-v", "VERBOSITY=verbose", "-v", "SHOW_CONTEXT=always"],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=subprocess.STDOUT, text=True, bufsize=1)
         self.lines = queue.Queue()
@@ -58,32 +84,43 @@ class Conn:
             self.lines.put(None)
         threading.Thread(target=read, daemon=True).start()
         sessions.append(self)
-        self.ok("SET lock_timeout='8s'; SET statement_timeout='15s';")
+        self.ok(f"SET lock_timeout='{LOCK_TIMEOUT_S}s'; SET statement_timeout='{STATEMENT_TIMEOUT_S}s';")
+        self.pid = int(self.ok("SELECT pg_backend_pid();"))
+        print(f"CONNECTION {name} pid={self.pid} role={role} "
+              f"lock_timeout={self.ok('SHOW lock_timeout;')} "
+              f"statement_timeout={self.ok('SHOW statement_timeout;')}", flush=True)
     def send(self, text):
         require(not self.busy, f"{self.name} already busy")
         self.busy = True
+        self.sent_at = time.monotonic()
+        self.command = text
+        print(f"SQL_SEND {self.name} t={self.sent_at:.3f} {text!r}", flush=True)
         self.p.stdin.write(text.rstrip() + "\n\\echo __CR16B_RESULT__ :SQLSTATE\n")
         self.p.stdin.flush()
     def receive(self, code="00000", token=None):
         require(self.busy, f"{self.name} not busy")
-        deadline = time.monotonic() + 22
+        deadline = self.sent_at + CLIENT_TIMEOUT_S
         lines = []
         while True:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 raise TimeoutError(f"{self.name}: {lines}")
-            line = self.lines.get(timeout=remaining)
+            try:
+                line = self.lines.get(timeout=remaining)
+            except queue.Empty as exc:
+                raise TimeoutError(f"{self.name}: {self.command!r}: {lines}") from exc
             if line is None:
                 raise RuntimeError(f"{self.name} exited: {lines}")
             if line.startswith("__CR16B_RESULT__ "):
                 self.busy = False
                 actual = line.split()[-1]
-                require(actual == code, f"{self.name}: expected {code}, got {actual}: {lines}")
-                if code == "00000":
-                    require(not any(re.search(r"\b(?:ERROR|FATAL|PANIC):", row) for row in lines),
-                            f"{self.name}: intermediate SQL failure: {lines}")
-                if token:
-                    require(any(token in row for row in lines), f"{self.name}: missing {token}: {lines}")
+                elapsed = time.monotonic() - self.sent_at
+                print(f"SQL_RESULT {self.name} elapsed={elapsed:.3f}s SQLSTATE={actual} "
+                      f"expected={code} primary_errors={primary_errors(lines)!r}", flush=True)
+                if actual != "00000" or primary_errors(lines):
+                    print(f"RAW_PSQL {self.name} BEGIN\n" + "\n".join(lines)
+                          + f"\nRAW_PSQL {self.name} END", flush=True)
+                validate_result(self.name, actual, lines, code, token)
                 return "\n".join(lines).strip()
             lines.append(line)
     def ok(self, text):
@@ -101,21 +138,79 @@ class Conn:
                 self.p.kill()
                 self.p.wait(timeout=3)
 
-def wait_lock(conn, key, mode, granted):
-    # Observe actual PostgreSQL lock wait, never assume a sleep proves a race.
-    deadline = time.monotonic() + 5
+def lock_snapshot(timeout=5):
+    # Single observer statement: all worker PIDs, blocking edges and lock rows.
+    # No sequential per-worker polling and no sleeps as evidence.
+    raw = sql("""SELECT COALESCE(jsonb_agg(to_jsonb(s) ORDER BY s.pid),'[]'::jsonb)
+        FROM (
+          SELECT a.pid, a.application_name, a.usename, a.state,
+                 a.wait_event_type, a.wait_event, a.query,
+                 pg_blocking_pids(a.pid) AS blockers,
+                 COALESCE((SELECT jsonb_agg(jsonb_build_object(
+                     'type', l.locktype, 'classid', l.classid::bigint, 'objid', l.objid::bigint,
+                     'objsubid', l.objsubid, 'mode', l.mode, 'granted', l.granted,
+                     'relation', l.relation::regclass::text,
+                     'transactionid', l.transactionid::text))
+                     FROM pg_locks l WHERE l.pid=a.pid), '[]'::jsonb) AS locks
+          FROM pg_stat_activity a
+          WHERE a.datname=current_database()
+            AND a.application_name IN ('cr16b_app','cr16b_job','cr16b_coord','cr16b_migr')
+        ) s;""", timeout=timeout)
+    return {row["pid"]: row for row in json.loads(raw)}
+
+
+def matches_lock(snapshot, conn, key, mode, granted, blocker=None):
+    row = snapshot.get(conn.pid, {})
+    found = any(lock["type"] == "advisory" and lock["classid"] == 16416
+                and lock["objid"] == key and lock["objsubid"] == 2
+                and lock["mode"] == mode and lock["granted"] == granted
+                for lock in row.get("locks", []))
+    if blocker is not None:
+        found = found and blocker.pid in row.get("blockers", []) and row.get("state") == "active"
+    return found
+
+
+def wait_locks(*expectations):
+    deadline = time.monotonic() + OBSERVATION_TIMEOUT_S
+    snapshot = {}
     while time.monotonic() < deadline:
-        result = sql(f"""SELECT EXISTS (
-            SELECT 1 FROM pg_catalog.pg_locks l
-            JOIN pg_catalog.pg_stat_activity a ON a.pid=l.pid
-            WHERE a.application_name='{conn.name}' AND l.locktype='advisory'
-            AND l.classid=16416::oid AND l.objid={key}::oid AND l.objsubid=2
-            AND l.mode='{mode}' AND l.granted={str(granted).lower()});""")
-        if result == "t":
-            print(f"LOCK {conn.name} key={key} mode={mode} granted={granted}", flush=True)
+        snapshot = lock_snapshot(timeout=min(5, max(0.1, deadline - time.monotonic())))
+        if all(matches_lock(snapshot, *expectation) for expectation in expectations):
+            for conn, key, mode, granted, *blocker in expectations:
+                print(f"LOCK {conn.name} pid={conn.pid} key={key} mode={mode} "
+                      f"granted={granted} blockers={snapshot[conn.pid]['blockers']}", flush=True)
+            print("LOCK_SNAPSHOT " + json.dumps(snapshot, sort_keys=True), flush=True)
             return
         time.sleep(0.04)
-    raise AssertionError(f"missing lock evidence: {conn.name} {key} {mode} {granted}")
+    raise AssertionError(f"missing simultaneous lock evidence: "
+                         f"{[(x[0].name, *x[1:4]) for x in expectations]} "
+                         f"snapshot={snapshot}")
+
+
+def wait_lock(conn, key, mode, granted):
+    wait_locks((conn, key, mode, granted))
+
+
+def server_logs():
+    # Docker logs preserves container stdout/stderr streams; capture BOTH.
+    result = subprocess.run(["docker", "logs", "--tail", "200", DB_ID],
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, timeout=10, check=True)
+    return result.stdout.strip()
+
+
+def failure_diagnostics():
+    if not DB_ID:
+        return
+    for label, action in (
+        ("FAILURE_LOCK_SNAPSHOT", lambda: json.dumps(lock_snapshot(), sort_keys=True)),
+        ("SERVER_LOG", server_logs),
+    ):
+        try:
+            print(f"{label} BEGIN\n{action()}\n{label} END", flush=True)
+        except Exception as exc:
+            print(f"{label} unavailable: {exc}", flush=True)
+
 
 def ident(n):
     return "'00000000-0000-0000-0000-" + f"{n:012d}" + "'"
@@ -200,13 +295,42 @@ def test():
     reset()
     passed_case("P02 start wins; post-wait count; active NO-GO then finish/drain (AT-004/005/031/052)")
 
-    # Quiesce wins: commands start before COMMIT; both must see new mode after A wait.
+    # Quiesce wins: verify both workers wait on A behind the same coordinator
+    # in ONE observation, with their W locks already granted, then commit.
+    trigger_defs = sql("""SELECT tgname || '|' || tgenabled || '|' || pg_get_triggerdef(oid)
+        FROM pg_trigger WHERE tgrelid='public.sessions'::regclass
+        AND NOT tgisinternal ORDER BY tgname;""")
+    print("SESSION_TRIGGER_ORDER\n" + trigger_defs, flush=True)
+    triggers = trigger_defs.splitlines()
+    expected_triggers = (
+        ("trg_00_release_write_statement", "FOR EACH STATEMENT", "guard_business_write"),
+        ("trg_01_release_write_barrier", "FOR EACH ROW", "guard_business_write"),
+        ("trg_02_release_session_admission", "FOR EACH ROW", "guard_session_start"),
+    )
+    for name, level, function in expected_triggers:
+        rows = [row for row in triggers if row.startswith(name + "|O|")]
+        require(len(rows) == 1 and level in rows[0] and function in rows[0]
+                and "BEFORE" in rows[0], f"unexpected Session trigger {name}: {triggers}")
     coord.ok("BEGIN;")
     require(coord.ok(QUIESCE) == "1", "quiesce version")
+
+    # Negative control inside P03: ordinary lock timeout also returns 55P03,
+    # but must never satisfy the exact gate-message assertion.
+    job.ok("SET lock_timeout='250ms';")
+    job.reject(start_update(B), "55P03", "canceling statement due to lock timeout")
+    require(sql(f"SELECT status FROM public.sessions WHERE id={B};") == "PLANNED",
+            "negative control changed Session")
+    job.ok(f"SET lock_timeout='{LOCK_TIMEOUT_S}s';")
+    print("P03 NEGATIVE_CONTROL ordinary lock timeout distinguished from gate rejection", flush=True)
+
     app.send(start_insert(D))
     job.send(start_update(B))
-    wait_lock(app, 2, "ShareLock", False)
-    wait_lock(job, 2, "ShareLock", False)
+    wait_locks((coord, 2, "ExclusiveLock", True),
+               (app, 1, "ShareLock", True),
+               (job, 1, "ShareLock", True),
+               (app, 2, "ShareLock", False, coord),
+               (job, 2, "ShareLock", False, coord))
+    print("P03 BOTH_WAITING same observation; releasing coordinator A", flush=True)
     coord.ok("COMMIT;")
     app.receive("55P03", "SPORTS_SESSION_START_BLOCKED_BY_RELEASE_GATE")
     job.receive("55P03", "SPORTS_SESSION_START_BLOCKED_BY_RELEASE_GATE")
@@ -390,7 +514,9 @@ def main():
     DB_ID = run(["docker", "run", "-d", "--rm", "--pull", "never", "--name", NAME,
                  "--network", "none", "--tmpfs", "/var/lib/postgresql:rw",
                  "-e", f"POSTGRES_DB={DB}", "-e", "POSTGRES_PASSWORD=disposable-only",
-                 "-e", "POSTGRES_INITDB_ARGS=--auth-local=trust", image_id], timeout=60)
+                 "-e", "POSTGRES_INITDB_ARGS=--auth-local=trust", image_id,
+                 "-c", "log_lock_waits=on", "-c", "log_error_verbosity=verbose",
+                 "-c", "log_line_prefix=%m [%p] %a ", "-c", "lc_messages=C"], timeout=60)
     for _ in range(90):
         p = subprocess.run(["docker", "exec", DB_ID, "pg_isready", "-U", ADMIN, "-d", DB],
                            capture_output=True, text=True, timeout=5)
@@ -408,6 +534,7 @@ def main():
     else:
         raise RuntimeError("Disposable PostgreSQL not ready")
     print("SERVER=" + sql("SHOW server_version;"), flush=True)
+    print("SERVER_DIAGNOSTICS " + sql("SHOW log_lock_waits; SHOW deadlock_timeout; SHOW lc_messages;"), flush=True)
     for p in files:
         print(f"BASE_SQL {p.name}", flush=True)
         sql(p.read_text())
@@ -421,6 +548,10 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+    except Exception:
+        print(f"PARTIAL {passed}/10 POC groups PASS before failure", flush=True)
+        failure_diagnostics()
+        raise
     finally:
         for conn in sessions:
             conn.close()

@@ -1,6 +1,6 @@
 # CR16B PostgreSQL disposable proof-of-concept
 
-**STATUS: PREPARED / NOT EXECUTED.** No production DB, provider, Flyway, app source or Team C changes.
+**STATUS: ROUND 4 CORRECTION / FULL RERUN REQUIRED.** No production DB, provider, Flyway, app source or Team C changes.
 
 This package is intentionally under docs, not backend resources. `gate.sql` is the sole SQL proposal; `fixture.sql` seeds synthetic V18 rows; `run.py` uses Python 3 standard library and an isolated PostgreSQL 18 Docker container. Existing 20 baseline SQL files are applied directly in Flyway version order (including 9.1 and 10.1), outside Flyway. The fixture history table is only a privilege probe; this is not a Flyway integration test. The harness never reads DATABASE_URL, .env, secrets, a live database, host mounts or provider API.
 
@@ -63,3 +63,19 @@ This is a focused POC, not execution of all 98 scenarios. The Java Finance trans
 | Orphan or cross-Session reference | 00000 observation; UNKNOWN, NULL count, positive anomalies; no GO |
 
 Expected SQLSTATE is not an executed result. Collect complete /tmp/cr16b-poc.log, exit code, exact HEAD, image ID, server version, SHA256 files, LOCK lines and CLEANUP line. Only an actual zero exit and all ten PASS lines support 10/10 POC groups PASS. Report first failing statement, SQLSTATE and log if setup or any test fails; do not change the branch or assertions without PM coordination. No application or production validation is implied.
+
+
+## Round 4 evidence and focused correction
+
+Historical Codex execution (not the corrected head): [Issue #103 evidence](https://github.com/vonghiazzz/sports-session-platform/issues/103#issuecomment-7398277546), SHA `49231591af2cb1692d855cd80ca3b120e0e000b6`, PostgreSQL 18.6, image `sha256:a1be1c8380f5c8ca80b4ad72f6be191f8a283e0ecb2e9496b1ee67dc0022d0f1`. P01/P02 PASS, P03 FAIL (job UPDATE SQLSTATE 55P03, missing admission token), P04–P10 NOT EXECUTED, cleanup PASS. Codex's summary lacks raw ERROR/CONTEXT; raw log requested at [7398403167](https://github.com/vonghiazzz/sports-session-platform/issues/103#issuecomment-7398403167). Ordinary lock timeout is a hypothesis, not a verified historical root cause.
+
+Source review: old P03 polled app then job for up to 5s each with 8s lock_timeout and 15s statement_timeout, plus Docker/observer overhead. Both workers can be waiting on A before coordinator commits; a worker can time out before release. Gate SQL already uses a statement W guard, row W guard, then row A admission guard (alphabetical names) and a fresh VOLATILE read after A lock; SQL contract and fixture remain unchanged.
+
+Correction (harness only):
+- 60s lock_timeout, 90s statement_timeout, 15s common observation deadline, 110s client deadline from command submission. These are disposable-test budgets, NOT production policy changes. Observer subprocesses are separately bounded.
+- P03 observes coordinator's granted A-exclusive lock, both workers' granted W-shared locks and both waiting A-shared locks with coordinator PID in pg_blocking_pids, in one poll sample. Only then COMMIT. No sequential wait budget or sleep-based pass.
+- Before the main P03 race, a 250ms deliberate lock timeout on job UPDATE is a negative control (55P03 and exact primary ERROR "canceling statement due to lock timeout"; Session stays PLANNED). Restore 60s before main race. Both main INSERT/UPDATE must independently return 55P03 AND exact primary ERROR SPORTS_SESSION_START_BLOCKED_BY_RELEASE_GATE. A timeout, context-only token, unexpected success, or missing blocker fails. Final zero/row-state assertions remain. No new acceptance IDs.
+- Logs now include SQL_SEND/SQL_RESULT timing, backend PIDs and timeouts, primary ERROR and raw psql CONTEXT, trigger definitions/order, simultaneous lock snapshots, server log_lock_waits/deadlock_timeout and pre-cleanup failure snapshot/server logs. Failure dumps may be after a lock has been released; the earlier LOCK_SNAPSHOT is the contemporaneous evidence.
+- P01–P10 still required in one fresh container. No corrected-head PostgreSQL result yet. Do not treat negative control alone as P03 PASS. Do not change gate SQL or weaken assertions for a passing run.
+
+Use a NEW detached worktree for the corrected exact SHA (e.g. /tmp/sports-cr16b-poc-r4) and preserve old log. For exact engine reproduction, verify the existing local image ID matches the historical ID before running; do not pull over that tag if the known image is present. Report actual image/server, complete log including P03 BOTH_WAITING, both gate-token errors, negative control, all group results and cleanup. If a failure recurs, report SQLSTATE, exact primary ERROR, CONTEXT, elapsed time, blocker snapshot and server log; no production changes.
