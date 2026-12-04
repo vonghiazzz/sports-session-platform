@@ -890,3 +890,280 @@ Current production-path Java still uses `sports_private.turn_calls` for CALLING 
 **Unresolved blockers:** reservation OLD/NEW identity semantics, reservation-table concurrency evidence, exactly-four direct DB proof, terminal parent/child release semantics, DB role/grant model, generation mutability policy, atomic mixed-version cutover, and production Java integration of all five proposed tables.
 
 No Team C source was modified. No executable migration, production DB access, EOP source inspection, EOP/IAM integration, merge or deployment was performed. PR #100 remains frozen.
+---
+
+## 16. FINAL BOUNDED REVIEW — frozen candidate 76858db1
+
+**Team C frozen candidate:** `76858db132cd177711070541b59d9ce3e68b6fe8`
+
+**PM directive:** Issue #104 comment `7398716115`
+
+**Exact-head CI:** run `47249088757`
+
+**Independent Team B recommendation:**
+- **DDL design approval:** APPROVE, subject to evidence-only gates below.
+- **Runtime integration approval:** APPROVE for the isolated durable integration profile; NOT YET production activation.
+- **Executable migration readiness:** NOT READY.
+- **Production prerequisites:** remain BLOCKED until explicit role/datasource, rollback, privilege-negative and release-fence evidence is completed.
+
+Exact-head CI is green. Backend executed `Notify04DurableRuntimeIntegrationTest` and `Notify04ProposedV19DdlPostgresTest` on PostgreSQL 18.4 and finished 782 tests with 0 failures/errors/skips; frontend/PWA jobs also passed.
+
+### 16.1 Final finding classification
+
+| Area | Classification | Final finding |
+|---|---|---|
+| Actual five-table Java runtime integration | **CLOSED** | `DurableTurnCallLedger` has Java read/write paths for reservation parent/children, generation, attempt and acknowledgement tables; repository/service/match lifecycle/scheduler/push paths invoke them when durable mode is enabled. |
+| OLD/NEW identity invariants | **CLOSED** | Reservation parent/child identities are immutable; MatchParticipant cannot move to another Match; child writes lock reservation parent. The former OLD-parent hole is removed by rejecting identity moves. |
+| Reservation cardinality | **CLOSED** | Deferred invariant requires exactly four active children matching current MatchParticipants; exact-head integration proves valid four and rejects 0, 5, mismatch and incomplete-release-to-three cases. |
+| Reservation concurrency | **CLOSED for integrity outcome** | Exact-head runtime test covers physical Court/Player races and concurrent incomplete child releases. FOR UPDATE locks exist. Low-level lock-duration instrumentation remains a production capacity prerequisite. |
+| Parent-child release consistency | **CLOSED** | DDL enforces zero active children after terminal parent release and four current children sharing terminal reason/time, while retaining historical REPLACED rows. |
+| Worker claim / suppression / crash recovery | **CLOSED** | Ledger slots drive claims; ACK/cancel suppress pending/claimed rows; expired uncertain claims become terminal FAILED `UNKNOWN_AFTER_CLAIM`; no replay to PENDING and no fourth attempt. |
+| Active CALLING migration cutover | **CLOSED at design/test level** | DDL preflight rejects active CALLING rows before schema/backfill mutation; integration proves legacy reminder state remains unchanged on rejection. |
+| Atomic migration transaction | **ACCEPTABLE design / CHANGES REQUIRED evidence** | Proposal is exercised in one explicit transaction, but D-DB-06 mid-DDL injected rollback proof is still absent. |
+| Append-only history and retention | **CLOSED design / CHANGES REQUIRED privilege evidence** | ACK, attempt, generation and reservation history have mutation/delete/truncate guards and RESTRICT retention. D-DB-07 direct restricted-role reservation TRUNCATE evidence is missing. |
+| Runtime/worker role separation | **ACCEPTABLE test design / BLOCKED production** | Test-only NOLOGIN runtime/worker roles prove bounded privileges via `SET LOCAL ROLE`; they are not production logins/grants. |
+| Dedicated worker datasource/login | **BLOCKED production prerequisite** | Scheduler/worker still uses the application repository/JdbcTemplate; no dedicated production worker datasource/login exists. |
+
+### 16.2 Actual five-table runtime integration
+
+The earlier Round 4 blocker is closed for the isolated durable profile.
+
+Production Java code now contains runtime paths for all five proposed tables:
+1. `match_call_reservations`: reserve, Court conflict checks, parent locking, terminal release.
+2. `match_call_reservation_participants`: four Player reservations, replacement, Player conflict checks, terminal release.
+3. `turn_call_notification_generations`: generation 1 initialization for fresh TurnCalls.
+4. `turn_call_notification_attempts`: T0/T+10/T+20 initialization, due selection, claim lease, outcome, crash recovery and suppression.
+5. `turn_call_acknowledgements`: append-only Player ACK/ARRIVED audit with deterministic call/action idempotency.
+
+`app.turn-call.durable-schema=true` is deliberately allowed only with profile `notify04-durable-test`; default V18 remains unchanged and missing durable schema fails closed. This is a safe integration proof, not production activation.
+
+### 16.3 OLD/NEW identity invariants
+
+The earlier concern is resolved by **immutability**, not dual-parent post-update validation.
+
+DDL now:
+- rejects reservation parent identity mutation;
+- rejects reservation child identity mutation;
+- rejects `MatchParticipant.match_id` mutation;
+- locks reservation parent on child writes;
+- locks Match and reservation parent on MatchParticipant membership writes;
+- makes generation and attempt slot identity immutable.
+
+Therefore a key-changing UPDATE cannot leave an unvalidated OLD parent because the identity move itself is prohibited.
+
+**Classification: CLOSED.**
+
+### 16.4 Reservation cardinality and concurrency
+
+Direct exact-head integration evidence covers:
+- actual API creates one active reservation parent and exactly four active children;
+- zero-child active parent rejection;
+- fifth child rejection;
+- four-count/wrong-membership rejection;
+- incomplete child release creating three active children rejection;
+- valid four accepted;
+- same physical Court across Sessions: one succeeds, one conflicts;
+- same physical Players across Sessions: one succeeds, one conflicts;
+- concurrent incomplete child releases both fail and final active count remains four.
+
+Locking evidence includes reservation-parent `FOR UPDATE`, Match/reservation locking, explicit active-parent locking in Java, and deterministic physical Court/Player locking.
+
+**Classification: CLOSED for database integrity.**
+
+Representative lock wait/duration measurement on production-like cardinality remains a migration operations prerequisite.
+
+### 16.5 Parent-child terminal release
+
+The deferred invariant now distinguishes:
+- active parent: exactly four active current children; only historical `REPLACED` releases may coexist;
+- released parent: zero active children; exactly four current children must share the parent terminal reason/timestamp; earlier `REPLACED` rows remain historical.
+
+Runtime releases children before parent in the same transaction. Exact-head integration proves STARTED, CANCELLED and rollback of corrupt terminal reason/time.
+
+**Classification: CLOSED.**
+
+### 16.6 Worker claims, suppression and crash recovery
+
+Durable mode uses PENDING attempt rows as the authoritative due source.
+
+Verified behavior:
+- competing workers claim each slot at most once;
+- TurnCall projection and ledger claim occur in one transaction;
+- ACK/ARRIVED appends audit and suppresses pending/claimed slots;
+- cancellation suppresses remaining slots;
+- T0/T10/T20 are independent fixed slots;
+- expired uncertain claim becomes FAILED with `UNKNOWN_AFTER_CLAIM` and is not retried;
+- consumed slots cannot return to PENDING;
+- exactly three attempt rows remain; no fourth automatic attempt.
+
+**Classification: CLOSED.**
+
+### 16.7 Active CALLING cutover and replay prevention
+
+The proposal begins with an active-CALLING fence. If a non-cancelled TurnCall belongs to a CREATED Match, DDL raises before schema/backfill work.
+
+Integration proves on that rejection:
+- durable tables were not created;
+- legacy `next_reminder_at` remained intact;
+- ARRIVED→ACK repair did not partially execute.
+
+After cancelling the offending row, populated V18 backfill succeeds, creates LEGACY markers, clears old due pointers and does not replay them.
+
+**Classification: CLOSED at schema/test level.**
+
+**Production prerequisite:** run behind an approved writer/scheduler fence so no new CALLING row appears during cutover.
+
+### 16.8 Atomic migration and rollback
+
+Current evidence:
+- test helper executes proposal with `autoCommit=false`, one SQL statement, then commit;
+- deferred constraints rely on this transaction boundary;
+- active-CALLING preflight proves rollback before any DDL change when the first gate fails.
+
+Missing evidence: there is no test that injects a failure **after some DDL has executed but before backfill completes** and then verifies the complete transaction rolled back.
+
+This is Team D **D-DB-06**.
+
+**Classification: CHANGES REQUIRED for executable migration readiness.**
+
+Required evidence:
+1. insert a deliberate failure after representative ALTER/CREATE operations and before backfill completion;
+2. rollback;
+3. verify V18 schema and data are unchanged and no durable object remains;
+4. rerun the clean migration on the same populated fixture successfully.
+
+### 16.9 Append-only retention and D-DB-07
+
+DDL has acknowledgement, attempt, generation and reservation mutation/delete/truncate guards plus FK RESTRICT retention.
+
+Role fixture grants neither runtime nor worker DELETE/TRUNCATE on reservation history.
+
+Exact integration proves runtime cannot DELETE acknowledgement, worker cannot TRUNCATE attempts, and worker cannot UPDATE acknowledgement.
+
+It does **not** directly execute `TRUNCATE match_call_reservations` or `TRUNCATE match_call_reservation_participants` under a restricted role.
+
+This is Team D **D-DB-07**.
+
+**Classification: CHANGES REQUIRED evidence-only.**
+
+### 16.10 D-DB-05 — exact negative SQLSTATE
+
+Critical negative tests still mostly assert Spring `DataAccessException` or exception message text. They do not consistently assert PostgreSQL SQLSTATE plus responsible constraint/trigger.
+
+**Classification: CHANGES REQUIRED evidence-only.**
+
+Before migration authorization capture exact SQLSTATE and constraint/trigger/message for at least:
+- fifth reservation child / membership mismatch;
+- identity mutation;
+- terminal release mismatch;
+- physical Court unique conflict;
+- physical Player unique conflict;
+- append-only mutation;
+- restricted-role operation.
+
+This prevents an unrelated database error from satisfying a negative test. No DDL redesign is required solely for D-DB-05.
+
+### 16.11 D-DB-08 — concurrency lock evidence
+
+Exact-head integration now has real PostgreSQL concurrency outcomes:
+- same physical Court race;
+- same physical Player race;
+- two incomplete child releases;
+- concurrent claim;
+- concurrent fourth ACK.
+
+Source also contains explicit `FOR UPDATE` locking on reservation parent, Match, physical Court and physical Players.
+
+The tests do not record `pg_locks`, blocked PID timing or lock-wait duration, but final integrity outcomes are proven.
+
+**Classification: ACCEPTABLE / CLOSED for integrity.**
+
+Representative lock-duration measurement remains a production maintenance-window prerequisite, not a DDL redesign blocker.
+
+### 16.12 Runtime/worker role separation and dedicated datasource
+
+Test-only role model is materially improved:
+- `notify04_runtime_test` and `notify04_worker_test` are NOLOGIN, non-owner, non-superuser roles;
+- worker can SELECT/UPDATE only TurnCall/attempt plus generation SELECT;
+- worker cannot mutate Match/Session, audit or reservation tables;
+- runtime lacks historical DELETE/TRUNCATE rights;
+- exact integration uses `SET LOCAL ROLE` to exercise selected positive/negative cases.
+
+But this is not production separation:
+- no dedicated worker datasource bean;
+- no worker login/credential;
+- scheduler/push worker uses the same `TurnCallService` / `TurnCallRepository` / application `JdbcTemplate`;
+- production role inventory and grants are not verified.
+
+**Classification:** role design **ACCEPTABLE**; production worker isolation **BLOCKED**.
+
+Before production durable activation:
+1. define migration-owner, app-runtime and notification-worker login roles;
+2. provision dedicated worker datasource/credentials or another PM-approved equivalent isolation boundary;
+3. ensure runtime cannot elevate into migration-owner/worker roles;
+4. apply least-privilege production grants;
+5. run role-positive/negative tests using actual login roles, not only `SET LOCAL ROLE`;
+6. document credential rotation and failure behavior.
+
+### 16.13 Final approval recommendation
+
+#### DDL design approval
+
+**APPROVE.**
+
+No remaining structural integrity defect in the reviewed reservation/attempt/audit design requires another architecture redesign. Immutable identities, physical resource uniqueness, four-person composition, terminal release coherence, append-only history and cutover fencing are coherent.
+
+Approval is **design only** and does not authorize Flyway V19.
+
+#### Runtime integration approval
+
+**APPROVE FOR ISOLATED TEST-PROFILE IMPLEMENTATION.**
+
+All five tables are used by actual Java API/service/scheduler paths under the guarded durable profile, and exact-head CI is green.
+
+**Production activation remains BLOCKED** because durable mode is intentionally test-only and no dedicated production worker datasource/login exists.
+
+#### Executable migration readiness
+
+**CHANGES REQUIRED / NOT READY.**
+
+Required before PM may authorize executable migration:
+1. D-DB-05 exact SQLSTATE/constraint evidence.
+2. D-DB-06 injected mid-DDL rollback proof.
+3. D-DB-07 direct restricted-role reservation parent/child TRUNCATE negatives.
+4. Final production role/datasource plan and grants.
+5. Representative non-production lock-duration/maintenance-window evidence.
+6. Backup/restore and writer/scheduler release-fence procedure.
+7. PM-approved migration version allocation and exact conversion of the reviewed fixture into Flyway form.
+
+#### Remaining production prerequisites
+
+**BLOCKED until supplied:**
+- production DB role inventory and least-privilege grants;
+- separate worker login/datasource;
+- release fence that drains/blocks active CALLING writes and scheduler activity;
+- backup restore drill and approved RPO;
+- representative lock/cardinality measurement;
+- production-compatible durable feature activation path;
+- post-migration smoke/forward-recovery runbook.
+
+No production DB access is authorized by this review.
+
+### 16.14 Final Team D gap disposition
+
+| Team D finding | Disposition | Impact |
+|---|---|---|
+| D-DB-05 exact negative SQLSTATE | **CHANGES REQUIRED** | Evidence precision gate; not a DDL redesign blocker. |
+| D-DB-06 injected mid-DDL rollback | **CHANGES REQUIRED** | Migration safety blocker for executable V19 authorization. |
+| D-DB-07 restricted-role reservation TRUNCATE | **CHANGES REQUIRED** | Security evidence gate; design already has trigger + privilege denial. |
+| D-DB-08 concurrency lock evidence | **ACCEPTABLE / CLOSED for integrity** | Exact-head PostgreSQL race outcomes + explicit FOR UPDATE are sufficient for design; production lock-duration measurement remains prerequisite. |
+
+### 16.15 Final bounded-review stop condition
+
+Database architecture review can close at this checkpoint with:
+- **DDL DESIGN: APPROVED**
+- **DURABLE RUNTIME TEST-PROFILE INTEGRATION: APPROVED**
+- **EXECUTABLE V19: NOT AUTHORIZED / NOT READY**
+- **PRODUCTION DURABLE ACTIVATION: BLOCKED ON OPERATIONAL SECURITY + MIGRATION GATES**
+
+No Team C source was edited. No executable migration was created. No production DB, EOP/IAM, merge or deployment action was performed.
