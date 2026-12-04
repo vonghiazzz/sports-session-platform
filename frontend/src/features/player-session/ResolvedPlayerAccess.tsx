@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { handlePlayerTurnSoundMessage } from './playerTurnSound'
 import type { PlayerSessionAccessResponse } from '../../api/contracts'
 import { HttpError } from '../../api/http'
 import { setPlayerPhoneNumber } from '../../api/playerSessionAccessApi'
@@ -12,6 +13,18 @@ export function ResolvedPlayerAccess({
   readonly initialAccess: PlayerSessionAccessResponse
   readonly token: string
 }) {
+  // Both QR bootstrap and installed /player-app use this verified Player view.
+  useEffect(() => {
+    const worker = navigator.serviceWorker
+    if (typeof worker?.addEventListener !== 'function' ||
+        typeof worker.removeEventListener !== 'function') return
+    const onMessage = (event: MessageEvent<unknown>) => {
+      handlePlayerTurnSoundMessage(event.data)
+    }
+    worker.addEventListener('message', onMessage)
+    return () => worker.removeEventListener('message', onMessage)
+  }, [])
+
   const [access, setAccess] = useState(initialAccess)
   const [phoneNumber, setPhoneNumber] = useState('')
   const phoneMutation = useMutation({
