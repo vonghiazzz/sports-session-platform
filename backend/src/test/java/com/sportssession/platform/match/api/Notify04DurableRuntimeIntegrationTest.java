@@ -254,6 +254,15 @@ class Notify04DurableRuntimeIntegrationTest {
         assertThat(matchState(match)).isEqualTo(MatchStatus.CREATED);
         for (UUID participant : starters.subList(1,4)) ack(participant,call(match,participant),"ack");
         assertThat(matchState(match)).isEqualTo(MatchStatus.CREATED);
+        transactions.executeWithoutResult(tx -> {
+            turnCalls.markArrived(token(a),newA);
+            assertThat(matchState(match)).isEqualTo(MatchStatus.PLAYING);
+            tx.setRollbackOnly();
+        });
+        assertThat(matchState(match)).isEqualTo(MatchStatus.CREATED);
+        assertThat(count("SELECT count(*) FROM sports_private.turn_call_acknowledgements WHERE turn_call_id=?",newA)).isZero();
+        assertThat(count("SELECT count(*) FROM sports_private.match_call_reservations WHERE match_id=? AND released_at IS NULL",match)).isOne();
+        assertThat(count("SELECT count(*) FROM sports_private.match_call_reservation_participants WHERE match_id=? AND released_at IS NULL",match)).isEqualTo(4);
         // Fourth ACK, audit and release are part of the same commit.
         try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
             Future<?> x = pool.submit(() -> { ack(a,newA,"arrive"); return null; });
@@ -278,7 +287,69 @@ class Notify04DurableRuntimeIntegrationTest {
         assertThat(count("SELECT count(*) FROM sports_private.turn_call_notification_attempts a JOIN sports_private.turn_calls tc ON tc.id=a.turn_call_id WHERE tc.match_id=? AND a.status='SUPPRESSED'",cancelled)).isEqualTo(12);
         assertThat(turnCalls.claimDue()).isEmpty();
         verifyRestrictedRoles();
+        verifyPhysicalResourceRace(true,false);
+        verifyPhysicalResourceRace(false,true);
         assertThat(jdbc.queryForObject("SELECT version FROM flyway_schema_history WHERE success AND version IS NOT NULL ORDER BY installed_rank DESC LIMIT 1",String.class)).isEqualTo("18");
+    }
+
+    private void verifyPhysicalResourceRace(boolean sameCourt,boolean samePlayers) throws Exception {
+        RuntimeFixture one=createFixture(1,4);
+        RuntimeFixture two=createRelatedFixture(one,sameCourt,samePlayers);
+        UUID first=createMatchFor(one,0,one.participantIds()), second=createMatchFor(two,0,two.participantIds());
+        durableClock.align();
+        CountDownLatch ready=new CountDownLatch(2), go=new CountDownLatch(1);
+        List<Integer> results;
+        try (ExecutorService pool=Executors.newFixedThreadPool(2)) {
+            Future<Integer> x=pool.submit(() -> raceStart(first,ready,go));
+            Future<Integer> y=pool.submit(() -> raceStart(second,ready,go));
+            assertThat(ready.await(5,TimeUnit.SECONDS)).isTrue();
+            go.countDown();
+            results=List.of(x.get(15,TimeUnit.SECONDS),y.get(15,TimeUnit.SECONDS));
+        }
+        assertThat(results).containsExactlyInAnyOrder(200,409);
+        UUID winner=results.getFirst()==200?first:second;
+        UUID loser=winner.equals(first)?second:first;
+        assertThat(count("SELECT count(*) FROM sports_private.match_call_reservations WHERE match_id=? AND released_at IS NULL",winner)).isOne();
+        assertThat(count("SELECT count(*) FROM sports_private.match_call_reservation_participants WHERE match_id=? AND released_at IS NULL",winner)).isEqualTo(4);
+        assertThat(count("SELECT count(*) FROM sports_private.turn_calls WHERE match_id=?",loser)).isZero();
+        assertThat(count("SELECT count(*) FROM sports_private.match_call_reservations WHERE match_id=?",loser)).isZero();
+
+        // Two independently attempted incomplete child releases cannot commit.
+        // The trigger locks the same parent and checks the final four-member set.
+        List<UUID> members=jdbc.queryForList("SELECT reservation_id FROM sports_private.match_call_reservation_participants WHERE match_id=? AND released_at IS NULL ORDER BY reservation_id",UUID.class,winner);
+        CountDownLatch childReady=new CountDownLatch(2), childGo=new CountDownLatch(1);
+        try (ExecutorService pool=Executors.newFixedThreadPool(2)) {
+            Future<Boolean> x=pool.submit(() -> rejectedChildRelease(members.get(0),childReady,childGo));
+            Future<Boolean> y=pool.submit(() -> rejectedChildRelease(members.get(1),childReady,childGo));
+            assertThat(childReady.await(5,TimeUnit.SECONDS)).isTrue();
+            childGo.countDown();
+            assertThat(x.get(15,TimeUnit.SECONDS)).isTrue();
+            assertThat(y.get(15,TimeUnit.SECONDS)).isTrue();
+        }
+        assertThat(count("SELECT count(*) FROM sports_private.match_call_reservation_participants WHERE match_id=? AND released_at IS NULL",winner)).isEqualTo(4);
+        mockMvc.perform(post("/api/matches/{matchId}/cancel",winner)).andExpect(status().isOk());
+        assertThat(turnCalls.claimDue()).isEmpty();
+    }
+
+    private int raceStart(UUID match,CountDownLatch ready,CountDownLatch go) throws Exception {
+        ready.countDown();
+        if (!go.await(5,TimeUnit.SECONDS)) throw new IllegalStateException("race timeout");
+        return mockMvc.perform(post("/api/matches/{matchId}/start",match)).andReturn().getResponse().getStatus();
+    }
+
+    private boolean rejectedChildRelease(UUID reservation,CountDownLatch ready,CountDownLatch go) throws Exception {
+        ready.countDown();
+        if (!go.await(5,TimeUnit.SECONDS)) throw new IllegalStateException("race timeout");
+        try {
+            jdbc.update("""
+                    UPDATE sports_private.match_call_reservation_participants
+                    SET released_at=now()+interval '1 hour',release_reason='REPLACED'
+                    WHERE reservation_id=? AND released_at IS NULL
+                    """,reservation);
+            return false;
+        } catch (org.springframework.dao.DataAccessException expected) {
+            return expected.getMostSpecificCause().getMessage().contains("exactly four current Match participants");
+        }
     }
 
     private void verifyRestrictedRoles() throws Exception {
@@ -336,6 +407,30 @@ class Notify04DurableRuntimeIntegrationTest {
             statement.execute(new ClassPathResource(resource).getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
             connection.commit();
         }
+    }
+
+    private RuntimeFixture createRelatedFixture(RuntimeFixture original, boolean sameCourt, boolean samePlayers) {
+        Instant now = Instant.now().minusSeconds(60);
+        UUID venueId = sessionRepository.findById(original.sessionId()).orElseThrow().toDomain().venueId();
+        Session session = Session.create(venueId, "Related fixture", SportCode.BADMINTON,
+                MatchFormat.DOUBLES, now.plus(1, ChronoUnit.HOURS), now.plus(3, ChronoUnit.HOURS), now)
+                .start(now.plusSeconds(1));
+        UUID sessionId = sessionRepository.saveAndFlush(SessionEntity.from(session)).getId();
+        UUID physicalCourtId = sameCourt
+                ? sessionCourtRepository.findById(original.courtIds().getFirst()).orElseThrow().toDomain().courtId()
+                : courtRepository.saveAndFlush(CourtEntity.from(Court.create(venueId,
+                    "Related " + UUID.randomUUID(), SportCode.BADMINTON, true, now))).getId();
+        UUID sessionCourtId = sessionCourtRepository.saveAndFlush(SessionCourtEntity.from(
+                SessionCourt.allocate(sessionId, physicalCourtId, now.plusSeconds(2)))).getId();
+        List<UUID> participants = new ArrayList<>();
+        for (int index = 0; index < 4; index++) {
+            UUID playerId = samePlayers ? sessionParticipantRepository.findById(original.participantIds().get(index)).orElseThrow().toDomain().playerId()
+                    : playerRepository.saveAndFlush(PlayerEntity.from(Player.create("Related " + UUID.randomUUID(), now))).getId();
+            SessionParticipant waiting = SessionParticipant.register(sessionId, playerId,
+                    index + 1, UUID.randomUUID(), now).checkIn(now.plusSeconds(2));
+            participants.add(sessionParticipantRepository.saveAndFlush(SessionParticipantEntity.from(waiting)).getId());
+        }
+        return new RuntimeFixture(sessionId, List.of(sessionCourtId), participants);
     }
 
     private RuntimeFixture createFixture(int courtCount, int participantCount) {
