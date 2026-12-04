@@ -1,0 +1,560 @@
+# SPORTS-NOTIFY04 — Independent DDL Review
+
+**Task:** SPORTS-NOTIFY04-INDEPENDENT-DDL-REVIEW
+
+**Team:** TEAM B — Sports Data Architecture & Ownership Audit
+
+**PM Round:** Round 3
+
+**Reviewed Team C commit:** d731f3cac9975743d67a0528dfee3b1cb760dc06
+
+**Reviewed DDL:** backend/src/test/resources/db/notify04/proposed-v19.sql
+
+**Team C PR:** #107
+
+**Team B PR:** #106
+
+**Mode:** READ ONLY. No Team C branch edits, no executable migration, no production DB, no EOP/IAM, no merge/deploy.
+
+## 1. Recommendation
+
+**CHANGES REQUIRED**
+
+The revised Team C fixture fixes several issues from the earlier issue-only proposal: public schema qualification is explicit; reservation parent/child Session identity is now composite; acknowledgement actor binding is narrowed to PLAYER; append-only acknowledgement mutation rejection exists; and new notification/audit relationships use ON DELETE RESTRICT.
+
+However, the exact DDL at commit d731f3c is not ready for PM migration approval because material integrity gaps remain:
+
+1. PostgreSQL CHECK three-valued logic allows CLAIMED attempts with NULL claim_expires_at.
+2. Reservation release CHECKs allow half-populated release state when release_reason or released_at is NULL.
+3. Active Court uniqueness is only by session_court_id, so two Sessions can reserve the same physical Court simultaneously at database level.
+4. Active Participant uniqueness is only by session_participant_id, so the same Player represented by two SessionParticipant rows can be reserved simultaneously across Sessions at database level.
+5. ON DELETE RESTRICT from reservation participant to MatchParticipant conflicts with the current replacement implementation, which mutates match_participants.session_participant_id in place.
+6. Legacy TurnCall backfill labels three rows LEGACY but does not itself neutralize existing next_reminder_at/reminder_count scheduling state. The exact Team C runtime at this commit still claims notifications from sports_private.turn_calls, so replay prevention is not proven by the DDL.
+7. Exactly four current reservation participants is enforced in current application logic, not by the DDL. That can be acceptable only if PM explicitly accepts it as a transactional invariant and negative/concurrency tests cover it.
+8. Parent/child release consistency is not database-enforced.
+9. The disposable PostgreSQL test at this exact commit does not exercise negative constraints and contains an incorrect final Flyway assertion: it expects version 5 after first asserting version 18.
+10. CI for the exact commit is failing before PostgreSQL DDL validation can be considered complete.
+
+## 2. Verified source snapshot
+
+### 2.1 DDL identity
+
+The reviewed fixture explicitly states it is TEST-ONLY and outside Flyway locations. No executable V19 is created.
+
+Source:
+- proposed-v19.sql:1-2.
+
+### 2.2 Team C runtime and test wiring
+
+In PR #107, the new reservation, generation, attempt and acknowledgement table names appear only in:
+- Notify04ProposedV19DdlPostgresTest.java
+- proposed-v19.sql
+
+They are not yet runtime persistence tables in the Team C Java code at the reviewed commit. Current runtime scheduling and reservation checks still use sports_private.turn_calls:
+- TurnCallRepository.java:65-96 — due reminder claim state.
+- TurnCallRepository.java:221-248 — active Court and SessionParticipant checks.
+- TurnCallService.java:40-63 — creates TurnCalls for CALLING.
+- TurnCallService.java:81-100 — Court and SessionParticipant reservation queries.
+- TurnCallService.java:103-124 — replacement cancels old TurnCall and inserts a new one.
+
+This is not itself a defect because the SQL is a review fixture, but PM must not treat the new tables as already integrated runtime behavior.
+
+## 3. Candidate keys and composite FK review
+
+### 3.1 Accepted candidate-key relationships in the fixture
+
+| Child relationship | Referenced key | Result |
+|---|---|---|
+| generation.turn_call_id → turn_calls.id | Existing V10.1 PK | ACCEPTABLE |
+| attempts(turn_call_id, generation) → generations(turn_call_id, generation) | Proposed generation PK | ACCEPTABLE |
+| acknowledgement(turn_call_id, match_id, session_id, session_participant_id) → TurnCall four-column UNIQUE | Proposed lines 8-10 | ACCEPTABLE |
+| acknowledgement(actor_ref, session_id) → session_participants(id, session_id) | Existing V5 candidate key | ACCEPTABLE |
+| reservation(match_id, session_id, session_court_id) → matches(id, session_id, session_court_id) | Proposed lines 4-6 | ACCEPTABLE |
+| reservation(session_court_id, session_id) → session_courts(id, session_id) | Existing V5 candidate key | ACCEPTABLE |
+| reservation participant(match_id, session_id) → reservation(match_id, session_id) | Proposed parent UNIQUE lines 156-157 | ACCEPTABLE |
+| reservation participant(match_id, session_participant_id) → match_participants(match_id, session_participant_id) | Existing V3 candidate key | ACCEPTABLE |
+| reservation participant(session_participant_id, session_id) → session_participants(id, session_id) | Existing V5 candidate key | ACCEPTABLE |
+
+The earlier missing reservation parent/child Session FK is fixed at proposed-v19.sql:156-165 and 188-199.
+
+### 3.2 PostgreSQL column-order nuance
+
+For documentation, this review records child and referenced tuples in declared order. That should not be confused with a claim that PostgreSQL requires a UNIQUE index to have the same physical index column order in every case. PostgreSQL can use an eligible unique key covering the referenced column set even when index ordering differs. If a future design intentionally relies on reordered unique columns, Codex should prove that behavior explicitly on the disposable PostgreSQL 18 fixture rather than relying on documentation wording.
+
+No current Round 3 finding depends on reordered-key acceptance because the reviewed FK targets are already directly supported by declared PK/UNIQUE keys.
+
+## 4. PostgreSQL CHECK three-valued logic
+
+PostgreSQL CHECK accepts a row when the CHECK result is TRUE or UNKNOWN; it rejects only FALSE. Therefore nullable operands must be handled explicitly when NULL is invalid.
+
+### 4.1 CLAIMED attempt with NULL claim_expires_at — defect
+
+Source: proposed-v19.sql:68-88.
+
+The CLAIMED branch requires:
+- status = CLAIMED
+- claim_token IS NOT NULL
+- claimed_at IS NOT NULL
+- claim_expires_at > claimed_at
+- delivered_at IS NULL
+- failed_at IS NULL
+
+If claim_expires_at is NULL while the other CLAIMED fields are valid, the comparison claim_expires_at > claimed_at evaluates UNKNOWN. The branch can evaluate UNKNOWN rather than FALSE; the whole CHECK can therefore pass.
+
+**Required outcome:** CLAIMED must explicitly require claim_expires_at IS NOT NULL in addition to the ordering comparison.
+
+Negative test PG-CHECK-01 below must prove the current fixture accepts the invalid row and the corrected fixture rejects it.
+
+### 4.2 Parent reservation release state — defect
+
+Source: proposed-v19.sql:166-172.
+
+Current rule:
+- unreleased: released_at IS NULL AND release_reason IS NULL
+- released: released_at >= reserved_at AND release_reason IN allowed values
+
+Invalid half-states can evaluate UNKNOWN and pass:
+- released_at non-NULL + release_reason NULL.
+- released_at NULL + allowed release_reason non-NULL.
+
+**Required outcome:** the released branch must explicitly require both released_at IS NOT NULL and release_reason IS NOT NULL before comparisons.
+
+### 4.3 Reservation participant release state — defect
+
+Source: proposed-v19.sql:200-206.
+
+The child release CHECK has the same UNKNOWN problem as the parent table and requires the same explicit non-NULL treatment.
+
+### 4.4 ARRIVED implies ACKNOWLEDGED — acceptable
+
+Source: proposed-v19.sql:12-19.
+
+The DDL first backfills existing ARRIVED rows with acknowledged_at = arrived_at, then applies:
+arrived_at IS NULL OR acknowledged_at IS NOT NULL.
+
+This correctly rejects a new row/state with arrived_at non-NULL and acknowledged_at NULL.
+
+## 5. ON DELETE RESTRICT and retention review
+
+### 5.1 Notification and acknowledgement retention
+
+The fixture uses RESTRICT:
+- generation → TurnCall: lines 31-34.
+- attempt → generation: lines 59-63.
+- acknowledgement → TurnCall: lines 112-120.
+- reservation → Match/SessionCourt: lines 158-165.
+- reservation participant → reservation/MatchParticipant/SessionParticipant: lines 188-199.
+
+Acknowledgements also reject UPDATE or DELETE through an append-only trigger at lines 135-147.
+
+**Benefit:** notification and acknowledgement history cannot be silently erased through ordinary parent deletion.
+
+**Consequence:** retention becomes hard referential retention. Match/TurnCall/Participant cleanup can be permanently blocked unless the application has a deliberate archival or immutable-parent policy.
+
+### 5.2 Participant replacement — P0 incompatibility
+
+Current Team C replacement mutates the same MatchParticipant row in place:
+- MatchParticipantEntity.replaceSessionParticipant changes sessionParticipantId.
+- MatchService.java:613-626 mutates the assignment, then calls TurnCall replacement, then flushes MatchParticipant.
+
+The new FK at proposed-v19.sql:192-195 references match_participants(match_id, session_participant_id) ON DELETE RESTRICT.
+
+If an active or released reservation participant row still references the old pair, updating the parent MatchParticipant pair is a referenced-key update and is blocked. Merely setting the child reservation row to released does not remove the FK reference, so RESTRICT still blocks the parent mutation.
+
+**Required PM decision before migration approval:**
+- either MatchParticipant history becomes immutable and replacement creates a new assignment identity;
+- or reservation history is split from the mutable current-assignment FK;
+- or another retention-safe model is approved.
+
+Deleting the reservation child to permit replacement would discard the very history the new design is trying to retain and is not acceptable as an implicit workaround.
+
+### 5.3 Match deletion
+
+Two independent paths can block Match deletion:
+1. match_call_reservations → matches uses RESTRICT.
+2. matches → turn_calls is currently ON DELETE CASCADE in V10.1, but the cascaded TurnCall delete can be blocked by RESTRICT from generations or acknowledgements.
+
+Therefore a Match with notification/audit/reservation history can become intentionally non-deletable.
+
+This may be a valid retention policy, but it must be explicitly accepted and tested. Cancellation/completion should normally mutate state, not delete the Match.
+
+### 5.4 Session deletion
+
+The base V1–V18 graph already has non-cascading Session children such as Match, SessionParticipant and SessionCourt, while Finance and SessionAudit contain cascades. Notify04 RESTRICT adds more hard blockers indirectly through Match/Participant/Court references.
+
+No normal domain flow reviewed here deletes a Session. If deletion is ever introduced, PM must define whether it is prohibited for historical Sessions or requires archival. Do not design a destructive cascade merely to make deletion convenient.
+
+## 6. Reservation integrity
+
+### 6.1 Exactly four current participants
+
+The DDL does not enforce exactly four reservation participant rows for one Match. It enforces:
+- unique pair (match_id, session_participant_id);
+- membership in MatchParticipant;
+- same Session;
+- active uniqueness per SessionParticipant.
+
+Current application logic does enforce four at CALLING/start boundaries:
+- MatchService validates four assignments and unique team slots.
+- MatchService.java:449-462 checks four participants before transition to PLAYING.
+- TurnCallService.java:71-79 requires four distinct active TurnCalls for full acknowledgement.
+
+**Recommendation:** Treat exactly-four as a transactional application invariant only if Codex negative tests prove that:
+1. a Match with only three reservation children cannot reach the application transition to PLAYING;
+2. replacement returns to four current reservation children atomically;
+3. duplicate/concurrent writers cannot expose a committed 3/5-current-child state through the supported application path.
+
+The DDL by itself permits a parent reservation with zero to four child rows, and permits a committed subset if direct SQL is used.
+
+### 6.2 Parent/child release consistency
+
+The parent reservation and each participant reservation have independent released_at/release_reason columns. No FK, CHECK or trigger requires:
+- parent STARTED ⇒ all current children STARTED;
+- parent CANCELLED/COMPLETED ⇒ every unreleased child released;
+- child REPLACED ⇒ parent remains active;
+- no active child after parent release.
+
+This must be a transaction-level invariant or must receive database support. Negative concurrency tests are required.
+
+### 6.3 Same-Session integrity — improved
+
+The Round 3 fixture fixes the earlier parent/child Session gap:
+- parent has UNIQUE(match_id, session_id);
+- child has FK(match_id, session_id) to parent;
+- child has FK(session_participant_id, session_id) to SessionParticipant;
+- parent has FK(session_court_id, session_id) to SessionCourt.
+
+For reservation rows that exist, these relationships enforce the stored reservation Session consistently.
+
+### 6.4 Physical Court conflict across Sessions — P0 gap
+
+Source: proposed-v19.sql:175-177.
+
+Active reservation uniqueness is on session_court_id. session_court_id is Session-specific. The same physical Court can be represented by different SessionCourt rows in different Sessions.
+
+Therefore:
+- Session A / SessionCourt A1 / physical Court C
+- Session B / SessionCourt B1 / physical Court C
+
+can both satisfy UNIQUE(session_court_id) because A1 ≠ B1.
+
+Current Java reduces this race by locking the physical Court row and querying active TurnCalls by court_id before CALLING, but the proposed reservation table itself does not protect the physical Court invariant.
+
+**Required for new-write database protection:** the reservation model needs a stable physical Court identity participating in the active uniqueness invariant, or another DB-enforced mechanism. Do not rely on session_court_id for cross-Session physical Court exclusion.
+
+### 6.5 Player conflict across Sessions — P0 gap
+
+Source: proposed-v19.sql:209-211.
+
+Active reservation uniqueness is on session_participant_id. The same Player can have different SessionParticipant rows in different Sessions.
+
+Therefore one Player can be actively reserved in two Sessions at DB level.
+
+Current Java check also queries by session_participant_id, not player_id:
+- TurnCallRepository.java:236-248.
+- TurnCallService.java:98-101.
+
+**Required for new-write database protection:** the active reservation model needs a stable Player identity for cross-Session conflict, or another explicit DB-enforced invariant. This is not a phone-based identity merge; it uses the persisted Player FK already present on SessionParticipant.
+
+No Workspace ownership inference is authorized by this finding.
+
+## 7. Legacy V18 migration review
+
+### 7.1 ARRIVED without ACK — acceptable direction
+
+Source: proposed-v19.sql:12-19.
+
+Existing TurnCalls with arrived_at set and acknowledged_at NULL are normalized before the new CHECK. This is a deterministic repair derived from the same row and does not fabricate skill/ownership data.
+
+Negative fixture must include at least:
+- ACK-only TurnCall;
+- ARRIVED-only TurnCall;
+- unacknowledged TurnCall;
+- cancelled TurnCall.
+
+### 7.2 Existing TurnCall history backfill
+
+Source: proposed-v19.sql:213-228.
+
+Every existing TurnCall receives:
+- generation 1 with reason LEGACY_CUTOVER;
+- three attempt rows with status LEGACY at T0/T+10/T+20.
+
+This prevents the new attempt table itself from exposing PENDING rows, but those three rows are synthetic migration markers, not proof that three historical deliveries actually occurred. Reporting must not interpret them as observed push deliveries.
+
+### 7.3 Notification replay prevention — not proven
+
+The DDL does not clear or transform current TurnCall scheduling columns:
+- next_reminder_at;
+- reminder_count;
+- expires_at.
+
+At the exact reviewed commit, current runtime still claims due notifications from sports_private.turn_calls:
+- TurnCallRepository.java:65-96.
+- TurnCallService.java:171-176.
+
+The generation/attempt tables are not used by runtime Java at this commit.
+
+Therefore the comment “never replay them as new notifications” at proposed-v19.sql:213-214 is not guaranteed by this DDL alone.
+
+**Required before executable migration approval:**
+- define the cutover point between old TurnCall scheduler state and new attempt state;
+- prove legacy rows cannot be claimed by either old or new scheduler after cutover;
+- prove mixed-version deployment cannot double-send;
+- preserve history without manufacturing delivery claims.
+
+Do not blindly clear production scheduler state until PM reviews exact compatibility/backfill semantics.
+
+## 8. FK-01 through FK-04 — new writes vs legacy validation
+
+Round 3 requires protection for new writes while separating legacy cleanup from future full validation.
+
+### FK-01 — SessionCourt Court must belong to Session Venue
+
+**Current:** application validation only.
+
+**Round 3 requirement:** new supported application writes must retain this check. A simple existing composite FK cannot express it because session_courts does not persist venue_id.
+
+**Recommendation:** broader DB enforcement requires a separate reviewed design, such as explicit denormalized venue identity with candidate keys or a constraint trigger. Do not add blind backfill. Legacy validation is separate.
+
+**Status:** BLOCKED for exact database constraint design; application guard remains required.
+
+### FK-02 — Match Session must equal SessionCourt Session
+
+**Current:** application validation; V5 already provides session_courts(id, session_id).
+
+**Recommendation for new writes:** a direct composite Match FK using existing Match columns can protect this relationship. A future constraint can be introduced in a new-write-enforcing / legacy-not-yet-validated mode and validated only after legacy audit/cleanup.
+
+**Status:** CHANGES REQUIRED in the future constraint plan; no blind legacy repair.
+
+### FK-03 — MatchParticipant SessionParticipant must belong to Match Session
+
+**Current:** application validation. MatchParticipant does not store session_id.
+
+**Notify04 reservation rows partly close the path for reserved participants by joining Match, reservation Session and SessionParticipant Session. They do not make all MatchParticipant rows globally same-Session.
+
+**Recommendation:** broader database protection needs denormalized session_id or an approved constraint trigger/immutable composition model. Keep current application validation for new writes and design legacy validation separately.
+
+**Status:** BLOCKED for exact database constraint design outside this DDL fixture.
+
+### FK-04 — TurnCall must correspond to Match, Session, MatchParticipant, Player and Court
+
+**Current:** independent FKs plus application orchestration.
+
+**Minimum new-write hardening candidates:**
+- TurnCall(match_id, session_participant_id) → MatchParticipant existing candidate key.
+- TurnCall(session_participant_id, session_id) → SessionParticipant existing V5 candidate key.
+- Additional approved invariant tying Match Session to TurnCall Session.
+- Additional approved invariant tying TurnCall Court to the Match SessionCourt physical Court.
+- Preserve Player identity coherence with SessionParticipant; do not infer from phone.
+
+The Round 3 acknowledgement FK only proves acknowledgement values equal the stored TurnCall tuple; it does not validate the underlying TurnCall tuple.
+
+**Status:** CHANGES REQUIRED before claiming database-complete same-scope Notify04 integrity.
+
+### Legacy strategy for FK-01..04
+
+Do not rewrite existing rows to guessed values.
+
+For constraints that PostgreSQL supports as NOT VALID:
+1. add only after PM approves exact DDL;
+2. enforce new/updated rows immediately;
+3. separately inspect legacy violations;
+4. quarantine or repair only from persisted authoritative relationships;
+5. validate the constraint in a later reviewed phase.
+
+For relationships that require new columns/triggers, produce a separate migration/backfill proposal first. No production cleanup is authorized by this review.
+
+## 9. Constraint risk matrix
+
+| ID | Severity | Constraint / area | Finding | Recommendation |
+|---|---|---|---|---|
+| R3-01 | P0 | chk_turn_call_notification_attempt_claim | CLAIMED + NULL claim_expires_at can pass UNKNOWN | Add explicit claim_expires_at IS NOT NULL and negative test |
+| R3-02 | P0 | parent reservation release CHECK | Half-null release state can pass UNKNOWN | Require both release fields NULL or both non-NULL with valid ordering/reason |
+| R3-03 | P0 | participant reservation release CHECK | Same half-null defect | Same correction and negative test |
+| R3-04 | P0 | active Court uniqueness | session_court_id does not protect physical Court across Sessions | Add physical Court DB invariant |
+| R3-05 | P0 | active Participant uniqueness | session_participant_id does not protect same Player across Sessions | Add Player-level DB invariant |
+| R3-06 | P0 | replacement + RESTRICT | Mutable MatchParticipant key update is blocked by retained reservation child | Redesign mutable-current vs immutable-history relationship |
+| R3-07 | P0 | legacy notification cutover | LEGACY attempt rows do not stop existing TurnCall scheduler state | Define mixed-version safe cutover and replay prevention |
+| R3-08 | P1 | exactly four reservations | Not DB-enforced | Explicitly accept transactional invariant + concurrency/negative tests |
+| R3-09 | P1 | parent/child release state | Parent and children can diverge | Enforce transactionally or via DB mechanism |
+| R3-10 | P1 | Match deletion | RESTRICT and TurnCall retention can make Match undeletable | Explicit retention policy; test expected rejection |
+| R3-11 | P1 | Session deletion | Existing + new references block destructive delete | Treat history as retained; define archival policy if needed |
+| R3-12 | P1 | legacy attempt meaning | Three LEGACY rows are synthetic, not observed deliveries | Keep semantics explicit in reporting |
+| R3-13 | P1 | Notify04 PostgreSQL harness | Final assertion expects Flyway version 5 instead of 18 | Fix test before using it as evidence |
+| R3-14 | P1 | CI exact head | Backend and frontend jobs failed at reviewed commit | DDL approval evidence remains incomplete |
+
+## 10. Negative PostgreSQL test matrix for Codex
+
+All cases must run on disposable PostgreSQL 18 starting from Flyway V18. Do not use production data.
+
+### A. Harness and candidate keys
+
+| Test ID | Setup/action | Expected result |
+|---|---|---|
+| PG-BASE-01 | Run Flyway V1→V18 | Flyway head = 18 |
+| PG-BASE-02 | Apply proposed fixture | Applies without creating Flyway V19 |
+| PG-BASE-03 | Re-read Flyway head after fixture | Still 18; fixes current erroneous expected value 5 |
+| PG-CK-01 | Inspect all proposed FK conindid/target constraints | Every FK has eligible PK/UNIQUE target |
+| PG-CK-ORDER-01 | Disposable temp table: UNIQUE(a,b), FK references same unique column set in reversed order | Record actual PostgreSQL 18 acceptance behavior; use as engine proof only |
+
+### B. Three-valued CHECK logic
+
+| Test ID | Setup/action | Expected corrected behavior |
+|---|---|---|
+| PG-CHECK-01 | Insert CLAIMED attempt with token + claimed_at but claim_expires_at NULL | REJECT |
+| PG-CHECK-02 | CLAIMED with claim_expires_at = claimed_at | REJECT |
+| PG-CHECK-03 | CLAIMED with claim_expires_at < claimed_at | REJECT |
+| PG-CHECK-04 | CLAIMED with valid future claim_expires_at | ACCEPT |
+| PG-CHECK-05 | Parent reservation: released_at non-NULL, release_reason NULL | REJECT |
+| PG-CHECK-06 | Parent reservation: released_at NULL, valid release_reason | REJECT |
+| PG-CHECK-07 | Child reservation: released_at non-NULL, release_reason NULL | REJECT |
+| PG-CHECK-08 | Child reservation: released_at NULL, valid release_reason | REJECT |
+| PG-CHECK-09 | Released timestamp before reserved_at | REJECT |
+| PG-CHECK-10 | ARRIVED TurnCall with acknowledged_at NULL after constraint | REJECT |
+
+### C. Same-Scope and candidate-key negatives
+
+| Test ID | Setup/action | Expected result |
+|---|---|---|
+| PG-FK-01 | Reservation Match tuple uses wrong Session | REJECT |
+| PG-FK-02 | Reservation Match tuple uses wrong SessionCourt | REJECT |
+| PG-FK-03 | Reservation SessionCourt belongs to another Session | REJECT |
+| PG-FK-04 | Reservation participant child Session differs from parent Session | REJECT |
+| PG-FK-05 | Reservation participant is not a MatchParticipant | REJECT |
+| PG-FK-06 | Reservation participant belongs to another Session | REJECT |
+| PG-FK-07 | Acknowledgement tuple mismatches TurnCall Match/Session/Participant | REJECT |
+| PG-FK-08 | PLAYER actor_ref differs from TurnCall participant | REJECT |
+| PG-FK-09 | TurnCall references SessionParticipant not in MatchParticipant | CURRENTLY ACCEPTS at DB level; demonstrates FK-04 gap |
+| PG-FK-10 | Match session_id and session_court_id point to different Sessions | CURRENTLY ACCEPTS at base DB level; demonstrates FK-02 gap |
+
+### D. RESTRICT and retention
+
+| Test ID | Setup/action | Expected result / purpose |
+|---|---|---|
+| PG-DEL-01 | Delete TurnCall with generation | REJECT |
+| PG-DEL-02 | Delete generation with attempt rows | REJECT |
+| PG-DEL-03 | Delete TurnCall with acknowledgement | REJECT |
+| PG-DEL-04 | UPDATE or DELETE acknowledgement row | REJECT by append-only trigger |
+| PG-DEL-05 | Delete Match with reservation | REJECT |
+| PG-DEL-06 | Delete Match whose TurnCall has retained generation/ack | REJECT through retention chain |
+| PG-DEL-07 | Delete Session with historical Match/Participant/Court/Notify data | REJECT according to retained parent graph; document first blocking constraint |
+| PG-REPLACE-01 | Active reservation child exists, update MatchParticipant from old SessionParticipant to replacement | REJECT; proves current replacement incompatibility |
+| PG-REPLACE-02 | Mark reservation child RELEASED, then update same MatchParticipant key | Still REJECT; release status does not remove FK reference |
+
+### E. Reservation cardinality and cross-Session conflict
+
+| Test ID | Setup/action | Expected result / purpose |
+|---|---|---|
+| PG-RES-01 | Create reservation parent with zero children | CURRENTLY ACCEPTS; documents DB cardinality gap |
+| PG-RES-02 | Insert only 3 of 4 MatchParticipants as reservation children | CURRENTLY ACCEPTS; application must prevent progression |
+| PG-RES-03 | Concurrent transactions reserve same session_court_id | Exactly one active reservation succeeds |
+| PG-RES-04 | Two Sessions allocate the same physical Court into different SessionCourt rows, then reserve both | CURRENTLY BOTH CAN SUCCEED at DDL level; P0 physical Court gap |
+| PG-RES-05 | Same Player joins two Sessions as different SessionParticipant IDs; reserve both | CURRENTLY BOTH CAN SUCCEED at DDL level; P0 Player gap |
+| PG-RES-06 | Parent released but one child remains active | CURRENTLY CAN COMMIT; demonstrates release-consistency gap |
+| PG-RES-07 | Child REPLACED while parent active and other current children remain | ACCEPT only if lifecycle contract explicitly allows it |
+| PG-RES-08 | Two concurrent replacements target the same replacement Player | Exactly one business operation should win after Player-level invariant exists |
+
+### F. Legacy V18 fixtures and replay safety
+
+| Test ID | V18 fixture | Expected after proposed/corrected cutover |
+|---|---|---|
+| PG-LEGACY-01 | arrived_at set, acknowledged_at NULL | acknowledged_at becomes arrived_at |
+| PG-LEGACY-02 | acknowledged legacy TurnCall | Generation=1 + LEGACY attempt rows; no new PENDING attempt |
+| PG-LEGACY-03 | cancelled legacy TurnCall | LEGACY rows retained; no replay |
+| PG-LEGACY-04 | pending legacy TurnCall with reminder_count 0 and next_reminder_at non-NULL | Must not be claimed after cutover |
+| PG-LEGACY-05 | pending legacy TurnCall with reminder_count 1 or 2 | Must not receive duplicate post-cutover automatic sends |
+| PG-LEGACY-06 | legacy TurnCall with reminder_count 3 | Must remain terminal for automatic attempts |
+| PG-LEGACY-07 | run old scheduler and new scheduler against cutover fixture in controlled compatibility test | No duplicate notification |
+| PG-LEGACY-08 | inspect LEGACY attempt records | Must be documented as migration markers, not observed delivery proof |
+
+### G. Parent/child release concurrency
+
+| Test ID | Race | Expected result |
+|---|---|---|
+| PG-RACE-01 | ACK vs Match cancellation | No PLAYING transition after cancellation; audit retained |
+| PG-RACE-02 | fourth ACK vs Participant replacement | Exactly one coherent four-person composition reaches PLAYING |
+| PG-RACE-03 | parent release vs child replacement | No committed parent-released / child-active invalid state |
+| PG-RACE-04 | Court reservation in Session A vs Session B for same physical Court | Exactly one wins after physical-Court invariant is added |
+| PG-RACE-05 | Player reservation in Session A vs Session B for same Player | Exactly one wins after Player-level invariant is added |
+
+## 11. Exact validation evidence at reviewed commit
+
+### 11.1 Proposed PostgreSQL test is incomplete
+
+Notify04ProposedV19DdlPostgresTest.java only checks:
+- V18 Flyway head before fixture;
+- five tables exist;
+- selected constraints exist;
+- append-only trigger exists.
+
+It does not test:
+- CHECK NULL/UNKNOWN cases;
+- RESTRICT behavior;
+- replacement;
+- exactly four;
+- cross-Session physical Court/Player conflicts;
+- legacy populated TurnCalls;
+- replay prevention;
+- concurrency.
+
+### 11.2 Test harness defect
+
+Notify04ProposedV19DdlPostgresTest.java:38-45 correctly asserts Flyway head = "18" before applying fixture.
+
+Lines 80-86 re-read the same Flyway head but request Integer and assert it equals 5. That is inconsistent with the test's own purpose and with the earlier V18 assertion.
+
+The expected post-fixture Flyway head must remain 18 because proposed-v19.sql is outside Flyway locations.
+
+### 11.3 CI exact commit
+
+For d731f3cac9975743d67a0528dfee3b1cb760dc06:
+- Player PWA Compatibility workflow run 47170082025: FAILURE.
+- backend-push job failed during test compilation before DDL validation.
+- reported compilation errors include stale MatchService constructors in two tests and a missing PlayerTurnMessage.forMatch method.
+- frontend-unit also failed; browser-simulation was cancelled.
+
+Therefore no exact-head CI PASS is claimed.
+
+## 12. PM decision package
+
+### ACCEPTED AS IMPROVEMENTS
+
+- Exact public/sports_private schema qualification.
+- New Match triple candidate key for reservation identity.
+- New TurnCall acknowledgement identity candidate key.
+- Reservation parent UNIQUE(match_id, session_id).
+- Reservation child composite parent FK.
+- SessionParticipant same-Session FKs.
+- Player acknowledgement actor_ref bound to SessionParticipant and actor_type=PLAYER.
+- ARRIVED→ACK deterministic legacy backfill.
+- Append-only acknowledgement mutation trigger.
+- RESTRICT as an explicit retention choice, subject to lifecycle redesign described above.
+
+### CHANGES REQUIRED
+
+1. Fix CHECK three-valued logic for claim_expires_at and both release CHECKs.
+2. Protect physical Court conflicts across Sessions at database level for new writes.
+3. Protect same Player conflicts across Sessions at database level for new writes.
+4. Reconcile reservation history RESTRICT with mutable MatchParticipant replacement.
+5. Define and test parent/child release consistency.
+6. Define exactly-four current reservation participant invariant and concurrency behavior.
+7. Define legacy scheduler cutover so existing V18 TurnCalls cannot replay.
+8. Harden FK-04 TurnCall new-write integrity.
+9. Produce separate new-write protection / legacy validation plan for FK-01..04 without blind repair.
+10. Fix disposable PostgreSQL test and run the negative matrix.
+11. Obtain exact-head green regression evidence before requesting final DDL approval.
+
+### BLOCKED
+
+- Production legacy violation counts and cleanup plan remain BLOCKED because production DB access is prohibited.
+- Exact DB constraint design for FK-01 and global FK-03 remains BLOCKED pending a separately reviewed schema/trigger design; do not guess or denormalize ownership.
+- No executable V19 or production migration is authorized by this review.
+
+## 13. Final Team B recommendation
+
+**CHANGES REQUIRED — DO NOT APPROVE EXECUTABLE V19 YET.**
+
+The DDL is materially improved and the earlier reservation parent/child Session defect is fixed, but the remaining P0 findings affect correctness under NULL semantics, replacement, cross-Session resource conflicts and legacy notification cutover.
+
+PM remains the final approver. Team B made no changes to Team C branch, source or migration files.
