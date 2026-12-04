@@ -277,7 +277,42 @@ class Notify04DurableRuntimeIntegrationTest {
         assertThat(count("SELECT count(*) FROM sports_private.match_call_reservations WHERE match_id=? AND release_reason='CANCELLED'",cancelled)).isOne();
         assertThat(count("SELECT count(*) FROM sports_private.turn_call_notification_attempts a JOIN sports_private.turn_calls tc ON tc.id=a.turn_call_id WHERE tc.match_id=? AND a.status='SUPPRESSED'",cancelled)).isEqualTo(12);
         assertThat(turnCalls.claimDue()).isEmpty();
+        verifyRestrictedRoles();
         assertThat(jdbc.queryForObject("SELECT version FROM flyway_schema_history WHERE success AND version IS NOT NULL ORDER BY installed_rank DESC LIMIT 1",String.class)).isEqualTo("18");
+    }
+
+    private void verifyRestrictedRoles() throws Exception {
+        apply("db/notify04/durable-role-fixture.sql");
+        RuntimeFixture roleFixture = createFixture(1,4);
+        UUID match = createMatchFor(roleFixture,0,roleFixture.participantIds());
+        durableClock.align();
+        start(match);
+        List<TurnCall> claims = transactions.execute(tx -> {
+            jdbc.execute("SET LOCAL ROLE notify04_worker_test");
+            return turnCalls.claimDue();
+        });
+        assertThat(claims).hasSize(4);
+        UUID player = roleFixture.participantIds().getFirst();
+        UUID call = call(match, player);
+        UUID token = token(player);
+        transactions.executeWithoutResult(tx -> {
+            jdbc.execute("SET LOCAL ROLE notify04_runtime_test");
+            turnCalls.acknowledge(token, call);
+        });
+        assertThat(count("SELECT count(*) FROM sports_private.turn_call_acknowledgements WHERE turn_call_id=?", call)).isOne();
+        assertThatThrownBy(() -> transactions.executeWithoutResult(tx -> {
+            jdbc.execute("SET LOCAL ROLE notify04_runtime_test");
+            jdbc.update("DELETE FROM sports_private.turn_call_acknowledgements WHERE turn_call_id=?",call);
+        })).isInstanceOf(org.springframework.dao.DataAccessException.class);
+        assertThatThrownBy(() -> transactions.executeWithoutResult(tx -> {
+            jdbc.execute("SET LOCAL ROLE notify04_worker_test");
+            jdbc.execute("TRUNCATE sports_private.turn_call_notification_attempts");
+        })).isInstanceOf(org.springframework.dao.DataAccessException.class);
+        assertThatThrownBy(() -> transactions.executeWithoutResult(tx -> {
+            jdbc.execute("SET LOCAL ROLE notify04_worker_test");
+            jdbc.update("UPDATE sports_private.turn_call_acknowledgements SET action='ARRIVED' WHERE turn_call_id=?",call);
+        })).isInstanceOf(org.springframework.dao.DataAccessException.class);
+        mockMvc.perform(post("/api/matches/{matchId}/cancel",match)).andExpect(status().isOk());
     }
 
     private int count(String sql,Object... args) { return jdbc.queryForObject(sql,Integer.class,args); }

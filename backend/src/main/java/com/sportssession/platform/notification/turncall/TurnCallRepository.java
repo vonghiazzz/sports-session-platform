@@ -347,6 +347,7 @@ public class TurnCallRepository {
     }
 
     public boolean existsActiveCallForCourt(UUID courtId, UUID excludedMatchId) {
+        if (durableSchema && ledger.reservedCourt(courtId, excludedMatchId)) return true;
         Boolean reserved = jdbc.queryForObject("""
                 SELECT EXISTS (
                     SELECT 1 FROM public.matches m
@@ -365,6 +366,7 @@ public class TurnCallRepository {
     }
 
     public boolean existsActiveCallForParticipant(UUID participantId, UUID excludedMatchId) {
+        if (durableSchema && ledger.reservedPlayer(participantId, excludedMatchId)) return true;
         Boolean reserved = jdbc.queryForObject("""
                 SELECT EXISTS (
                     SELECT 1 FROM public.match_participants mp

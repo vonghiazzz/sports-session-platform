@@ -37,6 +37,23 @@ final class DurableTurnCallLedger {
                 """, ts(now), match);
     }
 
+    boolean reservedCourt(UUID court, UUID excludedMatch) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM sports_private.match_call_reservations
+                  WHERE court_id=? AND released_at IS NULL
+                    AND (CAST(? AS uuid) IS NULL OR match_id<>CAST(? AS uuid)))
+                """, Boolean.class, court, excludedMatch, excludedMatch));
+    }
+
+    boolean reservedPlayer(UUID participant, UUID excludedMatch) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM sports_private.match_call_reservation_participants
+                  WHERE player_id=(SELECT player_id FROM public.session_participants WHERE id=?)
+                    AND released_at IS NULL
+                    AND (CAST(? AS uuid) IS NULL OR match_id<>CAST(? AS uuid)))
+                """, Boolean.class, participant, excludedMatch, excludedMatch));
+    }
+
     boolean lockActiveParent(UUID match) {
         return !jdbc.queryForList("""
                 SELECT match_id FROM sports_private.match_call_reservations
