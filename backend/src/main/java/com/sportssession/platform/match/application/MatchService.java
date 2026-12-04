@@ -30,8 +30,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.event.TransactionPhase;
-import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.context.event.EventListener;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -418,47 +417,45 @@ public class MatchService {
         return new StartedMatch(matchEntity.toDomain(), composition);
     }
 
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @EventListener
+    @Transactional(propagation = Propagation.MANDATORY)
     public void onTurnCallAcknowledged(TurnCallAcknowledged event) {
         MatchEntity matchEntity = matchRepository.findByIdForUpdate(event.matchId()).orElse(null);
         if (matchEntity == null || matchEntity.getStatus() != MatchStatus.CREATED) {
             return;
         }
-        if (!turnCallService.isFullyAcknowledged(event.matchId())) {
-            return;
-        }
-
         Match match = matchEntity.toDomain();
-        Session session = sessionRuntimeLookup.requireSessionForUpdate(match.sessionId());
-        if (session.status() != SessionStatus.IN_PROGRESS) {
-            return; // ACKs remain committed; a duplicate ACK request can safely retry.
-        }
-
-        SessionCourt sessionCourt = sessionRuntimeLookup.requireScopedSessionCourtForUpdate(
-                match.sessionId(), match.sessionCourtId()
-        );
-        if (sessionCourt.status() != SessionCourtStatus.AVAILABLE) {
-            return;
-        }
-        CourtEntity court = courtRepository.findByIdForUpdate(sessionCourt.courtId()).orElse(null);
-        if (court == null || !court.isActive()) {
-            return;
-        }
-
         List<MatchParticipant> composition = validatePersistedComposition(
                 matchParticipantRepository.findAllByMatchIdOrderByTeamSideAscTeamSlotAsc(match.id())
                         .stream().map(MatchParticipantEntity::toDomain).toList()
         );
         List<UUID> participantIds = composition.stream()
                 .map(MatchParticipant::sessionParticipantId).sorted().toList();
+        if (!turnCallService.isFullyAcknowledged(match.id(), Set.copyOf(participantIds))) return;
+
+        Session session = sessionRuntimeLookup.requireSessionForUpdate(match.sessionId());
+        if (session.status() != SessionStatus.IN_PROGRESS) {
+            throw new MatchResourceConflictException("Session is no longer active");
+        }
+
+        SessionCourt sessionCourt = sessionRuntimeLookup.requireScopedSessionCourtForUpdate(
+                match.sessionId(), match.sessionCourtId()
+        );
+        if (sessionCourt.status() != SessionCourtStatus.AVAILABLE) {
+            throw new MatchResourceConflictException("Reserved Court is no longer available");
+        }
+        CourtEntity court = courtRepository.findByIdForUpdate(sessionCourt.courtId()).orElse(null);
+        if (court == null || !court.isActive()) {
+            throw new MatchResourceConflictException("Reserved physical Court is no longer active");
+        }
+
         List<SessionParticipant> participants = sessionRuntimeLookup.requireSessionParticipantsForUpdate(
                 match.sessionId(), participantIds
         );
         if (participants.size() != 4 || participants.stream()
                 .anyMatch(participant -> participant.status() != ParticipantStatus.WAITING
                         || !participant.sessionId().equals(match.sessionId()))) {
-            return;
+            throw new MatchResourceConflictException("Reserved participants are no longer available");
         }
 
         Instant startTime = clock.instant();

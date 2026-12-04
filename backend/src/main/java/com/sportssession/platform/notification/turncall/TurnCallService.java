@@ -68,10 +68,11 @@ public class TurnCallService {
     }
 
     @Transactional(readOnly = true)
-    public boolean isFullyAcknowledged(UUID matchId) {
+    public boolean isFullyAcknowledged(UUID matchId, Set<UUID> currentParticipants) {
         List<TurnCall> calls = repository.findActiveForMatch(matchId);
         return calls.size() == 4
-                && calls.stream().map(TurnCall::sessionParticipantId).distinct().count() == 4
+                && currentParticipants.size() == 4
+                && calls.stream().map(TurnCall::sessionParticipantId).collect(Collectors.toSet()).equals(currentParticipants)
                 && calls.stream().allMatch(call ->
                         call.cancelledAt() == null
                                 && (call.acknowledgedAt() != null || call.arrivedAt() != null)
@@ -178,6 +179,7 @@ public class TurnCallService {
 
     @Transactional
     public TurnCall acknowledge(UUID token, UUID callId) {
+        repository.lockAcknowledgementScope(token, callId);
         Instant now = clock.instant();
         if (repository.acknowledge(token, callId, now) == 0) {
             throw new TurnCallNotFoundException();
@@ -195,6 +197,7 @@ public class TurnCallService {
 
     @Transactional
     public TurnCall markArrived(UUID token, UUID callId) {
+        repository.lockAcknowledgementScope(token, callId);
         Instant now = clock.instant();
         if (repository.arrive(token, callId, now) == 0) {
             throw new TurnCallNotFoundException();

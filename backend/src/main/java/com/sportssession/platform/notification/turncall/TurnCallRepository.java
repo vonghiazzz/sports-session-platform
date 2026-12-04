@@ -68,6 +68,17 @@ public class TurnCallRepository {
                   AND tc.acknowledged_at IS NULL
                   AND tc.arrived_at IS NULL
                   AND tc.cancelled_at IS NULL
+                  AND EXISTS (
+                    SELECT 1 FROM public.matches m
+                    JOIN public.sessions s ON s.id = m.session_id
+                    JOIN public.match_participants mp ON mp.match_id = m.id
+                    JOIN public.session_participants sp ON sp.id = mp.session_participant_id
+                    WHERE m.id = tc.match_id AND s.id = tc.session_id
+                      AND sp.id = tc.session_participant_id AND sp.session_id = s.id
+                      AND sp.player_id = tc.player_id
+                      AND m.status IN ('CREATED', 'PLAYING')
+                      AND s.status = 'IN_PROGRESS'
+                  )
                   AND tc.reminder_count < 3
                   AND ? < tc.expires_at
                 ORDER BY tc.next_reminder_at, tc.id
@@ -100,11 +111,22 @@ public class TurnCallRepository {
         Boolean deliverable = jdbc.queryForObject("""
                 SELECT EXISTS (
                     SELECT 1
-                    FROM sports_private.turn_calls
+                    FROM sports_private.turn_calls tc
                     WHERE id = ?
                       AND acknowledged_at IS NULL
                       AND arrived_at IS NULL
                       AND cancelled_at IS NULL
+                  AND EXISTS (
+                    SELECT 1 FROM public.matches m
+                    JOIN public.sessions s ON s.id = m.session_id
+                    JOIN public.match_participants mp ON mp.match_id = m.id
+                    JOIN public.session_participants sp ON sp.id = mp.session_participant_id
+                    WHERE m.id = tc.match_id AND s.id = tc.session_id
+                      AND sp.id = tc.session_participant_id AND sp.session_id = s.id
+                      AND sp.player_id = tc.player_id
+                      AND m.status IN ('CREATED', 'PLAYING')
+                      AND s.status = 'IN_PROGRESS'
+                  )
                       AND ? < expires_at
                 )
                 """, Boolean.class, id, ts(now));
@@ -135,6 +157,26 @@ public class TurnCallRepository {
                 """, ts(now), ts(now), matchId, sessionParticipantId);
     }
 
+    // Serialize ACK/ARRIVED against Match replacement and cancellation before touching a call.
+    // Match -> Session is the same lock order as existing Match start.
+    public void lockAcknowledgementScope(UUID token, UUID callId) {
+        List<UUID> matches = jdbc.queryForList("""
+                SELECT m.id
+                FROM public.matches m
+                JOIN sports_private.turn_calls tc ON tc.match_id = m.id
+                JOIN public.session_participants sp ON sp.id = tc.session_participant_id
+                WHERE tc.id = ? AND sp.personal_access_token = ?
+                FOR UPDATE OF m
+                """, UUID.class, callId, token);
+        if (matches.size() != 1) throw new TurnCallNotFoundException();
+        List<UUID> sessions = jdbc.queryForList("""
+                SELECT s.id FROM public.sessions s
+                JOIN public.matches m ON m.session_id = s.id
+                WHERE m.id = ? FOR UPDATE OF s
+                """, UUID.class, matches.getFirst());
+        if (sessions.size() != 1) throw new TurnCallNotFoundException();
+    }
+
     public int acknowledge(UUID token, UUID callId, Instant now) {
         return jdbc.update("""
                 UPDATE sports_private.turn_calls tc
@@ -145,6 +187,17 @@ public class TurnCallRepository {
                     SELECT sp.id FROM public.session_participants sp WHERE sp.personal_access_token = ?
                   )
                   AND tc.cancelled_at IS NULL
+                  AND EXISTS (
+                    SELECT 1 FROM public.matches m
+                    JOIN public.sessions s ON s.id = m.session_id
+                    JOIN public.match_participants mp ON mp.match_id = m.id
+                    JOIN public.session_participants sp ON sp.id = mp.session_participant_id
+                    WHERE m.id = tc.match_id AND s.id = tc.session_id
+                      AND sp.id = tc.session_participant_id AND sp.session_id = s.id
+                      AND sp.player_id = tc.player_id
+                      AND m.status IN ('CREATED', 'PLAYING')
+                      AND s.status = 'IN_PROGRESS'
+                  )
                 """, ts(now), ts(now), callId, token);
     }
 
@@ -162,6 +215,17 @@ public class TurnCallRepository {
                     WHERE sp.personal_access_token = ?
                   )
                   AND tc.cancelled_at IS NULL
+                  AND EXISTS (
+                    SELECT 1 FROM public.matches m
+                    JOIN public.sessions s ON s.id = m.session_id
+                    JOIN public.match_participants mp ON mp.match_id = m.id
+                    JOIN public.session_participants sp ON sp.id = mp.session_participant_id
+                    WHERE m.id = tc.match_id AND s.id = tc.session_id
+                      AND sp.id = tc.session_participant_id AND sp.session_id = s.id
+                      AND sp.player_id = tc.player_id
+                      AND m.status IN ('CREATED', 'PLAYING')
+                      AND s.status = 'IN_PROGRESS'
+                  )
                 """, ts(now), ts(now), ts(now), callId, token);
     }
 

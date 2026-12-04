@@ -181,7 +181,7 @@ public class SessionService {
 
     @Transactional
     public Session cancelSession(UUID sessionId) {
-        SessionEntity entity = findSessionEntity(sessionId);
+        SessionEntity entity = findSessionEntityForUpdate(sessionId);
 
         Instant now = clock.instant();
 
