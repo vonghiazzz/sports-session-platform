@@ -785,6 +785,31 @@ class StartMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
     }
 
     @Test
+    void v18ReplacementBackToHistoricalParticipantFailsClosedWithoutLosingCurrentCall() throws Exception {
+        RuntimeFixture fixture = createFixture(1, 5);
+        List<UUID> starters = fixture.participantIds().subList(0, 4);
+        UUID a = starters.getFirst();
+        UUID b = fixture.participantIds().getLast();
+        UUID matchId = createMatchFor(fixture, 0, starters);
+        start(matchId).andExpect(status().isOk());
+        UUID oldCall = turnCallId(matchId, a);
+        acknowledge(matchId, a);
+        mockMvc.perform(post("/api/matches/{matchId}/participants/{participantId}/replace", matchId, a)
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content("{\"replacementSessionParticipantId\":\"" + b + "\"}"))
+                .andExpect(status().isOk());
+        UUID bCall = turnCallId(matchId, b);
+        mockMvc.perform(post("/api/matches/{matchId}/participants/{participantId}/replace", matchId, b)
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content("{\"replacementSessionParticipantId\":\"" + a + "\"}"))
+                .andExpect(status().isConflict());
+        assertThat(composition(matchId).stream().map(MatchParticipant::sessionParticipantId)).contains(b).doesNotContain(a);
+        assertThat(turnCalls.listForSession(fixture.sessionId()).stream().map(TurnCall::id)).contains(bCall).doesNotContain(oldCall);
+        assertThat(turnCallCount(matchId)).isEqualTo(5);
+        assertThat(match(matchId).status()).isEqualTo(MatchStatus.CREATED);
+    }
+
+    @Test
     void hostCanReplaceMissingPlayerInPlayingMatchAndRotateTurnCall() throws Exception {
         RuntimeFixture fixture = createFixture(1, 5);
         List<UUID> starters = fixture.participantIds().subList(0, 4);
