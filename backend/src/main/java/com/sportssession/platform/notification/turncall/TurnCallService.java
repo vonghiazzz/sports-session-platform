@@ -1,7 +1,7 @@
 package com.sportssession.platform.notification.turncall;
 
 import com.sportssession.platform.match.application.MatchCancelled;
-import com.sportssession.platform.match.application.MatchResourceConflictException;
+import com.sportssession.platform.match.domain.MatchResourceConflictException;
 import com.sportssession.platform.match.application.MatchParticipantReplaced;
 import com.sportssession.platform.session.realtime.PlayerSessionRealtimeReason;
 import com.sportssession.platform.session.realtime.PlayerSessionSnapshotChanged;
