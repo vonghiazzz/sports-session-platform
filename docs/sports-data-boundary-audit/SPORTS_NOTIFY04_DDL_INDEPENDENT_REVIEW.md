@@ -708,3 +708,185 @@ No exact-head PostgreSQL DDL PASS can be claimed.
 7. backend exact-head CI fails before DDL tests.
 
 No additional audit expansion, source modification, migration, production DB access, EOP/IAM work, merge or deployment was performed.
+---
+
+## 15. PM Round 4 — database integrity acceptance checkpoint
+
+**Reviewed Team C head:** e7daaf874d2b8d1d7e513ff255cc909f5575ea07
+
+**Codex evidence:** Issue #105 comment 7398346459
+
+**PM directive:** Issue #104 comment 7398384292
+
+**Scope:** actionable remaining database/runtime integrity only. Prior Sports Data Audit, FK Matrix and DDL review remain accepted and are not repeated.
+
+**Recommendation:** **V19 APPROVAL BLOCKED / TEAM C RUNTIME HEAD REGRESSION PASS**.
+
+Exact-head GitHub Actions run 47245572334 is green for backend-push, frontend-unit and player-pwa-browser-simulation. Backend log independently confirms Notify04ProposedV19DdlPostgresTest PASS, 781 backend tests with 0 failures/errors/skips, PostgreSQL 18.4 and BUILD SUCCESS.
+
+### 15.1 Deferred OLD/NEW identities
+
+**Unresolved blocker — reservation membership trigger.**
+
+`sports_private.check_call_reservation_membership()` still selects one target only:
+- DELETE → OLD.match_id
+- INSERT/UPDATE → NEW.match_id
+
+Therefore a key-changing UPDATE on either `match_call_reservation_participants.match_id` or `public.match_participants.match_id` can validate the new Match but not revalidate the old Match.
+
+Team C must choose one explicit invariant:
+1. make Match identity immutable for these rows and reject key-changing UPDATEs; or
+2. validate both OLD.match_id and NEW.match_id when they differ.
+
+Do not rely only on current application behavior if the database trigger is intended to protect all new writes.
+
+**Attempt-slot OLD/NEW risk is largely closed by immutability.** `reject_call_attempt_replay()` now rejects changes to `(turn_call_id, generation, attempt_number, scheduled_at)` and rejects DELETE/TRUNCATE. The FK from attempts to generation also prevents moving a populated generation identity. Codex should still add direct negative tests proving attempt-key and generation-key mutation are rejected.
+
+### 15.2 Concurrent reservation changes
+
+**Accepted at key level:** partial UNIQUE indexes now protect physical `court_id` and physical `player_id`, so cross-Session competing inserts have database-level conflict protection once reservation rows are authoritative.
+
+**Unresolved evidence:** the deferred exactly-four trigger has no direct concurrent reservation-table test. The DDL comment says future writers must lock the parent, but no production Java writer exists for the reservation tables yet.
+
+Required disposable PostgreSQL race:
+- create one valid active reservation;
+- run two concurrent participant-composition changes against the same parent;
+- prove one coherent four-player composition at commit and no lost OLD-parent validation;
+- separately prove same physical Court and same Player races allow only one active reservation.
+
+Current TurnCall-based runtime concurrency tests are green, including competing Sessions on the same physical Court and same physical Players, but those tests do not exercise the proposed reservation tables.
+
+### 15.3 Exactly-four invariant
+
+The deferred reservation trigger is logically intended to enforce:
+- active parent → exactly four active reservation children;
+- active child set equals current MatchParticipant set;
+- released parent → zero active children.
+
+However `Notify04ProposedV19DdlPostgresTest` does not insert reservation parent/child rows at all; it only checks those tables/constraints exist.
+
+Before V19 approval Codex must execute direct negatives:
+- active parent with 0, 3 or 5 children → commit REJECT;
+- four children with one not in MatchParticipant → REJECT;
+- four children matching current MatchParticipant set → ACCEPT;
+- key-changing child/MatchParticipant UPDATE must preserve both OLD and NEW parent invariants.
+
+### 15.4 Parent-child release consistency
+
+Current trigger proves only active-count consistency. It does not prove release reason/timestamp semantics.
+
+Required terminal policy:
+- a parent released as STARTED/CANCELLED/COMPLETED must have no active children at commit;
+- children that were current at the terminal transition must receive the approved corresponding terminal release reason in the same transaction;
+- historical rows already released as REPLACED remain REPLACED;
+- release timestamps must not precede reservation timestamps.
+
+Team C/Codex must either enforce this at database level or explicitly document it as a transactional runtime invariant and test it under concurrent replacement/cancel/start.
+
+### 15.5 Physical Court / Player conflicts across Sessions
+
+**Schema direction accepted:**
+- `uk_match_call_reservations_active_court` is on physical `court_id` WHERE parent is active;
+- `uk_match_call_reservations_active_participant` is on physical `player_id` WHERE participant reservation is active;
+- composite FKs bind those physical identities to SessionCourt/SessionParticipant records.
+
+**Runtime boundary remains unresolved:** Java does not write these reservation tables, so these indexes currently protect only review-fixture rows, not actual CALLING runtime state.
+
+### 15.6 Runtime / job database roles
+
+**BLOCKED.** PR #107 contains no `GRANT`, `CREATE ROLE` or `SET ROLE` for the proposed objects. The source configuration exposes one Spring datasource and Flyway uses that datasource; no separate migration/runtime/notification-job principal is configured in source.
+
+The DDL only revokes UPDATE/DELETE/TRUNCATE on `turn_call_acknowledgements` from PUBLIC. That is not a complete runtime/job privilege model.
+
+Before executable migration approval provide one of:
+- an approved single-principal model, explicitly stating that trigger enforcement is the security boundary; or
+- separate migration-owner/runtime/job roles with least-privilege grants.
+
+Codex should verify the chosen model in disposable PostgreSQL with role-specific positive/negative statements. Do not inspect production role membership for this task.
+
+### 15.7 Append-only audit and retention
+
+**Accepted improvements:**
+- acknowledgement rows reject UPDATE, DELETE and TRUNCATE;
+- notification attempts reject DELETE/TRUNCATE, immutable identity changes, replay to PENDING, and invalid terminal transitions;
+- RESTRICT chains retain TurnCall-linked audit/history.
+
+**Remaining decision:** generation metadata (`reason`, `actor_type`, `actor_ref`, `idempotency_key`) has no append-only mutation guard. If generation rows are an audit ledger, make those fields immutable or document the exact fields allowed to change and test the policy.
+
+Retention also means parent deletion can be blocked by historical notification/audit rows. That should remain an explicit retention decision, not an accidental cascade workaround.
+
+### 15.8 Atomic migration and populated legacy backfill
+
+Codex independently observed that the proposed SQL succeeds when executed as one transaction and can fail under statement-by-statement autocommit because deferred generation cardinality fires before all three attempt rows exist.
+
+**Required final migration contract:** V19 must execute atomically in one PostgreSQL transaction. No non-transactional statement may be introduced without redesigning the backfill/trigger ordering.
+
+Add rollback proof on disposable PostgreSQL:
+- inject a failure after schema creation but before backfill completion;
+- verify the whole migration rolls back to a valid V18 schema/data state;
+- re-run successfully from the same populated V18 fixture.
+
+**Critical deployment-order blocker:** proposed backfill classifies every existing TurnCall as `LEGACY_CUTOVER` and clears `next_reminder_at`. That assumption is safe only if all TurnCalls present at migration time are truly legacy V18 post-PLAYING calls.
+
+The new Team C runtime is V18-compatible and creates pre-start CALLING TurnCalls. If that runtime is deployed before V19 and a CALLING match exists at migration time, the current backfill would mark those active calls LEGACY and disable their reminders.
+
+Conversely, applying V19 while runtime still uses only V18 TurnCall scheduler columns leaves the five new tables non-authoritative.
+
+Therefore PM approval requires an explicit cutover protocol: feature flag/write freeze/deployment ordering or a backfill predicate that safely distinguishes active CALLING state. Mixed-version behavior must be tested.
+
+### 15.9 Notification replay prevention
+
+**Accepted for true legacy rows:**
+- ARRIVED-without-ACK is normalized;
+- three LEGACY marker attempts are created;
+- existing non-NULL `next_reminder_at` values are cleared;
+- attempt history cannot be recycled to PENDING;
+- claim crash-recovery test consumes the same slot instead of creating a fourth attempt.
+
+**Blocked for production cutover:** Java runtime still claims reminders from `turn_calls.next_reminder_at/reminder_count`; it does not claim from `turn_call_notification_attempts`. The new ledger cannot be considered the authoritative scheduler until runtime integration and mixed-version cutover are proven.
+
+### 15.10 Actual Java usage of all five proposed tables
+
+Independent PR #107 patch scan at e7daaf8 confirms these table names appear only in:
+- `backend/src/test/resources/db/notify04/proposed-v19.sql`;
+- `backend/src/test/java/com/sportssession/platform/notification/turncall/Notify04ProposedV19DdlPostgresTest.java`.
+
+No production Java repository/service/job currently reads or writes:
+1. `match_call_reservations`;
+2. `match_call_reservation_participants`;
+3. `turn_call_notification_generations`;
+4. `turn_call_notification_attempts`;
+5. `turn_call_acknowledgements`.
+
+Current production-path Java still uses `sports_private.turn_calls` for CALLING reservation signals, reminder scheduling and ACK/ARRIVED state.
+
+**This is the primary integration blocker for V19 approval.** Review-only schema correctness is not equivalent to runtime integration.
+
+### 15.11 Concise acceptance checklist for Team C + Codex
+
+- [ ] Reservation trigger either rejects Match identity changes or validates both OLD and NEW parents.
+- [ ] Negative tests prove OLD-parent and NEW-parent integrity on key-changing reservation/MatchParticipant writes.
+- [ ] Direct PostgreSQL tests prove active reservation commits with exactly four and rejects 0/3/5/mismatched children.
+- [ ] Concurrent same-parent reservation composition test passes without lost invariant.
+- [ ] Concurrent cross-Session same `court_id` test allows one active reservation only.
+- [ ] Concurrent cross-Session same `player_id` test allows one active reservation only.
+- [ ] Parent terminal release and child release reasons/timestamps follow one documented policy and race tests pass.
+- [ ] Runtime/job/migration DB principal model is documented and role-specific grants are tested in disposable PostgreSQL.
+- [ ] Acknowledgement and attempt append-only rules remain enforced; generation mutability policy is explicit.
+- [ ] Executable V19, if later approved, is a single atomic PostgreSQL/Flyway transaction with rollback proof.
+- [ ] Populated V18 migration test includes ARRIVED-without-ACK and active reminder rows.
+- [ ] Cutover test covers an active CALLING TurnCall so it cannot be misclassified as LEGACY or silently lose reminders.
+- [ ] Runtime creates/updates/releases `match_call_reservations` and `match_call_reservation_participants` transactionally.
+- [ ] Runtime creates generation + exactly three attempt rows and scheduler claims from attempt rows after cutover.
+- [ ] ACK/ARRIVED runtime appends `turn_call_acknowledgements` rows with idempotency.
+- [ ] After cutover, no production scheduling logic depends on legacy `turn_calls.next_reminder_at/reminder_count`, except an explicitly bounded compatibility path.
+- [ ] Exact-head backend + PostgreSQL disposable + frontend/PWA regression remain green.
+- [ ] No executable V19, merge or deployment until PM explicitly approves.
+
+### 15.12 Round 4 handover
+
+**Accepted now:** exact-head Team C regression, corrected PL/pgSQL delimiters, predicate-qualified TurnCall ON CONFLICT, A→B→A fixture proof, physical Court/Player schema keys, append-only attempt/ack guards, populated V18 legacy proof.
+
+**Unresolved blockers:** reservation OLD/NEW identity semantics, reservation-table concurrency evidence, exactly-four direct DB proof, terminal parent/child release semantics, DB role/grant model, generation mutability policy, atomic mixed-version cutover, and production Java integration of all five proposed tables.
+
+No Team C source was modified. No executable migration, production DB access, EOP source inspection, EOP/IAM integration, merge or deployment was performed. PR #100 remains frozen.
