@@ -570,6 +570,63 @@ class StartMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
     }
 
     @Test
+    void competingSessionsCannotReserveSamePhysicalCourt() throws Exception {
+        RuntimeFixture first = createFixture(1, 4);
+        RuntimeFixture second = createRelatedFixture(first, true, false);
+        UUID firstMatch = createMatchFor(first, 0, first.participantIds());
+        UUID secondMatch = createMatchFor(second, 0, second.participantIds());
+        assertOneOkAndOneConflict(runConcurrently(() -> startStatus(firstMatch), () -> startStatus(secondMatch)));
+        assertThat(List.of(turnCallCount(firstMatch), turnCallCount(secondMatch))).containsExactlyInAnyOrder(4, 0);
+    }
+
+    @Test
+    void competingSessionsCannotReserveSamePhysicalPlayersOnDifferentCourts() throws Exception {
+        RuntimeFixture first = createFixture(1, 4);
+        RuntimeFixture second = createRelatedFixture(first, false, true);
+        UUID firstMatch = createMatchFor(first, 0, first.participantIds());
+        UUID secondMatch = createMatchFor(second, 0, second.participantIds());
+        assertOneOkAndOneConflict(runConcurrently(() -> startStatus(firstMatch), () -> startStatus(secondMatch)));
+        assertThat(List.of(turnCallCount(firstMatch), turnCallCount(secondMatch))).containsExactlyInAnyOrder(4, 0);
+    }
+
+    @Test
+    void cancelledSessionRejectsStaleAcknowledgementAndDueCalls() throws Exception {
+        RuntimeFixture fixture = createFixture(1, 4);
+        UUID matchId = createMatchFor(fixture, 0, fixture.participantIds());
+        start(matchId).andExpect(status().isOk());
+        UUID player = fixture.participantIds().getFirst();
+        UUID token = sessionParticipantRepository.findById(player).orElseThrow().getPersonalAccessToken();
+        UUID callId = turnCallId(matchId, player);
+        mockMvc.perform(post("/api/sessions/{sessionId}/cancel", fixture.sessionId())).andExpect(status().isOk());
+        mockMvc.perform(post("/api/player-session-access/{token}/turn-calls/{callId}/ack", token, callId))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/player-session-access/{token}/turn-calls/{callId}/arrive", token, callId))
+                .andExpect(status().isNotFound());
+        assertThat(turnCalls.claimDue()).isEmpty();
+        assertThat(match(matchId).status()).isEqualTo(MatchStatus.CREATED);
+    }
+
+    @Test
+    void fourthAcknowledgementRacingMatchCancellationCannotLeavePlayingCancelledMatch() throws Exception {
+        RuntimeFixture fixture = createFixture(1, 4);
+        UUID matchId = createMatchFor(fixture, 0, fixture.participantIds());
+        start(matchId).andExpect(status().isOk());
+        for (UUID id : fixture.participantIds().subList(0, 3)) acknowledge(matchId, id);
+        UUID fourth = fixture.participantIds().getLast();
+        UUID token = sessionParticipantRepository.findById(fourth).orElseThrow().getPersonalAccessToken();
+        UUID callId = turnCallId(matchId, fourth);
+        List<Integer> results = runConcurrently(
+                () -> mockMvc.perform(post("/api/player-session-access/{token}/turn-calls/{callId}/ack", token, callId)).andReturn().getResponse().getStatus(),
+                () -> mockMvc.perform(post("/api/matches/{matchId}/cancel", matchId)).andReturn().getResponse().getStatus()
+        );
+        assertThat(results.get(0)).isIn(200, 404);
+        assertThat(results.get(1)).isEqualTo(200);
+        assertThat(match(matchId).status()).isEqualTo(MatchStatus.CANCELLED);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM public.session_audit_events WHERE entity_id = ? AND action = 'MATCH_STARTED'", Integer.class, matchId)).isIn(0, 1);
+        assertThat(turnCalls.claimDue()).isEmpty();
+    }
+
+    @Test
     void simultaneousFourthAcknowledgementsStartMatchExactlyOnce() throws Exception {
         RuntimeFixture fixture = createFixture(1, 4);
         UUID matchId = createMatchFor(fixture, 0, fixture.participantIds());
@@ -950,6 +1007,30 @@ class StartMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
     private org.springframework.test.web.servlet.ResultActions start(UUID matchId)
             throws Exception {
         return mockMvc.perform(post("/api/matches/{matchId}/start", matchId));
+    }
+
+    private RuntimeFixture createRelatedFixture(RuntimeFixture original, boolean sameCourt, boolean samePlayers) {
+        Instant now = Instant.now();
+        UUID venueId = sessionRepository.findById(original.sessionId()).orElseThrow().toDomain().venueId();
+        Session session = Session.create(venueId, "Related fixture", SportCode.BADMINTON,
+                MatchFormat.DOUBLES, now.plus(1, ChronoUnit.HOURS), now.plus(3, ChronoUnit.HOURS), now)
+                .start(now.plusSeconds(1));
+        UUID sessionId = sessionRepository.saveAndFlush(SessionEntity.from(session)).getId();
+        UUID physicalCourtId = sameCourt
+                ? court(original.courtIds().getFirst()).courtId()
+                : courtRepository.saveAndFlush(CourtEntity.from(Court.create(venueId,
+                    "Related " + UUID.randomUUID(), SportCode.BADMINTON, true, now))).getId();
+        UUID sessionCourtId = sessionCourtRepository.saveAndFlush(SessionCourtEntity.from(
+                SessionCourt.allocate(sessionId, physicalCourtId, now.plusSeconds(2)))).getId();
+        List<UUID> participants = new ArrayList<>();
+        for (int index = 0; index < 4; index++) {
+            UUID playerId = samePlayers ? participant(original.participantIds().get(index)).playerId()
+                    : playerRepository.saveAndFlush(PlayerEntity.from(Player.create("Related " + UUID.randomUUID(), now))).getId();
+            SessionParticipant waiting = SessionParticipant.register(sessionId, playerId,
+                    index + 1, UUID.randomUUID(), now).checkIn(now.plusSeconds(2));
+            participants.add(sessionParticipantRepository.saveAndFlush(SessionParticipantEntity.from(waiting)).getId());
+        }
+        return new RuntimeFixture(sessionId, List.of(sessionCourtId), participants);
     }
 
     private RuntimeFixture createFixture(int courtCount, int participantCount) {
