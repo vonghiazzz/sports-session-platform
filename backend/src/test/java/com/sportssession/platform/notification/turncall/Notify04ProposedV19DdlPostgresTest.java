@@ -8,6 +8,7 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.Statement;
+import java.sql.Timestamp;
 import java.util.UUID;
 import java.time.Instant;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -167,6 +168,7 @@ class Notify04ProposedV19DdlPostgresTest {
         });
         UUID newA = tx.execute(status -> {
             repository.cancelByMatchParticipant(old.matchId(), replacementParticipant, t.plusSeconds(1));
+            jdbc.update("UPDATE sports_private.turn_call_notification_attempts SET status='SUPPRESSED' WHERE turn_call_id=? AND status='PENDING'", bCall);
             jdbc.update("UPDATE public.match_participants SET session_participant_id = ? WHERE match_id = ? AND session_participant_id = ?",
                     a, old.matchId(), replacementParticipant);
             assertThat(repository.insertForParticipant(old.matchId(), old.sessionId(), old.courtId(), a, t.plusSeconds(1))).isOne();
@@ -188,26 +190,48 @@ class Notify04ProposedV19DdlPostgresTest {
         // Simulate committed claim, lost process, fresh JDBC client. Never retry an
         // uncertain send; terminally consume the same slot, not a fourth slot.
         UUID claimToken = UUID.randomUUID();
+        Instant claimTime = t.plusSeconds(1);
+        Instant leaseEnd = claimTime.plusSeconds(1);
+        assertThatThrownBy(() -> jdbc.update("""
+                UPDATE sports_private.turn_call_notification_attempts
+                SET status='CLAIMED', claim_token=?, claimed_at=?
+                WHERE turn_call_id=? AND generation=1 AND attempt_number=1
+                """, claimToken, Timestamp.from(claimTime), newA))
+                .isInstanceOf(org.springframework.dao.DataAccessException.class);
         assertThat(jdbc.update("""
                 UPDATE sports_private.turn_call_notification_attempts
-                SET status='CLAIMED', claim_token=?, claimed_at=now(), claim_expires_at=now()+interval '1 second'
+                SET status='CLAIMED', claim_token=?, claimed_at=?, claim_expires_at=?
                 WHERE turn_call_id=? AND generation=1 AND attempt_number=1 AND status='PENDING'
-                """, claimToken, newA)).isOne();
+                """, claimToken, Timestamp.from(claimTime), Timestamp.from(leaseEnd), newA)).isOne();
         JdbcTemplate restarted = new JdbcTemplate(source);
         assertThat(restarted.update("""
                 UPDATE sports_private.turn_call_notification_attempts
-                SET status='CLAIMED', claim_token=gen_random_uuid(), claimed_at=now(), claim_expires_at=now()+interval '1 second'
+                SET status='CLAIMED', claim_token=gen_random_uuid(), claimed_at=?, claim_expires_at=?
                 WHERE turn_call_id=? AND generation=1 AND attempt_number=1 AND status='PENDING'
-                """, newA)).isZero();
-        assertThat(restarted.update("""
+                """, Timestamp.from(claimTime), Timestamp.from(leaseEnd), newA)).isZero();
+        String consumeExpired = """
                 UPDATE sports_private.turn_call_notification_attempts
-                SET status='FAILED', failed_at=claim_expires_at, failure_code='UNKNOWN_AFTER_CLAIM'
-                WHERE turn_call_id=? AND generation=1 AND attempt_number=1 AND status='CLAIMED' AND claim_token=?
-                """, newA, claimToken)).isOne();
+                SET status='FAILED', failed_at=?, failure_code='UNKNOWN_AFTER_CLAIM'
+                WHERE turn_call_id=? AND generation=1 AND attempt_number=1 AND status='CLAIMED'
+                  AND claim_token=? AND claim_expires_at<=?
+                """;
+        assertThat(restarted.update(consumeExpired, Timestamp.from(claimTime), newA, claimToken,
+                Timestamp.from(claimTime))).isZero();
+        assertThat(restarted.update(consumeExpired, Timestamp.from(leaseEnd), newA, claimToken,
+                Timestamp.from(leaseEnd))).isOne();
+        assertThatThrownBy(() -> restarted.update("""
+                UPDATE sports_private.turn_call_notification_attempts SET status='PENDING',
+                    claim_token=NULL, claimed_at=NULL, claim_expires_at=NULL, failed_at=NULL, failure_code=NULL
+                WHERE turn_call_id=? AND generation=1 AND attempt_number=1
+                """, newA)).isInstanceOf(org.springframework.dao.DataAccessException.class);
         assertThat(restarted.queryForObject("""
                 SELECT count(*) FROM sports_private.turn_call_notification_attempts
                 WHERE turn_call_id=? AND generation=1
                 """, Integer.class, newA)).isEqualTo(3);
+        assertThat(restarted.queryForObject("""
+                SELECT count(*) FROM sports_private.turn_call_notification_attempts
+                WHERE turn_call_id=? AND status='SUPPRESSED'
+                """, Integer.class, bCall)).isEqualTo(3);
         assertThat(repository.acknowledge(aToken, newA, t.plusSeconds(2))).isOne();
         assertThat(repository.findForToken(aToken, newA).acknowledgedAt()).isNotNull();
     }

@@ -278,6 +278,35 @@ AFTER INSERT OR UPDATE OR DELETE ON public.match_participants
 DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
 EXECUTE FUNCTION sports_private.check_call_reservation_membership();
 
+-- Review-only durable ledger: never recycle a consumed slot or move its identity.
+CREATE FUNCTION sports_private.reject_call_attempt_replay()
+RETURNS TRIGGER LANGUAGE plpgsql AS $attempt_guard$
+BEGIN
+    IF TG_OP <> 'UPDATE' THEN
+        RAISE EXCEPTION 'notification attempt history cannot be removed';
+    END IF;
+    IF ROW(NEW.turn_call_id, NEW.generation, NEW.attempt_number, NEW.scheduled_at)
+        IS DISTINCT FROM ROW(OLD.turn_call_id, OLD.generation, OLD.attempt_number, OLD.scheduled_at) THEN
+        RAISE EXCEPTION 'notification attempt identity is immutable';
+    END IF;
+    IF NOT (
+        (OLD.status = 'PENDING' AND NEW.status IN ('CLAIMED', 'SUPPRESSED'))
+        OR (OLD.status = 'CLAIMED' AND NEW.status IN ('DELIVERED', 'FAILED', 'SUPPRESSED')
+            AND ROW(NEW.claim_token, NEW.claimed_at, NEW.claim_expires_at)
+                IS NOT DISTINCT FROM ROW(OLD.claim_token, OLD.claimed_at, OLD.claim_expires_at))
+    ) THEN
+        RAISE EXCEPTION 'notification attempt cannot be replayed';
+    END IF;
+    RETURN NEW;
+END;
+$attempt_guard$;
+CREATE TRIGGER trg_call_attempt_no_replay
+BEFORE UPDATE OR DELETE ON sports_private.turn_call_notification_attempts
+FOR EACH ROW EXECUTE FUNCTION sports_private.reject_call_attempt_replay();
+CREATE TRIGGER trg_call_attempt_no_truncate
+BEFORE TRUNCATE ON sports_private.turn_call_notification_attempts
+FOR EACH STATEMENT EXECUTE FUNCTION sports_private.reject_call_attempt_replay();
+
 -- Each generation must own the three fixed attempt slots at transaction commit.
 CREATE FUNCTION sports_private.check_call_attempt_slots()
 RETURNS TRIGGER LANGUAGE plpgsql AS $notify04$
