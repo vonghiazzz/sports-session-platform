@@ -466,7 +466,7 @@ public class MatchService {
             throw new MatchResourceConflictException("Reserved resources conflict with another Match");
         }
 
-        Instant startTime = clock.instant();
+        Instant startTime = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS);
         Match playingMatch = match.start(startTime);
         SessionCourt playingCourt = sessionCourt.startMatch(startTime);
         List<SessionParticipant> playingParticipants = participants.stream()

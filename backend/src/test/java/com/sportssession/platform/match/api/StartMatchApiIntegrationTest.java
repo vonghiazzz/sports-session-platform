@@ -322,15 +322,27 @@ class StartMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
                   AND next_reminder_at IS NOT NULL
                 """, Integer.class, matchId)).isEqualTo(4);
 
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM sports_private.turn_calls
+                WHERE match_id = ? AND next_reminder_at = created_at + INTERVAL '10 seconds'
+                """, Integer.class, matchId)).isEqualTo(4);
         jdbc.update("""
                 UPDATE sports_private.turn_calls
-                SET next_reminder_at = CURRENT_TIMESTAMP - INTERVAL '1 second'
+                SET created_at = created_at - INTERVAL '10 seconds',
+                    expires_at = expires_at - INTERVAL '10 seconds',
+                    next_reminder_at = next_reminder_at - INTERVAL '10 seconds'
                 WHERE match_id = ? AND acknowledged_at IS NULL
                 """, matchId);
         assertThat(turnCalls.claimDue()).hasSize(4);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM sports_private.turn_calls
+                WHERE match_id = ? AND next_reminder_at = created_at + INTERVAL '20 seconds'
+                """, Integer.class, matchId)).isEqualTo(4);
         jdbc.update("""
                 UPDATE sports_private.turn_calls
-                SET next_reminder_at = CURRENT_TIMESTAMP - INTERVAL '1 second'
+                SET created_at = created_at - INTERVAL '10 seconds',
+                    expires_at = expires_at - INTERVAL '10 seconds',
+                    next_reminder_at = next_reminder_at - INTERVAL '10 seconds'
                 WHERE match_id = ? AND acknowledged_at IS NULL
                 """, matchId);
         assertThat(turnCalls.claimDue()).hasSize(4);
