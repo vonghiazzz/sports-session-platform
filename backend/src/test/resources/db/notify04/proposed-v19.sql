@@ -35,7 +35,7 @@ CREATE TABLE sports_private.turn_call_notification_generations (
     CONSTRAINT uk_turn_call_notification_generation_idempotency
         UNIQUE (turn_call_id, idempotency_key),
     CONSTRAINT chk_turn_call_notification_generation_number
-        CHECK (generation >= 1),
+        CHECK (generation = 1) -- Host generation extension requires separate approval,
     CONSTRAINT chk_turn_call_notification_generation_reason
         CHECK (reason IN ('INITIAL_CALL', 'LEGACY_CUTOVER')),
     CONSTRAINT chk_turn_call_notification_generation_actor
@@ -73,15 +73,17 @@ CREATE TABLE sports_private.turn_call_notification_attempts (
             OR
             (status = 'CLAIMED'
                 AND claim_token IS NOT NULL AND claimed_at IS NOT NULL
-                AND claim_expires_at > claimed_at AND delivered_at IS NULL AND failed_at IS NULL)
+                AND claim_expires_at IS NOT NULL AND claim_expires_at > claimed_at AND delivered_at IS NULL AND failed_at IS NULL)
             OR
             (status = 'DELIVERED'
                 AND claim_token IS NOT NULL AND claimed_at IS NOT NULL
-                AND delivered_at IS NOT NULL AND failed_at IS NULL)
+                AND claim_expires_at IS NOT NULL AND claim_expires_at > claimed_at
+                AND delivered_at IS NOT NULL AND delivered_at >= claimed_at AND failed_at IS NULL)
             OR
             (status = 'FAILED'
                 AND claim_token IS NOT NULL AND claimed_at IS NOT NULL
-                AND failed_at IS NOT NULL AND delivered_at IS NULL)
+                AND claim_expires_at IS NOT NULL AND claim_expires_at > claimed_at
+                AND failed_at IS NOT NULL AND failed_at >= claimed_at AND delivered_at IS NULL)
             OR
             (status IN ('SUPPRESSED', 'LEGACY')
                 AND delivered_at IS NULL AND failed_at IS NULL)
@@ -146,10 +148,17 @@ BEFORE UPDATE OR DELETE ON sports_private.turn_call_acknowledgements
 FOR EACH ROW
 EXECUTE FUNCTION sports_private.reject_turn_call_acknowledgement_mutation();
 
+-- Different tuples from the existing V5 (id, session_id) keys.
+ALTER TABLE public.session_courts
+    ADD CONSTRAINT uk_session_courts_physical_scope UNIQUE (id, session_id, court_id);
+ALTER TABLE public.session_participants
+    ADD CONSTRAINT uk_session_participants_physical_scope UNIQUE (id, session_id, player_id);
+
 CREATE TABLE sports_private.match_call_reservations (
     match_id UUID PRIMARY KEY,
     session_id UUID NOT NULL,
     session_court_id UUID NOT NULL,
+    court_id UUID NOT NULL,
     reserved_at TIMESTAMPTZ NOT NULL,
     released_at TIMESTAMPTZ,
     release_reason VARCHAR(16),
@@ -160,55 +169,114 @@ CREATE TABLE sports_private.match_call_reservations (
         REFERENCES public.matches (id, session_id, session_court_id)
         ON DELETE RESTRICT,
     CONSTRAINT fk_match_call_reservations_session_court
-        FOREIGN KEY (session_court_id, session_id)
-        REFERENCES public.session_courts (id, session_id)
+        FOREIGN KEY (session_court_id, session_id, court_id)
+        REFERENCES public.session_courts (id, session_id, court_id)
         ON DELETE RESTRICT,
     CONSTRAINT chk_match_call_reservations_release
         CHECK (
             (released_at IS NULL AND release_reason IS NULL)
             OR
-            (released_at >= reserved_at
+            (released_at IS NOT NULL AND release_reason IS NOT NULL
+                AND released_at >= reserved_at
                 AND release_reason IN ('STARTED', 'CANCELLED', 'COMPLETED'))
         )
 );
 
 CREATE UNIQUE INDEX uk_match_call_reservations_active_court
-    ON sports_private.match_call_reservations (session_court_id)
+    ON sports_private.match_call_reservations (court_id)
     WHERE released_at IS NULL;
 
 CREATE TABLE sports_private.match_call_reservation_participants (
+    reservation_id UUID PRIMARY KEY,
     match_id UUID NOT NULL,
     session_id UUID NOT NULL,
     session_participant_id UUID NOT NULL,
+    player_id UUID NOT NULL,
     reserved_at TIMESTAMPTZ NOT NULL,
     released_at TIMESTAMPTZ,
     release_reason VARCHAR(16),
-    CONSTRAINT pk_match_call_reservation_participants
-        PRIMARY KEY (match_id, session_participant_id),
     CONSTRAINT fk_match_call_reservation_participants_parent
         FOREIGN KEY (match_id, session_id)
         REFERENCES sports_private.match_call_reservations (match_id, session_id)
         ON DELETE RESTRICT,
-    CONSTRAINT fk_match_call_reservation_participants_match_member
-        FOREIGN KEY (match_id, session_participant_id)
-        REFERENCES public.match_participants (match_id, session_participant_id)
-        ON DELETE RESTRICT,
+    -- Retain historical reservations independently of mutable MatchParticipant rows.
     CONSTRAINT fk_match_call_reservation_participants_session_member
-        FOREIGN KEY (session_participant_id, session_id)
-        REFERENCES public.session_participants (id, session_id)
+        FOREIGN KEY (session_participant_id, session_id, player_id)
+        REFERENCES public.session_participants (id, session_id, player_id)
         ON DELETE RESTRICT,
     CONSTRAINT chk_match_call_reservation_participants_release
         CHECK (
             (released_at IS NULL AND release_reason IS NULL)
             OR
-            (released_at >= reserved_at
+            (released_at IS NOT NULL AND release_reason IS NOT NULL
+                AND released_at >= reserved_at
                 AND release_reason IN ('REPLACED', 'STARTED', 'CANCELLED', 'COMPLETED'))
         )
 );
 
 CREATE UNIQUE INDEX uk_match_call_reservations_active_participant
-    ON sports_private.match_call_reservation_participants (session_participant_id)
+    ON sports_private.match_call_reservation_participants (player_id)
     WHERE released_at IS NULL;
+
+-- Permit new call identities on re-entry without erasing history.
+ALTER TABLE sports_private.turn_calls DROP CONSTRAINT uk_turn_calls_match_participant;
+CREATE UNIQUE INDEX uk_turn_calls_active_match_participant
+    ON sports_private.turn_calls (match_id, session_participant_id)
+    WHERE cancelled_at IS NULL;
+
+CREATE TRIGGER trg_turn_call_acknowledgements_no_truncate
+BEFORE TRUNCATE ON sports_private.turn_call_acknowledgements
+FOR EACH STATEMENT
+EXECUTE FUNCTION sports_private.reject_turn_call_acknowledgement_mutation();
+REVOKE UPDATE, DELETE, TRUNCATE ON sports_private.turn_call_acknowledgements FROM PUBLIC;
+
+-- Deferred invariant; all future runtime writers must lock the parent.
+CREATE FUNCTION sports_private.check_call_reservation_membership()
+RETURNS TRIGGER LANGUAGE plpgsql AS $
+DECLARE
+    target UUID;
+    is_active BOOLEAN;
+    active_count INTEGER;
+BEGIN
+    IF TG_OP = 'DELETE' THEN target := OLD.match_id;
+    ELSE target := NEW.match_id;
+    END IF;
+    SELECT released_at IS NULL INTO is_active
+      FROM sports_private.match_call_reservations WHERE match_id = target;
+    IF NOT FOUND THEN RETURN NULL; END IF;
+    SELECT count(*) INTO active_count
+      FROM sports_private.match_call_reservation_participants
+      WHERE match_id = target AND released_at IS NULL;
+    IF is_active THEN
+        IF active_count <> 4 OR
+            (SELECT count(*) FROM public.match_participants WHERE match_id = target) <> 4 OR
+            EXISTS (
+              SELECT session_participant_id
+              FROM sports_private.match_call_reservation_participants
+              WHERE match_id = target AND released_at IS NULL
+              EXCEPT
+              SELECT session_participant_id FROM public.match_participants WHERE match_id = target
+            ) THEN
+            RAISE EXCEPTION 'active reservation requires exactly four current Match participants';
+        END IF;
+    ELSIF active_count <> 0 THEN
+        RAISE EXCEPTION 'released reservation cannot retain active children';
+    END IF;
+    RETURN NULL;
+END;
+$;
+CREATE CONSTRAINT TRIGGER trg_call_reservation_parent_cardinality
+AFTER INSERT OR UPDATE OR DELETE ON sports_private.match_call_reservations
+DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+EXECUTE FUNCTION sports_private.check_call_reservation_membership();
+CREATE CONSTRAINT TRIGGER trg_call_reservation_child_cardinality
+AFTER INSERT OR UPDATE OR DELETE ON sports_private.match_call_reservation_participants
+DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+EXECUTE FUNCTION sports_private.check_call_reservation_membership();
+CREATE CONSTRAINT TRIGGER trg_call_reservation_current_composition
+AFTER INSERT OR UPDATE OR DELETE ON public.match_participants
+DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+EXECUTE FUNCTION sports_private.check_call_reservation_membership();
 
 -- Existing TurnCalls are legacy post-PLAYING calls. Backfill their history as
 -- LEGACY and never replay them as new notifications.
@@ -226,3 +294,6 @@ SELECT tc.id, 1, attempt_no,
 FROM sports_private.turn_calls tc
 CROSS JOIN generate_series(1, 3) AS attempt_no
 ON CONFLICT (turn_call_id, generation, attempt_number) DO NOTHING;
+
+-- Legacy scheduler must not replay existing calls after cutover.
+UPDATE sports_private.turn_calls SET next_reminder_at = NULL WHERE next_reminder_at IS NOT NULL;
