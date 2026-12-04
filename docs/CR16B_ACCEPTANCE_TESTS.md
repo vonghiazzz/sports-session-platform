@@ -266,3 +266,7 @@ CR-15E PR #97 CI/deployment evidence is a verified current-topology baseline onl
 - CR-15E PR #97 CI/provider evidence remains a separate verified baseline, not CR-16B test evidence.
 - Documentation validation is recorded separately in the PR handover; it must not be represented as runtime acceptance.
 
+
+## Round 3 bounded validation handoff
+
+The 98 acceptance IDs remain unchanged. [CR16B_POC/README.md](CR16B_POC/README.md) maps ten focused disposable PostgreSQL test groups to existing IDs and lists expected SQLSTATE/results. All are PREPARED / NOT EXECUTED in this chat. Codex is assigned execution at the exact handoff SHA. No CR16B runtime PASS, CI PASS or production proof is claimed.

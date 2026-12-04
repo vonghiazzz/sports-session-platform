@@ -179,7 +179,7 @@ Required operational control:
 - Missing parent or cross-Session references in the Session runtime graph => UNKNOWN/NO-GO.
 - `pg_is_in_recovery() = true`, source uncertainty, timeout or query failure => UNKNOWN/NO-GO.
 - Team C CALLING/reservation state is included only after its schema is accepted.
-- Proposed admission key `(16416,2)`; write-barrier key `(16416,1)`. Repository scan found no current advisory lock use in the inspected source/migrations, but database-wide collision review is not executed.
+- Proposed admission key `(16416,2)`; write-barrier key `(16416,1)`. The identified source lock in PostgreSqlRatingContextLock.java uses (1381258801,1), distinct from CR16B. Database-wide collision review is not executed.
 - READ COMMITTED; initial proposed `lock_timeout=5s`, active observation `statement_timeout=10s`; 55P03 lock timeout retries bounded, 40P01/40001 abort and retry idempotent gate transitions at most three times, 57014/connection failure => UNKNOWN.
 - Exact coordinator order is in Architecture and Release Sequence; review-only SQL is in Migration Proposal.
 
@@ -198,3 +198,7 @@ Required operational control:
 | Finance 503/UI preservation | PROPOSED / NOT IMPLEMENTED |
 | PostgreSQL concurrency/role tests | PROPOSED / NOT EXECUTED |
 
+
+## Round 3 dependency evidence (read-only)
+
+Team C draft PR #107 head d731f3cac9975743d67a0528dfee3b1cb760dc06, PM review Issue #105 comment 7397669896: changes requested. Match remains CREATED during CALLING; parent IN_PROGRESS already counts. Draft test-only V19 proposes sports_private.match_call_reservations, match_call_reservation_participants, turn_call_notification_generations, turn_call_notification_attempts, turn_call_acknowledgements. Do not install or count these until accepted. SessionService completeSession adds hasCallingMatch and cancelSession emits SessionCancelled; shared-file overlap must be coordinated with PM before implementation. AFTER_COMMIT acknowledgement/PLAYING crash window and terminal ACK predicate gaps are Team C blockers, not fixed by this PoC. No Team C files edited. Existing Rating lock key differs from CR16B; other database clients/production roles/provider control remain unverified.

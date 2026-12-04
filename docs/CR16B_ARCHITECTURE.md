@@ -460,7 +460,7 @@ A missing parent or inconsistent reference is an anomaly even when the row is no
 
 Use READ COMMITTED for coordinator transactions. Do not use REPEATABLE READ for the count-after-lock protocol because a snapshot acquired before waiting on an advisory lock can be stale. The count and anomaly CTE is one statement, so both values share the same snapshot.
 
-Candidate advisory keys remain `(16416, 2)` for Session admission and `(16416, 1)` for the write barrier. Repository source/migrations contain no existing advisory-lock call in the audited paths; database-wide collision review has NOT been run. Before implementation, inspect `pg_locks` and every connected service/job in the target database, reserve the namespace and record the result. If a collision is found, choose a new reviewed pair before migration.
+Candidate advisory keys remain `(16416, 2)` for Session admission and `(16416, 1)` for the write barrier. The identified Rating advisory lock (1381258801,1) is distinct from CR16B; database-wide collision review has NOT been run. Before implementation, inspect `pg_locks` and every connected service/job in the target database, reserve the namespace and record the result. If a collision is found, choose a new reviewed pair before migration.
 
 Proposed initial bounded settings (must be load-tested and PM-approved):
 - `lock_timeout = 5s` per lock acquisition attempt.
@@ -522,3 +522,7 @@ Required external operational control (not performed here):
 Until this external bypass is closed and verified, **all backend production releases are NO-GO**, even if the database gate implementation later passes. No Render setting, token or service was changed by this design task.
 
 **No source implementation, executable Flyway migration, production DB access, provider setting, merge or deployment is included.**
+
+## Round 3 SQL authority
+
+[Migration Proposal](CR16B_MIGRATION_PROPOSAL.md) and its sole [disposable SQL contract](CR16B_POC/gate.sql) supersede earlier illustrative SQL, row-only locking and isolation descriptions. Runtime writers must acquire W at transaction entry before domain locks; statement and row triggers are backstops. READ COMMITTED applies to writers and coordinator. Ten POC groups are prepared, not executed; existing 98 acceptance IDs are unchanged. No production gate or provider change is authorized.

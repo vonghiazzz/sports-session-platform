@@ -365,3 +365,7 @@ Actual Render DB role attributes/memberships/grants remain UNVERIFIED. `applicat
 - **PROPOSED / NOT EXECUTED:** all gate locks, triggers, role grants, one-statement active-state query, HTTP 503 behavior, TRUNCATE rejection and emergency transition.
 - **PRODUCTION EVIDENCE:** CR-15E PR #97 deployment evidence only; it does not prove CR-16B gate behavior.
 
+
+## Round 3 SQL authority
+
+[Migration Proposal](CR16B_MIGRATION_PROPOSAL.md) and its sole [disposable SQL contract](CR16B_POC/gate.sql) supersede earlier illustrative SQL, row-only locking and isolation descriptions. Runtime writers must acquire W at transaction entry before domain locks; statement and row triggers are backstops. READ COMMITTED applies to writers and coordinator. Ten POC groups are prepared, not executed; existing 98 acceptance IDs are unchanged. No production gate or provider change is authorized.

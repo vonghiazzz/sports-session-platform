@@ -409,3 +409,7 @@ Stop and report PM blocker if:
 - Team C schema requires editing Team C-owned files.
 
 **Current state remains DESIGN ONLY. No implementation or migration is authorized by this correction set.**
+
+## Round 3 SQL authority
+
+[Migration Proposal](CR16B_MIGRATION_PROPOSAL.md) and its sole [disposable SQL contract](CR16B_POC/gate.sql) supersede earlier illustrative SQL, row-only locking and isolation descriptions. Runtime writers must acquire W at transaction entry before domain locks; statement and row triggers are backstops. READ COMMITTED applies to writers and coordinator. Ten POC groups are prepared, not executed; existing 98 acceptance IDs are unchanged. No production gate or provider change is authorized.

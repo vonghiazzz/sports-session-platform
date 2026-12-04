@@ -366,7 +366,7 @@ All gate coordinator transactions use READ COMMITTED. Do not use REPEATABLE READ
 5. If count=0 and anomaly=0, lock gate row FOR UPDATE, require QUIESCE_REQUESTED, update DRAINING and append audit event in the same transaction.
 6. Commit. New DML obtains the shared lock, observes DRAINING and is rejected. No write can slip between final count and DRAINING commit.
 
-The advisory keys are proposed only. Repository source/migrations showed no existing advisory-lock usage in the audited paths, but database-wide collision review has not been run. Inspect `pg_locks` and all connected services/jobs before reserving keys; choose a different reviewed pair if collision exists.
+The advisory keys are proposed only. The identified Rating advisory lock (1381258801,1) is distinct from CR16B, but database-wide collision review has not been run. Inspect `pg_locks` and all connected services/jobs before reserving keys; choose a different reviewed pair if collision exists.
 
 ### Phase D — deploy and verify
 
@@ -429,3 +429,7 @@ Emergency security release:
 
 Active Session state remains persisted at its last committed point; Host/Player reconnect and refetch after recovery. No forced reload is used.
 
+
+## Round 3 SQL authority
+
+[Migration Proposal](CR16B_MIGRATION_PROPOSAL.md) and its sole [disposable SQL contract](CR16B_POC/gate.sql) supersede earlier illustrative SQL, row-only locking and isolation descriptions. Runtime writers must acquire W at transaction entry before domain locks; statement and row triggers are backstops. READ COMMITTED applies to writers and coordinator. Ten POC groups are prepared, not executed; existing 98 acceptance IDs are unchanged. No production gate or provider change is authorized.
