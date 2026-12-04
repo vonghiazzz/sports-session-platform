@@ -183,7 +183,6 @@ public class TurnCallService {
     @Transactional
     public List<TurnCall> claimDue() {
         Instant now = clock.instant();
-        repository.recoverAttempts(now);
         List<TurnCall> due = repository.lockDue(now, CLAIM_LIMIT);
         due.forEach(call -> repository.markClaimed(call.id(), now, call.reminderCount()));
         return due;
@@ -244,6 +243,9 @@ public class TurnCallService {
         repository.cancelBySessionId(sessionId, now);
         publishForCalls(calls, PlayerSessionRealtimeReason.TURN_CALL_CANCELLED, now);
     }
+
+    @Transactional
+    public void recoverAttempts() { repository.recoverAttempts(clock.instant()); }
 
     @Transactional(readOnly = true)
     public boolean isAttemptDeliverable(TurnCall call) {

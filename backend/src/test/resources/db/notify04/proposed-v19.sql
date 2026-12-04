@@ -307,6 +307,70 @@ CREATE TRIGGER trg_call_attempt_no_truncate
 BEFORE TRUNCATE ON sports_private.turn_call_notification_attempts
 FOR EACH STATEMENT EXECUTE FUNCTION sports_private.reject_call_attempt_replay();
 
+-- Prevent moving a reservation or generation to another parent. Child writes
+-- serialize on the reservation row even outside the Java service.
+CREATE FUNCTION sports_private.guard_reservation_identity()
+RETURNS TRIGGER LANGUAGE plpgsql AS $reservation_guard$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION 'reservation history cannot be deleted';
+    END IF;
+    IF TG_TABLE_NAME = 'match_call_reservation_participants' THEN
+        PERFORM 1 FROM sports_private.match_call_reservations
+            WHERE match_id=NEW.match_id FOR UPDATE;
+        IF TG_OP = 'UPDATE' AND
+           ROW(NEW.reservation_id,NEW.match_id,NEW.session_id,NEW.session_participant_id,NEW.player_id,NEW.reserved_at)
+           IS DISTINCT FROM ROW(OLD.reservation_id,OLD.match_id,OLD.session_id,OLD.session_participant_id,OLD.player_id,OLD.reserved_at) THEN
+            RAISE EXCEPTION 'reservation child identity is immutable';
+        END IF;
+    ELSE
+        IF TG_OP = 'UPDATE' AND
+           ROW(NEW.match_id,NEW.session_id,NEW.session_court_id,NEW.court_id,NEW.reserved_at)
+           IS DISTINCT FROM ROW(OLD.match_id,OLD.session_id,OLD.session_court_id,OLD.court_id,OLD.reserved_at) THEN
+            RAISE EXCEPTION 'reservation identity is immutable';
+        END IF;
+    END IF;
+    IF TG_OP = 'UPDATE' AND OLD.released_at IS NOT NULL THEN
+        RAISE EXCEPTION 'released reservation is immutable';
+    END IF;
+    RETURN NEW;
+END;
+$reservation_guard$;
+CREATE TRIGGER trg_reservation_identity
+BEFORE UPDATE OR DELETE ON sports_private.match_call_reservations
+FOR EACH ROW EXECUTE FUNCTION sports_private.guard_reservation_identity();
+CREATE TRIGGER trg_reservation_child_identity
+BEFORE INSERT OR UPDATE OR DELETE ON sports_private.match_call_reservation_participants
+FOR EACH ROW EXECUTE FUNCTION sports_private.guard_reservation_identity();
+
+CREATE FUNCTION sports_private.reject_generation_mutation()
+RETURNS TRIGGER LANGUAGE plpgsql AS $generation_guard$
+BEGIN
+    RAISE EXCEPTION 'notification generation is append-only';
+END;
+$generation_guard$;
+CREATE TRIGGER trg_generation_immutable
+BEFORE UPDATE OR DELETE ON sports_private.turn_call_notification_generations
+FOR EACH ROW EXECUTE FUNCTION sports_private.reject_generation_mutation();
+CREATE TRIGGER trg_generation_no_truncate
+BEFORE TRUNCATE ON sports_private.turn_call_notification_generations
+FOR EACH STATEMENT EXECUTE FUNCTION sports_private.reject_generation_mutation();
+
+-- MatchParticipant membership may change, but moving the row to another Match
+-- would bypass OLD-parent validation. Reject that identity move.
+CREATE FUNCTION sports_private.guard_match_participant_parent()
+RETURNS TRIGGER LANGUAGE plpgsql AS $member_guard$
+BEGIN
+    IF NEW.match_id IS DISTINCT FROM OLD.match_id THEN
+        RAISE EXCEPTION 'MatchParticipant parent is immutable';
+    END IF;
+    RETURN NEW;
+END;
+$member_guard$;
+CREATE TRIGGER trg_match_participant_parent_immutable
+BEFORE UPDATE ON public.match_participants
+FOR EACH ROW EXECUTE FUNCTION sports_private.guard_match_participant_parent();
+
 -- Each generation must own the three fixed attempt slots at transaction commit.
 CREATE FUNCTION sports_private.check_call_attempt_slots()
 RETURNS TRIGGER LANGUAGE plpgsql AS $notify04$

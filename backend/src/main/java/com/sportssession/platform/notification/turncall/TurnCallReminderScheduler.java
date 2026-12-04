@@ -30,10 +30,18 @@ public class TurnCallReminderScheduler {
     @Scheduled(fixedDelayString = "${app.web-push.turn-call-poll-delay:500}")
     public void deliverDue() {
         try {
+            service.recoverAttempts();
             service.claimDue().forEach(call -> {
                 try {
-                    executor.execute(() -> delivery.deliver(call));
+                    executor.execute(() -> {
+                        try {
+                            service.finishAttempt(call, delivery.deliverWithOutcome(call));
+                        } catch (RuntimeException exception) {
+                            service.finishAttempt(call, "WORKER_FAILURE");
+                        }
+                    });
                 } catch (RuntimeException exception) {
+                    service.finishAttempt(call, "QUEUE_REJECTED");
                     log.warn("Turn call delivery not queued: callId={}, category={}",
                             call.id(), exception.getClass().getSimpleName());
                 }

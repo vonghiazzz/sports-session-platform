@@ -46,23 +46,26 @@ public class PlayerTurnPushDeliveryService {
     }
 
     // Worker thread. Repository calls finish their individual transactions before sending.
-    public void deliver(TurnCall call) {
-        if (remainingTtl(call) <= 0 || !turnCalls.isDeliverable(call.id())) {
-            return;
+    public void deliver(TurnCall call) { deliverWithOutcome(call); }
+
+    public String deliverWithOutcome(TurnCall call) {
+        if (remainingTtl(call) <= 0 || !deliverable(call)) {
+            return "SUPPRESSED_OR_EXPIRED";
         }
         List<PlayerPushSubscriptionEntity> targets =
                 subscriptions.findAllBySessionParticipantIdIn(List.of(call.sessionParticipantId()));
         if (targets.isEmpty()) {
-            return;
+            return "NO_SUBSCRIPTIONS";
         }
         String courtName = call.courtName() != null
                 ? call.courtName()
                 : courts.findById(call.courtId()).map(CourtEntity::getName).orElse(null);
 
+        boolean accepted = false;
         for (PlayerPushSubscriptionEntity subscription : targets) {
             int ttl = remainingTtl(call);
-            if (ttl <= 0 || Thread.currentThread().isInterrupted() || !turnCalls.isDeliverable(call.id())) {
-                return;
+            if (ttl <= 0 || Thread.currentThread().isInterrupted() || !deliverable(call)) {
+                return accepted ? "DELIVERED" : "SUPPRESSED_OR_EXPIRED";
             }
             PlayerTurnMessage message = PlayerTurnMessage.forCall(call, courtName);
             try {
@@ -79,19 +82,25 @@ public class PlayerTurnPushDeliveryService {
                     log.warn("Player turn push rejected: matchId={}, subscriptionId={}, status={}",
                             call.matchId(), subscription.getId(), status);
                 } else {
+                    accepted = true;
                     metrics.recordPushSuccess();
                     log.debug("Player turn push accepted: matchId={}, subscriptionId={}, status={}",
                             call.matchId(), subscription.getId(), status);
                 }
             } catch (InterruptedException exception) {
                 Thread.currentThread().interrupt();
-                return;
+                return accepted ? "DELIVERED" : "INTERRUPTED";
             } catch (Exception exception) {
                 metrics.recordPushFailure();
                 log.warn("Player turn push failed: matchId={}, subscriptionId={}, category={}",
                         call.matchId(), subscription.getId(), exception.getClass().getSimpleName());
             }
         }
+        return accepted ? "DELIVERED" : "DELIVERY_FAILED";
+    }
+
+    private boolean deliverable(TurnCall call) {
+        return turnCalls.usesDurableSchema() ? turnCalls.isAttemptDeliverable(call) : turnCalls.isDeliverable(call.id());
     }
 
     private int remainingTtl(TurnCall call) {
