@@ -558,3 +558,153 @@ Therefore no exact-head CI PASS is claimed.
 The DDL is materially improved and the earlier reservation parent/child Session defect is fixed, but the remaining P0 findings affect correctness under NULL semantics, replacement, cross-Session resource conflicts and legacy notification cutover.
 
 PM remains the final approver. Team B made no changes to Team C branch, source or migration files.
+---
+
+## 14. PM Checkpoint — bounded delta review at e624d746
+
+**Scope:** only the delta from Team C d731f3cac9975743d67a0528dfee3b1cb760dc06 to e624d7463d31d39b03b9f0eeb7fda4f000b192f8.
+
+**PM checkpoint:** Issue #104 comment 7397863733.
+
+**Recommendation:** **CHANGES REQUIRED**. Several earlier P0 findings are fixed in the fixture, but two hard execution blockers and incomplete runtime integration remain.
+
+### 14.1 Prior P0 status
+
+| Previous P0 | Delta status | Finding |
+|---|---|---|
+| NULL claim_expires_at accepted through CHECK UNKNOWN | FIXED IN FIXTURE | CLAIMED, DELIVERED and FAILED now require claim_expires_at IS NOT NULL before ordering checks. |
+| Half-null parent release state | FIXED IN FIXTURE | Released branch now requires released_at and release_reason both non-NULL. |
+| Half-null child release state | FIXED IN FIXTURE | Same explicit non-NULL guards added. |
+| Physical Court conflict across Sessions | FIXED IN FIXTURE | Reservation stores court_id and active unique index is now on court_id. |
+| Same Player conflict across Sessions | FIXED IN FIXTURE | Reservation child stores player_id and active unique index is now on player_id. |
+| Reservation history blocked by mutable MatchParticipant FK | FIXED IN FIXTURE MODEL | Reservation child no longer references mutable MatchParticipant; it uses reservation_id PK and SessionParticipant/Player scope. |
+| Existing legacy reminder replay | FIXED FOR EXISTING V18 FIXTURE ROWS | DDL now clears non-NULL turn_calls.next_reminder_at after LEGACY backfill. |
+| Exactly four active reservation children | INTENDED FIX, NOT YET VALID | Deferred triggers added, but current function syntax is invalid and concurrency behavior remains unproven. |
+| Parent/child release consistency | INTENDED FIX, NOT YET VALID | Deferred trigger attempts to enforce zero active children after parent release, but syntax/concurrency issues remain. |
+
+### 14.2 P0 — invalid PL/pgSQL delimiters
+
+proposed-v19.sql defines both sports_private.check_call_reservation_membership() and sports_private.check_call_attempt_slots() with a single-dollar delimiter:
+
+    RETURNS TRIGGER LANGUAGE plpgsql AS $
+    ...
+    $;
+
+A PostgreSQL dollar-quoted function body requires a matching delimiter such as $$...$$ or $tag$...$tag$. A single $ is not a valid delimiter.
+
+**Impact:** the current proposed-v19.sql is not executable as written. Exact-head CI does not disprove this because backend compilation fails before the PostgreSQL fixture test runs.
+
+### 14.3 P0 — partial unique index vs runtime ON CONFLICT
+
+The fixture now drops V10.1 uk_turn_calls_match_participant and creates a partial unique index on (match_id, session_participant_id) WHERE cancelled_at IS NULL.
+
+Runtime TurnCallRepository.insertForParticipant still uses:
+
+    ON CONFLICT (match_id, session_participant_id) DO NOTHING
+
+with no matching predicate. After the full unique constraint is dropped, the runtime conflict target is not compatible/proven against the partial index and is expected to fail unique-index inference.
+
+**Impact:** new TurnCall creation and replacement are not safe after the proposed DDL until the exact runtime INSERT is proven/fixed for the partial index.
+
+### 14.4 Replacement A → B → A
+
+The new partial-active model is structurally capable of retaining cancelled historical calls while allowing re-entry: old A cancelled, B active, B cancelled, new A active with a new call ID.
+
+However the current runtime is blocked by the ON CONFLICT issue above. TurnCallService.replaceParticipant cancels the old call, inserts the replacement and now requires created == 1.
+
+Required Codex test: A→B→A must preserve cancelled A and B history, create a distinct second A call, and leave exactly one active call for A.
+
+### 14.5 Deferred triggers — OLD/NEW key handling
+
+check_call_reservation_membership validates OLD.match_id only for DELETE and NEW.match_id for INSERT/UPDATE. A key-changing UPDATE validates only the new parent and can leave the old parent invalid.
+
+check_call_attempt_slots has the same issue: DELETE validates OLD generation; UPDATE validates only NEW turn_call_id/generation, so moving an attempt can leave the old generation missing a slot.
+
+**Required:** on key-changing UPDATE, validate both OLD and NEW identities when distinct.
+
+### 14.6 Deferred-trigger concurrency
+
+The DDL comment requires future runtime writers to lock the reservation parent, but the trigger itself does not lock it.
+
+A deferred count-based trigger is not sufficient proof of serialization under concurrent writes. Codex must run the race: start with three active children; Tx A and Tx B each insert a different fourth child and commit concurrently. At most one transaction may commit and final active count must be four.
+
+Current Java does not write reservation tables, so there is no runtime parent-lock implementation for these tables to review yet.
+
+### 14.7 Runtime integration of proposed tables
+
+At e624d746, these table names appear only in proposed-v19.sql and Notify04ProposedV19DdlPostgresTest.java:
+
+- match_call_reservations
+- match_call_reservation_participants
+- turn_call_notification_generations
+- turn_call_notification_attempts
+- turn_call_acknowledgements
+
+No Java runtime persistence path currently uses them.
+
+Runtime still:
+- uses turn_calls.next_reminder_at/reminder_count for notification claiming;
+- updates turn_calls directly for ACK/ARRIVED;
+- uses Match/SessionParticipant/TurnCall joins for reservation/conflict checks;
+- does not append acknowledgement audit rows;
+- does not create reservation rows;
+- does not create generation/attempt rows for new calls.
+
+Therefore the new tables remain DDL/test-fixture design, not authoritative runtime state.
+
+### 14.8 Legacy cutover delta
+
+Improved and statically verified:
+- populated V18 fixture includes four existing TurnCalls and ARRIVED-without-ACK;
+- ARRIVED is normalized to ACK;
+- four LEGACY generations and twelve LEGACY attempt markers are inserted;
+- existing next_reminder_at values are cleared;
+- Flyway head assertion is corrected to remain 18.
+
+Boundary: new calls still use the legacy turn_calls scheduler at this head. LEGACY attempt rows are migration markers, not evidence of historic delivery.
+
+### 14.9 Exact-head CI
+
+For e624d7463d31d39b03b9f0eeb7fda4f000b192f8:
+- frontend-unit: PASS;
+- player-pwa-browser-simulation: PASS;
+- backend-push: FAIL during main-source compilation;
+- failure: TurnCallService imports MatchResourceConflictException from com.sportssession.platform.match.application, where the class is not found.
+
+No exact-head PostgreSQL DDL PASS can be claimed.
+
+### 14.10 Additional negative tests for Codex
+
+| Test ID | Test | Expected |
+|---|---|---|
+| PG-D4-SYNTAX-01 | Execute current e624d746 proposed-v19.sql verbatim | FAIL at invalid AS $ delimiter; corrected fixture must then apply. |
+| PG-D4-ONCONFLICT-01 | Apply corrected DDL then execute exact current TurnCallRepository INSERT | Prove current conflict target fails if only partial unique index remains. |
+| PG-D4-ONCONFLICT-02 | Execute corrected partial-index-compatible INSERT twice for one active pair | Exactly one active row. |
+| PG-D4-REENTRY-01 | A→B→A replacement | Cancelled A and B retained; new A has distinct ID; one active A. |
+| PG-D4-OLDNEW-RES-01 | Move reservation child from Match A to Match B | Both old A and new B must be validated. |
+| PG-D4-OLDNEW-MP-01 | Move MatchParticipant match_id A→B | Both parents must be validated. |
+| PG-D4-OLDNEW-ATTEMPT-01 | Move attempt from generation/key A to B | Old and new generation slot sets both validated. |
+| PG-D4-RACE-RES-01 | Concurrent fourth-child inserts into one 3-child parent | At most one commit; final active count = 4. |
+| PG-D4-RACE-COURT-01 | Two Sessions concurrently reserve same court_id | Exactly one active reservation. |
+| PG-D4-RACE-PLAYER-01 | Two Sessions concurrently reserve same player_id | Exactly one active reservation. |
+| PG-D4-RUNTIME-01 | Supported CALLING flow after schema | Reservation parent + four active reservation children must exist if tables are authoritative. |
+| PG-D4-RUNTIME-02 | New TurnCall | Generation + exactly three attempt rows must exist if scheduler tables are authoritative. |
+| PG-D4-RUNTIME-03 | Player ACK/ARRIVED | Append acknowledgement audit row if audit table is authoritative. |
+| PG-D4-RUNTIME-04 | Claim/send retry after cutover | Must use approved attempt-table scheduler, not legacy reminder columns. |
+| PG-D4-LEGACY-01 | Existing V18 pending call after cutover | next_reminder_at NULL and no legacy replay. |
+| PG-D4-CI-01 | Full backend clean verify | PASS before final PM DDL approval. |
+
+### 14.11 Final bounded-delta handover
+
+**Confirmed fixed in fixture:** NULL guards, physical Court/Player keys, reservation-history decoupling from MatchParticipant, existing legacy reminder neutralization.
+
+**Remaining blockers:**
+1. invalid AS $ delimiters in two PL/pgSQL functions;
+2. runtime ON CONFLICT incompatible/unproven with the new partial unique index;
+3. A→B→A not executable end-to-end until conflict handling is fixed;
+4. key-changing UPDATE checks only NEW, not both OLD and NEW;
+5. deferred cardinality trigger has no proven concurrent serialization;
+6. reservation/generation/attempt/acknowledgement tables are not runtime-integrated;
+7. backend exact-head CI fails before DDL tests.
+
+No additional audit expansion, source modification, migration, production DB access, EOP/IAM work, merge or deployment was performed.
