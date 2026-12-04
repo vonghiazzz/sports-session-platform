@@ -182,6 +182,7 @@ public class TurnCallService {
 
     @Transactional
     public List<TurnCall> claimDue() {
+        requireLegacyWorkerPath();
         Instant now = clock.instant();
         List<TurnCall> due = repository.lockDue(now, CLAIM_LIMIT);
         due.forEach(call -> repository.markClaimed(call.id(), now, call.reminderCount()));
@@ -245,16 +246,22 @@ public class TurnCallService {
     }
 
     @Transactional
-    public void recoverAttempts() { repository.recoverAttempts(clock.instant()); }
+    public void recoverAttempts() { requireLegacyWorkerPath(); repository.recoverAttempts(clock.instant()); }
 
     @Transactional(readOnly = true)
     public boolean isAttemptDeliverable(TurnCall call) {
+        requireLegacyWorkerPath();
         return repository.isAttemptDeliverable(call.id(), call.reminderCount()+1, clock.instant());
     }
 
     @Transactional
     public void finishAttempt(TurnCall call, String outcome) {
+        requireLegacyWorkerPath();
         repository.finishAttempt(call.id(), call.reminderCount()+1, outcome, clock.instant());
+    }
+
+    private void requireLegacyWorkerPath() {
+        if (repository.usesDurableSchema()) throw new IllegalStateException("Durable notification work requires the dedicated worker datasource");
     }
 
     @Transactional(readOnly = true)

@@ -16,6 +16,7 @@ public class TurnCallReminderScheduler {
     private final TurnCallService service;
     private final PlayerTurnPushDeliveryService delivery;
     private final TaskExecutor executor;
+    private DurableNotificationWorker durableWorker;
 
     public TurnCallReminderScheduler(
             TurnCallService service,
@@ -27,21 +28,31 @@ public class TurnCallReminderScheduler {
         this.executor = executor;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void configureDurableWorker(DurableNotificationWorker worker) { this.durableWorker = worker; }
+
+    private DurableNotificationWorker requireWorker() {
+        if (durableWorker == null) throw new IllegalStateException("Missing dedicated notification worker");
+        return durableWorker;
+    }
+
     @Scheduled(fixedDelayString = "${app.web-push.turn-call-poll-delay:500}")
     public void deliverDue() {
         try {
-            service.recoverAttempts();
-            service.claimDue().forEach(call -> {
+            boolean durable = service.usesDurableSchema();
+            DurableNotificationWorker worker = durable ? requireWorker() : null;
+            if (durable) worker.recoverAttempts(); else service.recoverAttempts();
+            (durable ? worker.claimDue() : service.claimDue()).forEach(call -> {
                 try {
                     executor.execute(() -> {
                         try {
-                            service.finishAttempt(call, delivery.deliverWithOutcome(call));
+                            finish(worker, call, delivery.deliverWithOutcome(call));
                         } catch (RuntimeException exception) {
-                            service.finishAttempt(call, "WORKER_FAILURE");
+                            finish(worker, call, "WORKER_FAILURE");
                         }
                     });
                 } catch (RuntimeException exception) {
-                    service.finishAttempt(call, "QUEUE_REJECTED");
+                    finish(worker, call, "QUEUE_REJECTED");
                     log.warn("Turn call delivery not queued: callId={}, category={}",
                             call.id(), exception.getClass().getSimpleName());
                 }
@@ -49,5 +60,9 @@ public class TurnCallReminderScheduler {
         } catch (RuntimeException exception) {
             log.warn("Turn call reminder batch failed: category={}", exception.getClass().getSimpleName());
         }
+    }
+    private void finish(DurableNotificationWorker worker, TurnCall call, String outcome) {
+        if (worker == null) service.finishAttempt(call, outcome);
+        else worker.finishAttempt(call, outcome);
     }
 }

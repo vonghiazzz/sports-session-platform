@@ -40,9 +40,13 @@ public class TurnCallRepository {
         durableSchema = enabled;
     }
 
-    public TurnCallRepository(JdbcTemplate jdbc) {
+    @org.springframework.beans.factory.annotation.Autowired
+    public TurnCallRepository(JdbcTemplate jdbc) { this(jdbc, false); }
+
+    TurnCallRepository(JdbcTemplate jdbc, boolean durableSchema) {
         this.jdbc = jdbc;
         this.ledger = new DurableTurnCallLedger(jdbc);
+        this.durableSchema = durableSchema;
     }
 
     public boolean usesDurableSchema() { return durableSchema; }

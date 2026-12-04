@@ -13,7 +13,9 @@ import java.util.UUID;
 import java.time.Instant;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static com.sportssession.platform.support.PostgreSqlFailure.expect;
+import java.util.List;
+import java.util.Map;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -63,6 +65,7 @@ class Notify04ProposedV19DdlPostgresTest {
         // The predicate-qualified ON CONFLICT must also infer the V18 full unique key.
         assertThat(v18.insertForParticipant(old.matchId(), old.sessionId(), old.courtId(),
                 old.sessionParticipantId(), replacementTime)).isZero();
+        verifyAtomicDdlRollback(dataSource, jdbc);
         executeScript(dataSource, "db/notify04/proposed-v19.sql");
 
         assertThat(jdbc.queryForObject("SELECT count(*) FROM sports_private.turn_calls WHERE arrived_at IS NOT NULL AND acknowledged_at IS NULL", Integer.class)).isZero();
@@ -108,16 +111,16 @@ class Notify04ProposedV19DdlPostgresTest {
                 """, String.class)).isEqualTo("18");
 
         UUID call = jdbc.queryForObject("SELECT id FROM sports_private.turn_calls ORDER BY id LIMIT 1", UUID.class);
-        assertThatThrownBy(() -> jdbc.update("""
+        expect(() -> jdbc.update("""
                 INSERT INTO sports_private.turn_call_notification_attempts
                     (turn_call_id, generation, attempt_number, scheduled_at, status)
                 VALUES (?, 1, 4, CURRENT_TIMESTAMP, 'PENDING')
-                """, call)).isInstanceOf(org.springframework.dao.DataAccessException.class);
-        assertThatThrownBy(() -> jdbc.update("""
+                """, call), "23514", "chk_turn_call_notification_attempt_number");
+        expect(() -> jdbc.update("""
                 UPDATE sports_private.turn_call_notification_attempts
                 SET status = 'CLAIMED', claim_token = gen_random_uuid(), claimed_at = CURRENT_TIMESTAMP
                 WHERE turn_call_id = ? AND attempt_number = 1
-                """, call)).isInstanceOf(org.springframework.dao.DataAccessException.class);
+                """, call), "P0001", "notification attempt cannot be replayed");
         jdbc.update("""
                 INSERT INTO sports_private.turn_call_acknowledgements
                     (id, turn_call_id, match_id, session_id, session_participant_id,
@@ -126,17 +129,73 @@ class Notify04ProposedV19DdlPostgresTest {
                     'PLAYER', session_participant_id, 'ACKNOWLEDGED', gen_random_uuid(), CURRENT_TIMESTAMP
                 FROM sports_private.turn_calls WHERE id = ?
                 """, call);
-        assertThatThrownBy(() -> jdbc.update("UPDATE sports_private.turn_call_acknowledgements SET action = 'ARRIVED'"))
-                .isInstanceOf(org.springframework.dao.DataAccessException.class);
-        assertThatThrownBy(() -> jdbc.update("DELETE FROM sports_private.turn_call_acknowledgements"))
-                .isInstanceOf(org.springframework.dao.DataAccessException.class);
-        assertThatThrownBy(() -> jdbc.execute("TRUNCATE sports_private.turn_call_acknowledgements"))
-                .isInstanceOf(org.springframework.dao.DataAccessException.class);
-        assertThatThrownBy(() -> jdbc.update("DELETE FROM sports_private.turn_calls WHERE id = ?", call))
-                .isInstanceOf(org.springframework.dao.DataAccessException.class);
+        expect(() -> jdbc.update("UPDATE sports_private.turn_call_acknowledgements SET action = 'ARRIVED'"), "P0001", "turn_call_acknowledgements is append-only");
+        expect(() -> jdbc.update("DELETE FROM sports_private.turn_call_acknowledgements"), "P0001", "turn_call_acknowledgements is append-only");
+        expect(() -> jdbc.execute("TRUNCATE sports_private.turn_call_acknowledgements"), "P0001", "turn_call_acknowledgements is append-only");
+        UUID unacknowledgedHistory = jdbc.queryForObject("SELECT id FROM sports_private.turn_calls WHERE id<>? ORDER BY id LIMIT 1",UUID.class,call);
+        expect(() -> jdbc.update("DELETE FROM sports_private.turn_calls WHERE id = ?", unacknowledgedHistory), "23503", "fk_turn_call_notification_generations_call");
 
         verifyReplacementAndDurableLedger(dataSource, jdbc, old);
 
+    }
+
+    private void verifyAtomicDdlRollback(DataSource source, JdbcTemplate jdbc) throws Exception {
+        List<String> rowsBefore = snapshots(jdbc);
+        List<Map<String,Object>> constraintsBefore = constraints(jdbc);
+        List<Map<String,Object>> relationsBefore = relations(jdbc);
+        String sql = new ClassPathResource("db/notify04/proposed-v19.sql").getContentAsString(StandardCharsets.UTF_8);
+        String marker = "-- Existing TurnCalls are legacy post-PLAYING calls.";
+        int boundary = sql.indexOf(marker);
+        assertThat(boundary).isPositive();
+        try (Connection connection = source.getConnection(); Statement statement = connection.createStatement()) {
+            connection.setAutoCommit(false);
+            statement.execute(sql.substring(0,boundary));
+            try (var result = statement.executeQuery("""
+                    SELECT to_regclass('sports_private.match_call_reservations') IS NOT NULL,
+                        to_regclass('sports_private.idx_turn_call_notification_attempts_due') IS NOT NULL,
+                        EXISTS(SELECT 1 FROM pg_constraint WHERE conname='uk_matches_call_reservation_identity'),
+                        (SELECT count(*) FROM sports_private.turn_call_notification_generations)=0,
+                        (SELECT count(*) FROM sports_private.turn_calls WHERE arrived_at IS NOT NULL AND acknowledged_at IS NULL)=0
+                    """)) {
+                assertThat(result.next()).isTrue();
+                for (int column=1;column<=5;column++) assertThat(result.getBoolean(column)).isTrue();
+            }
+            expect(() -> statement.execute("DO $failure$ BEGIN RAISE EXCEPTION 'NOTIFY04 injected mid-migration failure'; END; $failure$;"),
+                    "P0001", "NOTIFY04 injected mid-migration failure");
+            connection.rollback();
+        }
+        assertThat(relations(jdbc)).isEqualTo(relationsBefore);
+        assertThat(constraints(jdbc)).isEqualTo(constraintsBefore);
+        assertThat(snapshots(jdbc)).isEqualTo(rowsBefore);
+        assertThat(jdbc.queryForObject("SELECT version FROM flyway_schema_history WHERE success AND version IS NOT NULL ORDER BY installed_rank DESC LIMIT 1",String.class)).isEqualTo("18");
+        assertThat(jdbc.queryForObject("SELECT to_regclass('sports_private.match_call_reservations') IS NULL",Boolean.class)).isTrue();
+        assertThat(jdbc.queryForObject("SELECT to_regclass('sports_private.uk_turn_calls_active_match_participant') IS NULL",Boolean.class)).isTrue();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM pg_constraint WHERE conname='uk_turn_calls_match_participant'",Integer.class)).isOne();
+        // Caller immediately reapplies the complete unmodified proposal.
+    }
+
+    private List<String> snapshots(JdbcTemplate jdbc) {
+        return java.util.stream.Stream.of("public.matches","public.sessions","public.match_participants",
+                "public.session_participants","public.session_courts","public.players","public.courts","public.venues",
+                "sports_private.player_push_subscriptions","sports_private.turn_calls","public.flyway_schema_history")
+                .map(table -> jdbc.queryForObject("SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text),'[]'::jsonb)::text FROM "+table+" t",String.class)).toList();
+    }
+
+    private List<Map<String,Object>> constraints(JdbcTemplate jdbc) {
+        return jdbc.queryForList("""
+                SELECT n.nspname,c.conname,pg_get_constraintdef(c.oid) AS definition
+                FROM pg_constraint c JOIN pg_namespace n ON n.oid=c.connamespace
+                WHERE n.nspname IN ('public','sports_private') ORDER BY 1,2,3
+                """);
+    }
+
+    private List<Map<String,Object>> relations(JdbcTemplate jdbc) {
+        return jdbc.queryForList("""
+                SELECT n.nspname,c.relname,c.relkind::text AS kind
+                FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+                WHERE n.nspname IN ('public','sports_private') AND c.relkind IN ('r','i','S')
+                ORDER BY 1,2,3
+                """);
     }
 
     // Review-only schema: real application TurnCallRepository, no automatic migration.
@@ -192,12 +251,11 @@ class Notify04ProposedV19DdlPostgresTest {
         UUID claimToken = UUID.randomUUID();
         Instant claimTime = t.plusSeconds(1);
         Instant leaseEnd = claimTime.plusSeconds(1);
-        assertThatThrownBy(() -> jdbc.update("""
+        expect(() -> jdbc.update("""
                 UPDATE sports_private.turn_call_notification_attempts
                 SET status='CLAIMED', claim_token=?, claimed_at=?
                 WHERE turn_call_id=? AND generation=1 AND attempt_number=1
-                """, claimToken, Timestamp.from(claimTime), newA))
-                .isInstanceOf(org.springframework.dao.DataAccessException.class);
+                """, claimToken, Timestamp.from(claimTime), newA), "23514", "chk_turn_call_notification_attempt_claim");
         assertThat(jdbc.update("""
                 UPDATE sports_private.turn_call_notification_attempts
                 SET status='CLAIMED', claim_token=?, claimed_at=?, claim_expires_at=?
@@ -219,11 +277,11 @@ class Notify04ProposedV19DdlPostgresTest {
                 Timestamp.from(claimTime))).isZero();
         assertThat(restarted.update(consumeExpired, Timestamp.from(leaseEnd), newA, claimToken,
                 Timestamp.from(leaseEnd))).isOne();
-        assertThatThrownBy(() -> restarted.update("""
+        expect(() -> restarted.update("""
                 UPDATE sports_private.turn_call_notification_attempts SET status='PENDING',
                     claim_token=NULL, claimed_at=NULL, claim_expires_at=NULL, failed_at=NULL, failure_code=NULL
                 WHERE turn_call_id=? AND generation=1 AND attempt_number=1
-                """, newA)).isInstanceOf(org.springframework.dao.DataAccessException.class);
+                """, newA), "P0001", "notification attempt cannot be replayed");
         assertThat(restarted.queryForObject("""
                 SELECT count(*) FROM sports_private.turn_call_notification_attempts
                 WHERE turn_call_id=? AND generation=1
