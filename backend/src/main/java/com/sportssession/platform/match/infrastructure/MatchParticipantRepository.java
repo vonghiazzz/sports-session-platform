@@ -11,4 +11,8 @@ public interface MatchParticipantRepository
     List<MatchParticipantEntity> findAllByMatchIdOrderByTeamSideAscTeamSlotAsc(
             UUID matchId
     );
+
+    List<MatchParticipantEntity> findAllByMatchIdInOrderByMatchIdAscTeamSideAscTeamSlotAsc(
+            List<UUID> matchIds
+    );
 }

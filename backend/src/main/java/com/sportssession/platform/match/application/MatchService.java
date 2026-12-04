@@ -31,8 +31,10 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class MatchService {
@@ -68,12 +70,23 @@ public class MatchService {
     public List<MatchDetails> getSessionMatches(UUID sessionId) {
         sessionRuntimeLookup.requireSession(sessionId);
 
-        return matchRepository
-                .findAllBySessionIdOrderByCreatedAtAscIdAsc(sessionId)
+        List<MatchEntity> matches = matchRepository
+                .findAllBySessionIdOrderByCreatedAtAscIdAsc(sessionId);
+        if (matches.isEmpty()) {
+            return List.of();
+        }
+
+        List<UUID> matchIds = matches.stream().map(MatchEntity::getId).toList();
+        Map<UUID, List<MatchParticipant>> compositionByMatch = matchParticipantRepository
+                .findAllByMatchIdInOrderByMatchIdAscTeamSideAscTeamSlotAsc(matchIds)
                 .stream()
+                .map(MatchParticipantEntity::toDomain)
+                .collect(Collectors.groupingBy(MatchParticipant::matchId));
+
+        return matches.stream()
                 .map(matchEntity -> new MatchDetails(
                         matchEntity.toDomain(),
-                        loadComposition(matchEntity.getId())
+                        compositionByMatch.getOrDefault(matchEntity.getId(), List.of())
                 ))
                 .toList();
     }

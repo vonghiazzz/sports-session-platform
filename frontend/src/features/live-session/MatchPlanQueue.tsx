@@ -6,6 +6,7 @@ import {
   useMatchPlanActions,
 } from './useMatchPlanActions'
 import { matchPlanStartReason } from './matchPlanReadiness'
+import { sortPlayersByName } from '../../lib/playerNameOrder'
 
 type PlanSlot = 'A1' | 'A2' | 'B1' | 'B2'
 
@@ -211,7 +212,7 @@ export function MatchPlanEditor({
               }
             >
               <option value="">Chọn người chơi</option>
-              {candidates.map((participant) => {
+              {sortPlayersByName(candidates).map((participant) => {
                 const selectedElsewhere = PLAN_SLOTS.some(
                   (candidateSlot) =>
                     candidateSlot.id !== slot.id &&

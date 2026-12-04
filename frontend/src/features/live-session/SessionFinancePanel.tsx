@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { CollapsibleSection } from '../../components/CollapsibleSection'
 import type {
   SaveSessionFinanceRequest,
+  SessionFinanceResponse,
   ShuttleCatalogPresetResponse,
 } from '../../api/contracts'
 import { HttpError } from '../../api/http'
@@ -81,6 +82,152 @@ function paymentStatus(item: PaymentDraft): string {
   return 'Đã thu đủ'
 }
 
+type FinanceDraft = Omit<SaveSessionFinanceRequest, 'shuttleItems' | 'participantPayments'> & {
+  readonly shuttles: readonly ShuttleDraft[]
+  readonly payments: readonly PaymentDraft[]
+}
+
+function fromServer(finance: SessionFinanceResponse, roster: readonly ParticipantView[]): FinanceDraft {
+  const rows = new Map<string, PaymentDraft>()
+  // A saved receipt is never omitted just because the current roster is incomplete.
+  for (const row of finance.participantPayments ?? []) {
+    rows.set(row.sessionParticipantId, {
+      sessionParticipantId: row.sessionParticipantId, participantCode: row.participantCode,
+      displayName: row.displayName, amountOwed: row.amountOwed, amountPaid: row.amountPaid,
+    })
+  }
+  for (const person of roster) {
+    const saved = rows.get(person.sessionParticipantId)
+    rows.set(person.sessionParticipantId, {
+      sessionParticipantId: person.sessionParticipantId, participantCode: person.participantCode,
+      displayName: person.displayName, amountOwed: saved?.amountOwed ?? 0, amountPaid: saved?.amountPaid ?? 0,
+    })
+  }
+  return {
+    maleCount: finance.maleCount, maleFeePerPerson: finance.maleFeePerPerson,
+    femaleCount: finance.femaleCount, femaleFeePerPerson: finance.femaleFeePerPerson,
+    courtCount: finance.courtCount, courtHours: finance.courtHours, courtHourlyRate: finance.courtHourlyRate,
+    shuttles: finance.shuttleItems.map(item => ({
+      key: item.id, name: item.name,
+      mode: typeof item.usedPieces === 'number' && typeof item.piecesPerTube === 'number' ? 'PIECE' : 'TUBE',
+      quantity: item.quantity, unitPrice: item.unitPrice,
+      usedPieces: item.usedPieces ?? 0, piecesPerTube: item.piecesPerTube ?? 12,
+      inventoryTracked: typeof item.openingPieces === 'number' && typeof item.closingPieces === 'number',
+      openingPieces: item.openingPieces ?? 0, closingPieces: item.closingPieces ?? 0,
+    })),
+    payments: [...rows.values()].sort((a, b) => a.participantCode - b.participantCode || a.sessionParticipantId.localeCompare(b.sessionParticipantId)),
+  }
+}
+
+function paymentValues(rows: readonly PaymentDraft[]) {
+  return rows.map(({ sessionParticipantId, amountOwed, amountPaid }) => ({ sessionParticipantId, amountOwed, amountPaid }))
+    .sort((a, b) => a.sessionParticipantId.localeCompare(b.sessionParticipantId))
+}
+
+function shuttleValues(rows: readonly ShuttleDraft[]) {
+  return rows.map(({ key: _key, ...value }) => value)
+}
+
+function same(a: unknown, b: unknown) { return JSON.stringify(a) === JSON.stringify(b) }
+
+function draftSignature(draft: FinanceDraft) {
+  return JSON.stringify({ ...draft, shuttles: shuttleValues(draft.shuttles), payments: paymentValues(draft.payments) })
+}
+
+function serverSignature(finance: SessionFinanceResponse) {
+  return JSON.stringify([
+    finance.updatedAt, finance.closed ?? false, finance.inventoryTrackingSupported === true,
+    Array.isArray(finance.participantPayments), draftSignature(fromServer(finance, [])),
+  ])
+}
+
+function rosterSignature(roster: readonly ParticipantView[]) {
+  return JSON.stringify(roster.map(p => [p.sessionParticipantId, p.participantCode, p.displayName])
+    .sort((a, b) => String(a[0]).localeCompare(String(b[0]))))
+}
+
+function inputStamp(finance: SessionFinanceResponse, roster: readonly ParticipantView[]) {
+  return JSON.stringify([serverSignature(finance), rosterSignature(roster)])
+}
+
+// Three-way merge: adopt independent authoritative changes; never silently
+// overwrite a locally edited field with a concurrent server change (or vice versa).
+function mergeDraft(base: FinanceDraft, local: FinanceDraft, remote: FinanceDraft) {
+  const conflicts: string[] = []
+  function choose<T>(before: T, mine: T, theirs: T, label: string, equal: (a: T, b: T) => boolean = same): T {
+    if (equal(mine, before)) return theirs
+    if (equal(theirs, before) || equal(mine, theirs)) return mine
+    conflicts.push(label)
+    return mine
+  }
+  const baseRows = new Map(base.payments.map(p => [p.sessionParticipantId, p]))
+  const localRows = new Map(local.payments.map(p => [p.sessionParticipantId, p]))
+  const remoteRows = new Map(remote.payments.map(p => [p.sessionParticipantId, p]))
+  const payments: PaymentDraft[] = []
+  for (const id of new Set([...baseRows.keys(), ...localRows.keys(), ...remoteRows.keys()])) {
+    const before = baseRows.get(id), mine = localRows.get(id), theirs = remoteRows.get(id)
+    if (!theirs) {
+      if (mine && (!before || before.amountPaid > 0 || before.amountOwed > 0 ||
+        mine.amountOwed !== before.amountOwed || mine.amountPaid !== before.amountPaid)) {
+        conflicts.push('Người chơi không còn trong dữ liệu: ' + mine.displayName)
+        payments.push(mine)
+      }
+      continue
+    }
+    if (!mine) { payments.push(theirs); continue }
+    // Missing baseline is a new row, not permission to erase an existing receipt.
+    if (!before) {
+      if (mine.amountOwed !== theirs.amountOwed || mine.amountPaid !== theirs.amountPaid) conflicts.push('Người chơi mới: ' + theirs.displayName)
+      payments.push(mine)
+      continue
+    }
+    // An external decrease of a recorded receipt requires explicit review.
+    // A matching intentional local correction can converge after a lost response.
+    const receiptReduced = theirs.amountPaid < before.amountPaid && mine.amountPaid !== theirs.amountPaid
+    if (receiptReduced) conflicts.push('Khoản đã thu trên máy chủ giảm: ' + theirs.displayName)
+    payments.push({
+      ...theirs,
+      amountOwed: choose(before.amountOwed, mine.amountOwed, theirs.amountOwed, 'Mức phí: ' + theirs.displayName),
+      amountPaid: receiptReduced ? mine.amountPaid : choose(before.amountPaid, mine.amountPaid, theirs.amountPaid, 'Đã thu: ' + theirs.displayName),
+    })
+  }
+  const draft: FinanceDraft = {
+    maleCount: choose(base.maleCount, local.maleCount, remote.maleCount, 'Số người nam'),
+    maleFeePerPerson: choose(base.maleFeePerPerson, local.maleFeePerPerson, remote.maleFeePerPerson, 'Giá nam'),
+    femaleCount: choose(base.femaleCount, local.femaleCount, remote.femaleCount, 'Số người nữ'),
+    femaleFeePerPerson: choose(base.femaleFeePerPerson, local.femaleFeePerPerson, remote.femaleFeePerPerson, 'Giá nữ'),
+    courtCount: choose(base.courtCount, local.courtCount, remote.courtCount, 'Số sân'),
+    courtHours: choose(base.courtHours, local.courtHours, remote.courtHours, 'Giờ sân'),
+    courtHourlyRate: choose(base.courtHourlyRate, local.courtHourlyRate, remote.courtHourlyRate, 'Giá sân'),
+    shuttles: choose(base.shuttles, local.shuttles, remote.shuttles, 'Tiền cầu',
+      (a, b) => same(shuttleValues(a), shuttleValues(b))),
+    payments: payments.sort((a, b) => a.participantCode - b.participantCode || a.sessionParticipantId.localeCompare(b.sessionParticipantId)),
+  }
+  return { draft, conflicts }
+}
+
+function requestFor(draft: FinanceDraft, finance: SessionFinanceResponse): SaveSessionFinanceRequest {
+  return {
+    maleCount: draft.maleCount, maleFeePerPerson: draft.maleFeePerPerson,
+    femaleCount: draft.femaleCount, femaleFeePerPerson: draft.femaleFeePerPerson,
+    courtCount: draft.courtCount, courtHours: draft.courtHours, courtHourlyRate: draft.courtHourlyRate,
+    shuttleItems: draft.shuttles.filter(item => item.name.trim().length > 0).map(item => ({
+      name: item.name.trim(), quantity: item.mode === 'TUBE' ? item.quantity : 0, unitPrice: item.unitPrice,
+      usedPieces: item.mode === 'PIECE' ? effectiveUsedPieces(item) : null,
+      piecesPerTube: item.mode === 'PIECE' ? item.piecesPerTube : null,
+      ...(finance.inventoryTrackingSupported === true ? {
+        openingPieces: item.mode === 'PIECE' && item.inventoryTracked ? item.openingPieces : null,
+        closingPieces: item.mode === 'PIECE' && item.inventoryTracked ? item.closingPieces : null,
+      } : {}),
+    })),
+    ...(Array.isArray(finance.participantPayments) ? { participantPayments: paymentValues(draft.payments) } : {}),
+  }
+}
+
+function persistedMatches(finance: SessionFinanceResponse, request: SaveSessionFinanceRequest) {
+  return same(requestFor(fromServer(finance, []), finance), request)
+}
+
 const PAYMENT_PAGE_SIZE = 10
 
 type FeeGroup = 'male' | 'female' | 'free'
@@ -156,66 +303,69 @@ export function SessionFinancePanel({
     setPaymentPage(page)
     if (paymentListRef.current) paymentListRef.current.scrollTop = 0
   }
-  const [initialized, setInitialized] = useState(false)
+  const [baseline, setBaseline] = useState<FinanceDraft | null>(null)
+  const [appliedStamp, setAppliedStamp] = useState('')
+  const [conflicts, setConflicts] = useState<readonly string[]>([])
+  const [closePrompt, setClosePrompt] = useState(false)
+  const [operation, setOperation] = useState<'save' | 'collect' | 'close' | 'reconcile' | null>(null)
+  const inFlight = useRef(false)
+  const latestRoster = useRef(participants)
+  useLayoutEffect(() => { latestRoster.current = participants }, [participants])
+  const [needsReconcile, setNeedsReconcile] = useState(false)
+  const lastReconciledSignature = useRef<string | null>(null)
+  const [actionError, setActionError] = useState<unknown>(null)
+  const [notice, setNotice] = useState('')
   const [showPresetCatalog, setShowPresetCatalog] = useState(false)
   const [presetName, setPresetName] = useState('')
   const [presetTubePrice, setPresetTubePrice] = useState(0)
   const [presetPiecesPerTube, setPresetPiecesPerTube] = useState(12)
 
+  const draft: FinanceDraft = useMemo(() => ({
+    maleCount, maleFeePerPerson: maleFee, femaleCount, femaleFeePerPerson: femaleFee,
+    courtCount, courtHours, courtHourlyRate, shuttles, payments,
+  }), [maleCount, maleFee, femaleCount, femaleFee, courtCount, courtHours, courtHourlyRate, shuttles, payments])
+  const dirty = baseline !== null && draftSignature(draft) !== draftSignature(baseline)
+  const finance = financeQuery.data
+  const stamp = finance ? inputStamp(finance, participants) : ''
+  const busy = operation !== null
+  const closed = finance?.closed ?? false
+  const stale = !finance || baseline === null || stamp !== appliedStamp
+  const writeBlocked = closed || busy || stale || needsReconcile || conflicts.length > 0 || financeQuery.isError || financeQuery.isFetching
+
+  function applyDraft(next: FinanceDraft) {
+    setMaleCount(next.maleCount)
+    setMaleFee(next.maleFeePerPerson)
+    setFemaleCount(next.femaleCount)
+    setFemaleFee(next.femaleFeePerPerson)
+    setCourtCount(next.courtCount)
+    setCourtHours(next.courtHours)
+    setCourtHourlyRate(next.courtHourlyRate)
+    setShuttles(next.shuttles)
+    setPayments(next.payments)
+    // Group choice is local UI state, not a persisted gender attribute.
+    setFeeGroups(current => Object.fromEntries(Object.entries(current).filter(([id, group]) => {
+      const row = next.payments.find(p => p.sessionParticipantId === id)
+      const fee = group === 'male' ? next.maleFeePerPerson : group === 'female' ? next.femaleFeePerPerson : 0
+      return row !== undefined && row.amountOwed === fee
+    })))
+  }
+
   useEffect(() => {
-    const finance = financeQuery.data
-    if (finance === undefined || initialized) return
+    if (!finance || busy || stamp === appliedStamp || conflicts.length > 0) return
+    const remote = fromServer(finance, participants)
+    const result = baseline === null ? { draft: remote, conflicts: [] } : mergeDraft(baseline, draft, remote)
+    applyDraft(result.draft)
+    setBaseline(remote)
+    setAppliedStamp(stamp)
+    setConflicts(result.conflicts)
+  }, [finance, participants, busy, stamp, appliedStamp, baseline, draft, conflicts.length])
 
-    setMaleCount(finance.maleCount)
-    setMaleFee(finance.maleFeePerPerson)
-    setFemaleCount(finance.femaleCount)
-    setFemaleFee(finance.femaleFeePerPerson)
-    setCourtCount(finance.courtCount)
-    setCourtHours(finance.courtHours)
-    setCourtHourlyRate(finance.courtHourlyRate)
-    setShuttles(
-      finance.shuttleItems.map((item) => ({
-        key: item.id,
-        name: item.name,
-        mode:
-          typeof item.usedPieces === 'number' &&
-          typeof item.piecesPerTube === 'number'
-            ? 'PIECE'
-            : 'TUBE',
-        quantity: item.quantity,
-        unitPrice: item.unitPrice,
-        usedPieces: item.usedPieces ?? 0,
-        piecesPerTube: item.piecesPerTube ?? 12,
-        inventoryTracked:
-          typeof item.openingPieces === 'number' &&
-          typeof item.closingPieces === 'number',
-        openingPieces: item.openingPieces ?? 0,
-        closingPieces: item.closingPieces ?? 0,
-      })),
-    )
-
-    const savedPayments = new Map(
-      (finance.participantPayments ?? []).map((payment) => [
-        payment.sessionParticipantId,
-        payment,
-      ]),
-    )
-    setPayments(
-      [...participants]
-        .sort((left, right) => left.participantCode - right.participantCode)
-        .map((participant) => {
-          const saved = savedPayments.get(participant.sessionParticipantId)
-          return {
-            sessionParticipantId: participant.sessionParticipantId,
-            participantCode: participant.participantCode,
-            displayName: participant.displayName,
-            amountOwed: saved?.amountOwed ?? 0,
-            amountPaid: saved?.amountPaid ?? 0,
-          }
-        }),
-    )
-    setInitialized(true)
-  }, [financeQuery.data, initialized, participants])
+  useEffect(() => {
+    if (!dirty && !needsReconcile && !busy && conflicts.length === 0) return
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty, needsReconcile, busy, conflicts.length])
 
   const totals = useMemo(() => {
     const maleRevenue = maleCount * maleFee
@@ -296,48 +446,15 @@ export function SessionFinancePanel({
     retry: false,
   })
 
-  const buildRequest = (
-    paymentDrafts: readonly PaymentDraft[] = payments,
-  ): SaveSessionFinanceRequest => ({
-    maleCount,
-    maleFeePerPerson: maleFee,
-    femaleCount,
-    femaleFeePerPerson: femaleFee,
-    courtCount,
-    courtHours,
-    courtHourlyRate,
-    shuttleItems: shuttles
-      .filter((item) => item.name.trim().length > 0)
-      .map((item) => ({
-        name: item.name.trim(),
-        quantity: item.mode === 'TUBE' ? item.quantity : 0,
-        unitPrice: item.unitPrice,
-        usedPieces:
-          item.mode === 'PIECE' ? effectiveUsedPieces(item) : null,
-        piecesPerTube: item.mode === 'PIECE' ? item.piecesPerTube : null,
-        ...(inventorySupported
-          ? {
-              openingPieces:
-                item.mode === 'PIECE' && item.inventoryTracked
-                  ? item.openingPieces
-                  : null,
-              closingPieces:
-                item.mode === 'PIECE' && item.inventoryTracked
-                  ? item.closingPieces
-                  : null,
-            }
-          : {}),
-      })),
-    ...(settlementSupported
-      ? {
-          participantPayments: paymentDrafts.map((item) => ({
-            sessionParticipantId: item.sessionParticipantId,
-            amountOwed: item.amountOwed,
-            amountPaid: item.amountPaid,
-          })),
-        }
-      : {}),
-  })
+  const buildRequest = (paymentDrafts: readonly PaymentDraft[] = payments): SaveSessionFinanceRequest => {
+    if (!finance) throw new Error('Finance not loaded')
+    // Retain the original participant-code ordering in the public payload.
+    const request = requestFor({ ...draft, payments: paymentDrafts }, finance)
+    return Array.isArray(finance.participantPayments) ? {
+      ...request, participantPayments: paymentDrafts.map(({ sessionParticipantId, amountOwed, amountPaid }) =>
+        ({ sessionParticipantId, amountOwed, amountPaid })),
+    } : request
+  }
 
   const presetMutation = useMutation({
     mutationFn: createShuttleCatalogPreset,
@@ -371,55 +488,147 @@ export function SessionFinancePanel({
     },
   })
 
-  const mutation = useMutation({
-    mutationFn: (request: SaveSessionFinanceRequest) =>
-      saveSessionFinance(sessionId, request),
-    onSuccess: (finance) => {
-      queryClient.setQueryData(queryKey, finance)
-    },
-  })
+  async function readAuthoritative() {
+    await queryClient.cancelQueries({ queryKey, exact: true })
+    return getSessionFinance(sessionId)
+  }
 
-  const collectFullPaymentMutation = useMutation({
-    mutationFn: (sessionParticipantId: string) => {
-      const nextPayments = payments.map((payment) =>
-        payment.sessionParticipantId === sessionParticipantId
-          ? { ...payment, amountPaid: payment.amountOwed }
-          : payment,
-      )
-      return saveSessionFinance(sessionId, buildRequest(nextPayments))
-    },
-    onSuccess: (finance) => {
-      const savedPayments = new Map(
-        (finance.participantPayments ?? []).map((payment) => [
-          payment.sessionParticipantId,
-          payment,
-        ]),
-      )
-      setPayments((current) =>
-        current.map((payment) => {
-          const saved = savedPayments.get(payment.sessionParticipantId)
-          return saved === undefined
-            ? payment
-            : {
-                ...payment,
-                amountOwed: saved.amountOwed,
-                amountPaid: saved.amountPaid,
-              }
-        }),
-      )
-      queryClient.setQueryData(queryKey, finance)
-    },
-  })
+  async function publishAuthoritative(value: SessionFinanceResponse) {
+    await queryClient.cancelQueries({ queryKey, exact: true })
+    queryClient.setQueryData(queryKey, value)
+  }
 
-  const closeMutation = useMutation({
-    mutationFn: async (request: SaveSessionFinanceRequest) => {
-      await saveSessionFinance(sessionId, request)
-      return closeSessionFinance(sessionId)
-    },
-    onSuccess: (finance) => {
-      queryClient.setQueryData(queryKey, finance)
-    },
-  })
+  async function acceptCommitted(value: SessionFinanceResponse) {
+    const roster = latestRoster.current
+    const next = fromServer(value, roster)
+    applyDraft(next)
+    setBaseline(next)
+    setAppliedStamp(inputStamp(value, roster))
+    await publishAuthoritative(value)
+  }
+
+  async function reconcileServer() {
+    if (inFlight.current) return
+    inFlight.current = true
+    setOperation('reconcile')
+    setActionError(null)
+    try {
+      const value = await readAuthoritative()
+      await publishAuthoritative(value)
+      lastReconciledSignature.current = serverSignature(value)
+      setNeedsReconcile(false)
+      setNotice(value.closed ? 'Máy chủ xác nhận sổ đã chốt.' : 'Đã đọc lại tài chính từ máy chủ. Kiểm tra dữ liệu trước khi thực hiện tiếp.')
+    } catch (error) {
+      setActionError(error)
+      setNeedsReconcile(true)
+    } finally {
+      inFlight.current = false
+      setOperation(null)
+    }
+  }
+
+  async function runFinanceAction(kind: 'save' | 'collect' | 'close', participantId?: string, closeAfterSave = false) {
+    if (inFlight.current || writeBlocked || !finance || inventoryInvalid || paymentInvalid) return
+    if (kind === 'close' && (!settlementSupported || feesNeedReview || paymentTotals.outstandingAmount !== 0)) return
+    const selected = payments.find(p => p.sessionParticipantId === participantId)
+    if (kind === 'collect' && (dirty || !selected || selected.amountOwed === 0 || selected.amountPaid === selected.amountOwed)) return
+    const request = buildRequest(kind === 'collect' ? payments.map(p =>
+      p.sessionParticipantId === participantId ? { ...p, amountPaid: p.amountOwed } : p) : payments)
+    const expected = serverSignature(finance)
+    const rosterAtStart = rosterSignature(participants)
+    const rosterChanged = () => rosterSignature(latestRoster.current) !== rosterAtStart
+    inFlight.current = true
+    setOperation(kind)
+    setActionError(null)
+    setNotice('')
+    let writeAttempted = false
+    try {
+      const fresh = await readAuthoritative()
+      if (serverSignature(fresh) !== expected || fresh.closed || rosterChanged()) {
+        await publishAuthoritative(fresh)
+        setNotice('Dữ liệu đã thay đổi. Hãy kiểm tra lại trước khi lưu.')
+        return
+      }
+      // Compare canonical UUID order, but keep the established request body ordering.
+      const canonical = requestFor({ ...draft, payments: kind === 'collect' ? payments.map(p =>
+        p.sessionParticipantId === participantId ? { ...p, amountPaid: p.amountOwed } : p) : payments }, finance)
+      let saved = fresh
+      // Do not replay a confirmed ledger save after reconciliation, nor write
+      // the same persisted payload merely to close it. Preserve initial Save
+      // semantics for a never-created empty ledger outside recovery.
+      const alreadySaved = persistedMatches(fresh, canonical)
+      const safeNoOp = alreadySaved && (kind === 'close' ||
+        (kind === 'save' && (fresh.createdAt !== null || lastReconciledSignature.current === expected)))
+      if (!safeNoOp) {
+        writeAttempted = true
+        saved = await saveSessionFinance(sessionId, request)
+        // Do not drop a draft on an unexpected acknowledgement.
+        if (!persistedMatches(saved, canonical)) {
+          await publishAuthoritative(saved)
+          setNeedsReconcile(true)
+          setNotice('Dữ liệu trả về khác yêu cầu lưu. Hãy đối chiếu lại với máy chủ.')
+          return
+        }
+        await acceptCommitted(saved)
+      } else if (kind === 'save') {
+        await acceptCommitted(fresh)
+      }
+      lastReconciledSignature.current = null
+      if (rosterChanged()) {
+        setNotice('Danh sách người chơi đã thay đổi. Kiểm tra lại trước khi chốt sổ hoặc đóng bảng.')
+        return
+      }
+      if (kind === 'close') {
+        if (saved.closed || saved.outstandingAmount !== 0) {
+          await publishAuthoritative(saved)
+          setNotice('Kiểm tra lại trạng thái sổ và số tiền còn thiếu.')
+          return
+        }
+        writeAttempted = true
+        const result = await closeSessionFinance(sessionId)
+        if (result.closed !== true) {
+          await publishAuthoritative(result)
+          setNeedsReconcile(true)
+          setNotice('Chưa xác nhận được trạng thái chốt sổ.')
+          return
+        }
+        await acceptCommitted(result)
+        setNotice('Đã chốt sổ tài chính.')
+      } else {
+        setNotice(kind === 'collect' ? 'Đã lưu khoản thu.' : 'Đã lưu tài chính buổi chơi.')
+        if (closeAfterSave) onClose()
+      }
+      setClosePrompt(false)
+    } catch (error) {
+      setActionError(error)
+      // Even a 5xx or a failed response decode can follow a committed write.
+      // Never infer rejection, replay automatically, or permit another write until GET.
+      if (writeAttempted) setNeedsReconcile(true)
+      else setNotice('Chưa đọc được dữ liệu mới nhất. Không gửi yêu cầu ghi.')
+    } finally {
+      inFlight.current = false
+      setOperation(null)
+    }
+  }
+
+  function requestClose() {
+    if (inFlight.current || busy || needsReconcile || (stale && baseline !== null)) return
+    if (dirty || conflicts.length > 0) setClosePrompt(true)
+    else onClose()
+  }
+
+  function discardConflictDraft() {
+    if (inFlight.current || busy || needsReconcile || !finance) return
+    if (!window.confirm('Bỏ các chỉnh sửa chưa lưu và dùng dữ liệu tài chính mới nhất từ máy chủ?')) return
+    const next = fromServer(finance, participants)
+    applyDraft(next)
+    setBaseline(next)
+    setAppliedStamp(stamp)
+    setConflicts([])
+    setFeeGroups({})
+    setNotice('Đã tải lại dữ liệu tài chính. Kiểm tra trước khi lưu.')
+    setClosePrompt(false)
+  }
 
   const addShuttleFromPreset = (presetId: string) => {
     const preset = presetQuery.data?.find((candidate) => candidate.id === presetId)
@@ -464,16 +673,6 @@ export function SessionFinancePanel({
       ),
     )
   }
-
-  const closed = financeQuery.data?.closed ?? false
-  const busy =
-    mutation.isPending ||
-    collectFullPaymentMutation.isPending ||
-    closeMutation.isPending
-  const actionError =
-    collectFullPaymentMutation.error ??
-    mutation.error ??
-    closeMutation.error
 
   const exportSettlement = () => {
     const csv = buildSessionFinanceCsv(
@@ -543,16 +742,40 @@ export function SessionFinancePanel({
           <button
             className="secondary-action-button"
             type="button"
-            onClick={onClose}
+            disabled={busy || needsReconcile || (stale && baseline !== null)}
+            onClick={requestClose}
           >
             Đóng
           </button>
         </header>
 
         <div className="session-finance-body">
+        {closePrompt && (
+          <div role="alert" className="action-feedback">
+            <p>Bạn có thay đổi tài chính chưa lưu.</p>
+            <button type="button" disabled={busy} onClick={() => setClosePrompt(false)}>Tiếp tục chỉnh sửa</button>
+            <button type="button" disabled={busy || needsReconcile} onClick={onClose}>Bỏ thay đổi và đóng</button>
+            <button type="button" disabled={writeBlocked || inventoryInvalid || paymentInvalid}
+              onClick={() => void runFinanceAction('save', undefined, true)}>Lưu rồi đóng</button>
+          </div>
+        )}
+        {dirty && <p role="status">Có thay đổi chưa lưu. Lưu tài chính trước khi dùng Thu đủ.</p>}
+        {conflicts.length > 0 && (
+          <div role="alert" className="action-feedback">
+            <p>Dữ liệu tài chính có xung đột. Bản nháp được giữ lại; chưa thể ghi.</p>
+            <ul>{conflicts.map((conflict, index) => <li key={index}>{conflict}</li>)}</ul>
+            <button type="button" disabled={busy || needsReconcile} onClick={discardConflictDraft}>Bỏ bản nháp và tải dữ liệu máy chủ</button>
+          </div>
+        )}
+        {(needsReconcile || financeQuery.isError) && (
+          <div role="alert" className="action-feedback">
+            <p>Chưa xác định chắc chắn kết quả. Đọc lại dữ liệu máy chủ trước khi thử lại.</p>
+            <button type="button" disabled={busy} onClick={() => void reconcileServer()}>Đối chiếu với máy chủ</button>
+          </div>
+        )}
         {financeQuery.isPending ? (
           <p>Đang tải dữ liệu tài chính…</p>
-        ) : financeQuery.isError ? (
+        ) : financeQuery.isError && financeQuery.data === undefined ? (
           <p className="action-feedback" role="alert">
             Không thể tải dữ liệu tài chính.
           </p>
@@ -697,24 +920,15 @@ export function SessionFinancePanel({
                           disabled={
                             payment.amountOwed === 0 ||
                             payment.amountPaid === payment.amountOwed ||
-                            collectFullPaymentMutation.isPending ||
-                            paymentInvalid
+                            dirty || writeBlocked || inventoryInvalid || paymentInvalid
                           }
-                          onClick={() =>
-                            collectFullPaymentMutation.mutate(
-                              payment.sessionParticipantId,
-                            )
-                          }
+                          onClick={() => void runFinanceAction('collect', payment.sessionParticipantId)}
                         >
                           {payment.amountOwed === 0
                             ? (feeGroups[payment.sessionParticipantId] === undefined && (maleFee > 0 || femaleFee > 0) ? 'Chưa chọn mức phí' : 'Không cần thu')
                             : payment.amountPaid === payment.amountOwed
                               ? '✓ Đã thu đủ'
-                              : collectFullPaymentMutation.isPending &&
-                                  collectFullPaymentMutation.variables ===
-                                    payment.sessionParticipantId
-                                ? 'Đang lưu…'
-                                : 'Thu đủ'}
+                              : operation === 'collect' ? 'Đang lưu…' : 'Thu đủ'}
                         </button>
                         <div className="finance-payment-remaining">
                           Còn <strong>{money(
@@ -1185,11 +1399,7 @@ export function SessionFinancePanel({
 
             <div className="finance-actions">
               <p>
-                {closeMutation.isSuccess
-                  ? 'Đã chốt sổ tài chính.'
-                  : mutation.isSuccess
-                    ? 'Đã lưu tài chính buổi chơi.'
-                    : 'Số tiền được lưu theo từng phiên chơi.'}
+                {notice || 'Số tiền được lưu theo từng phiên chơi.'}
               </p>
               <button
                 className="secondary-action-button"
@@ -1203,25 +1413,24 @@ export function SessionFinancePanel({
                   className="secondary-action-button"
                   type="button"
                   disabled={
-                    closed ||
-                    busy ||
+                    writeBlocked ||
                     inventoryInvalid ||
                     paymentInvalid ||
                     feesNeedReview ||
                     paymentTotals.outstandingAmount !== 0
                   }
-                  onClick={() => closeMutation.mutate(buildRequest())}
+                  onClick={() => void runFinanceAction('close')}
                 >
-                  {closeMutation.isPending ? 'Đang chốt…' : 'Chốt sổ'}
+                  {operation === 'close' ? 'Đang chốt…' : 'Chốt sổ'}
                 </button>
               )}
               <button
                 className="primary-action-button"
                 type="button"
-                disabled={closed || busy || inventoryInvalid || paymentInvalid}
-                onClick={() => mutation.mutate(buildRequest())}
+                disabled={writeBlocked || inventoryInvalid || paymentInvalid}
+                onClick={() => void runFinanceAction('save')}
               >
-                {mutation.isPending ? 'Đang lưu…' : 'Lưu tài chính'}
+                {operation === 'save' ? 'Đang lưu…' : 'Lưu tài chính'}
               </button>
             </div>
 
@@ -1245,7 +1454,7 @@ export function SessionFinancePanel({
               </p>
             )}
 
-            {actionError && (
+            {actionError != null && (
               <p className="action-feedback" role="alert">
                 {actionError instanceof HttpError
                   ? actionError.message

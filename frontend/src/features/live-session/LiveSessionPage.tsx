@@ -36,6 +36,7 @@ import {
 } from '../../lib/presentation'
 import { LiveAddCourt, LiveAddPlayer } from './LiveSessionAdditions'
 import { filterParticipantsByName } from './peopleOperations'
+import { sortPlayersByName } from '../../lib/playerNameOrder'
 import type {
   MatchPlanResponse,
   PlayerResponse,
@@ -198,7 +199,9 @@ function PlayingMatchPanel({
   match,
   sessionId,
   participants,
+  courtName,
 }: {
+  readonly courtName: string
   readonly match: MatchView
   readonly sessionId: string
   readonly participants: readonly ParticipantView[]
@@ -230,6 +233,8 @@ function PlayingMatchPanel({
     <div className="court-match">
       <MatchTeams match={match} />
       <HostTurnCallPanel
+        key={match.id}
+        courtName={courtName}
         sessionId={sessionId}
         matchId={match.id}
         matchMembers={[...match.teamA, ...match.teamB]}
@@ -401,6 +406,7 @@ function CourtCard({
       )}
       {court.activeMatch && (
         <PlayingMatchPanel
+          courtName={court.name}
           match={court.activeMatch}
           sessionId={sessionId}
           participants={participants}
@@ -576,7 +582,7 @@ function ParticipantList({
         <p className="empty-state">{emptyMessage}</p>
       ) : (
         <ul className="participant-list">
-          {participants.map((participant) => (
+          {sortPlayersByName(participants).map((participant) => (
             <ParticipantRow
               key={participant.sessionParticipantId}
               participant={participant}

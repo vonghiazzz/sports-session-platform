@@ -16,6 +16,7 @@ import {
 } from './useHostCheckInData'
 import '../host-controls.css'
 import './HostCheckInPage.css'
+import { sortPlayersByName } from '../../lib/playerNameOrder'
 
 function CheckInParticipantRow({
   participant,
@@ -227,7 +228,7 @@ function HostCheckInReadyScreen({
           </p>
         ) : (
           <ul className="check-in-participant-list">
-            {visibleParticipants.map((participant) => (
+            {sortPlayersByName(visibleParticipants).map((participant) => (
               <CheckInParticipantRow
                 key={participant.sessionParticipantId}
                 participant={participant}

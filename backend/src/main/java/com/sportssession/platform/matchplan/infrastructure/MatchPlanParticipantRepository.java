@@ -11,5 +11,8 @@ public interface MatchPlanParticipantRepository
     List<MatchPlanParticipantEntity>
     findAllByMatchPlanIdOrderByTeamSideAscTeamSlotAsc(UUID matchPlanId);
 
+    List<MatchPlanParticipantEntity>
+    findAllByMatchPlanIdInOrderByMatchPlanIdAscTeamSideAscTeamSlotAsc(List<UUID> planIds);
+
     void deleteAllByMatchPlanId(UUID matchPlanId);
 }

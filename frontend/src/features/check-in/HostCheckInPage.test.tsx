@@ -96,7 +96,7 @@ afterEach(() => {
 })
 
 describe('HostCheckInScreen', () => {
-  it('renders a participant-code ordered list, accurate summary, and Control Room return path', () => {
+  it('renders a name-ordered list, accurate summary, and Control Room return path', () => {
     const input = createLiveSessionInput()
     const participants = [
       { ...input.participants[2], participantCode: 12 },
@@ -123,6 +123,23 @@ describe('HostCheckInScreen', () => {
     expect(within(summary).getByText('Tổng người chơi').nextSibling).toHaveTextContent(
       '3',
     )
+  })
+
+  it('sorts attendance by Vietnamese names after search without changing participant codes or statuses', async () => {
+    const input = createLiveSessionInput()
+    const selected = input.participants.slice(0, 3)
+    const names = ['Đức', 'an', 'An']
+    const players = input.players.map(player => {
+      const index = selected.findIndex(participant => participant.playerId === player.id)
+      return index < 0 ? player : { ...player, displayName: names[index] }
+    })
+    const participants = [...selected].reverse()
+    renderDesk(readyState(participants, players))
+    const labels = () => screen.getAllByRole('listitem').map(row => row.getAttribute('aria-label'))
+    expect(labels()).toEqual(['#2 an', '#3 An', '#1 Đức'])
+    await userEvent.setup().type(screen.getByRole('searchbox', { name: 'Tìm theo mã hoặc tên' }), 'AN')
+    expect(labels()).toEqual(['#2 an', '#3 An'])
+    expect(participants.map(participant => participant.id)).toEqual([...selected].reverse().map(participant => participant.id))
   })
 
   it('searches exact codes with or without hash and duplicate names case-insensitively', async () => {

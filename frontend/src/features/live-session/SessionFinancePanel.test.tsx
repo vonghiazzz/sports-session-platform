@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { SessionFinancePanel } from './SessionFinancePanel'
@@ -61,16 +61,19 @@ function renderPanel(
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
-  render(
+  const onClose = vi.fn()
+  const view = (roster: readonly ParticipantView[]) => (
     <QueryClientProvider client={client}>
       <SessionFinancePanel
         sessionId="session-1"
-        participants={participants}
+        participants={roster}
         completedMatchCount={completedMatchCount}
-        onClose={vi.fn()}
+        onClose={onClose}
       />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   )
+  const rendered = render(view(participants))
+  return { client, onClose, rerenderRoster: (roster: readonly ParticipantView[]) => rendered.rerender(view(roster)), unmount: rendered.unmount }
 }
 
 afterEach(() => {
@@ -80,6 +83,9 @@ afterEach(() => {
 it('calculates partial shuttle tube cost and preserves legacy finance flow', async () => {
   const user = userEvent.setup()
   const fetch = vi.fn()
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify(emptyFinance), { status: 200 }),
+    )
     .mockResolvedValueOnce(
       new Response(JSON.stringify(emptyFinance), { status: 200 }),
     )
@@ -153,9 +159,9 @@ it('calculates partial shuttle tube cost and preserves legacy finance flow', asy
 
   await user.click(screen.getByRole('button', { name: 'Lưu tài chính' }))
 
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
-  expect(fetch.mock.calls[1][0]).toBe('/api/sessions/session-1/finance')
-  expect(fetch.mock.calls[1][1]).toMatchObject({
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3))
+  expect(fetch.mock.calls[2][0]).toBe('/api/sessions/session-1/finance')
+  expect(fetch.mock.calls[2][1]).toMatchObject({
     method: 'PUT',
     body: JSON.stringify({
       maleCount: 20,
@@ -185,6 +191,8 @@ it('saves participant settlement before closing the finance ledger', async () =>
   ]
   const settled = {
     ...emptyFinance,
+    maleFeePerPerson: 100000,
+    femaleFeePerPerson: 80000,
     participantPayments: [
       {
         sessionParticipantId: 'participant-1',
@@ -208,6 +216,9 @@ it('saves participant settlement before closing the finance ledger', async () =>
     outstandingAmount: 0,
   }
   const fetch = vi.fn()
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify(emptyFinance), { status: 200 }),
+    )
     .mockResolvedValueOnce(
       new Response(JSON.stringify(emptyFinance), { status: 200 }),
     )
@@ -243,10 +254,10 @@ it('saves participant settlement before closing the finance ledger', async () =>
 
   await user.click(screen.getByRole('button', { name: 'Chốt sổ' }))
 
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3))
-  expect(fetch.mock.calls[1][0]).toBe('/api/sessions/session-1/finance')
-  expect(fetch.mock.calls[1][1]).toMatchObject({ method: 'PUT' })
-  expect(JSON.parse(fetch.mock.calls[1][1].body)).toMatchObject({
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(4))
+  expect(fetch.mock.calls[2][0]).toBe('/api/sessions/session-1/finance')
+  expect(fetch.mock.calls[2][1]).toMatchObject({ method: 'PUT' })
+  expect(JSON.parse(fetch.mock.calls[2][1].body)).toMatchObject({
     participantPayments: [
       {
         sessionParticipantId: 'participant-1',
@@ -260,8 +271,8 @@ it('saves participant settlement before closing the finance ledger', async () =>
       },
     ],
   })
-  expect(fetch.mock.calls[2][0]).toBe('/api/sessions/session-1/finance/close')
-  expect(fetch.mock.calls[2][1]).toMatchObject({ method: 'POST' })
+  expect(fetch.mock.calls[3][0]).toBe('/api/sessions/session-1/finance/close')
+  expect(fetch.mock.calls[3][1]).toMatchObject({ method: 'POST' })
   expect(
     await screen.findByText('Sổ tài chính đã chốt. Dữ liệu hiện ở chế độ chỉ đọc.'),
   ).toBeVisible()
@@ -341,6 +352,9 @@ it('derives used shuttle pieces from opening and closing inventory', async () =>
       new Response(JSON.stringify(inventoryFinance), { status: 200 }),
     )
     .mockResolvedValueOnce(
+      new Response(JSON.stringify(inventoryFinance), { status: 200 }),
+    )
+    .mockResolvedValueOnce(
       new Response(JSON.stringify({
         ...inventoryFinance,
         shuttleItems: [{
@@ -378,9 +392,9 @@ it('derives used shuttle pieces from opening and closing inventory', async () =>
   expect(screen.getByText(/8\/12 ×/)).toBeVisible()
 
   await user.click(screen.getByRole('button', { name: 'Lưu tài chính' }))
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3))
 
-  expect(JSON.parse(fetch.mock.calls[1][1].body)).toMatchObject({
+  expect(JSON.parse(fetch.mock.calls[2][1].body)).toMatchObject({
     shuttleItems: [{
       name: 'Yonex AS-30',
       quantity: 0,
@@ -508,6 +522,7 @@ it('collects the exact outstanding participant amount through the existing finan
   }
   const fetch = vi.fn()
     .mockResolvedValueOnce(new Response(JSON.stringify(partial), { status: 200 }))
+    .mockResolvedValueOnce(new Response(JSON.stringify(partial), { status: 200 }))
     .mockResolvedValueOnce(new Response(JSON.stringify(settled), { status: 200 }))
   vi.stubGlobal('fetch', fetch)
 
@@ -519,9 +534,9 @@ it('collects the exact outstanding participant amount through the existing finan
 
   await user.click(screen.getByRole('button', { name: 'Thu đủ' }))
 
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
-  expect(fetch.mock.calls[1][0]).toBe('/api/sessions/session-1/finance')
-  expect(JSON.parse(fetch.mock.calls[1][1].body)).toMatchObject({
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3))
+  expect(fetch.mock.calls[2][0]).toBe('/api/sessions/session-1/finance')
+  expect(JSON.parse(fetch.mock.calls[2][1].body)).toMatchObject({
     participantPayments: [{
       sessionParticipantId: 'participant-1',
       amountOwed: 80000,
@@ -554,6 +569,7 @@ it('does not show collect-full success when the finance API save fails', async (
   }
   const fetch = vi.fn()
     .mockResolvedValueOnce(new Response(JSON.stringify(partial), { status: 200 }))
+    .mockResolvedValueOnce(new Response(JSON.stringify(partial), { status: 200 }))
     .mockResolvedValueOnce(
       new Response(JSON.stringify({ message: 'Finance save failed' }), { status: 500 }),
     )
@@ -564,10 +580,10 @@ it('does not show collect-full success when the finance API save fails', async (
   await screen.findByText('#1 An')
   await user.click(screen.getByRole('button', { name: 'Thu đủ' }))
 
-  expect(await screen.findByRole('alert')).toBeVisible()
+  expect(await screen.findByRole('button', { name: 'Đối chiếu với máy chủ' })).toBeVisible()
   expect(screen.getByLabelText('Đã thu An')).toHaveValue(20000)
   expect(screen.getByText('Thu một phần')).toBeVisible()
-  expect(screen.getByRole('button', { name: 'Thu đủ' })).toBeEnabled()
+  expect(screen.getByRole('button', { name: 'Thu đủ' })).toBeDisabled()
 })
 
 it('soft-deactivates a shuttle preset and removes it from default choices', async () => {
@@ -618,6 +634,17 @@ it('paginates settlement in groups of ten and preserves all drafts and totals wh
   const fetch = vi.fn()
     .mockResolvedValueOnce(new Response(JSON.stringify(emptyFinance), { status: 200 }))
     .mockResolvedValueOnce(new Response(JSON.stringify(emptyFinance), { status: 200 }))
+    .mockImplementationOnce((_url, init) => {
+      const request = JSON.parse(init.body)
+      return Promise.resolve(new Response(JSON.stringify({
+        ...emptyFinance, ...request,
+        participantPayments: request.participantPayments.map((row: { sessionParticipantId: string; amountOwed: number; amountPaid: number }) => {
+          const person = roster.find(p => p.sessionParticipantId === row.sessionParticipantId)!
+          return { ...row, participantCode: person.participantCode, displayName: person.displayName,
+            status: row.amountOwed === 0 ? 'NOT_DUE' : 'UNPAID' }
+        }),
+      }), { status: 200 }))
+    })
   vi.stubGlobal('fetch', fetch)
   renderPanel(roster)
   await screen.findByLabelText('Phải thu Test 1')
@@ -649,8 +676,8 @@ it('paginates settlement in groups of ten and preserves all drafts and totals wh
   await user.click(nav.getByRole('button', { name: 'Trước' }))
   expect(screen.getByLabelText('Phải thu Test 1')).toHaveTextContent('80.000')
   await user.click(screen.getByRole('button', { name: 'Lưu tài chính' }))
-  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
-  const request = JSON.parse(fetch.mock.calls[1][1].body)
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3))
+  const request = JSON.parse(fetch.mock.calls[2][1].body)
   expect(request.participantPayments).toHaveLength(23)
   expect(request.participantPayments[0]).toMatchObject({ sessionParticipantId: 'p-1', amountOwed: 80000 })
   expect(request.participantPayments[10]).toMatchObject({ sessionParticipantId: 'p-11', amountOwed: 60000 })
@@ -694,4 +721,260 @@ it('uses selected fee rates, preserves paid amounts, and blocks invalid closeout
   expect(screen.getByLabelText('Đã thu An')).toHaveValue(80000)
   expect(screen.getByRole('button', { name: 'Lưu tài chính' })).toBeDisabled()
   expect(screen.getByText(/đã thu nhiều hơn mức phải thu/)).toBeVisible()
+})
+
+const safetyRoster = [participant('a', 1, 'An'), participant('b', 2, 'Bình')]
+function safetyLedger(aPaid = 0, bPaid = 0, rate = 100000, closed = false) {
+  return {
+    ...emptyFinance, maleCount: 2, maleFeePerPerson: 60000, courtHourlyRate: rate, closed,
+    participantPayments: safetyRoster.map((person, index) => ({
+      sessionParticipantId: person.sessionParticipantId, participantCode: person.participantCode,
+      displayName: person.displayName, amountOwed: 60000, amountPaid: index === 0 ? aPaid : bPaid,
+      status: (index === 0 ? aPaid : bPaid) === 60000 ? 'PAID' : 'UNPAID',
+    })),
+    totalOwed: 120000, totalPaid: aPaid + bPaid, outstandingAmount: 120000 - aPaid - bPaid,
+  }
+}
+function financeResponse(value: unknown) { return new Response(JSON.stringify(value), { status: 200 }) }
+
+it('E01 guards dirty close, preserves local edits on continue, and only discards explicitly', async () => {
+  const user = userEvent.setup()
+  const fetch = vi.fn().mockImplementation(() => Promise.resolve(financeResponse(safetyLedger())))
+  vi.stubGlobal('fetch', fetch)
+  const panel = renderPanel(safetyRoster)
+  await screen.findByLabelText('Đã thu Bình')
+  await user.clear(screen.getByLabelText('Đã thu Bình'))
+  await user.type(screen.getByLabelText('Đã thu Bình'), '30000')
+  await user.click(screen.getByRole('button', { name: 'Đóng' }))
+  expect(panel.onClose).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: 'Tiếp tục chỉnh sửa' }))
+  expect(screen.getByLabelText('Đã thu Bình')).toHaveValue(30000)
+  await user.click(screen.getByRole('button', { name: 'Đóng' }))
+  await user.click(screen.getByRole('button', { name: 'Bỏ thay đổi và đóng' }))
+  expect(panel.onClose).toHaveBeenCalledTimes(1)
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it('E01 saves before closing, and does not close on a failed write', async () => {
+  const user = userEvent.setup()
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(financeResponse(safetyLedger()))
+    .mockResolvedValueOnce(financeResponse(safetyLedger()))
+    .mockRejectedValueOnce(new TypeError('lost response'))
+    .mockResolvedValueOnce(financeResponse(safetyLedger()))
+    .mockResolvedValueOnce(financeResponse(safetyLedger()))
+    .mockResolvedValueOnce(financeResponse(safetyLedger(0, 30000)))
+  vi.stubGlobal('fetch', fetch)
+  const panel = renderPanel(safetyRoster)
+  await screen.findByLabelText('Đã thu Bình')
+  await user.clear(screen.getByLabelText('Đã thu Bình'))
+  await user.type(screen.getByLabelText('Đã thu Bình'), '30000')
+  await user.click(screen.getByRole('button', { name: 'Đóng' }))
+  await user.click(screen.getByRole('button', { name: 'Lưu rồi đóng' }))
+  await screen.findByRole('button', { name: 'Đối chiếu với máy chủ' })
+  expect(panel.onClose).not.toHaveBeenCalled()
+  expect(screen.getByLabelText('Đã thu Bình')).toHaveValue(30000)
+  expect(screen.getByRole('button', { name: 'Lưu rồi đóng' })).toBeDisabled()
+  await user.click(screen.getByRole('button', { name: 'Đối chiếu với máy chủ' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Lưu rồi đóng' })).toBeEnabled())
+  await user.click(screen.getByRole('button', { name: 'Lưu rồi đóng' }))
+  await waitFor(() => expect(panel.onClose).toHaveBeenCalledTimes(1))
+  expect(fetch.mock.calls.map(call => call[1].method)).toEqual(['GET', 'GET', 'PUT', 'GET', 'GET', 'PUT'])
+})
+
+it('E02 merges new UUID and remote receipt while preserving an independent local payment draft', async () => {
+  const user = userEvent.setup()
+  const changed = safetyLedger(0, 60000)
+  const fetch = vi.fn().mockResolvedValueOnce(financeResponse(safetyLedger()))
+    .mockResolvedValueOnce(financeResponse(changed))
+    .mockImplementationOnce(() => Promise.resolve(financeResponse({ ...changed, participantPayments: [
+      { ...changed.participantPayments[0], amountPaid: 20000 }, changed.participantPayments[1],
+      { sessionParticipantId: 'c', participantCode: 3, displayName: 'An', amountOwed: 0, amountPaid: 0, status: 'NOT_DUE' },
+    ] })))
+  vi.stubGlobal('fetch', fetch)
+  const panel = renderPanel(safetyRoster)
+  await screen.findByLabelText('Đã thu An')
+  await user.clear(screen.getByLabelText('Đã thu An'))
+  await user.type(screen.getByLabelText('Đã thu An'), '20000')
+  panel.rerenderRoster([safetyRoster[0], { ...safetyRoster[1], status: 'LEFT' }, participant('c', 3, 'An')])
+  await act(async () => { panel.client.setQueryData(['sessionFinance', 'session-1'], changed) })
+  await screen.findByText('#3 An')
+  expect(screen.getAllByLabelText('Đã thu An').map(input => (input as HTMLInputElement).value)).toEqual(['20000', '0'])
+  await waitFor(() => expect(screen.getByLabelText('Đã thu Bình')).toHaveValue(60000))
+  await user.click(screen.getByRole('button', { name: 'Lưu tài chính' }))
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3))
+  expect(JSON.parse(fetch.mock.calls[2][1].body).participantPayments).toEqual([
+    { sessionParticipantId: 'a', amountOwed: 60000, amountPaid: 20000 },
+    { sessionParticipantId: 'b', amountOwed: 60000, amountPaid: 60000 },
+    { sessionParticipantId: 'c', amountOwed: 0, amountPaid: 0 },
+  ])
+})
+
+it('E02 same-field remote conflict preserves draft and prevents any finance write', async () => {
+  const user = userEvent.setup()
+  const fetch = vi.fn().mockResolvedValueOnce(financeResponse(safetyLedger()))
+  vi.stubGlobal('fetch', fetch)
+  const panel = renderPanel(safetyRoster)
+  await screen.findByLabelText('Đã thu Bình')
+  await user.clear(screen.getByLabelText('Đã thu Bình'))
+  await user.type(screen.getByLabelText('Đã thu Bình'), '30000')
+  await act(async () => { panel.client.setQueryData(['sessionFinance', 'session-1'], safetyLedger(0, 60000)) })
+  await screen.findByText(/Dữ liệu tài chính có xung đột/)
+  expect(screen.getByLabelText('Đã thu Bình')).toHaveValue(30000)
+  expect(screen.getByRole('button', { name: 'Lưu tài chính' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Chốt sổ' })).toBeDisabled()
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it('E03 Thu đủ never sends unrelated dirty court or payment edits', async () => {
+  const user = userEvent.setup()
+  const fetch = vi.fn().mockResolvedValueOnce(financeResponse(safetyLedger()))
+  vi.stubGlobal('fetch', fetch)
+  renderPanel(safetyRoster)
+  await screen.findByLabelText('Đã thu Bình')
+  await user.clear(screen.getByLabelText('Giá / giờ / sân'))
+  await user.type(screen.getByLabelText('Giá / giờ / sân'), '150000')
+  await user.clear(screen.getByLabelText('Đã thu Bình'))
+  await user.type(screen.getByLabelText('Đã thu Bình'), '30000')
+  const a = screen.getByText('#1 An').closest('.finance-payment-row') as HTMLElement
+  const collect = within(a).getByRole('button', { name: 'Thu đủ' })
+  expect(collect).toBeDisabled()
+  await user.click(collect)
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it('E03 preflight observes unseen server receipt and stops stale PUT', async () => {
+  const user = userEvent.setup()
+  const fetch = vi.fn().mockResolvedValueOnce(financeResponse(safetyLedger()))
+    .mockResolvedValueOnce(financeResponse(safetyLedger(0, 60000)))
+  vi.stubGlobal('fetch', fetch)
+  renderPanel(safetyRoster)
+  await screen.findByLabelText('Đã thu An')
+  await user.clear(screen.getByLabelText('Đã thu An'))
+  await user.type(screen.getByLabelText('Đã thu An'), '20000')
+  await user.click(screen.getByRole('button', { name: 'Lưu tài chính' }))
+  await waitFor(() => expect(screen.getByLabelText('Đã thu Bình')).toHaveValue(60000))
+  expect(screen.getByLabelText('Đã thu An')).toHaveValue(20000)
+  expect(fetch.mock.calls.map(call => call[1].method)).toEqual(['GET', 'GET'])
+})
+
+it('E03 lost PUT response blocks replay until authoritative GET and adopts recorded receipt', async () => {
+  const user = userEvent.setup()
+  const fetch = vi.fn().mockResolvedValueOnce(financeResponse(safetyLedger()))
+    .mockResolvedValueOnce(financeResponse(safetyLedger()))
+    .mockRejectedValueOnce(new TypeError('lost PUT response'))
+    .mockRejectedValueOnce(new TypeError('GET offline'))
+    .mockResolvedValueOnce(financeResponse(safetyLedger(60000)))
+  vi.stubGlobal('fetch', fetch)
+  renderPanel(safetyRoster)
+  await screen.findByLabelText('Đã thu An')
+  const a = screen.getByText('#1 An').closest('.finance-payment-row') as HTMLElement
+  await user.dblClick(within(a).getByRole('button', { name: 'Thu đủ' }))
+  const reconcile = await screen.findByRole('button', { name: 'Đối chiếu với máy chủ' })
+  expect(screen.getByRole('button', { name: 'Lưu tài chính' })).toBeDisabled()
+  await user.click(reconcile)
+  await waitFor(() => expect(reconcile).toBeEnabled())
+  expect(screen.getByRole('button', { name: 'Lưu tài chính' })).toBeDisabled()
+  await user.click(reconcile)
+  await waitFor(() => expect(screen.getByLabelText('Đã thu An')).toHaveValue(60000))
+  expect(fetch.mock.calls.map(call => call[1].method)).toEqual(['GET', 'GET', 'PUT', 'GET', 'GET'])
+})
+
+it('E03 lost close response reconciles already closed ledger without duplicate PUT or POST', async () => {
+  const user = userEvent.setup()
+  const before = safetyLedger(60000, 60000)
+  const saved = safetyLedger(60000, 60000, 150000)
+  const fetch = vi.fn().mockResolvedValueOnce(financeResponse(before))
+    .mockResolvedValueOnce(financeResponse(before))
+    .mockResolvedValueOnce(financeResponse(saved))
+    .mockRejectedValueOnce(new TypeError('lost POST response'))
+    .mockResolvedValueOnce(financeResponse({ ...saved, closed: true }))
+  vi.stubGlobal('fetch', fetch)
+  renderPanel(safetyRoster)
+  await screen.findByLabelText('Đã thu An')
+  await user.clear(screen.getByLabelText('Giá / giờ / sân'))
+  await user.type(screen.getByLabelText('Giá / giờ / sân'), '150000')
+  await user.click(screen.getByRole('button', { name: 'Chốt sổ' }))
+  const reconcile = await screen.findByRole('button', { name: 'Đối chiếu với máy chủ' })
+  expect(screen.getByRole('button', { name: 'Chốt sổ' })).toBeDisabled()
+  await user.click(reconcile)
+  await screen.findByText('Sổ tài chính đã chốt. Dữ liệu hiện ở chế độ chỉ đọc.')
+  expect(fetch.mock.calls.map(call => call[1].method)).toEqual(['GET', 'GET', 'PUT', 'POST', 'GET'])
+  expect(screen.getByRole('button', { name: 'Chốt sổ' })).toBeDisabled()
+})
+
+it('E03 after confirmed save and failed close, reconciled open ledger retries POST only', async () => {
+  const user = userEvent.setup()
+  const before = safetyLedger(60000, 60000)
+  const saved = safetyLedger(60000, 60000, 150000)
+  const fetch = vi.fn().mockResolvedValueOnce(financeResponse(before))
+    .mockResolvedValueOnce(financeResponse(before))
+    .mockResolvedValueOnce(financeResponse(saved))
+    .mockRejectedValueOnce(new TypeError('close failed'))
+    .mockResolvedValueOnce(financeResponse(saved))
+    .mockResolvedValueOnce(financeResponse(saved))
+    .mockResolvedValueOnce(financeResponse({ ...saved, closed: true }))
+  vi.stubGlobal('fetch', fetch)
+  renderPanel(safetyRoster)
+  await screen.findByLabelText('Đã thu An')
+  await user.clear(screen.getByLabelText('Giá / giờ / sân'))
+  await user.type(screen.getByLabelText('Giá / giờ / sân'), '150000')
+  await user.click(screen.getByRole('button', { name: 'Chốt sổ' }))
+  await user.click(await screen.findByRole('button', { name: 'Đối chiếu với máy chủ' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Chốt sổ' })).toBeEnabled())
+  await user.click(screen.getByRole('button', { name: 'Chốt sổ' }))
+  await screen.findByText('Sổ tài chính đã chốt. Dữ liệu hiện ở chế độ chỉ đọc.')
+  expect(fetch.mock.calls.map(call => call[1].method)).toEqual(['GET', 'GET', 'PUT', 'POST', 'GET', 'GET', 'POST'])
+})
+
+it('E02 never silently drops a formerly recorded receipt when remote ledger loses a UUID', async () => {
+  const fetch = vi.fn().mockResolvedValueOnce(financeResponse(safetyLedger(0, 60000)))
+  vi.stubGlobal('fetch', fetch)
+  const panel = renderPanel(safetyRoster)
+  await screen.findByLabelText('Đã thu Bình')
+  panel.rerenderRoster([safetyRoster[0]])
+  await act(async () => {
+    const latest = safetyLedger()
+    panel.client.setQueryData(['sessionFinance', 'session-1'], {
+      ...latest, participantPayments: [latest.participantPayments[0]],
+    })
+  })
+  await screen.findByText(/Dữ liệu tài chính có xung đột/)
+  expect(screen.getByLabelText('Đã thu Bình')).toHaveValue(60000)
+  expect(screen.getByRole('button', { name: 'Lưu tài chính' })).toBeDisabled()
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it('E02 external reduction of a saved receipt blocks writes even when the draft was clean', async () => {
+  const fetch = vi.fn().mockResolvedValueOnce(financeResponse(safetyLedger(0, 60000)))
+  vi.stubGlobal('fetch', fetch)
+  const panel = renderPanel(safetyRoster)
+  await screen.findByLabelText('Đã thu Bình')
+  await act(async () => { panel.client.setQueryData(['sessionFinance', 'session-1'], safetyLedger(0, 30000)) })
+  await screen.findByText(/Khoản đã thu trên máy chủ giảm/)
+  expect(screen.getByLabelText('Đã thu Bình')).toHaveValue(60000)
+  expect(screen.getByRole('button', { name: 'Lưu tài chính' })).toBeDisabled()
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
+it('E03 a lost Save response reconciled as committed does not replay PUT on Save and close', async () => {
+  const user = userEvent.setup()
+  const saved = safetyLedger(0, 30000)
+  const fetch = vi.fn().mockResolvedValueOnce(financeResponse(safetyLedger()))
+    .mockResolvedValueOnce(financeResponse(safetyLedger()))
+    .mockRejectedValueOnce(new TypeError('lost PUT response'))
+    .mockResolvedValueOnce(financeResponse(saved))
+    .mockResolvedValueOnce(financeResponse(saved))
+  vi.stubGlobal('fetch', fetch)
+  const panel = renderPanel(safetyRoster)
+  await screen.findByLabelText('Đã thu Bình')
+  await user.clear(screen.getByLabelText('Đã thu Bình'))
+  await user.type(screen.getByLabelText('Đã thu Bình'), '30000')
+  await user.click(screen.getByRole('button', { name: 'Đóng' }))
+  await user.click(screen.getByRole('button', { name: 'Lưu rồi đóng' }))
+  await user.click(await screen.findByRole('button', { name: 'Đối chiếu với máy chủ' }))
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Lưu rồi đóng' })).toBeEnabled())
+  await user.click(screen.getByRole('button', { name: 'Lưu rồi đóng' }))
+  await waitFor(() => expect(panel.onClose).toHaveBeenCalledTimes(1))
+  expect(fetch.mock.calls.map(call => call[1].method)).toEqual(['GET', 'GET', 'PUT', 'GET', 'GET'])
 })

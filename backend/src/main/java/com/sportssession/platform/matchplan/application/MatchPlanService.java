@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class MatchPlanService {
@@ -169,12 +170,26 @@ public class MatchPlanService {
     @Transactional(readOnly = true)
     public List<MatchPlanDetails> list(UUID sessionId) {
         sessionRuntimeLookup.requireSession(sessionId);
-        return planRepository
+        List<MatchPlanEntity> plans = planRepository
                 .findAllBySessionIdOrderBySessionCourtIdAscQueuePositionAscCreatedAtAscIdAsc(
                         sessionId
-                )
+                );
+        if (plans.isEmpty()) {
+            return List.of();
+        }
+
+        List<UUID> planIds = plans.stream().map(MatchPlanEntity::getId).toList();
+        Map<UUID, List<MatchPlanParticipant>> compositionByPlan = participantRepository
+                .findAllByMatchPlanIdInOrderByMatchPlanIdAscTeamSideAscTeamSlotAsc(planIds)
                 .stream()
-                .map(this::details)
+                .map(MatchPlanParticipantEntity::toDomain)
+                .collect(Collectors.groupingBy(MatchPlanParticipant::matchPlanId));
+
+        return plans.stream()
+                .map(plan -> new MatchPlanDetails(
+                        plan.toDomain(),
+                        compositionByPlan.getOrDefault(plan.getId(), List.of())
+                ))
                 .toList();
     }
 

@@ -1,5 +1,9 @@
 # Sports Session Platform — Master Plan
 
+## HOTFIX — PLAYING court responsive and player A–Z — 2026-12-04
+
+Status: **OFFLINE_CANDIDATE / REGRESSION_PENDING / NO_PUSH**. PM authorizations #105 comments 7403880422 and 7404119531. Independent frontend-only hotfix from main d52adf6. See [hotfix implementation and evidence](HOTFIX_PLAYING_COURT_PLAYER_SORT.md). Keep PR #107 unchanged; no backend, database, notification semantics or production changes.
+
 ## CR-15E — Shared planned-session host collaboration — 2026-12-03
 
 Status: **IMPLEMENTED / CI_PENDING / NOT_RELEASED**. Owner requires two Hosts to view and manage the same pre-start setup. Reuse the existing authoritative server-side `Session` in `PLANNED` state instead of introducing a second shared-draft persistence model: local browser draft remains recovery/staging only; “Đăng phiên dùng chung (chưa bắt đầu)” publishes the selected setup to the existing Session APIs and navigates to one canonical `/sessions/:sessionId` Control Room URL. While `PLANNED`, Host UI now permits adding Players and Courts using the already-supported backend allocation rules. Session participant/court mutations emit Host realtime invalidations; participant updates also invalidate the Player directory so a newly created-and-added Player resolves correctly on another Host. Control Room exposes a “Sao chép link quản lý” action for trusted co-host sharing. No schema/Flyway change and no second draft source of truth.

@@ -244,6 +244,30 @@ describe('MatchPlan Queue', () => {
     expect(options.queryByRole('option', { name: /Giang Vo/ })).not.toBeInTheDocument()
   })
 
+  it('sorts manual queue choices only, keeps eligible statuses, selected ID and source order', async () => {
+    const user = userEvent.setup()
+    const input = createLiveSessionInput()
+    const source = composeLiveSessionModel({ ...input, matchPlans: [] })
+    const eligible = [...source.waitingParticipants, ...source.registeredParticipants, ...source.playingParticipants, ...source.pausedParticipants, ...source.leftParticipants]
+    const named = eligible.map((participant, index) => ({ ...participant, displayName: ['Đức', 'Dung', 'An', 'an'][index % 4] }))
+    const { participants } = renderQueue({ plans: [], transformParticipants: () => [...named].reverse() })
+    const originalIds = participants.map(participant => participant.sessionParticipantId)
+    await user.click(screen.getByRole('button', { name: 'Xếp vào hàng chờ' }))
+    const expected = participants.filter(participant => participant.status === 'WAITING' && participant.plannedMatchCount === 0)
+      .slice().sort((a,b) => new Intl.Collator('vi-VN', { sensitivity: 'accent' }).compare(a.displayName,b.displayName) || (a.sessionParticipantId < b.sessionParticipantId ? -1 : 1))
+      .map(participant => participant.sessionParticipantId)
+    const selects = screen.getAllByRole('combobox').filter(element => element.getAttribute('aria-label')?.includes('Vị trí'))
+    expect(selects).toHaveLength(4)
+    for (const select of selects) {
+      expect(within(select).getAllByRole('option').map(option => (option as HTMLOptionElement).value)).toEqual(['', ...expected])
+    }
+    expect(expected.length).toBeGreaterThan(0)
+    await user.selectOptions(selects[0], expected[0])
+    expect(selects[0]).toHaveValue(expected[0])
+    expect(within(selects[1]).getAllByRole('option').find(option => (option as HTMLOptionElement).value === expected[0])).toBeDisabled()
+    expect(participants.map(participant => participant.sessionParticipantId)).toEqual(originalIds)
+  })
+
   it('keeps duplicate names distinguishable by Participant code', async () => {
     const user = userEvent.setup()
     renderQueue({
