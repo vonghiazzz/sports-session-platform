@@ -30,6 +30,16 @@ public class SessionActiveMatchLookupAdapter implements SessionActiveMatchLookup
     }
 
     @Override
+    public boolean isParticipantReserved(UUID participantId) {
+        return turnCallRepository.existsActiveCallForParticipant(participantId, null);
+    }
+
+    @Override
+    public boolean isCourtReserved(UUID courtId) {
+        return turnCallRepository.existsActiveCallForCourt(courtId, null);
+    }
+
+    @Override
     public boolean hasCallingMatch(UUID sessionId) {
         return turnCallRepository.existsActiveCallForSession(sessionId);
     }

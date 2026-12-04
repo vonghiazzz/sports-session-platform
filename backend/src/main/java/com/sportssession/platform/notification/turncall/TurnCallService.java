@@ -1,6 +1,7 @@
 package com.sportssession.platform.notification.turncall;
 
 import com.sportssession.platform.match.application.MatchCancelled;
+import com.sportssession.platform.match.application.MatchResourceConflictException;
 import com.sportssession.platform.match.application.MatchParticipantReplaced;
 import com.sportssession.platform.session.realtime.PlayerSessionRealtimeReason;
 import com.sportssession.platform.session.realtime.PlayerSessionSnapshotChanged;
@@ -119,6 +120,9 @@ public class TurnCallService {
         int created = repository.insertForParticipant(
                 matchId, sessionId, courtId, replacementParticipantId, occurredAt
         );
+        if (created != 1) {
+            throw new MatchResourceConflictException("Cannot reuse a historical TurnCall until a new call identity is supported");
+        }
         if (created > 0) {
             events.publishEvent(PlayerSessionSnapshotChanged.participants(
                     sessionId,

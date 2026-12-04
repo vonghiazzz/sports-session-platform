@@ -511,6 +511,53 @@ class StartMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
     }
 
     @Test
+    void fourthAcknowledgementAndOfficialStartRollbackTogether() throws Exception {
+        RuntimeFixture fixture = createFixture(1, 4);
+        UUID matchId = createMatchFor(fixture, 0, fixture.participantIds());
+        start(matchId).andExpect(status().isOk());
+        for (UUID id : fixture.participantIds().subList(0, 3)) acknowledge(matchId, id);
+
+        UUID fourth = fixture.participantIds().getLast();
+        UUID token = sessionParticipantRepository.findById(fourth).orElseThrow().getPersonalAccessToken();
+        UUID callId = turnCallId(matchId, fourth);
+        transactions.executeWithoutResult(tx -> {
+            turnCalls.acknowledge(token, callId);
+            assertThat(match(matchId).status()).isEqualTo(MatchStatus.PLAYING);
+            tx.setRollbackOnly();
+        });
+        assertThat(match(matchId).status()).isEqualTo(MatchStatus.CREATED);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM sports_private.turn_calls
+                WHERE match_id = ? AND acknowledged_at IS NOT NULL
+                """, Integer.class, matchId)).isEqualTo(3);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM session_audit_events
+                WHERE session_id = ? AND action = 'MATCH_STARTED' AND entity_id = ?
+                """, Integer.class, fixture.sessionId(), matchId)).isZero();
+
+        acknowledge(matchId, fourth);
+        assertThat(match(matchId).status()).isEqualTo(MatchStatus.PLAYING);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM session_audit_events
+                WHERE session_id = ? AND action = 'MATCH_STARTED' AND entity_id = ?
+                """, Integer.class, fixture.sessionId(), matchId)).isEqualTo(1);
+    }
+
+    @Test
+    void cancelledMatchRejectsStaleAcknowledgement() throws Exception {
+        RuntimeFixture fixture = createFixture(1, 4);
+        UUID matchId = createMatchFor(fixture, 0, fixture.participantIds());
+        start(matchId).andExpect(status().isOk());
+        UUID player = fixture.participantIds().getFirst();
+        UUID token = sessionParticipantRepository.findById(player).orElseThrow().getPersonalAccessToken();
+        UUID callId = turnCallId(matchId, player);
+        mockMvc.perform(post("/api/matches/{matchId}/cancel", matchId)).andExpect(status().isOk());
+        mockMvc.perform(post("/api/player-session-access/{token}/turn-calls/{callId}/ack", token, callId))
+                .andExpect(status().isNotFound());
+        assertThat(match(matchId).status()).isEqualTo(MatchStatus.CANCELLED);
+    }
+
+    @Test
     void simultaneousFourthAcknowledgementsStartMatchExactlyOnce() throws Exception {
         RuntimeFixture fixture = createFixture(1, 4);
         UUID matchId = createMatchFor(fixture, 0, fixture.participantIds());

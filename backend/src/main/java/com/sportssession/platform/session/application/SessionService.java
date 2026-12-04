@@ -433,6 +433,10 @@ public class SessionService {
                         participantId
                 );
 
+        if (activeMatchLookup.isParticipantReserved(participantId)) {
+            throw new SessionResourceConflictException("Resource is reserved by an active Match");
+        }
+
         Instant now = clock.instant();
 
         SessionParticipant updated =
@@ -484,6 +488,10 @@ public class SessionService {
                         sessionId,
                         participantId
                 );
+
+        if (activeMatchLookup.isParticipantReserved(participantId)) {
+            throw new SessionResourceConflictException("Resource is reserved by an active Match");
+        }
 
         Instant now = clock.instant();
 
@@ -616,6 +624,10 @@ public class SessionService {
                         sessionCourtId
                 );
 
+        if (activeMatchLookup.isCourtReserved(entity.toDomain().courtId())) {
+            throw new SessionResourceConflictException("Resource is reserved by an active Match");
+        }
+
         Instant now = clock.instant();
 
         SessionCourt updated =
@@ -744,7 +756,7 @@ public class SessionService {
 
     private Session requireMutableSession(UUID sessionId) {
         Session session =
-                findSessionEntity(sessionId).toDomain();
+                findSessionEntityForUpdate(sessionId).toDomain();
 
         if (session.isTerminal()) {
             throw new InvalidSessionStateException(
