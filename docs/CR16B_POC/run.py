@@ -297,7 +297,7 @@ def test():
 
     # Quiesce wins: verify both workers wait on A behind the same coordinator
     # in ONE observation, with their W locks already granted, then commit.
-    trigger_defs = sql("""SELECT tgname || '|' || tgenabled || '|' || pg_get_triggerdef(oid)
+    trigger_defs = sql("""SELECT tgname::text || '|' || tgenabled::text || '|' || pg_get_triggerdef(oid)
         FROM pg_trigger WHERE tgrelid='public.sessions'::regclass
         AND NOT tgisinternal ORDER BY tgname;""")
     print("SESSION_TRIGGER_ORDER\n" + trigger_defs, flush=True)

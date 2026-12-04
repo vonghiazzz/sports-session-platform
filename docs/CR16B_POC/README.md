@@ -1,6 +1,6 @@
 # CR16B PostgreSQL disposable proof-of-concept
 
-**STATUS: ROUND 4 CORRECTION / FULL RERUN REQUIRED.** No production DB, provider, Flyway, app source or Team C changes.
+**STATUS: ROUND 5 DIAGNOSTIC CAST FIX / FULL RERUN REQUIRED.** No production DB, provider, Flyway, app source or Team C changes.
 
 This package is intentionally under docs, not backend resources. `gate.sql` is the sole SQL proposal; `fixture.sql` seeds synthetic V18 rows; `run.py` uses Python 3 standard library and an isolated PostgreSQL 18 Docker container. Existing 20 baseline SQL files are applied directly in Flyway version order (including 9.1 and 10.1), outside Flyway. The fixture history table is only a privilege probe; this is not a Flyway integration test. The harness never reads DATABASE_URL, .env, secrets, a live database, host mounts or provider API.
 
@@ -79,3 +79,16 @@ Correction (harness only):
 - P01–P10 still required in one fresh container. No corrected-head PostgreSQL result yet. Do not treat negative control alone as P03 PASS. Do not change gate SQL or weaken assertions for a passing run.
 
 Use a NEW detached worktree for the corrected exact SHA (e.g. /tmp/sports-cr16b-poc-r4) and preserve old log. For exact engine reproduction, verify the existing local image ID matches the historical ID before running; do not pull over that tag if the known image is present. Report actual image/server, complete log including P03 BOTH_WAITING, both gate-token errors, negative control, all group results and cleanup. If a failure recurs, report SQLSTATE, exact primary ERROR, CONTEXT, elapsed time, blocker snapshot and server log; no production changes.
+
+
+## Round 5 — targeted diagnostic cast correction
+
+[PM directive](https://github.com/vonghiazzz/sports-session-platform/issues/103#issuecomment-7398985780) and [Codex evidence](https://github.com/vonghiazzz/sports-session-platform/issues/103#issuecomment-7398772220), tested SHA `67537a2abe9dc4775f257ea81a84ed42eea408d7`: PostgreSQL 18.6 / Docker 27.4.1; P01/P02 PASS, P03–P10 NOT RUN, process exit 1, cleanup PASS. Codex reported SQLSTATE 42725, primary error `operator is not unique: text || "char"`, at the diagnostic query before P03. Raw log `CR16B_POC_67537_RAW.log` (220 lines; SHA-256 `f4fd30b1cf5098ab828a67201030751c0b82733c7ec28d68fbded991bc788896`) is reported preserved on Codex; not independently retrieved in this chat. The original P03 admission race failure at 49231591 remains unconfirmed.
+
+Only executable change: explicitly cast both pg_trigger.tgname and pg_trigger.tgenabled to text in run.py:300:
+```sql
+SELECT tgname::text || '|' || tgenabled::text || '|' || pg_get_triggerdef(oid)
+```
+Static review: this is the only SQL concatenation using || in run.py; remaining occurrences are Python assertions of UNKNOWN output. The pg_locks/pg_stat_activity diagnostic uses typed JSONB aggregation (OID identifiers already explicitly converted), and pg_trigger/pg_proc/pg_roles count assertions use direct comparisons, not mixed-type concatenation. No other equivalent ambiguity identified. Preserve all assertions, timeout values, P01–P10, gate.sql, fixture.sql and 98 acceptance IDs. No application, Flyway or provider changes.
+
+QA: use the exact new handover SHA from Issue #103 in a fresh detached worktree (e.g. /tmp/sports-cr16b-poc-r5), retain the previous PostgreSQL 18.6 image ID and run the full suite with output in /tmp/cr16b-poc-r5.log. Return exit code, actual image/version, P03 negative control and both main race SQLSTATE + primary ERROR, blocker evidence, all ten outcomes and cleanup. The corrected head has not been executed in PostgreSQL; 10/10 PASS is a target, not evidence. Stop after handover pending QA results.
