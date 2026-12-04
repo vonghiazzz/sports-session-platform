@@ -239,6 +239,9 @@ class Notify04DurableRuntimeIntegrationTest {
         assertThat(count("SELECT count(*) FROM sports_private.match_call_reservation_participants WHERE match_id=? AND released_at IS NULL",match)).isEqualTo(4);
 
 
+        // A missing V18 next-reminder projection must not hide an authoritative
+        // PENDING ledger slot. The claim transaction restores the projection.
+        jdbc.update("UPDATE sports_private.turn_calls SET next_reminder_at=NULL WHERE id=?",call(match,a));
         // Competing workers claim the same T0 slot at most once.
         List<TurnCall> first;
         try (ExecutorService pool = Executors.newFixedThreadPool(2)) {

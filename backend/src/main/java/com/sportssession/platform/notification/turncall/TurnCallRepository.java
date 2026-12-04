@@ -96,8 +96,7 @@ public class TurnCallRepository {
     }
 
     public List<TurnCall> lockDue(Instant now, int limit) {
-        return jdbc.query(SELECT_COLUMNS + """
-                WHERE """ + (durableSchema ? """
+        return jdbc.query(SELECT_COLUMNS + " WHERE " + (durableSchema ? """
                   EXISTS (SELECT 1 FROM sports_private.turn_call_notification_attempts a
                     WHERE a.turn_call_id=tc.id AND a.generation=1
                       AND a.attempt_number=tc.reminder_count+1 AND a.status='PENDING'
@@ -119,7 +118,9 @@ public class TurnCallRepository {
                   )
                   AND tc.reminder_count < 3
                   AND ? < tc.expires_at
-                ORDER BY tc.created_at, tc.id
+                """ + (durableSchema
+                    ? " ORDER BY tc.created_at + tc.reminder_count * INTERVAL '10 seconds', tc.id "
+                    : " ORDER BY tc.next_reminder_at, tc.id ") + """
                 LIMIT ?
                 FOR UPDATE OF tc SKIP LOCKED
                 """, TurnCallRepository::map, ts(now), ts(now), limit);
