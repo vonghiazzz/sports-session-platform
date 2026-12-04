@@ -469,7 +469,10 @@ class Notify04DurableRuntimeIntegrationTest {
         ApplicationContextRunner context = new ApplicationContextRunner()
                 .withInitializer(c -> c.getEnvironment().setActiveProfiles("notify04-durable-test"))
                 .withUserConfiguration(DurableNotificationWorkerConfiguration.class)
-                .withBean(DataSource.class, () -> dataSource)
+                // Each short-lived context owns its own runtime-login datasource.
+                // It must not close the main API Hikari pool when it shuts down.
+                .withBean(DataSource.class, () -> new DriverManagerDataSource(
+                        POSTGRES.getJdbcUrl(),RUNTIME,RUNTIME_PASSWORD))
                 .withBean(Clock.class, () -> durableClock)
                 .withPropertyValues("app.turn-call.durable-schema=true","app.web-push.enabled=true");
         context.run(c -> {

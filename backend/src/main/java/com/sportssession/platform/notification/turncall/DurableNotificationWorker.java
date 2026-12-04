@@ -15,6 +15,7 @@ import java.util.UUID;
 
 /** Isolated notification worker. No application JPA repositories or owner fallback. */
 public final class DurableNotificationWorker {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(DurableNotificationWorker.class);
     private final JdbcTemplate jdbc;
     private final TurnCallRepository repository;
     private final TransactionTemplate transactions;
@@ -34,7 +35,8 @@ public final class DurableNotificationWorker {
                 username == null || username.isBlank() || password == null || password.isBlank()) {
             throw new IllegalStateException("Dedicated notification worker database configuration is required");
         }
-        // Do not log JDBC URLs, credentials, or driver error details.
+        // Log only a fixed check stage and SQLSTATE; never URLs, credentials or driver text.
+        String check = "connection";
         try {
             DriverManagerDataSource workerSource = new DriverManagerDataSource(url, username, password);
             JdbcTemplate worker = new JdbcTemplate(workerSource);
@@ -47,6 +49,7 @@ public final class DurableNotificationWorker {
                     worker.queryForObject(fingerprint, String.class))) {
                 throw new IllegalStateException("Worker database differs from runtime database");
             }
+            check = "login-privileges";
             String safeLogin = """
                     SELECT session_user = current_user AND r.rolcanlogin
                       AND NOT (r.rolsuper OR r.rolcreaterole OR r.rolcreatedb OR r.rolreplication OR r.rolbypassrls)
@@ -66,6 +69,7 @@ public final class DurableNotificationWorker {
                     username.equals(runtime.queryForObject("SELECT current_user::text", String.class))) {
                 throw new IllegalStateException("Worker and runtime must use distinct restricted LOGIN principals");
             }
+            check = "protected-table-grants";
             for (String table : List.of("public.matches", "public.sessions",
                     "sports_private.match_call_reservations", "sports_private.match_call_reservation_participants",
                     "sports_private.turn_call_acknowledgements")) {
@@ -76,6 +80,7 @@ public final class DurableNotificationWorker {
                     throw new IllegalStateException("Worker has forbidden business-table grants");
                 }
             }
+            check = "ledger-grants";
             if (!Boolean.TRUE.equals(worker.queryForObject("""
                     SELECT has_table_privilege(current_user,'sports_private.turn_calls','SELECT')
                       AND has_table_privilege(current_user,'sports_private.turn_call_notification_attempts','SELECT')
@@ -93,6 +98,11 @@ public final class DurableNotificationWorker {
             }
             return new DurableNotificationWorker(workerSource, clock);
         } catch (org.springframework.dao.DataAccessException exception) {
+            Throwable cause = exception;
+            while (cause != null && !(cause instanceof java.sql.SQLException)) cause = cause.getCause();
+            String state = cause instanceof java.sql.SQLException sql ? sql.getSQLState() : null;
+            log.warn("Notification worker startup rejected: check={}, SQLSTATE={}", check,
+                    state != null && state.matches("[A-Z0-9]{5}") ? state : "UNKNOWN");
             throw new IllegalStateException("Dedicated notification worker database connection or grants are invalid");
         }
     }

@@ -133,7 +133,15 @@ class Notify04ProposedV19DdlPostgresTest {
         expect(() -> jdbc.update("DELETE FROM sports_private.turn_call_acknowledgements"), "P0001", "turn_call_acknowledgements is append-only");
         expect(() -> jdbc.execute("TRUNCATE sports_private.turn_call_acknowledgements"), "P0001", "turn_call_acknowledgements is append-only");
         UUID unacknowledgedHistory = jdbc.queryForObject("SELECT id FROM sports_private.turn_calls WHERE id<>? ORDER BY id LIMIT 1",UUID.class,call);
-        expect(() -> jdbc.update("DELETE FROM sports_private.turn_calls WHERE id = ?", unacknowledgedHistory), "23503", "fk_turn_call_notification_generations_call");
+        // PG18 reports restrict_violation (23001) for ON DELETE RESTRICT,
+        // distinct from a missing referenced parent (23503).
+        expect(() -> jdbc.update("DELETE FROM sports_private.turn_calls WHERE id = ?", unacknowledgedHistory), "23001", "fk_turn_call_notification_generations_call");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sports_private.turn_calls WHERE id=?",Integer.class,unacknowledgedHistory)).isOne();
+        expect(() -> jdbc.update("""
+                INSERT INTO sports_private.turn_call_notification_generations
+                    (turn_call_id,generation,reason,actor_type,idempotency_key,created_at)
+                VALUES (?,1,'INITIAL_CALL','SYSTEM',gen_random_uuid(),now())
+                """,UUID.randomUUID()),"23503","fk_turn_call_notification_generations_call");
 
         verifyReplacementAndDurableLedger(dataSource, jdbc, old);
 
