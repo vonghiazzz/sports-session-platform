@@ -375,7 +375,7 @@ class MatchmakingRecommendationAcceptanceServiceTest {
         private CreateAndStartRecommendedMatchCommand command;
 
         private RecordingMatchService() {
-            super(null, null, null, null, null);
+            super(null, null, null, null, null, null, null);
             Match match = Match.create(
                     SESSION_ID,
                     SESSION_COURT_ID,

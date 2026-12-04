@@ -35,12 +35,14 @@ export function PlayerSessionAccessPage() {
   }, [accessQuery.data, token])
 
   useEffect(() => {
-    if (!('serviceWorker' in navigator)) return
+    const worker = navigator.serviceWorker
+    if (typeof worker?.addEventListener !== 'function' ||
+        typeof worker.removeEventListener !== 'function') return
     const onMessage = (event: MessageEvent<unknown>) => {
       handlePlayerTurnSoundMessage(event.data)
     }
-    navigator.serviceWorker.addEventListener('message', onMessage)
-    return () => navigator.serviceWorker.removeEventListener('message', onMessage)
+    worker.addEventListener('message', onMessage)
+    return () => worker.removeEventListener('message', onMessage)
   }, [])
 
   if (accessQuery.isPending) {
