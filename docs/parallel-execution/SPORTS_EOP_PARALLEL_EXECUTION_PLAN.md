@@ -719,3 +719,14 @@ This plan does not:
 
 ### Current control state
 TEAM_A_DESIGN_CHANGES_REQUESTED / TEAM_B_AUDIT_ACCEPTED_MERGE_HELD / TEAM_C_DDL_CHANGES_REQUESTED_PLAYER_SIDE_WORK_ALLOWED / EOP_TRANSFER_HOLD / NO_MERGE / NO_PRODUCTION_DEPLOYMENT.
+
+
+---
+
+## PM review checkpoint — Round 3 (2026-12-04)
+
+- Team A PR #101 head 6ff7709bd79ac6958bb16a957cd98b2284b39ee0: design direction ACCEPT WITH CONDITIONS. Seven documentation files; 98 proposed scenarios, not executed. Next: isolated PostgreSQL proof, canonical SQL, locks/MVCC/roles/write drain; no executable migration, provider change or production implementation. Decision: issue #103 comment 7397668536.
+- Team B PR #106 head a6b98b7bc930f520dc92c68cd05bc1aab6b54cc5: FK matrix accepted as source documentation, merge held. Review actual Team C DDL fixture, NULL CHECK semantics, retention/replacement and scope invariants; no production data or schema writes. Decision: issue #104 comment 7397669289.
+- Team C draft PR #107 head d731f3cac9975743d67a0528dfee3b1cb760dc06: CHANGES REQUESTED. Workflow 47170082025: frontend 599 pass/1 fail; backend testCompile fails (two MatchService constructor usages and removed PlayerTurnMessage.forMatch); PWA cancelled. ACK commits before AFTER_COMMIT start; require durable recovery and exact current composition. ACK/ARRIVED repository predicates at this SHA lack terminal Match/Session check. Host capability document not found at this head; V19 and Host mutation remain blocked. Team C owns fix commits. Decision: issue #105 comment 7397669896.
+- Codex: user reports availability restored. Independent local Sports QA on pinned PR #107 head; no branch changes or push, no production DB, no deployment. Run full backend/frontend, disposable PostgreSQL and concurrency/browser checks where possible; report failures and rerun latest head after C fixes. EOP target remains inaccessible (404); transfer and source-use authorization unverified. EOP development and integration remain held. No GPV push.
+- Main remains d52adf6eafb76027a32e5c1238024e48305f452f at review. No merge or release authorized. PR #99 and #106 merge held; #100 frozen. PM comments are decisions, not runtime acceptance.
