@@ -1010,7 +1010,7 @@ class StartMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
     }
 
     private RuntimeFixture createRelatedFixture(RuntimeFixture original, boolean sameCourt, boolean samePlayers) {
-        Instant now = Instant.now();
+        Instant now = Instant.now().minusSeconds(60);
         UUID venueId = sessionRepository.findById(original.sessionId()).orElseThrow().toDomain().venueId();
         Session session = Session.create(venueId, "Related fixture", SportCode.BADMINTON,
                 MatchFormat.DOUBLES, now.plus(1, ChronoUnit.HOURS), now.plus(3, ChronoUnit.HOURS), now)
@@ -1034,7 +1034,8 @@ class StartMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
     }
 
     private RuntimeFixture createFixture(int courtCount, int participantCount) {
-        Instant now = Instant.now();
+        // Session start and check-in are historical; API clock must not precede fixture timestamps.
+        Instant now = Instant.now().minusSeconds(60);
         Venue venue = Venue.create("Venue " + UUID.randomUUID(), null, true, now);
         UUID venueId = venueRepository
                 .saveAndFlush(VenueEntity.from(venue))

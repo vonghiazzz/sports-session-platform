@@ -55,7 +55,7 @@ public class TurnCallRepository {
                 SELECT ?, ?, ?, sp.id, sp.player_id, ?, ?, ?, ?, 0, ?
                 FROM public.session_participants sp
                 WHERE sp.id = ? AND sp.session_id = ?
-                ON CONFLICT (match_id, session_participant_id) DO NOTHING
+                ON CONFLICT (match_id, session_participant_id) WHERE cancelled_at IS NULL DO NOTHING
                 """, UUID.randomUUID(), matchId, sessionId, courtId,
                 ts(occurredAt), ts(occurredAt.plusSeconds(30)),
                 ts(occurredAt), ts(occurredAt),

@@ -232,7 +232,7 @@ REVOKE UPDATE, DELETE, TRUNCATE ON sports_private.turn_call_acknowledgements FRO
 
 -- Deferred invariant; all future runtime writers must lock the parent.
 CREATE FUNCTION sports_private.check_call_reservation_membership()
-RETURNS TRIGGER LANGUAGE plpgsql AS $
+RETURNS TRIGGER LANGUAGE plpgsql AS $notify04$
 DECLARE
     target UUID;
     is_active BOOLEAN;
@@ -264,7 +264,7 @@ BEGIN
     END IF;
     RETURN NULL;
 END;
-$;
+$notify04$;
 CREATE CONSTRAINT TRIGGER trg_call_reservation_parent_cardinality
 AFTER INSERT OR UPDATE OR DELETE ON sports_private.match_call_reservations
 DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
@@ -280,7 +280,7 @@ EXECUTE FUNCTION sports_private.check_call_reservation_membership();
 
 -- Each generation must own the three fixed attempt slots at transaction commit.
 CREATE FUNCTION sports_private.check_call_attempt_slots()
-RETURNS TRIGGER LANGUAGE plpgsql AS $
+RETURNS TRIGGER LANGUAGE plpgsql AS $notify04$
 DECLARE
     cid UUID;
     gen INTEGER;
@@ -301,7 +301,7 @@ BEGIN
     END IF;
     RETURN NULL;
 END;
-$;
+$notify04$;
 CREATE CONSTRAINT TRIGGER trg_call_generation_slots
 AFTER INSERT OR UPDATE ON sports_private.turn_call_notification_generations
 DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
