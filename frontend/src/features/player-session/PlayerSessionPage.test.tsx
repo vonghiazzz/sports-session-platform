@@ -403,7 +403,7 @@ describe('foreground player turn', () => {
     return fetch.mock.calls.filter(([, init]) => init?.method === 'POST')
   }
 
-  it('primes silently and alerts once per observed transition under StrictMode', async () => {
+  it('primes silently and keeps match-only transitions visual under StrictMode', async () => {
     const player = renderPlayer(waiting)
     player.update(waiting)
     expect(AudioContext).not.toHaveBeenCalled()
@@ -414,33 +414,41 @@ describe('foreground player turn', () => {
     expect(screen.queryByText(visualAlert)).not.toBeInTheDocument()
 
     player.update(playing())
-    expect(start).toHaveBeenCalledExactlyOnceWith(2)
-    expect(stop).toHaveBeenCalledExactlyOnceWith(4.4)
-    expect(vibrate).toHaveBeenCalledExactlyOnceWith([
-      220, 100, 300, 100, 420,
-    ])
+    expect(start).not.toHaveBeenCalled()
+    expect(stop).not.toHaveBeenCalled()
+    expect(vibrate).not.toHaveBeenCalled()
     expect(screen.getByText(visualAlert).parentElement).toHaveTextContent('Court Two')
 
     player.update(playing())
     player.update(playing({ ...matchA, version: 2 }))
-    expect(start).toHaveBeenCalledOnce()
+    expect(start).not.toHaveBeenCalled()
     expect(screen.getAllByText(visualAlert)).toHaveLength(1)
 
     player.update(waiting)
     expect(screen.queryByText(visualAlert)).not.toBeInTheDocument()
     player.update(playing())
-    expect(start).toHaveBeenCalledOnce()
+    expect(start).not.toHaveBeenCalled()
     expect(screen.queryByText(visualAlert)).not.toBeInTheDocument()
     player.update(waiting)
     player.update(playing({ ...matchA, id: 'next-match-id' }))
-    expect(start).toHaveBeenCalledTimes(2)
-    expect(vibrate).toHaveBeenCalledTimes(2)
+    expect(start).not.toHaveBeenCalled()
+    expect(vibrate).not.toHaveBeenCalled()
     expect(screen.getByText(visualAlert)).toBeVisible()
     expect(subscriptionCalls()).toHaveLength(1)
     expect(subscriptionCalls()[0][0]).toBe('/api/player-session-access/token/push-subscriptions')
     expect(screen.getByText(/Đây là màn hình chỉ xem/)).toBeVisible()
     player.unmount()
     expect(close).toHaveBeenCalledOnce()
+  })
+
+  it('unlocks audio independently when notification permission is denied', () => {
+    vi.stubGlobal('Notification', { permission: 'denied', requestPermission: vi.fn() })
+    renderPlayer(waiting)
+    fireEvent.click(screen.getByRole('button', { name: 'Bật âm thanh trong ứng dụng' }))
+    expect(screen.getByText('Âm thanh trong ứng dụng đã bật.')).toBeVisible()
+    expect(AudioContext).toHaveBeenCalledOnce()
+    expect(window.Notification.requestPermission).not.toHaveBeenCalled()
+    expect(subscriptionCalls()).toHaveLength(0)
   })
 
   it('treats the first fresh PLAYING snapshot and a remount while PLAYING as silent', async () => {
@@ -471,7 +479,7 @@ describe('foreground player turn', () => {
     }))
     expect(start).not.toHaveBeenCalled()
     player.update(playing())
-    expect(start).toHaveBeenCalledOnce()
+    expect(start).not.toHaveBeenCalled()
     expect(screen.getByText(visualAlert)).toBeVisible()
   })
 
@@ -516,7 +524,7 @@ describe('foreground player turn', () => {
     player.update(playing())
     expect(start).not.toHaveBeenCalled()
     expect(screen.getByText(visualAlert)).toBeVisible()
-    expect(vibrate).toHaveBeenCalledOnce()
+    expect(vibrate).not.toHaveBeenCalled()
   })
 
   it('contains audio playback and vibration failures', async () => {
@@ -529,7 +537,7 @@ describe('foreground player turn', () => {
     expect(screen.getByText(/Đây là màn hình chỉ xem/)).toBeVisible()
   })
 
-  it('replaces NEXT_MATCH with PLAYER_TURN and only plays the official turn chime', async () => {
+  it('replaces NEXT_MATCH with visual PLAYER_TURN without a second sound source', async () => {
     const plan = queuedPlan()
     const player = renderPlayer(readyState({ ...input, matchPlans: [{ ...plan, queuePosition: 2 }] }))
     await enable()
@@ -541,8 +549,8 @@ describe('foreground player turn', () => {
     player.update(readyState({ ...playing().data, matchPlans: [plan] }))
     expect(screen.queryByText('Sắp tới lượt')).not.toBeInTheDocument()
     expect(screen.getByText(visualAlert)).toBeVisible()
-    expect(start).toHaveBeenCalledOnce()
-    expect(vibrate).toHaveBeenCalledOnce()
+    expect(start).not.toHaveBeenCalled()
+    expect(vibrate).not.toHaveBeenCalled()
   })
 })
 

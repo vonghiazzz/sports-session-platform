@@ -85,8 +85,8 @@ it('summarizes courts, queue, waiting exceptions, turn calls and finance', () =>
   expect(summary.plannedMatchCount).toBe(1)
   expect(summary.waitingCount).toBe(4)
   expect(summary.longestWaiting.map((person) => person.sessionParticipantId)).toEqual(['p1', 'p2', 'p3'])
-  expect(summary.unacknowledgedTurnCalls).toHaveLength(0)
-  expect(summary.overdueTurnCallCount).toBe(0)
+  expect(summary.unacknowledgedTurnCalls).toHaveLength(2)
+  expect(summary.overdueTurnCallCount).toBe(1)
   expect(summary.finance?.netAmount).toBe(80000)
 })
 

@@ -1,6 +1,7 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
-import { replaceMatchParticipant } from '../../api/liveSessionApi'
+import { getSessionTurnCalls, replaceMatchParticipant, resendTurnCall } from '../../api/liveSessionApi'
+import type { TurnCallResponse } from '../../api/contracts'
 import { sortPlayersByName } from '../../lib/playerNameOrder'
 import type { ParticipantView, TeamMemberView } from './liveSessionModel'
 
@@ -27,6 +28,18 @@ export function HostTurnCallPanel({
   readonly replacementCandidates: readonly ParticipantView[]
 }) {
   const queryClient = useQueryClient()
+  const callsKey = ['sessionTurnCalls', sessionId] as const
+  // Observe the global query without adding per-court GETs.
+  const calls = useQuery({ queryKey: callsKey, queryFn: ({ signal }) => getSessionTurnCalls(sessionId, signal), enabled: false })
+  const resendLocked = useRef(false)
+  const resend = useMutation({
+    retry: false,
+    mutationFn: (call: TurnCallResponse) => resendTurnCall(sessionId, call.id, call.expiresAt),
+    onSettled: async () => {
+      try { await queryClient.invalidateQueries({ queryKey: callsKey, exact: true }) }
+      finally { resendLocked.current = false }
+    },
+  })
   const headingId = useId()
   const descriptionId = useId()
   const dialog = useRef<HTMLDialogElement>(null)
@@ -123,16 +136,36 @@ export function HostTurnCallPanel({
     <section className="host-turn-calls" aria-labelledby={`turn-calls-${matchId}`}>
       <h4 id={`turn-calls-${matchId}`}>Đang thi đấu</h4>
       <p className="turn-call-note">
-        Trạng thái trận đấu là nguồn sự thật. Lịch sử “Đã thấy/Chưa thấy” vẫn được giữ để audit nhưng không còn là hành động bắt buộc khi trận đã bắt đầu.
+        Xác nhận đã thấy chỉ theo dõi lệnh gọi; không thay đổi trạng thái trận đang chơi.
       </p>
       <ul>
         {matchMembers.map(member => {
           const participantId = member.sessionParticipantId
+          const call = Array.isArray(calls.data) ? calls.data.find(item =>
+            item.matchId === matchId && item.sessionParticipantId === participantId) : undefined
+          const pending = call && call.acknowledgedAt === null && call.arrivedAt === null &&
+            (call.status === 'NOT_ACKNOWLEDGED' || call.status === 'OVERDUE')
           return (
             <li key={`${member.teamSide}-${member.teamSlot}`}>
               <span className="turn-call-player">
                 <strong>{member.slotLabel}</strong> {member.displayName}
               </span>
+              {call && call.status !== 'CANCELLED' && (
+                <span className="turn-call-note" role="status">
+                  {call.status === 'ARRIVED' ? 'Đã tới sân' : call.status === 'ACKNOWLEDGED' ? 'Đã thấy'
+                    : call.status === 'OVERDUE' ? 'Quá hạn · Chưa thấy' : 'Chưa thấy'}
+                </span>
+              )}
+              {pending && (
+                <button type="button" className="secondary-action-button"
+                  aria-label={`Gửi lại cho ${member.displayName}`}
+                  disabled={resend.isPending || calls.isError || calls.isFetching || busy || needsRefresh}
+                  onClick={() => {
+                    if (resendLocked.current || resend.isPending || calls.isError || calls.isFetching) return
+                    resendLocked.current = true
+                    resend.mutate(call)
+                  }}>Gửi lại</button>
+              )}
               {participantId !== null && !member.dataUnavailable && (
                 <div className="turn-call-replacement">
                   <select
@@ -162,6 +195,7 @@ export function HostTurnCallPanel({
         })}
       </ul>
       {candidates.length === 0 && <p className="turn-call-note">Hiện không có người chơi đang chờ để thay.</p>}
+      {resend.isError && <p className="action-feedback" role="alert">Chưa xác minh được lần gửi lại. Kiểm tra trạng thái trước khi thử lại.</p>}
       {feedback && <p className="action-feedback" role="alert">{feedback}</p>}
       {needsRefresh && <button className="secondary-action-button" type="button" disabled={busy} onClick={() => void retryRefresh()}>Làm mới dữ liệu</button>}
       {selection && (

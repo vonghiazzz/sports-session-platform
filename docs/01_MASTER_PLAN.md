@@ -1,5 +1,62 @@
 # Sports Session Platform — Master Plan
 
+## 2026-12-05 - Owner UAT hotfix combined checkpoint
+
+Status: **COMBINED_TARGETED_QA_PASS / PRODUCTION_RETEST_PENDING**.
+
+This checkpoint supersedes earlier current-status descriptions
+while preserving historical evidence.
+
+Production baseline: `cd5eba26ee48b42e1f63897f2f308c27595829b2`.
+Corrected feature tree: `60c0df38e1b726b6e6dc1267ae62a631f7069f6a`.
+34 feature/test paths; zero migration changes.
+
+PM authorization: Issue #102 comment 7435855949.
+Team C handover: Issue #105 comment 7436052115.
+Team H R2 handover: Issue #102 comment 7435959288.
+
+### Completed
+
+- NOTIFICATION-UAT-01: authoritative pending ACK presentation,
+  independent foreground audio activation, bounded reminder slots,
+  overdue handling, resend and realtime reconciliation.
+- HOST-MATCH-HISTORY-RESULT-01: actual persisted match results
+  in Host MatchPlanHistory, winner/loser and optional score.
+- Combined artifact transport: 11/11 PASS.
+- C/H path overlap: zero.
+- Original combined file verification: 34/34 PASS.
+- Backend targeted QA: 19/19 PASS.
+- Frontend targeted QA: 145/145 PASS.
+- Test-only TypeScript correction: two unsupported matcher
+  options replaced by anchored accessible-name regex.
+- Corrected H test file: 12/12 PASS, not additional unique tests.
+- Scoped lint, typecheck, frontend build and backend package PASS.
+- No full accepted regression rerun.
+
+### Release and remaining gates
+
+Owner UAT previously reported 5/7 feature groups checked.
+Notification and PWA real-device retest remains pending.
+Local synthetic browser interaction and physical Android/iPhone
+behavior have not been certified by the automated tests.
+Actual OS Web Push delivery is NOT_TESTED.
+
+Keep outbound Web Push disabled unless recipient-safe
+test scope is independently verified.
+V18 retained; no new migration, no 4/4 CALLING gate.
+
+One combined normal fast-forward main push and one existing
+Render/Vercel rollout only after production safety checks.
+Verify exact release SHA, required CI, Health, API and Flyway.
+
+DEVELOPMENT / OWNER_UAT only; commercial release remains NO_GO.
+D04, G2, CR16B and Finance R04 remain unresolved/deferred.
+EOP/IAM, PR #107, V19 and production DELETE remain excluded.
+
+Evidence: Issue #102 comments 7436402545, 7436434935,
+7436514160 and 7436541622.
+
+
 ## 2026-12-05 - Final isolated HTTPS UAT checkpoint
 
 Status: **FINAL_FEATURE_BUILD_PASS / ISOLATED_HTTPS_UAT_PENDING**.

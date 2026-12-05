@@ -47,7 +47,7 @@ function setup(candidates = waiting) {
   const select = () => screen.getByRole('combobox', { name: 'Người thay cho Player A' })
   const choose = () => fireEvent.change(select(), { target: { value: 'participant-c' } })
   const confirm = () => screen.getByRole('button', { name: 'Xác nhận đổi' })
-  return { fetch, invalidate, select, choose, confirm, rerender: (items: readonly ParticipantView[]) => rendered.rerender(view(items)) }
+  return { client, fetch, invalidate, select, choose, confirm, rerender: (items: readonly ParticipantView[]) => rendered.rerender(view(items)) }
 }
 it('keeps playing status and opens confirmation without API; cancel resets selection', () => {
   const { fetch, select, choose } = setup()
@@ -130,4 +130,25 @@ it('sorts options by Vietnamese name, ties by ID, and preserves selected ID on r
   choose(); rerender([...source].reverse())
   expect(select()).toHaveValue('participant-c')
   expect(source.map(item => item.sessionParticipantId)).toEqual(['z','participant-c','a','d'])
+})
+
+it('shows live ACK state and sends one generation-scoped resend only for pending member', async () => {
+  const { client, fetch } = setup()
+  const call = { id: 'call-a', matchId: 'match-1', sessionParticipantId: 'participant-a',
+    playerDisplayName: 'Player A', courtName: 'Sân 1', status: 'NOT_ACKNOWLEDGED',
+    acknowledgedAt: null, arrivedAt: null, createdAt: '2026-12-05T00:00:00Z',
+    expiresAt: '2026-12-05T00:00:30Z', reminderCount: 1 }
+  act(() => client.setQueryData(['sessionTurnCalls', 'session-1'], [call,
+    { ...call, id: 'call-b', sessionParticipantId: 'participant-b', status: 'ACKNOWLEDGED',
+      acknowledgedAt: '2026-12-05T00:00:05Z' }]))
+  const button = await screen.findByRole('button', { name: 'Gửi lại cho Player A' })
+  expect(screen.getByText('Đã thấy')).toBeVisible()
+  expect(screen.queryByRole('button', { name: 'Gửi lại cho Player B' })).not.toBeInTheDocument()
+  fireEvent.click(button); fireEvent.click(button)
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1))
+  expect(fetch.mock.calls[0][0]).toBe('/api/sessions/session-1/turn-calls/call-a/resend')
+  expect(fetch.mock.calls[0][1]).toMatchObject({ method: 'POST', body: JSON.stringify({ expectedExpiresAt: call.expiresAt }) })
+  act(() => client.setQueryData(['sessionTurnCalls', 'session-1'], [{ ...call, status: 'ACKNOWLEDGED',
+    acknowledgedAt: '2026-12-05T00:00:07Z' }]))
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Gửi lại cho Player A' })).not.toBeInTheDocument())
 })

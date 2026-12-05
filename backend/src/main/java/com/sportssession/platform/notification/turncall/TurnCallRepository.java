@@ -68,55 +68,82 @@ public class TurnCallRepository {
                   AND tc.acknowledged_at IS NULL
                   AND tc.arrived_at IS NULL
                   AND tc.cancelled_at IS NULL
+                  AND tc.reminder_count < 3
                   AND ? < tc.expires_at
+                  AND EXISTS (
+                    SELECT 1 FROM matches m JOIN sessions s ON s.id = m.session_id
+                    WHERE m.id = tc.match_id AND m.session_id = tc.session_id
+                      AND m.status = 'PLAYING' AND s.status = 'IN_PROGRESS'
+                  )
                 ORDER BY tc.next_reminder_at, tc.id
                 LIMIT ?
                 FOR UPDATE OF tc SKIP LOCKED
                 """, TurnCallRepository::map, ts(now), ts(now), limit);
     }
 
-    public void markClaimed(UUID id, Instant now, int previousCount) {
-        int nextCount = previousCount + 1;
-        Instant next = nextCount >= 3 ? null : now.plusSeconds(10);
+    public void markClaimed(TurnCall claimed) {
         jdbc.update("""
-                UPDATE sports_private.turn_calls tc
-                SET reminder_count = ?,
-                    last_reminder_at = ?,
-                    next_reminder_at = CASE
-                        WHEN EXISTS (
-                            SELECT 1
-                            FROM matches m
-                            WHERE m.id = tc.match_id
-                              AND m.status = 'PLAYING'
-                        ) THEN NULL
-                        ELSE CAST(? AS timestamp with time zone)
-                    END,
-                    updated_at = ?
-                WHERE tc.id = ?
-                """, nextCount, ts(now), ts(next), ts(now), id);
+                UPDATE sports_private.turn_calls
+                SET reminder_count = ?, last_reminder_at = ?, next_reminder_at = ?, updated_at = ?
+                WHERE id = ?
+                """, claimed.reminderCount(), ts(claimed.lastReminderAt()),
+                ts(claimed.nextReminderAt()), ts(claimed.updatedAt()), claimed.id());
     }
 
-    public int expire(Instant now) {
-        return jdbc.update("""
+    public List<TurnCall> lockExpired(Instant now, int limit) {
+        return jdbc.query(SELECT_COLUMNS + """
+                WHERE tc.next_reminder_at IS NOT NULL AND tc.expires_at <= ?
+                ORDER BY tc.expires_at, tc.id
+                LIMIT ?
+                FOR UPDATE OF tc SKIP LOCKED
+                """, TurnCallRepository::map, ts(now), limit);
+    }
+
+    public void clearSchedule(UUID id, Instant now) {
+        jdbc.update("""
                 UPDATE sports_private.turn_calls
                 SET next_reminder_at = NULL, updated_at = ?
-                WHERE next_reminder_at IS NOT NULL AND expires_at <= ?
-                """, ts(now), ts(now));
+                WHERE id = ?
+                """, ts(now), id);
     }
 
-    public boolean isDeliverable(UUID id, Instant now) {
+    public boolean isDeliverable(TurnCall claimed, Instant now) {
+        if (claimed.reminderCount() < 1 || claimed.reminderCount() > 3
+                || !now.isBefore(claimed.createdAt().plusSeconds(claimed.reminderCount() * 10L))) {
+            return false;
+        }
         Boolean deliverable = jdbc.queryForObject("""
                 SELECT EXISTS (
-                    SELECT 1
-                    FROM sports_private.turn_calls
-                    WHERE id = ?
-                      AND acknowledged_at IS NULL
-                      AND arrived_at IS NULL
-                      AND cancelled_at IS NULL
-                      AND ? < expires_at
+                    SELECT 1 FROM sports_private.turn_calls tc
+                    WHERE tc.id = ? AND tc.expires_at = ? AND tc.reminder_count = ?
+                      AND tc.acknowledged_at IS NULL AND tc.arrived_at IS NULL
+                      AND tc.cancelled_at IS NULL AND ? < tc.expires_at
+                  AND EXISTS (
+                    SELECT 1 FROM matches m JOIN sessions s ON s.id = m.session_id
+                    WHERE m.id = tc.match_id AND m.session_id = tc.session_id
+                      AND m.status = 'PLAYING' AND s.status = 'IN_PROGRESS'
+                  )
                 )
-                """, Boolean.class, id, ts(now));
+                """, Boolean.class, claimed.id(), ts(claimed.expiresAt()), claimed.reminderCount(), ts(now));
         return Boolean.TRUE.equals(deliverable);
+    }
+
+    public int resend(UUID sessionId, UUID callId, Instant expectedExpiresAt, Instant now) {
+        // CAS on the observed generation; ACK/arrival/cancel and concurrent resend cannot reset it.
+        return jdbc.update("""
+                UPDATE sports_private.turn_calls tc
+                SET created_at = ?, expires_at = ?, next_reminder_at = ?, reminder_count = 0,
+                    last_reminder_at = NULL, updated_at = ?
+                WHERE tc.id = ? AND tc.session_id = ? AND tc.expires_at = ?
+                  AND tc.created_at < ?
+                  AND tc.acknowledged_at IS NULL AND tc.arrived_at IS NULL AND tc.cancelled_at IS NULL
+                  AND EXISTS (
+                    SELECT 1 FROM matches m JOIN sessions s ON s.id = m.session_id
+                    WHERE m.id = tc.match_id AND m.session_id = tc.session_id
+                      AND m.status = 'PLAYING' AND s.status = 'IN_PROGRESS'
+                  )
+                """, ts(now), ts(now.plusSeconds(30)), ts(now), ts(now),
+                callId, sessionId, ts(expectedExpiresAt), ts(now));
     }
 
     public void cancelByMatchId(UUID matchId, Instant now) {
@@ -153,6 +180,11 @@ public class TurnCallRepository {
                     SELECT sp.id FROM session_participants sp WHERE sp.personal_access_token = ?
                   )
                   AND tc.cancelled_at IS NULL
+                  AND EXISTS (
+                    SELECT 1 FROM matches m JOIN sessions s ON s.id = m.session_id
+                    WHERE m.id = tc.match_id AND m.session_id = tc.session_id
+                      AND m.status = 'PLAYING' AND s.status = 'IN_PROGRESS'
+                  )
                 """, ts(now), ts(now), callId, token);
     }
 
@@ -182,8 +214,9 @@ public class TurnCallRepository {
         return jdbc.query(SELECT_COLUMNS + """
                 JOIN session_participants owner ON owner.id = tc.session_participant_id
                 JOIN matches m ON m.id = tc.match_id
+                JOIN sessions s ON s.id = tc.session_id
                 WHERE owner.personal_access_token = ?
-                  AND m.status = 'PLAYING'
+                  AND m.status = 'PLAYING' AND s.status = 'IN_PROGRESS'
                   AND tc.cancelled_at IS NULL
                 ORDER BY tc.created_at DESC, tc.id
                 """, TurnCallRepository::map, token);
@@ -192,8 +225,9 @@ public class TurnCallRepository {
     public List<TurnCall> findForSession(UUID sessionId) {
         return jdbc.query(SELECT_COLUMNS + """
                 JOIN matches m ON m.id = tc.match_id
+                JOIN sessions s ON s.id = tc.session_id
                 WHERE tc.session_id = ?
-                  AND m.status = 'PLAYING'
+                  AND m.status = 'PLAYING' AND s.status = 'IN_PROGRESS'
                   AND tc.cancelled_at IS NULL
                 ORDER BY tc.created_at DESC, tc.session_participant_id
                 """, TurnCallRepository::map, sessionId);

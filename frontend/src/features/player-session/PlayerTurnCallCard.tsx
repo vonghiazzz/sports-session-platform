@@ -27,10 +27,14 @@ export function PlayerTurnCallCard({
   token,
   call: snapshotCall,
   onActiveTurn,
+  onSlot,
+  fresh = true,
 }: {
   readonly token: string
   readonly call?: TurnCallResponse | null
   readonly onActiveTurn?: (id: string) => void
+  readonly onSlot?: (call: TurnCallResponse) => void
+  readonly fresh?: boolean
 }) {
   const queryClient = useQueryClient()
   const acknowledging = useRef(false)
@@ -43,11 +47,12 @@ export function PlayerTurnCallCard({
     refetchInterval: snapshotCall === undefined ? POLL_INTERVAL_MS : false,
   })
   const acknowledgement = useMutation({
+    retry: false,
     mutationFn: (turnCallId: string) => acknowledgeTurnCall(token, turnCallId),
     onSuccess: (updated) => {
       if (snapshotCall === undefined) {
         queryClient.setQueryData<readonly TurnCallResponse[]>(queryKey, (current) =>
-          (current ?? []).map((call) => (call.id === updated.id ? updated : call)),
+          (current ?? []).map((call) => (call.id === updated.id && call.expiresAt === updated.expiresAt ? updated : call)),
         )
       } else {
         void queryClient.invalidateQueries({
@@ -56,21 +61,31 @@ export function PlayerTurnCallCard({
         })
       }
     },
+    onError: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: snapshotCall === undefined ? queryKey : ['playerSessionSnapshot', token],
+        exact: true,
+      })
+    },
     onSettled: () => {
       acknowledging.current = false
     },
   })
   const sourceCall = snapshotCall === undefined ? calls.data?.[0] : snapshotCall
-  const call = acknowledgement.data?.id === sourceCall?.id
+  const call = sourceCall && sourceCall.status !== 'CANCELLED' &&
+    acknowledgement.data?.id === sourceCall.id && acknowledgement.data.expiresAt === sourceCall.expiresAt &&
+    (sourceCall.status === 'NOT_ACKNOWLEDGED' || sourceCall.status === 'OVERDUE')
     ? acknowledgement.data
     : sourceCall
 
-  const authoritative = snapshotCall !== undefined || (calls.isSuccess && !calls.isFetching && !calls.isError)
-  const activeId = authoritative && call && call.acknowledgedAt === null &&
-    (call.status === 'NOT_ACKNOWLEDGED' || call.status === 'OVERDUE') ? call.id : null
+  const authoritative = fresh && (snapshotCall !== undefined || (calls.isSuccess && !calls.isFetching && !calls.isError))
+  const pending = call?.acknowledgedAt === null && call.arrivedAt === null &&
+    (call.status === 'NOT_ACKNOWLEDGED' || call.status === 'OVERDUE')
+  const activeId = authoritative && pending && call ? `${call.id}:${call.expiresAt}` : null
   useEffect(() => {
     if (activeId !== null) onActiveTurn?.(activeId)
-  }, [activeId, onActiveTurn])
+    if (authoritative && call) onSlot?.(call)
+  }, [activeId, authoritative, call, onActiveTurn, onSlot])
 
   if (call == null || call.status === 'CANCELLED') {
     return null
@@ -86,13 +101,13 @@ export function PlayerTurnCallCard({
       <h2 id="player-turn-call-heading">TỚI LƯỢT BẠN</h2>
       <p className="player-turn-call-court">{call.courtName ?? 'Sân thi đấu'}</p>
       <p>{stateLabel(call)}</p>
-      {call.acknowledgedAt === null && call.status !== 'ARRIVED' && (
+      {pending && (
         <button
           className="primary-action-button"
           type="button"
-          disabled={acknowledgement.isPending}
+          disabled={acknowledgement.isPending || !authoritative}
           onClick={() => {
-            if (acknowledging.current) return
+            if (acknowledging.current || !authoritative) return
             acknowledging.current = true
             acknowledgement.mutate(call.id)
           }}

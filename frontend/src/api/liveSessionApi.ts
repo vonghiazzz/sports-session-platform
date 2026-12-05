@@ -32,6 +32,17 @@ export function getSessionTurnCalls(
   return getJson(`/api/sessions/${segment(sessionId)}/turn-calls`, signal)
 }
 
+export function resendTurnCall(
+  sessionId: string,
+  turnCallId: string,
+  expectedExpiresAt: string,
+): Promise<TurnCallResponse> {
+  return postJsonWithBody(
+    `/api/sessions/${segment(sessionId)}/turn-calls/${segment(turnCallId)}/resend`,
+    { expectedExpiresAt },
+  )
+}
+
 export function markTurnCallArrived(
   sessionId: string,
   turnCallId: string,

@@ -10,6 +10,12 @@ import com.sportssession.platform.match.domain.MatchStatus;
 import com.sportssession.platform.match.domain.TeamSide;
 import com.sportssession.platform.notification.turncall.TurnCallService;
 import com.sportssession.platform.notification.turncall.TurnCall;
+import com.sportssession.platform.notification.turncall.TurnCallRepository;
+import com.sportssession.platform.shared.observability.SportsPlatformMetrics;
+import org.springframework.context.ApplicationEventPublisher;
+import java.time.Clock;
+import java.time.ZoneOffset;
+import static org.mockito.Mockito.mock;
 import com.sportssession.platform.match.infrastructure.MatchEntity;
 import com.sportssession.platform.match.infrastructure.MatchParticipantEntity;
 import com.sportssession.platform.match.infrastructure.MatchParticipantRepository;
@@ -114,6 +120,12 @@ class StartMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
 
     @Autowired
     private TurnCallService turnCalls;
+
+    @Autowired
+    private TurnCallRepository turnCallRepository;
+
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
 
     @BeforeEach
     void cleanDatabase() {
@@ -343,9 +355,71 @@ class StartMatchApiIntegrationTest extends PostgreSqlIntegrationTest {
                 WHERE match_id = ?
                   AND reminder_count = 1
                   AND last_reminder_at IS NOT NULL
-                  AND next_reminder_at IS NULL
+                  AND next_reminder_at = created_at + INTERVAL '10 seconds'
                 """, Integer.class, matchId)).isEqualTo(4);
         assertThat(turnCalls.claimDue()).isEmpty();
+    }
+
+    @Test
+    void v18ReminderSlotsAndOverdueWithPushOffUseRealPostgres() throws Exception {
+        RuntimeFixture fixture = createFixture(1, 4);
+        UUID matchId = createMatchFor(fixture, 0, fixture.participantIds());
+        start(matchId).andExpect(status().isOk());
+        Instant t0 = turnCalls.listForSession(fixture.sessionId()).getFirst().createdAt();
+        for (int slot = 1; slot <= 3; slot++) {
+            final int expected = slot;
+            Instant now = t0.plusSeconds((slot - 1) * 10L);
+            TurnCallService at = new TurnCallService(turnCallRepository, Clock.fixed(now, ZoneOffset.UTC),
+                    eventPublisher, mock(SportsPlatformMetrics.class));
+            List<TurnCall> claimed = transactions.execute(tx -> at.claimDue());
+            assertThat(claimed).hasSize(4).allSatisfy(call -> {
+                assertThat(call.matchId()).isEqualTo(matchId);
+                assertThat(call.reminderCount()).isEqualTo(expected);
+            });
+            List<TurnCall> duplicate = transactions.execute(tx -> at.claimDue());
+            assertThat(duplicate).isEmpty();
+        }
+        TurnCallService expired = new TurnCallService(turnCallRepository,
+                Clock.fixed(t0.plusSeconds(30), ZoneOffset.UTC), eventPublisher, mock(SportsPlatformMetrics.class));
+        List<TurnCall> afterExpiry = transactions.execute(tx -> expired.claimDue());
+        assertThat(afterExpiry).isEmpty();
+        assertThat(turnCalls.listForSession(fixture.sessionId())).hasSize(4).allSatisfy(call -> {
+            assertThat(call.status(t0.plusSeconds(30)).name()).isEqualTo("OVERDUE");
+            assertThat(call.reminderCount()).isEqualTo(3);
+            assertThat(call.nextReminderAt()).isNull();
+        });
+    }
+
+    @Test
+    void resendOnlyPendingWithGenerationCasAndAckStopsIt() throws Exception {
+        RuntimeFixture fixture = createFixture(1, 4);
+        UUID matchId = createMatchFor(fixture, 0, fixture.participantIds());
+        start(matchId).andExpect(status().isOk());
+        List<TurnCall> original = turnCalls.listForSession(fixture.sessionId());
+        TurnCall target = original.getFirst();
+        TurnCall other = original.get(1);
+        String body = "{\"expectedExpiresAt\":\"" + target.expiresAt() + "\"}";
+        mockMvc.perform(post("/api/sessions/{sessionId}/turn-calls/{callId}/resend", UUID.randomUUID(), target.id())
+                        .contentType("application/json").content(body)).andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/sessions/{sessionId}/turn-calls/{callId}/resend", fixture.sessionId(), target.id())
+                        .contentType("application/json").content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.reminderCount").value(0));
+        TurnCall resent = turnCalls.listForSession(fixture.sessionId()).stream()
+                .filter(call -> call.id().equals(target.id())).findFirst().orElseThrow();
+        assertThat(resent.expiresAt()).isAfter(target.expiresAt());
+        assertThat(resent.expiresAt()).isEqualTo(resent.createdAt().plusSeconds(30));
+        assertThat(resent.nextReminderAt()).isEqualTo(resent.createdAt());
+        assertThat(turnCalls.listForSession(fixture.sessionId())).contains(other);
+        mockMvc.perform(post("/api/sessions/{sessionId}/turn-calls/{callId}/resend", fixture.sessionId(), target.id())
+                        .contentType("application/json").content(body)).andExpect(status().isNotFound());
+        UUID token = sessionParticipantRepository.findById(target.sessionParticipantId()).orElseThrow().getPersonalAccessToken();
+        mockMvc.perform(post("/api/player-session-access/{token}/turn-calls/{callId}/ack", token, target.id()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ACKNOWLEDGED"));
+        String latest = "{\"expectedExpiresAt\":\"" + resent.expiresAt() + "\"}";
+        mockMvc.perform(post("/api/sessions/{sessionId}/turn-calls/{callId}/resend", fixture.sessionId(), target.id())
+                        .contentType("application/json").content(latest)).andExpect(status().isNotFound());
+        assertThat(jdbc.queryForObject("SELECT next_reminder_at IS NULL FROM sports_private.turn_calls WHERE id = ?",
+                Boolean.class, target.id())).isTrue();
     }
 
     @Test

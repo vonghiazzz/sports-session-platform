@@ -878,3 +878,28 @@ describe('COURT-VIEW-01 display-only board', () => {
     expect(within(board).getByRole('heading', { name: 'Court Two' })).toBeVisible()
   })
 })
+
+describe('HOST-MATCH-HISTORY-RESULT-01', () => {
+  afterEach(() => {
+    queryClients.forEach(client => client.clear())
+    queryClients.length = 0
+  })
+  it('shows actual completed result inside the Host planning history rather than the session report', () => {
+    const data = createLiveSessionInput()
+    const created = data.matches.find(match => match.status === 'CREATED')!
+    const completed = { ...created, status: 'COMPLETED' as const, winnerTeam: 'A' as const,
+      teamAScore: null, teamBScore: null, resultVersion: 1, startedAt: created.createdAt, completedAt: created.updatedAt }
+    renderScreen({ status: 'ready', refresh, isRefreshing: false,
+      data: { ...data, matches: data.matches.map(match => match.id === created.id ? completed : match),
+        matchPlans: [{ id: 'history-plan', sessionId: data.session.id, sessionCourtId: created.sessionCourtId,
+          status: 'STARTED', source: 'MANUAL', queuePosition: null, startedMatchId: completed.id,
+          participants: created.participants.map((p, i) => ({ ...p, id: 'slot-' + i })),
+          createdAt: created.createdAt, startedAt: created.createdAt, cancelledAt: null,
+          updatedAt: created.updatedAt, version: 1 }] } })
+    fireEvent.click(screen.getByRole('button', { name: 'Lịch sử sắp trận (1)' }))
+    const history = within(screen.getByRole('dialog', { name: 'Lịch sử sắp trận' }))
+    expect(history.getByText('Đội A — Thắng')).toBeVisible()
+    expect(history.getByText('Đội B — Thua')).toBeVisible()
+    expect(history.getByText('Chưa nhập tỷ số')).toBeVisible()
+  })
+})

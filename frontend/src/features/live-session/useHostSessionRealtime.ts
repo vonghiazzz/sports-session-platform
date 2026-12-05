@@ -17,6 +17,7 @@ type RealtimeReason =
   | 'TURN_CALL_CREATED'
   | 'TURN_CALL_ACKNOWLEDGED'
   | 'TURN_CALL_CANCELLED'
+  | 'TURN_CALL_UPDATED'
 
 interface RealtimeEventPayload {
   readonly reason: RealtimeReason | null
@@ -43,12 +44,13 @@ export function hostRealtimeQueryKeys(
     return [
       ['sessionParticipants', sessionId],
       ['sessionMatches', sessionId],
+      ['sessionTurnCalls', sessionId],
     ]
   }
   if (
     reason === 'TURN_CALL_CREATED' ||
     reason === 'TURN_CALL_ACKNOWLEDGED' ||
-    reason === 'TURN_CALL_CANCELLED'
+    reason === 'TURN_CALL_CANCELLED' || reason === 'TURN_CALL_UPDATED'
   ) {
     return [['sessionTurnCalls', sessionId]]
   }
@@ -62,6 +64,7 @@ export function hostRealtimeQueryKeys(
       ['sessionCourts', sessionId],
       ['sessionMatches', sessionId],
       ['sessionMatchPlans', sessionId],
+      ['sessionTurnCalls', sessionId],
     ]
   }
   if (reason === null) {
@@ -71,6 +74,7 @@ export function hostRealtimeQueryKeys(
       ['sessionCourts', sessionId],
       ['sessionMatches', sessionId],
       ['sessionMatchPlans', sessionId],
+      ['sessionTurnCalls', sessionId],
     ]
   }
   return []
@@ -103,17 +107,19 @@ export function useHostSessionRealtime(
 
     const connect = () => {
       if (stopped) return
-      source = new EventSource(
+      lastEventId = ''
+      const current = new EventSource(
         apiUrl(`/api/sessions/${encodeURIComponent(sessionId)}/events`),
       )
-      source.addEventListener('connected', () => {
-        if (stopped) return
+      source = current
+      current.addEventListener('connected', () => {
+        if (stopped || source !== current) return
         retryMs = HOST_SESSION_SSE_INITIAL_RETRY_MS
         setConnected(true)
         void invalidate(null)
       })
-      source.addEventListener('session-invalidated', (rawEvent) => {
-        if (stopped) return
+      current.addEventListener('session-invalidated', (rawEvent) => {
+        if (stopped || source !== current) return
         const event = rawEvent as MessageEvent<string>
         if (event.lastEventId.length > 0) {
           if (event.lastEventId === lastEventId) return
@@ -126,9 +132,9 @@ export function useHostSessionRealtime(
           void invalidate(null)
         }
       })
-      source.onerror = () => {
-        if (stopped) return
-        source?.close()
+      current.onerror = () => {
+        if (stopped || source !== current) return
+        current.close()
         source = null
         setConnected(false)
         const delay = retryMs

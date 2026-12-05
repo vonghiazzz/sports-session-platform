@@ -70,6 +70,7 @@ describe('useHostSessionRealtime', () => {
       ['sessionCourts', 's1'],
       ['sessionMatches', 's1'],
       ['sessionMatchPlans', 's1'],
+      ['sessionTurnCalls', 's1'],
     ])
     expect(hostRealtimeQueryKeys('s1', 'PARTICIPANT_UPDATED')).toEqual([
       ['sessionParticipants', 's1'],
@@ -84,6 +85,9 @@ describe('useHostSessionRealtime', () => {
     expect(hostRealtimeQueryKeys('s1', 'TURN_CALL_ACKNOWLEDGED')).toEqual([
       ['sessionTurnCalls', 's1'],
     ])
+    expect(hostRealtimeQueryKeys('s1', 'TURN_CALL_UPDATED')).toEqual([
+      ['sessionTurnCalls', 's1'],
+    ])
   })
 
   it('connects, invalidates a baseline and deduplicates event ids', () => {
@@ -93,7 +97,7 @@ describe('useHostSessionRealtime', () => {
 
     act(() => source.emit('connected'))
     expect(result.current).toBe(true)
-    expect(invalidate).toHaveBeenCalledTimes(5)
+    expect(invalidate).toHaveBeenCalledTimes(6)
     invalidate.mockClear()
 
     act(() => {
@@ -132,6 +136,8 @@ describe('useHostSessionRealtime', () => {
     expect(result.current).toBe(false)
     act(() => vi.advanceTimersByTime(HOST_SESSION_SSE_INITIAL_RETRY_MS))
     expect(FakeEventSource.instances).toHaveLength(2)
+    act(() => first.fail())
+    expect(FakeEventSource.instances[1].closed).toBe(false)
     client.clear()
   })
 

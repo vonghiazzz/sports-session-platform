@@ -58,9 +58,18 @@ self.addEventListener('push', (event) => {
     renotify: true,
     data: { playerApp: true },
   }
-  event.waitUntil(
-    self.registration.showNotification(message.title, options).catch(() => {}),
-  )
+  // Foreground Player View owns the local chime. OS push stays visible but
+  // requests silence when a Player client is visible; Host windows do not qualify.
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true }).catch(() => [])
+    const foreground = windows.some(client => {
+      try { return client.visibilityState === 'visible' && isPlayerClient(new URL(client.url)) }
+      catch { return false }
+    })
+    await self.registration.showNotification(message.title, foreground
+      ? { ...options, silent: true, renotify: false }
+      : options)
+  })().catch(() => {}))
 })
 
 self.addEventListener('notificationclick', (event) => {

@@ -32,16 +32,19 @@ class TurnCallServiceTest {
             when(repository.lockDue(now, 32)).thenReturn(List.of(call));
             TurnCallService service = service(repository, now);
 
-            assertThat(service.claimDue()).containsExactly(call);
-            verify(repository).expire(now);
-            verify(repository).markClaimed(call.id(), now, count);
+            TurnCall claimed = service.claimDue().getFirst();
+            assertThat(claimed.reminderCount()).isEqualTo(count + 1);
+            assertThat(claimed.nextReminderAt()).isEqualTo(count == 2
+                    ? START.plusSeconds(30).minusMillis(1) : START.plusSeconds((count + 1) * 10L));
+            verify(repository).lockExpired(now, 32);
+            verify(repository).markClaimed(claimed);
         }
 
         Instant expiry = START.plusSeconds(30);
         TurnCallRepository repository = mock(TurnCallRepository.class);
         when(repository.lockDue(expiry, 32)).thenReturn(List.of());
         assertThat(service(repository, expiry).claimDue()).isEmpty();
-        verify(repository).expire(expiry);
+        verify(repository).lockExpired(expiry, 32);
     }
 
     @Test
@@ -151,6 +154,36 @@ class TurnCallServiceTest {
                 acknowledged.acknowledgedAt(), START.plusSeconds(31), acknowledged.expiresAt(), null, 2,
                 acknowledged.lastReminderAt(), null, START.plusSeconds(31));
         assertThat(arrived.status(START.plusSeconds(31))).isEqualTo(TurnCallStatus.ARRIVED);
+    }
+
+    @Test
+    void skipsMissedSlotsRatherThanBurstingAndExpiresWithoutFourthClaim() {
+        TurnCall late = call(0, START).claimAt(START.plusSeconds(21));
+        assertThat(late.reminderCount()).isEqualTo(3);
+        assertThat(late.nextReminderAt()).isEqualTo(START.plusSeconds(30).minusMillis(1));
+        assertThatThrownBy(() -> late.claimAt(START.plusSeconds(29)))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(late.status(START.plusSeconds(30))).isEqualTo(TurnCallStatus.OVERDUE);
+
+        TurnCallRepository repository = mock(TurnCallRepository.class);
+        Instant expiry = START.plusSeconds(30);
+        when(repository.lockExpired(expiry, 32)).thenReturn(List.of(late));
+        assertThat(service(repository, expiry).claimDue()).isEmpty();
+        verify(repository).clearSchedule(late.id(), expiry);
+    }
+
+    @Test
+    void resendUsesScopedGenerationCasAndDoesNotResetOnFailure() {
+        TurnCallRepository repository = mock(TurnCallRepository.class);
+        TurnCall previous = call(2, START.plusSeconds(20));
+        Instant now = START.plusSeconds(31);
+        when(repository.resend(previous.sessionId(), previous.id(), previous.expiresAt(), now))
+                .thenReturn(1, 0);
+        when(repository.findForSession(previous.sessionId(), previous.id())).thenReturn(previous);
+        TurnCallService service = service(repository, now);
+        assertThat(service.resend(previous.sessionId(), previous.id(), previous.expiresAt())).isSameAs(previous);
+        assertThatThrownBy(() -> service.resend(previous.sessionId(), previous.id(), previous.expiresAt()))
+                .isInstanceOf(TurnCallNotFoundException.class);
     }
 
     private TurnCallService service(TurnCallRepository repository, Instant now) {

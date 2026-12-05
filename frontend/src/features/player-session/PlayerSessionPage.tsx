@@ -56,9 +56,10 @@ export function PlayerSessionScreen({
       : composePlayerSessionViewModel(state.data, sessionParticipantId)
   }, [sessionParticipantId, state])
   const observedModel = state.status === 'ready' && !state.isRuntimeHydrating ? model : null
-  const { primeAudio, alertedMatchId } = usePlayerTurnAlert(
+  const { primeAudio, alertedMatchId, audioStatus, notifyCall } = usePlayerTurnAlert(
     observedModel?.displayState ?? null,
     observedModel?.playingMatchId ?? null,
+    !personalAccessToken,
   )
   const queuedMatch = state.status === 'ready' && !state.isQueueSnapshotUnavailable
     ? observedModel?.queuedMatch ?? null
@@ -74,11 +75,14 @@ export function PlayerSessionScreen({
   )
 
   const [historyOpen, setHistoryOpen] = useState(false)
-  const seenTurns = useRef(new Set<string>())
-  const canFocusTurn = observedModel !== null && !state.hasBackgroundError
+  const lastFocusedTurn = useRef<{ key: string; expiry: number } | null>(null)
+  const canFocusTurn = observedModel !== null && !state.hasBackgroundError &&
+    !(state.status === 'ready' && 'turnCall' in state && state.isQueueSnapshotUnavailable)
   const focusNewTurn = useCallback((id: string) => {
-    if (!canFocusTurn || seenTurns.current.has(id)) return
-    seenTurns.current.add(id)
+    const expiry = Date.parse(id.slice(id.indexOf(':') + 1))
+    const last = lastFocusedTurn.current
+    if (!canFocusTurn || !Number.isFinite(expiry) || (last && (last.key === id || last.expiry >= expiry))) return
+    lastFocusedTurn.current = { key: id, expiry }
     setHistoryOpen(false)
   }, [canFocusTurn])
   const showHistory = Boolean(personalAccessToken) && historyOpen
@@ -201,11 +205,13 @@ export function PlayerSessionScreen({
         )}
       </div>
 
-      {personalAccessToken && model.displayState !== 'PLAYING' && (
+      {personalAccessToken && model.sessionStatus === 'IN_PROGRESS' && (
         <PlayerTurnCallCard
           token={personalAccessToken}
           call={snapshotTurnCall}
           onActiveTurn={focusNewTurn}
+          onSlot={notifyCall}
+          fresh={canFocusTurn}
         />
       )}
 
@@ -289,7 +295,18 @@ export function PlayerSessionScreen({
       )}
       {personalAccessToken && <PlayerPwaInstallGuide />}
       {personalAccessToken && (
-        <PlayerNotificationOptIn token={personalAccessToken} primeAudio={primeAudio} />
+        <div>
+          <button className="player-session-notification-action" type="button" onClick={primeAudio}>
+            Bật âm thanh trong ứng dụng
+          </button>
+          <p className="player-session-notification-status" role="status">
+            {audioStatus === 'ready' ? 'Âm thanh trong ứng dụng đã bật.'
+              : audioStatus === 'blocked' ? 'Âm thanh chưa hoạt động. Hãy bấm bật lại khi đang mở trang.'
+                : audioStatus === 'unsupported' ? 'Trình duyệt không hỗ trợ âm thanh trong ứng dụng.'
+                  : 'Âm thanh trong ứng dụng chưa bật. Bật âm thanh không yêu cầu quyền thông báo.'}
+          </p>
+          <PlayerNotificationOptIn token={personalAccessToken} primeAudio={primeAudio} />
+        </div>
       )}
       <p className="player-session-read-only">
         Đây là màn hình chỉ xem. Mọi thay đổi trạng thái do người tổ chức thực

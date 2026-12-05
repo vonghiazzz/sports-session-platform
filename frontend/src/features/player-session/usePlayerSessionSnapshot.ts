@@ -5,6 +5,7 @@ import type {
   TurnCallResponse,
 } from '../../api/contracts'
 import { HttpError } from '../../api/http'
+import { apiUrl } from '../../api/apiConfig'
 import { getPlayerSessionSnapshot } from '../../api/playerSessionAccessApi'
 import {
   composePlayerSessionSnapshotViewModel,
@@ -55,7 +56,7 @@ export function retryPlayerSessionSnapshot(
 }
 
 function realtimeUrl(token: string): string {
-  return `/api/player-session-access/${encodeURIComponent(token)}/events`
+  return apiUrl(`/api/player-session-access/${encodeURIComponent(token)}/events`)
 }
 
 export function usePlayerSessionSnapshot(
@@ -78,7 +79,8 @@ export function usePlayerSessionSnapshot(
         | PlayerSessionSnapshotResponse
         | undefined
       if (snapshot !== undefined && isTerminalSnapshot(snapshot)) return false
-      return realtimeConnected ? false : PLAYER_SESSION_SNAPSHOT_POLL_INTERVAL_MS
+      // A slow safety poll covers lost SSE invalidations; active calls use the normal fallback interval.
+      return realtimeConnected && snapshot?.turnCall == null ? 15_000 : PLAYER_SESSION_SNAPSHOT_POLL_INTERVAL_MS
     },
   })
   const refetch = query.refetch
@@ -106,20 +108,23 @@ export function usePlayerSessionSnapshot(
 
     const connect = () => {
       if (stopped) return
-      source = new EventSource(realtimeUrl(token))
-      source.onopen = () => {
+      lastEventId = ''
+      const current = new EventSource(realtimeUrl(token))
+      source = current
+      current.onopen = () => {
+        if (stopped || source !== current) return
         const isReconnect = hasOpened
         hasOpened = true
         retryDelayMs = 1_000
         setRealtimeConnectedToken(token)
-        if (isReconnect) {
-          setRealtimeRecoveringToken(token)
-          void refetch().finally(() => {
-            if (!stopped) setRealtimeRecoveringToken(null)
-          })
-        }
+        if (isReconnect) setRealtimeRecoveringToken(token)
+        // Close the initial snapshot-to-subscribe gap as well as reconnect gaps.
+        void refetch().finally(() => {
+          if (!stopped) setRealtimeRecoveringToken(null)
+        })
       }
-      source.addEventListener('snapshot-invalidated', (rawEvent) => {
+      current.addEventListener('snapshot-invalidated', (rawEvent) => {
+        if (stopped || source !== current) return
         const event = rawEvent as MessageEvent
         if (event.lastEventId.length > 0) {
           if (event.lastEventId === lastEventId) return
@@ -127,8 +132,9 @@ export function usePlayerSessionSnapshot(
         }
         void refetch()
       })
-      source.onerror = () => {
-        source?.close()
+      current.onerror = () => {
+        if (stopped || source !== current) return
+        current.close()
         source = null
         setRealtimeConnectedToken(null)
         if (stopped) return

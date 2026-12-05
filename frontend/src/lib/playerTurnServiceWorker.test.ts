@@ -68,6 +68,7 @@ describe('player turn service worker', () => {
   it('shows PLAYER_TURN without putting a personal token or route in notification data', async () => {
     const { push, showNotification, waitUntil } = worker()
     push({ json: () => turn })
+    await waitUntil.mock.calls[0][0]
 
     expect(showNotification).toHaveBeenCalledExactlyOnceWith(turn.title, {
       body: turn.body,
@@ -185,4 +186,17 @@ describe('player turn service worker', () => {
     await expect(waitUntil.mock.calls[0][0]).resolves.toBeUndefined()
     expect(openWindow).not.toHaveBeenCalled()
   })
+})
+
+it('keeps OS push silent when a Player client is visible, but not when only Host is visible', async () => {
+  const { push, showNotification, matchAll, waitUntil } = worker()
+  matchAll.mockResolvedValueOnce([{ url: origin + playerAppPath, visibilityState: 'visible' }])
+  push({ json: () => turn })
+  await waitUntil.mock.calls[0][0]
+  expect(showNotification).toHaveBeenLastCalledWith(turn.title, expect.objectContaining({ silent: true, renotify: false }))
+  matchAll.mockResolvedValueOnce([{ url: origin + '/sessions/host-session', visibilityState: 'visible' }])
+  push({ json: () => turn })
+  await waitUntil.mock.calls[1][0]
+  expect(showNotification).toHaveBeenLastCalledWith(turn.title, expect.objectContaining({ renotify: true }))
+  expect(showNotification.mock.calls[1][1]).not.toHaveProperty('silent')
 })

@@ -1,0 +1,32 @@
+.match-plan-history-result {
+  min-width: 0;
+  display: grid;
+  gap: .55rem;
+  padding: .75rem;
+  border: 1px solid var(--border);
+  border-radius: .7rem;
+  overflow-wrap: anywhere;
+}
+.match-plan-history-result p,
+.match-plan-history-result h3,
+.match-plan-history-result ul {
+  margin: 0;
+}
+.match-plan-history-result h3 { font-size: 1rem; }
+.match-plan-history-result-teams {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .55rem;
+}
+.match-plan-history-result-team {
+  min-width: 0;
+  padding: .6rem;
+  background: var(--surface-subtle);
+  border-radius: .5rem;
+}
+.match-plan-history-result-team ul { padding-left: 1.15rem; }
+.match-plan-history-result-score { font-weight: 750; }
+.match-plan-history-card .match-plan-history-lineup strong { overflow-wrap: anywhere; }
+@media (max-width: 40rem) {
+  .match-plan-history-result-teams { grid-template-columns: minmax(0, 1fr); }
+}

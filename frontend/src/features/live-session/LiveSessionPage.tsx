@@ -47,6 +47,7 @@ import type {
 import { MatchmakingRecommendation } from './MatchmakingRecommendation'
 import { MatchPlanQueue } from './MatchPlanQueue'
 import { MatchPlanHistory } from './MatchPlanHistory'
+import { unlinkedCompletedHistoryMatches } from './matchPlanHistoryResult'
 import { BuddyPairControls } from './BuddyPairControls'
 import {
   useBuddyPairActions,
@@ -1139,6 +1140,9 @@ export function LiveSessionScreen({
     ...model.playingParticipants,
     ...model.leftParticipants,
   ]
+  const unlinkedCompletedMatches = unlinkedCompletedHistoryMatches(
+    state.data.session.id, state.data.matchPlans, state.data.matches,
+  )
 
   return (
     <main className="control-room">
@@ -1215,7 +1219,7 @@ export function LiveSessionScreen({
               type="button"
               onClick={() => setShowMatchPlanHistory(true)}
             >
-              Lịch sử sắp trận ({state.data.matchPlans.length + model.createdMatches.length})
+              Lịch sử sắp trận ({state.data.matchPlans.length + model.createdMatches.length + unlinkedCompletedMatches.length})
             </button>
           </div>
         <LiveAddCourt
@@ -1272,6 +1276,8 @@ export function LiveSessionScreen({
           participants={allParticipants}
           plans={state.data.matchPlans}
           createdMatches={model.createdMatches}
+          matches={state.data.matches}
+          unlinkedCompletedMatches={unlinkedCompletedMatches}
           onClose={() => setShowMatchPlanHistory(false)}
         />
       )}

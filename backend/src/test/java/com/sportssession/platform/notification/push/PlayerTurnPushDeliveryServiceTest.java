@@ -47,14 +47,14 @@ class PlayerTurnPushDeliveryServiceTest {
         PlayerPushSubscriptionEntity laptop = device("laptop");
         when(subscriptions.findAllBySessionParticipantIdIn(List.of(participantId)))
                 .thenReturn(List.of(phone, laptop));
-        when(gateway.send(any(), any(), eq(30))).thenReturn(201);
+        when(gateway.send(any(), any(), eq(10))).thenReturn(201);
 
         service.deliver(call);
 
         PlayerTurnMessage expected = new PlayerTurnMessage("PLAYER_TURN", call.matchId(), "Tới lượt bạn!",
                 "Vui lòng vào Sân 2 — hãy xác nhận đã thấy.", "Sân 2");
-        verify(gateway).send(target(phone), expected, 30);
-        verify(gateway).send(target(laptop), expected, 30);
+        verify(gateway).send(target(phone), expected, 10);
+        verify(gateway).send(target(laptop), expected, 10);
         verify(subscriptions).findAllBySessionParticipantIdIn(List.of(participantId));
         verifyNoMoreInteractions(gateway, subscriptions);
     }
@@ -65,11 +65,11 @@ class PlayerTurnPushDeliveryServiceTest {
         PlayerPushSubscriptionEntity failed = device("failed");
         when(subscriptions.findAllBySessionParticipantIdIn(List.of(participantId)))
                 .thenReturn(List.of(failed));
-        when(gateway.send(any(), any(), eq(30))).thenReturn(status);
+        when(gateway.send(any(), any(), eq(10))).thenReturn(status);
 
         service.deliver(call);
 
-        verify(gateway).send(any(), any(), eq(30));
+        verify(gateway).send(any(), any(), eq(10));
         if (status == 404 || status == 410) {
             verify(subscriptions).deleteIfUnchanged(failed.getId(), failed.getUpdatedAt());
         }
@@ -84,7 +84,7 @@ class PlayerTurnPushDeliveryServiceTest {
 
     @Test
     void acknowledgementOrArrivalObservedAfterClaimSuppressesQueuedDelivery() {
-        when(turnCalls.isDeliverable(call.id())).thenReturn(false);
+        when(turnCalls.isDeliverable(call)).thenReturn(false);
 
         service.deliver(call);
 
@@ -94,7 +94,7 @@ class PlayerTurnPushDeliveryServiceTest {
     private TurnCall call(Instant expiresAt) {
         return new TurnCall(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), participantId,
                 UUID.randomUUID(), UUID.randomUUID(), "Sân 2", "Player A", NOW, null, null,
-                expiresAt, NOW, 0, null, null, NOW);
+                expiresAt, NOW.plusSeconds(10), 1, NOW, null, NOW);
     }
     private PlayerPushSubscriptionEntity device(String suffix) {
         PlayerPushSubscriptionEntity entity = mock(PlayerPushSubscriptionEntity.class);

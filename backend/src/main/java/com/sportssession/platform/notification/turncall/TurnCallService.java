@@ -91,10 +91,14 @@ public class TurnCallService {
     @Transactional
     public List<TurnCall> claimDue() {
         Instant now = clock.instant();
-        repository.expire(now);
-        List<TurnCall> due = repository.lockDue(now, CLAIM_LIMIT);
-        due.forEach(call -> repository.markClaimed(call.id(), now, call.reminderCount()));
-        return due;
+        List<TurnCall> expired = repository.lockExpired(now, CLAIM_LIMIT);
+        expired.forEach(call -> repository.clearSchedule(call.id(), now));
+        List<TurnCall> claimed = repository.lockDue(now, CLAIM_LIMIT).stream()
+                .map(call -> call.claimAt(now)).toList();
+        claimed.forEach(repository::markClaimed);
+        publishBySession(expired, now);
+        publishBySession(claimed, now);
+        return claimed;
     }
 
     @Transactional
@@ -128,9 +132,26 @@ public class TurnCallService {
         return call;
     }
 
+    @Transactional
+    public TurnCall resend(UUID sessionId, UUID callId, Instant expectedExpiresAt) {
+        Instant now = clock.instant();
+        if (expectedExpiresAt == null || repository.resend(sessionId, callId, expectedExpiresAt, now) == 0) {
+            throw new TurnCallNotFoundException();
+        }
+        TurnCall call = repository.findForSession(sessionId, callId);
+        publishForCalls(List.of(call), PlayerSessionRealtimeReason.TURN_CALL_UPDATED, now);
+        return call;
+    }
+
     @Transactional(readOnly = true)
-    public boolean isDeliverable(UUID callId) {
-        return repository.isDeliverable(callId, clock.instant());
+    public boolean isDeliverable(TurnCall claimed) {
+        return repository.isDeliverable(claimed, clock.instant());
+    }
+
+    private void publishBySession(List<TurnCall> calls, Instant now) {
+        calls.stream().collect(Collectors.groupingBy(TurnCall::sessionId))
+                .values().forEach(group -> publishForCalls(group,
+                        PlayerSessionRealtimeReason.TURN_CALL_UPDATED, now));
     }
 
     @Transactional(readOnly = true)

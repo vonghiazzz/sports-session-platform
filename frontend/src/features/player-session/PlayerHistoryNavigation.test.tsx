@@ -10,7 +10,7 @@ vi.mock('./PlayerNotificationOptIn', () => ({ PlayerNotificationOptIn: () => <sp
 vi.mock('./PlayerPwaInstallGuide', () => ({ PlayerPwaInstallGuide: () => <span>PWA retained</span> }))
 
 const call: TurnCallResponse = {
-  id: 'call-1', matchId: 'match-1', sessionParticipantId: 'participant-1',
+  id: 'call-1', matchId: 'match-playing', sessionParticipantId: 'participant-5',
   playerDisplayName: 'An Nguyen', courtName: 'Sân 2', status: 'NOT_ACKNOWLEDGED',
   createdAt: '2026-12-04T10:00:00Z', acknowledgedAt: null, arrivedAt: null,
   expiresAt: '2026-12-04T10:00:30Z', reminderCount: 1,
@@ -27,7 +27,7 @@ it('keeps urgent ACK visible and switches only once for a new active turn', asyn
     : new Response(JSON.stringify([]), { status: 200 }))
   vi.stubGlobal('fetch', fetch)
   render(<QueryClientProvider client={client}>
-    <PlayerSessionScreen state={ready} sessionParticipantId="participant-1" personalAccessToken="token-a" />
+    <PlayerSessionScreen state={ready} sessionParticipantId="participant-5" personalAccessToken="token-a" />
   </QueryClientProvider>)
   expect(screen.getByRole('tab', { name: 'Thông báo' })).toHaveAttribute('aria-selected', 'true')
   await waitFor(() => expect(client.getQueryState(['playerTurnCalls', 'token-a'])?.status).toBe('success'))
@@ -43,6 +43,8 @@ it('keeps urgent ACK visible and switches only once for a new active turn', asyn
   expect(screen.getByRole('button', { name: 'TÔI ĐÃ THẤY' })).toBeVisible()
   expect(screen.getByText('Opt-in retained')).toBeVisible()
   expect(screen.getByText('PWA retained')).toBeVisible()
+  act(() => { client.setQueryData(['playerTurnCalls', 'token-a'], [{ ...call, createdAt: '2026-12-04T10:00:30Z', expiresAt: '2026-12-04T10:01:00Z', reminderCount: 1 }]) })
+  await waitFor(() => expect(screen.getByRole('tab', { name: 'Thông báo' })).toHaveAttribute('aria-selected', 'true'))
 })
 
 it('does not expose history on the legacy route without a capability', () => {

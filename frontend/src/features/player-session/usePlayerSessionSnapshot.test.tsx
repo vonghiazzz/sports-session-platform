@@ -170,6 +170,7 @@ describe('usePlayerSessionSnapshot', () => {
       '/api/player-session-access/player-token/events',
     )
     act(() => FakeEventSource.instances[0].open())
+    await waitFor(() => expect(getSnapshotMock).toHaveBeenCalledTimes(2))
     const before = getSnapshotMock.mock.calls.length
 
     act(() => FakeEventSource.instances[0].invalidate('evt-1'))
@@ -199,6 +200,8 @@ describe('usePlayerSessionSnapshot', () => {
       timeout: 2_000,
     })
     act(() => FakeEventSource.instances[1].open())
+    act(() => FakeEventSource.instances[0].fail()) // stale closed stream must not close the new stream
+    expect(FakeEventSource.instances[1].closed).toBe(false)
     await waitFor(() =>
       expect(getSnapshotMock.mock.calls.length).toBeGreaterThan(beforeReconnect),
     )

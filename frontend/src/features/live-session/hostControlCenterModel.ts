@@ -60,7 +60,7 @@ export function composeHostControlCenterSummary(
   )
   const unacknowledged = (turnCalls ?? []).filter(
     (call) =>
-      !playingMatchIds.has(call.matchId) &&
+      playingMatchIds.has(call.matchId) && call.acknowledgedAt === null && call.arrivedAt === null &&
       (call.status === 'NOT_ACKNOWLEDGED' || call.status === 'OVERDUE'),
   )
 

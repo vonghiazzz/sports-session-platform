@@ -47,7 +47,7 @@ public class PlayerTurnPushDeliveryService {
 
     // Worker thread. Repository calls finish their individual transactions before sending.
     public void deliver(TurnCall call) {
-        if (remainingTtl(call) <= 0 || !turnCalls.isDeliverable(call.id())) {
+        if (remainingTtl(call) <= 0 || !turnCalls.isDeliverable(call)) {
             return;
         }
         List<PlayerPushSubscriptionEntity> targets =
@@ -61,7 +61,7 @@ public class PlayerTurnPushDeliveryService {
 
         for (PlayerPushSubscriptionEntity subscription : targets) {
             int ttl = remainingTtl(call);
-            if (ttl <= 0 || Thread.currentThread().isInterrupted() || !turnCalls.isDeliverable(call.id())) {
+            if (ttl <= 0 || Thread.currentThread().isInterrupted() || !turnCalls.isDeliverable(call)) {
                 return;
             }
             PlayerTurnMessage message = PlayerTurnMessage.forMatch(call.matchId(), courtName);
@@ -95,8 +95,10 @@ public class PlayerTurnPushDeliveryService {
     }
 
     private int remainingTtl(TurnCall call) {
-        long remaining = Duration.between(clock.instant(), call.expiresAt())
-                .toSeconds();
+        if (call.reminderCount() < 1 || call.reminderCount() > 3) return 0;
+        var slotEnd = call.createdAt().plusSeconds(call.reminderCount() * 10L);
+        var deadline = slotEnd.isBefore(call.expiresAt()) ? slotEnd : call.expiresAt();
+        long remaining = Duration.between(clock.instant(), deadline).toSeconds();
         return (int) Math.min(TTL_SECONDS, Math.max(0, remaining));
     }
 }

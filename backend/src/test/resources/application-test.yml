@@ -14,3 +14,10 @@ rating:
   reconciliation:
     enabled: false
     fixed-delay-ms: 5000
+
+# Integration tests claim with explicit clocks; no background scheduler race or outbound push.
+app:
+  turn-call:
+    scheduler-enabled: false
+  web-push:
+    enabled: false
