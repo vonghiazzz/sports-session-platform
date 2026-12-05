@@ -1,0 +1,20 @@
+/* HOST-MATCH-RESULT-01: scoped display only; keep existing report table and print flow. */
+.host-match-result-table {
+  table-layout: fixed;
+}
+.host-match-result-table td,
+.host-match-result-table th {
+  overflow-wrap: anywhere;
+}
+.host-match-result-table th {
+  white-space: normal;
+}
+.host-match-result-table .host-match-result-side {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+@media (max-width: 640px) {
+  .host-match-result-table {
+    min-width: 32rem;
+  }
+}

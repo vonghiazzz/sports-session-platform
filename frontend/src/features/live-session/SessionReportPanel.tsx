@@ -14,6 +14,7 @@ import { getSessionFinance } from '../../api/sessionFinanceApi'
 import { statusLabel } from '../../lib/presentation'
 import { buildSessionReportCsv } from './sessionReportExport'
 import { composeSessionReport } from './sessionReportModel'
+import './HostMatchResult.css'
 
 function money(value: number): string {
   return new Intl.NumberFormat('vi-VN', {
@@ -271,7 +272,7 @@ export function SessionReportPanel({
             <p className="empty-panel">Chưa có trận hoàn tất.</p>
           ) : (
             <div className="session-report-table-wrap">
-              <table className="session-report-table">
+              <table className="session-report-table host-match-result-table" aria-label="Kết quả trận đã hoàn tất">
                 <thead>
                   <tr>
                     <th>Hoàn tất</th>
@@ -284,15 +285,27 @@ export function SessionReportPanel({
                   {report.matchResults.map((match) => (
                     <tr key={match.matchId}>
                       <td>{dateTime(match.completedAt)}</td>
-                      <td>{match.teamA.join(', ')}</td>
-                      <td>{match.teamB.join(', ')}</td>
                       <td>
-                        {match.winnerTeam === null
-                          ? '—'
-                          : `Đội ${match.winnerTeam}`}
-                        {match.teamAScore !== null && match.teamBScore !== null
-                          ? ` · ${match.teamAScore}–${match.teamBScore}`
-                          : ''}
+                        <strong className="host-match-result-side">
+                          Đội A{match.winnerTeam === 'A' ? ' — Thắng' : match.winnerTeam === 'B' ? ' — Thua' : ''}
+                        </strong>
+                        <span>{match.teamA.join(', ') || 'Chưa có dữ liệu người chơi'}</span>
+                      </td>
+                      <td>
+                        <strong className="host-match-result-side">
+                          Đội B{match.winnerTeam === 'B' ? ' — Thắng' : match.winnerTeam === 'A' ? ' — Thua' : ''}
+                        </strong>
+                        <span>{match.teamB.join(', ') || 'Chưa có dữ liệu người chơi'}</span>
+                      </td>
+                      <td>
+                        <strong className="host-match-result-side">
+                          {match.winnerTeam === 'A' ? 'Đội A thắng · Đội B thua'
+                            : match.winnerTeam === 'B' ? 'Đội B thắng · Đội A thua'
+                              : 'Chưa xác định kết quả'}
+                        </strong>
+                        {match.teamAScore !== null && match.teamBScore !== null && (
+                          <span>Tỷ số A–B: {match.teamAScore}–{match.teamBScore}</span>
+                        )}
                       </td>
                     </tr>
                   ))}
