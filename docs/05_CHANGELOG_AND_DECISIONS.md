@@ -1,5 +1,52 @@
 # Sports Session Platform — Changelog and Decisions
 
+## 2026-12-05 - Final isolated HTTPS UAT checkpoint
+
+Feature commit: `c35955484b3f1553ba3bbdf1b1d79e159f212daf`.
+Feature tree: `2b2aecf248947d74bf8bc4097e6977d6fe1a8807`.
+Local branch: `integration/sports-online-uat`.
+Remote/main baseline: `d52adf6eafb76027a32e5c1238024e48305f452f`.
+Flyway V18; 39 cumulative feature paths; zero migration changes.
+[PM authorization](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7434470132); [Final feature build](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7434524167).
+
+- PM accepted corrected C/E/F regression and retained original
+  failures; no old suite reruns.
+- PM accepted separate H Player History and C Court Visibility
+  QA and combined H/C assembly. Owner observed H5/5 and C5/5,
+  but Notification0/5; overall 10/15 NOT PASS. [Original Owner UAT](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7433751684).
+- Finance unified ledger accepted and integrated. H/C/E feature
+  parent `c2867f1b673bad37daef5410d75295e696f6cc1e`;
+  tree `4d64bb1e77f6449f9e0548b37fe5dc1f396dc1a4`.
+  Mock early-click/receipt results do not close R04.
+- P0 diagnostic interruption accepted as interruption only.
+  Original marker, evidence and synthetic DB preserved.
+  No automatic restart or fabricated trace.
+- Host Match Result accepted 7/7 and integrated as exactly
+  three files, 111 insertions/10 deletions. Winner and loser
+  use authoritative outcome; paired scores optional,
+  no fabricated 0-0 or inferred unresolved winner. [Host Result QA](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7434451556).
+- Final shipping tree independently matched; 39 cumulative
+  paths, no migration and no QA-only overlay. [Final feature build](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7434524167).
+- PM granted conditional isolated HTTPS UAT deployment for
+  synthetic data/test devices, subject to isolation, access,
+  quota and cost gates. No production cutover. [PM authorization](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7434470132).
+- One documentation-only checkpoint after feature build.
+  Historical release evidence remains unchanged.
+
+**PRODUCTION_FREEZE / RELEASE_NO_GO.**
+
+The feature assembly and scoped build passed on the local
+candidate. Isolated HTTPS UAT has conditional authorization,
+not deployment or production acceptance. All five original
+Notification/Player View FAIL observations remain unresolved.
+P0 diagnostic was interrupted before producing a trace.
+Real Web Push NOT_TESTED; physical iPhone UNVERIFIED_DEVICE.
+R04 Finance concurrency, D04 actual recovery, A0 external
+equivalence/fence/drain and exact-head production CI remain open.
+No production retention DELETE. EOP/IAM, PR #107 and V19
+remain DEFERRED. CR-06 remains PAUSED_BY_OWNER.
+
+
 ## CR-15F/G — Draft UI and recovery hardening — 2026-12-03
 
 Status: **IMPLEMENTED / CI_PENDING / PRODUCTION_PENDING**. CR-15F: consistent primary/secondary/danger/header actions, labels that distinguish local staging from database writes, one save-and-exit control, truthful status and last successful save time, visible summaries on collapsed setup sections, 10-draft pagination and normalized-title search, responsive cards and local resource deletion including dependent draft courts. CR-15G: prevent publishing on storage error, warn before leaving with unapplied text (browser beforeunload best effort), stop bulk selection on persistence failure, no-op revision check, stale deletion revision guard, validate stored resource requests, global browser Web Lock for publication when supported, release empty journal only after definitive rejection with no confirmed writes; preserve partial confirmed IDs and ambiguous lock. Tests cover storage quota, invalid draft, stale revision and deletion, bulk selection failure, collapsed summary, exit guard, search and pagination, no-write and reload across desktop/mobile Chromium/WebKit. Existing selected-only, duplicate validation, known-session retry, ambiguous result and planned/start regressions retained.

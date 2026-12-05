@@ -1,5 +1,69 @@
 # Sports Session Platform — Testing and Quality
 
+## 2026-12-05 - Final isolated HTTPS UAT checkpoint
+
+Feature commit: `c35955484b3f1553ba3bbdf1b1d79e159f212daf`.
+Feature tree: `2b2aecf248947d74bf8bc4097e6977d6fe1a8807`.
+Local branch: `integration/sports-online-uat`.
+Remote/main baseline: `d52adf6eafb76027a32e5c1238024e48305f452f`.
+Flyway V18; 39 cumulative feature paths; zero migration changes.
+[PM authorization](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7434470132); [Final feature build](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7434524167).
+
+Runtime evidence is Owner-reported local evidence reviewed
+through the published handovers. It is not a new exact-head
+full regression or remote CI result. Do not sum overlapping
+suites or rerun accepted unaffected tests.
+
+| Gate and exact scope | Status | Evidence |
+|---|---|---|
+| Corrected C/E/F backend | 773/773 PASS | [Backend](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7431728707) |
+| F02 separate primary | 4/4 PASS | [F02](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7432119441) |
+| Corrected C/E/F frontend | 616/616 PASS, owner summary | [Frontend](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7432382254) |
+| Integrated browser | PASS, owner summary | [Browser](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7432438163) |
+| Finance Early-click V2 | 1/1 and integrity 11/11 PASS | [Corrected run](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7432691301) |
+| Player History targeted | Backend 6/6, frontend 70/70 PASS | [H QA](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7433281054) |
+| Court Visibility targeted | 41/41 PASS; browser two profiles | [C QA](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7433362573) |
+| Original combined H/C | 42/42 targeted PASS; Java25 package/build PASS | [Combined QA](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7433492015) |
+| Original Owner UAT | 10/15, NOT PASS overall | [Original Owner UAT](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7433751684) |
+| Finance UX V1 | 31/31, Early-click 1/1, browser 8/8 PASS | [Finance UX](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7433884376) |
+| H/C/E build | PASS, backend artifact reused | [HCE build](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7434041074) |
+| P0 diagnostic | INTERRUPTED_NO_TRACE, not PASS | [Interruption](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7434378629) |
+| Host Match Result | 7/7, integrity 3/3, lint/build PASS | [Host Result QA](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7434451556) |
+| Final feature assembly/build | Exact tree, export 218/218, static HTTP PASS | [Final feature build](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7434524167) |
+
+Final feature build: Vite 749ms, index.html/player.html
+HTTP 200 and 2 referenced assets PASS; all five worktree
+fingerprints unchanged after build. Static smoke does not
+prove API, SSE, Web Push or browser/device interactions.
+
+Backend Java25 JAR SHA256:
+`81d283b2a3126ca1a184c4391e13958a9170bc20e7253471675693cda7d07c46`.
+Final feature evidence manifest SHA256:
+`9aa4f667d473faca514db7c645b6de1132f66d3e880b822313a28de766a8d9fc`.
+
+Preserve the original F02 compile failure, frontend environment
+failure, Early-click selector failure, C packaging failure,
+and all five manual Notification FAILs. Corrected runs do not
+erase original evidence. H Java26 targeted test exception
+does not replace the verified Java25 release artifact.
+
+Historical raw frontend/browser archive limitations remain.
+No new full suite, production CI or device claim.
+
+**PRODUCTION_FREEZE / RELEASE_NO_GO.**
+
+The feature assembly and scoped build passed on the local
+candidate. Isolated HTTPS UAT has conditional authorization,
+not deployment or production acceptance. All five original
+Notification/Player View FAIL observations remain unresolved.
+P0 diagnostic was interrupted before producing a trace.
+Real Web Push NOT_TESTED; physical iPhone UNVERIFIED_DEVICE.
+R04 Finance concurrency, D04 actual recovery, A0 external
+equivalence/fence/drain and exact-head production CI remain open.
+No production retention DELETE. EOP/IAM, PR #107 and V19
+remain DEFERRED. CR-06 remains PAUSED_BY_OWNER.
+
+
 ## CR-15F/G — PR #94 reconciliation — 2026-12-03
 
 Production baseline PR #93: **RELEASED / HTTP_SMOKE_PASS / REAL_UAT_PENDING**. Application main `bf9f39143d15cd19749115558421c4d2c9b6bde8`; exact PR head `8b8a3fd2eb95da4c70bcac74bc9f596650a11377`; Compatibility [47065431418](https://github.com/vonghiazzz/sports-session-platform/actions/runs/47065431418) PASS (588/588 frontend, 771/771 backend, audit 0, Chromium/WebKit layout/reload/no-write at 320/390/768/1024/1440px), DR [47065431355](https://github.com/vonghiazzz/sports-session-platform/actions/runs/47065431355) PASS. Preview `dpl_HKatEwPBM7NtBMYnuYzjGE6E14sE` READY/HTTP 200; production `dpl_GNNPx3eNL52R2GU9ASa86pqsS75Q` READY; public root, player.html, manifest and entry JS/CSS returned HTTP 200. Manual screenshot review, functional production UAT and physical iPhone remain pending.

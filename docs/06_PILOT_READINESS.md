@@ -18,6 +18,62 @@ Current application release baseline:
 
 A real multi-Host pilot remains **NO-GO** until EOP/IAM tenant/security boundaries are integrated and independently verified. This runbook can be used to prepare or later operate an explicitly authorized controlled single-Host evaluation, but this CR does not start one.
 
+
+### 2026-12-05 - Final isolated HTTPS UAT checkpoint
+
+Feature commit: `c35955484b3f1553ba3bbdf1b1d79e159f212daf`.
+Feature tree: `2b2aecf248947d74bf8bc4097e6977d6fe1a8807`.
+Local branch: `integration/sports-online-uat`.
+Remote/main baseline: `d52adf6eafb76027a32e5c1238024e48305f452f`.
+Flyway V18; 39 cumulative feature paths; zero migration changes.
+[PM authorization](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7434470132); [Final feature build](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7434524167).
+
+CR-12A preparation remains DONE; no real pilot launched.
+The earlier application baseline above is historical.
+This update concerns isolated Owner evaluation only,
+not a multi-Host or paid pilot.
+
+| Scope | Status |
+|---|---|
+| Owner synthetic HTTPS UAT | CONDITIONAL_GO, deployment pending |
+| Real-user single-Host pilot | PENDING applicable release gates |
+| Real multi-Host pilot | BLOCKED |
+| Paid pilot | BLOCKED |
+| Tenant isolation/EOP | DEFERRED |
+| Finance concurrent writes | BLOCKED |
+| Actual production recovery | D04 HOLD |
+| Real Web Push/iPhone | NOT_TESTED / UNVERIFIED_DEVICE |
+
+Owner UAT: Player History, Court Visibility, Finance full/partial/free
+and receipt persistence, Host Match Result with or without scores,
+notification while history is open, ACK Host update, audio,
+SSE/reconnect, QR/rescan and installed PWA on physical iPhone.
+Use a synthetic roster and receipts, test-only subscription keys
+and explicitly authorized devices. Restrict direct backend access.
+One Finance writer at a time for synthetic evaluation only.
+Do not claim this prevents concurrent writes in the application.
+
+All five original Notification FAILs must be classified separately.
+Record runtime evidence before any correction. No automatic
+P0 diagnostic rerun and no speculative fix.
+
+**PRODUCTION_FREEZE / RELEASE_NO_GO.**
+
+The feature assembly and scoped build passed on the local
+candidate. Isolated HTTPS UAT has conditional authorization,
+not deployment or production acceptance. All five original
+Notification/Player View FAIL observations remain unresolved.
+P0 diagnostic was interrupted before producing a trace.
+Real Web Push NOT_TESTED; physical iPhone UNVERIFIED_DEVICE.
+R04 Finance concurrency, D04 actual recovery, A0 external
+equivalence/fence/drain and exact-head production CI remain open.
+No production retention DELETE. EOP/IAM, PR #107 and V19
+remain DEFERRED. CR-06 remains PAUSED_BY_OWNER.
+
+The existing entry gates in section 3 and decisions in section 13
+remain mandatory for any real pilot; no historical checkbox
+is promoted to PASS by this checkpoint.
+
 ## 2. Pilot scope that is allowed to be prepared
 
 Allowed preparation:

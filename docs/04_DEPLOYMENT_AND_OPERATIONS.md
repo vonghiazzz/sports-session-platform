@@ -1,5 +1,81 @@
 # Sports Session Platform — Deployment and Operations
 
+## 2026-12-05 - Final isolated HTTPS UAT checkpoint
+
+Feature commit: `c35955484b3f1553ba3bbdf1b1d79e159f212daf`.
+Feature tree: `2b2aecf248947d74bf8bc4097e6977d6fe1a8807`.
+Local branch: `integration/sports-online-uat`.
+Remote/main baseline: `d52adf6eafb76027a32e5c1238024e48305f452f`.
+Flyway V18; 39 cumulative feature paths; zero migration changes.
+[PM authorization](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7434470132); [Final feature build](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7434524167).
+
+**PRODUCTION_FREEZE / RELEASE_NO_GO.**
+
+The feature assembly and scoped build passed on the local
+candidate. Isolated HTTPS UAT has conditional authorization,
+not deployment or production acceptance. All five original
+Notification/Player View FAIL observations remain unresolved.
+P0 diagnostic was interrupted before producing a trace.
+Real Web Push NOT_TESTED; physical iPhone UNVERIFIED_DEVICE.
+R04 Finance concurrency, D04 actual recovery, A0 external
+equivalence/fence/drain and exact-head production CI remain open.
+No production retention DELETE. EOP/IAM, PR #107 and V19
+remain DEFERRED. CR-06 remains PAUSED_BY_OWNER.
+
+Team A release matrix:
+[R01-R17 gap closure](https://github.com/vonghiazzz/sports-session-platform/issues/103#issuecomment-7433865189),
+[A0 preflight](https://github.com/vonghiazzz/sports-session-platform/issues/103#issuecomment-7433986851),
+[D04](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7434006587),
+[R04](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7433993719).
+
+| Gate | Current disposition |
+|---|---|
+| R01 scope | DONE feature assembly/manifest; deployment identity pending |
+| R02 regression | PASS scoped evidence; final release closeout pending |
+| R03 UAT | BLOCKED, original five failures unresolved |
+| R04 Finance | BLOCKED, server CAS/late commit/concurrency unproven |
+| R05 notification scope | DONE decision; PR #107/V19 DEFERRED |
+| R06 docs/security/CI | Documentation checkpoint; exact-head CI pending |
+| R07 deploy authority | Production trigger and bypass controls BLOCKED |
+| R08 DB roles | Actual production ownership/grants BLOCKED |
+| R09 active sessions | Authoritative known-zero and admission fence BLOCKED |
+| R10 writer barrier | All writers and scheduler drain BLOCKED |
+| R11 shutdown/SSE | Actual Phase5 readiness and reconciliation BLOCKED |
+| R12 orchestration | Actual Phase6/external equivalent BLOCKED |
+| R13 rollout | Exact production topology/Phase7 BLOCKED |
+| R14 recovery | D04 actual full restore and RPO/RTO BLOCKED |
+| R15 FE-only | Conditional, not applicable to coordinated candidate |
+| R16 release record | PENDING immutable prior/next IDs and approval |
+| R17 emergency | DEFERRED, not authorized |
+
+### Isolated HTTPS UAT conditional authorization
+
+Use separate Vercel project, Render test backend and disposable
+PostgreSQL database with Flyway V18/20 valid entries. Never use
+production credentials, database, domains or real recipients.
+Restrict both frontend and direct backend access to authorized
+Owner/test devices. CORS and an obscure URL alone are not access
+controls.
+
+Verify exact final commit and provider identities, all deployment
+triggers, effective API endpoint, access isolation, test-only VAPID
+configuration, quota and zero unapproved new charges before
+provisioning/deployment. Prefer direct source deployment without a
+Git push; if necessary, only one dedicated nonproduction branch push
+after proving no production trigger can activate. No merge to main.
+
+One isolated deployment per current candidate. Record immutable
+deployment IDs, URLs, health/API/SSE evidence and cleanup scope.
+Unknown isolation, permissions, pricing or trigger state means STOP.
+
+Synthetic data only; single Finance writer during Owner UAT is
+a test restriction, not a server concurrency guarantee.
+
+Actual production release remains separate. Do not infer
+production recovery from a dump listing or disposable restore.
+No automatic data rewind, live restore or down migration.
+
+
 ## CR-15F/G — Draft UI and recovery hardening — 2026-12-03
 
 Status: **IMPLEMENTED / CI_PENDING / PRODUCTION_PENDING**. CR-15F: consistent primary/secondary/danger/header actions, labels that distinguish local staging from database writes, one save-and-exit control, truthful status and last successful save time, visible summaries on collapsed setup sections, 10-draft pagination and normalized-title search, responsive cards and local resource deletion including dependent draft courts. CR-15G: prevent publishing on storage error, warn before leaving with unapplied text (browser beforeunload best effort), stop bulk selection on persistence failure, no-op revision check, stale deletion revision guard, validate stored resource requests, global browser Web Lock for publication when supported, release empty journal only after definitive rejection with no confirmed writes; preserve partial confirmed IDs and ambiguous lock. Tests cover storage quota, invalid draft, stale revision and deletion, bulk selection failure, collapsed summary, exit guard, search and pagination, no-write and reload across desktop/mobile Chromium/WebKit. Existing selected-only, duplicate validation, known-session retry, ambiguous result and planned/start regressions retained.

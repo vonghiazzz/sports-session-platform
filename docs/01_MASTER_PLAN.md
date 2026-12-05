@@ -1,5 +1,58 @@
 # Sports Session Platform — Master Plan
 
+## 2026-12-05 - Final isolated HTTPS UAT checkpoint
+
+Status: **FINAL_FEATURE_BUILD_PASS / ISOLATED_HTTPS_UAT_PENDING**.
+
+Feature commit: `c35955484b3f1553ba3bbdf1b1d79e159f212daf`.
+Feature tree: `2b2aecf248947d74bf8bc4097e6977d6fe1a8807`.
+Local branch: `integration/sports-online-uat`.
+Remote/main baseline: `d52adf6eafb76027a32e5c1238024e48305f452f`.
+Flyway V18; 39 cumulative feature paths; zero migration changes.
+[PM authorization](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7434470132); [Final feature build](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7434524167).
+
+This checkpoint supersedes earlier current-status descriptions
+below without removing historical production records.
+DONE means scoped preparation or implementation completed;
+PASS means an evidenced result for its exact scope;
+PENDING means evidence or approval outstanding;
+BLOCKED means an unmet mandatory prerequisite;
+DEFERRED means explicitly excluded work.
+
+| Team | Completed scope | Remaining |
+|---|---|---|
+| A | CR16B Phase1-4: 40/40 executions accepted; release preparation | Actual Phase0, scheduler, fence/drain, Phase5-7 BLOCKED |
+| B | Disposable Retention V2 accepted; EOP handoff design | Production DELETE NO_GO; EOP DEFERRED |
+| C | UI hotfix, Court Visibility and Host Match Result integrated | Notification runtime root causes UNRESOLVED |
+| D | Disposable DR and V18 recovery evidence accepted | D04 actual recovery BLOCKED |
+| E | Finance V2.3 and unified ledger scoped QA PASS | R04 server concurrency/CAS/late commit BLOCKED |
+| F | Batch composition and corrected F02 QA PASS | Branch cleanup DEFERRED |
+| G | Final feature assembly, exact tree, typecheck/build and static smoke PASS | Docs checkpoint, isolated deployment and Owner UAT |
+| H | Session-scoped Player History integrated; targeted QA and feature UAT PASS | Integrated notification interaction UNRESOLVED |
+
+Feature scope: responsive Host courts, Vietnamese player ordering,
+replacement UI, court visibility, Player History, unified Finance
+ledger, F02 batch reads and Host match results with optional scores.
+No new durable notification worker or 4/4 ACK gate.
+
+**PRODUCTION_FREEZE / RELEASE_NO_GO.**
+
+The feature assembly and scoped build passed on the local
+candidate. Isolated HTTPS UAT has conditional authorization,
+not deployment or production acceptance. All five original
+Notification/Player View FAIL observations remain unresolved.
+P0 diagnostic was interrupted before producing a trace.
+Real Web Push NOT_TESTED; physical iPhone UNVERIFIED_DEVICE.
+R04 Finance concurrency, D04 actual recovery, A0 external
+equivalence/fence/drain and exact-head production CI remain open.
+No production retention DELETE. EOP/IAM, PR #107 and V19
+remain DEFERRED. CR-06 remains PAUSED_BY_OWNER.
+
+References: [Team A draft V1](https://github.com/vonghiazzz/sports-session-platform/issues/103#issuecomment-7432495488),
+[draft V2](https://github.com/vonghiazzz/sports-session-platform/issues/103#issuecomment-7432714070),
+[release gap closure](https://github.com/vonghiazzz/sports-session-platform/issues/103#issuecomment-7433865189).
+
+
 ## HOTFIX — PLAYING court responsive and player A–Z — 2026-12-04
 
 Status: **OFFLINE_CANDIDATE / REGRESSION_PENDING / NO_PUSH**. PM authorizations #105 comments 7403880422 and 7404119531. Independent frontend-only hotfix from main d52adf6. See [hotfix implementation and evidence](HOTFIX_PLAYING_COURT_PLAYER_SORT.md). Keep PR #107 unchanged; no backend, database, notification semantics or production changes.

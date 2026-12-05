@@ -1,5 +1,51 @@
 # Sports Session Platform — Validation & Capacity Readiness
 
+## 2026-12-05 - Final isolated HTTPS UAT checkpoint
+
+Feature commit: `c35955484b3f1553ba3bbdf1b1d79e159f212daf`.
+Feature tree: `2b2aecf248947d74bf8bc4097e6977d6fe1a8807`.
+Local branch: `integration/sports-online-uat`.
+Remote/main baseline: `d52adf6eafb76027a32e5c1238024e48305f452f`.
+Flyway V18; 39 cumulative feature paths; zero migration changes.
+[PM authorization](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7434470132); [Final feature build](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7434524167).
+
+Local final feature assembly/build and static HTTP smoke PASS.
+Inherited parent backend 773/773, frontend 616/616 owner summary,
+F02 separate 4/4, H/C and Finance scoped QA, Host Result 7/7.
+See 03_TESTING_AND_QUALITY for exact evidence and scope.
+
+F02 query count/equivalence evidence is not a new latency,
+capacity or production throughput measurement. No load rerun.
+Preserve CR-06 PAUSED_BY_OWNER and the historical 1k CPU
+headroom warning. 2K, 5K and 10K remain unvalidated/deferred.
+
+P0 diagnostic interrupted before trace creation, original
+Owner UAT remains 10/15 with five unresolved FAILs.
+Local Web Push disabled during earlier testing; that alone
+does not explain core in-app notification, ACK, audio or SSE.
+
+Preserved synthetic DB dump/list archive SHA256:
+`956bf71f3e904199931b2d936a56fe1bd77aacde60a1584c895d8c6b7d0bd407`.
+This is not a full restore result. D04 actual recovery remains HOLD.
+
+Isolated HTTPS deployment, real Web Push, QR/camera, PWA
+and physical iPhone validation pending. No production load
+or data changes authorized.
+
+**PRODUCTION_FREEZE / RELEASE_NO_GO.**
+
+The feature assembly and scoped build passed on the local
+candidate. Isolated HTTPS UAT has conditional authorization,
+not deployment or production acceptance. All five original
+Notification/Player View FAIL observations remain unresolved.
+P0 diagnostic was interrupted before producing a trace.
+Real Web Push NOT_TESTED; physical iPhone UNVERIFIED_DEVICE.
+R04 Finance concurrency, D04 actual recovery, A0 external
+equivalence/fence/drain and exact-head production CI remain open.
+No production retention DELETE. EOP/IAM, PR #107 and V19
+remain DEFERRED. CR-06 remains PAUSED_BY_OWNER.
+
+
 ## 2026-12-03 — Owner-directed capacity pause and consolidated frontend release
 
 **CR-06: PAUSED_BY_OWNER / 2K_DEFERRED / 5K_10K_DEFERRED.** Stop further load escalation, CPU profiling and capacity experiments for now; prioritize actual user acceptance. Earlier 100/500 isolated PASS and 1,000 hard-gate PASS with CPU headroom warning (run 47044112345, 2 CPU/Hikari20) remain historical evidence only. No 2,000 run, no production capacity claim, no provider configuration or upgrade, no production load. Supersedes older next-step instructions below; resume only on explicit owner request.
