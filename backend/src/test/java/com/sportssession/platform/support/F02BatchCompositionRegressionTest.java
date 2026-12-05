@@ -16,6 +16,7 @@ import com.sportssession.platform.session.infrastructure.*;
 import com.sportssession.platform.shared.domain.*;
 import com.sportssession.platform.venue.domain.*;
 import com.sportssession.platform.venue.infrastructure.*;
+import org.hibernate.resource.jdbc.spi.StatementInspector;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.test.context.TestPropertySource;
@@ -33,10 +34,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** F02 batch read regression, synthetic disposable PostgreSQL only. */
 @AutoConfigureMockMvc
 @TestPropertySource(properties = {
-    "spring.jpa.properties.hibernate.session_factory.statement_inspector=com.sportssession.platform.support.F02QueryCountIntegrationTest$Recorder",
+    "spring.jpa.properties.hibernate.session_factory.statement_inspector=com.sportssession.platform.support.F02BatchCompositionRegressionTest$Recorder",
     "rating.reconciliation.enabled=false", "app.web-push.enabled=false"
 })
 public class F02BatchCompositionRegressionTest extends PostgreSqlIntegrationTest {
+    public static class Recorder implements StatementInspector {
+        private static final ThreadLocal<List<String>> CAPTURE = new ThreadLocal<>();
+        public static void begin() { CAPTURE.set(new ArrayList<>()); }
+        public static List<String> finish() {
+            var result = List.copyOf(CAPTURE.get()); CAPTURE.remove(); return result;
+        }
+        @Override public String inspect(String sql) {
+            var list = CAPTURE.get(); if (list != null) list.add(sql); return sql;
+        }
+    }
     @Autowired DataSource dataSource;
     @BeforeEach
     void verifyDisposableDatabaseBeforeFixtureWrites() throws Exception {
@@ -183,11 +194,11 @@ public class F02BatchCompositionRegressionTest extends PostgreSqlIntegrationTest
         verify(empty.session(),"match-plans","match_plan_participants",List.of());
         UUID absent=UUID.randomUUID();
         for(String endpoint:List.of("matches","match-plans")) {
-            F02QueryCountIntegrationTest.Recorder.begin();
+            Recorder.begin();
             List<String> sql;
             try {
                 mvc.perform(get("/api/sessions/{sessionId}/"+endpoint,absent)).andExpect(status().isNotFound());
-            } finally { sql=F02QueryCountIntegrationTest.Recorder.finish(); }
+            } finally { sql=Recorder.finish(); }
             String table=endpoint.equals("matches")?"match_participants":"match_plan_participants";
             assertThat(count(sql,table)).isZero();
         }
@@ -201,11 +212,11 @@ public class F02BatchCompositionRegressionTest extends PostgreSqlIntegrationTest
 
     private void verify(UUID session,String endpoint,String table,List<?> expected) throws Exception {
         String response; List<String> sql;
-        F02QueryCountIntegrationTest.Recorder.begin();
+        Recorder.begin();
         try {
             response=mvc.perform(get("/api/sessions/{sessionId}/"+endpoint,session))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        } finally { sql=F02QueryCountIntegrationTest.Recorder.finish(); }
+        } finally { sql=Recorder.finish(); }
         JsonNode actual=json.readTree(response);
         JsonNode oracle=json.readTree(json.writeValueAsString(expected));
         assertThat(actual).isEqualTo(oracle);
