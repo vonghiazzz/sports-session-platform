@@ -1482,7 +1482,7 @@
 }
 
 .match-plan-history-lineup span {
-  color: var(--accent);
+  color: var(--accent-strong);
   font-weight: 800;
 }
 

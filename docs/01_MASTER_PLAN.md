@@ -1,5 +1,89 @@
 # Sports Session Platform — Master Plan
 
+## 2026-12-05 - Round 2 frontend-only hotfix checkpoint
+
+Status: **ROUND2_LOCAL_CANDIDATE_PASS / PRODUCTION_HOLD**.
+
+This checkpoint supersedes earlier current-status descriptions
+while preserving historical evidence.
+
+Production baseline:
+`f01b26b3fb973d5d54cbcb03fa5bed9276a8a9c2`.
+
+Tested feature tree:
+`ce6aa2b9272fe7ffdbd86d4034cb6f9585527401`.
+
+PM authorization: Issue #102 comment 7436932072.
+Owner UAT: 7/8 checked; commercial readiness not established.
+
+### Completed
+
+- IOS-FOREGROUND-AUDIO-02: explicit foreground test tone,
+  audio lifecycle recovery and accurate playback diagnostics.
+- HOST-HISTORY-CONTRAST-01: accessible slot-label color.
+- Patch transport checksums: 3/3 PASS.
+- Combined file hashes: 7/7 PASS.
+- C/H overlapping paths: zero.
+- Frontend-only: seven source/test/CSS paths.
+- Targeted Vitest: 53/53 PASS.
+- Scoped lint: zero errors and warnings.
+- Typecheck and Vite production build: PASS.
+- Chromium and WebKit mixed-client SSE/ACK/PWA: PASS.
+- Actual built Host History at 390px and 1440px: PASS
+  in both browser engines.
+- Four synthetic ACK writes, zero unexpected writes.
+- Host fixture unchanged.
+- No broad regression rerun.
+
+### Compatibility and remaining gates
+
+- Backend, API contracts, SSE and ACK source unchanged.
+- Service Worker and both manifests unchanged by SHA256.
+- Old/new entry assets verified.
+- 18 old-only assets; no-retention simulation reproduced
+  missing-asset risk. Actual Vercel retention not verified.
+- Physical iPhone audible verification remains NOT_TESTED.
+- Actual OS Web Push remains NOT_TESTED.
+- No global Web Push enablement.
+- Flyway V18 retained; no migration.
+
+### Production release HOLD
+
+Owner confirmed real website usage. Prior no-user waiver
+is superseded.
+
+Read-only observation at 2026-12-05 11:36:10 UTC:
+one IN_PROGRESS session, three PLAYING matches,
+zero unacknowledged unexpired Turn Call rows.
+
+This historical snapshot is not proof of current inactivity.
+No forced session closure or production data modification.
+
+Render root directory observed as backend/, auto-deploy
+on main commits. Verify actual provider trigger scope
+and rollback availability before release.
+
+Current rollback anchors:
+
+- Vercel: dpl_6qG19GZR39ekweXzxxX9n7M8RWyK
+- Render: dep-dc9ujsc0916s73d1hdvg
+
+Both observed at baseline f01b26b.
+
+Require a fresh safe-window check, operational readiness,
+and explicit PM/Owner release GO before one normal
+fast-forward push. Prefer Vercel-only rollout and verify
+Render deployment remains unchanged.
+
+Commercial release remains NO_GO.
+D04, G2, CR16B and Finance R04 remain unresolved/deferred.
+EOP/IAM, PR #107, V19 and production DELETE remain excluded.
+
+Evidence: Issue #102 comments 7437106367,
+7437181016 and 7437323059.
+Team C: Issue #105 comments 7437071756 and 7437078926.
+Team H: Issue #102 comment 7437000216.
+
 ## 2026-12-05 - Owner UAT hotfix combined checkpoint
 
 Status: **COMBINED_TARGETED_QA_PASS / PRODUCTION_RETEST_PENDING**.

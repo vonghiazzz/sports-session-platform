@@ -102,6 +102,25 @@ describe('authoritative foreground slots', () => {
     expect(start).toHaveBeenCalledTimes(3)
   })
 
+  it('test tone is distinct from three automatic slots and recovery cannot replay them', () => {
+    const { result } = renderHook(() => usePlayerTurnAlert('PLAYING', 'match-a', false))
+    act(() => result.current.testAudio())
+    expect(result.current.testStatus).toBe('scheduled')
+    expect(start).toHaveBeenCalledTimes(1)
+    for (let slot = 1; slot <= 3; slot++) {
+      now = T + (slot - 1) * 10_000
+      act(() => {
+        result.current.notifyCall(call(slot))
+        result.current.notifyCall(call(slot))
+      })
+      expect(start).toHaveBeenCalledTimes(slot + 1)
+    }
+    act(() => window.dispatchEvent(new Event('pageshow')))
+    now = T + 30_000
+    act(() => result.current.notifyCall({ ...call(3), status: 'OVERDUE' }))
+    expect(start).toHaveBeenCalledTimes(4)
+  })
+
   it('reports unsupported and rejected resume without asking for push permission', async () => {
     vi.stubGlobal('AudioContext', undefined)
     const first = renderHook(() => usePlayerTurnAlert('PLAYING', 'match-a', false))

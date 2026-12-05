@@ -56,7 +56,7 @@ export function PlayerSessionScreen({
       : composePlayerSessionViewModel(state.data, sessionParticipantId)
   }, [sessionParticipantId, state])
   const observedModel = state.status === 'ready' && !state.isRuntimeHydrating ? model : null
-  const { primeAudio, alertedMatchId, audioStatus, notifyCall } = usePlayerTurnAlert(
+  const { primeAudio, testAudio, alertedMatchId, audioStatus, testStatus, callAudioStatus, notifyCall } = usePlayerTurnAlert(
     observedModel?.displayState ?? null,
     observedModel?.playingMatchId ?? null,
     !personalAccessToken,
@@ -296,15 +296,46 @@ export function PlayerSessionScreen({
       {personalAccessToken && <PlayerPwaInstallGuide />}
       {personalAccessToken && (
         <div>
-          <button className="player-session-notification-action" type="button" onClick={primeAudio}>
+          <button className="player-session-notification-action" type="button" onClick={testAudio}>
             Bật âm thanh trong ứng dụng
           </button>
           <p className="player-session-notification-status" role="status">
-            {audioStatus === 'ready' ? 'Âm thanh trong ứng dụng đã bật.'
-              : audioStatus === 'blocked' ? 'Âm thanh chưa hoạt động. Hãy bấm bật lại khi đang mở trang.'
-                : audioStatus === 'unsupported' ? 'Trình duyệt không hỗ trợ âm thanh trong ứng dụng.'
-                  : 'Âm thanh trong ứng dụng chưa bật. Bật âm thanh không yêu cầu quyền thông báo.'}
+            {{
+              off: 'Âm thanh chưa bật. Bật âm thanh không yêu cầu quyền thông báo.',
+              ready: 'Bộ âm thanh đang hoạt động. Hãy nghe chuông thử để kiểm tra loa.',
+              activating: 'Đang khôi phục bộ âm thanh…',
+              suspended: 'Âm thanh đang tạm dừng. Hãy bấm bật lại nếu cần.',
+              interrupted: 'Âm thanh bị gián đoạn. Hãy quay lại trang và bấm bật lại.',
+              closed: 'Bộ âm thanh đã đóng. Hãy bấm bật lại.',
+              blocked: 'Chưa thể kích hoạt âm thanh. Hãy bấm bật lại khi đang mở trang.',
+              unsupported: 'Trình duyệt không hỗ trợ âm thanh trong ứng dụng.',
+              background: 'Âm thanh trong trang tạm dừng khi ứng dụng ở nền.',
+            }[audioStatus]}
           </p>
+          {testStatus !== 'idle' && (
+            <p className="player-session-notification-status" role="status">
+              {{
+                scheduled: 'Đã yêu cầu phát chuông thử.',
+                completed: 'Trình duyệt đã phát xong chuông thử. Nếu không nghe, kiểm tra âm lượng, chế độ im lặng và đầu ra âm thanh.',
+                failed: 'Chuông thử không phát được. Hãy bấm bật lại.',
+                interrupted: 'Chuông thử đã bị gián đoạn. Hãy thử lại khi đang mở trang.',
+                skipped: 'Chuông thử chưa phát được khi âm thanh chưa sẵn sàng.',
+                busy: 'Đang phát chuông gọi sân. Hãy thử lại sau.',
+              }[testStatus]}
+            </p>
+          )}
+          {callAudioStatus !== 'idle' && (
+            <p className="player-session-notification-status" role="status">
+              {{
+                scheduled: 'Đã yêu cầu phát chuông gọi sân.',
+                completed: 'Trình duyệt đã phát xong chuông gọi sân.',
+                failed: 'Đã nhận lệnh gọi sân nhưng không phát được âm thanh.',
+                interrupted: 'Chuông gọi sân đã dừng.',
+                skipped: 'Đã nhận lệnh gọi sân nhưng bỏ qua chuông vì âm thanh chưa sẵn sàng hoặc đã lỡ mốc.',
+                busy: 'Đang xử lý chuông gọi sân.',
+              }[callAudioStatus]}
+            </p>
+          )}
           <PlayerNotificationOptIn token={personalAccessToken} primeAudio={primeAudio} />
         </div>
       )}

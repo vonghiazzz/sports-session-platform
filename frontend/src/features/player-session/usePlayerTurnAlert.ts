@@ -2,34 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { TurnCallResponse } from '../../api/contracts'
 import type { PlayerSessionDisplayState } from './playerSessionModel'
 
-function playChime(context: AudioContext) {
-  const start = context.currentTime
-  const end = start + 2.4
-  const tone = context.createOscillator()
-  const volume = context.createGain()
-
-  tone.type = 'sine'
-  tone.frequency.setValueAtTime(523.25, start)
-  tone.frequency.linearRampToValueAtTime(659.25, start + 0.75)
-  tone.frequency.linearRampToValueAtTime(783.99, start + 1.5)
-  tone.frequency.linearRampToValueAtTime(880, start + 2.05)
-
-  volume.gain.setValueAtTime(0, start)
-  volume.gain.linearRampToValueAtTime(0.06, start + 0.12)
-  volume.gain.linearRampToValueAtTime(0.1, start + 0.75)
-  volume.gain.linearRampToValueAtTime(0.15, start + 1.5)
-  volume.gain.linearRampToValueAtTime(0.22, start + 2.05)
-  volume.gain.linearRampToValueAtTime(0, end)
-
-  tone.connect(volume)
-  volume.connect(context.destination)
-  tone.onended = () => {
-    tone.disconnect()
-    volume.disconnect()
-  }
-  tone.start(start)
-  tone.stop(end)
-}
+import { createPlayerForegroundAudio, initialAudioFeedback } from './playerForegroundAudio'
 
 export function usePlayerTurnAlert(
   displayState: PlayerSessionDisplayState | null,
@@ -40,29 +13,24 @@ export function usePlayerTurnAlert(
     wasPlaying: null as boolean | null,
     seenMatches: new Set<string>(),
   })
-  const audio = useRef<AudioContext | null>(null)
+  const audio = useRef<ReturnType<typeof createPlayerForegroundAudio> | null>(null)
   const localAlertRequested = useRef(false)
-  const [audioStatus, setAudioStatus] = useState<'off' | 'ready' | 'blocked' | 'unsupported'>('off')
+  const [audioFeedback, setAudioFeedback] = useState(initialAudioFeedback)
   const slots = useRef(new Map<string, { generation: string; expiry: number; slot: number; closed: boolean }>())
   const [alertedMatchId, setAlertedMatchId] = useState<string | null>(null)
   if (alertedMatchId !== null && displayState !== null && displayState !== 'PLAYING') {
     setAlertedMatchId(null)
   }
 
-  function primeAudio() {
+  function activateAudio(test: boolean) {
     localAlertRequested.current = true
-    const Audio = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-    if (typeof Audio !== 'function') { setAudioStatus('unsupported'); return }
-    try {
-      const context = audio.current ??= new Audio()
-      const update = () => {
-        if (audio.current === context) setAudioStatus(context.state === 'running' ? 'ready' : 'blocked')
-      }
-      context.onstatechange = update
-      if (context.state !== 'running') void context.resume().then(update, update)
-      else update()
-    } catch { setAudioStatus('blocked') }
+    audio.current ??= createPlayerForegroundAudio(setAudioFeedback)
+    if (test) audio.current.test()
+    else audio.current.prime()
   }
+
+  function primeAudio() { activateAudio(false) }
+  function testAudio() { activateAudio(true) }
 
   const notifyCall = useCallback((call: TurnCallResponse) => {
     if (!Number.isInteger(call.reminderCount) || call.reminderCount < 0 || call.reminderCount > 3) return
@@ -95,26 +63,39 @@ export function usePlayerTurnAlert(
     try {
       window.sessionStorage.setItem(key, JSON.stringify(next))
     } catch { /* in-memory dedup remains */ }
-    if (closed || call.reminderCount === 0) return
+    if (prior && !same) audio.current?.cancelCall(prior.generation)
+    if (closed) { audio.current?.cancelCall(generation); return }
+    if (call.reminderCount === 0) return
 
     // Never catch up missed reminders after reconnect, reload, hidden tabs or unlock.
     const start = created + (call.reminderCount - 1) * 10_000
     const now = Date.now()
     if (!Number.isFinite(start) || !Number.isFinite(expiry) || now < start - 1_000 ||
         now >= start + 10_000 || now >= expiry || document.visibilityState !== 'visible' ||
-        !localAlertRequested.current) return
-    try {
-      if (audio.current?.state === 'running') playChime(audio.current)
-    } catch { /* visual ACK remains available */ }
+        !localAlertRequested.current) {
+      if (audio.current) audio.current.skipCall()
+      else setAudioFeedback(previous => ({ ...previous, callAudioStatus: 'skipped' }))
+      return
+    }
+    audio.current?.playCall(generation)
     try { navigator.vibrate?.([220, 100, 300, 100, 420]) } catch { /* optional */ }
   }, [])
 
-  useEffect(() => () => {
-    const context = audio.current
-    audio.current = null
-    if (context && context.state !== 'closed') {
-      context.onstatechange = null
-      void context.close().catch(() => {})
+  useEffect(() => {
+    const recover = () => audio.current?.recover()
+    const hide = () => audio.current?.hide()
+    document.addEventListener('visibilitychange', recover)
+    window.addEventListener('pageshow', recover)
+    window.addEventListener('pagehide', hide)
+    window.addEventListener('focus', recover)
+    return () => {
+      document.removeEventListener('visibilitychange', recover)
+      window.removeEventListener('pageshow', recover)
+      window.removeEventListener('pagehide', hide)
+      window.removeEventListener('focus', recover)
+      audio.current?.dispose()
+      audio.current = null
+      localAlertRequested.current = false
     }
   }, [])
 
@@ -137,11 +118,7 @@ export function usePlayerTurnAlert(
     setAlertedMatchId(matchId)
     if (!matchTransitionSound || !localAlertRequested.current) return
 
-    try {
-      if (audio.current?.state === 'running') playChime(audio.current)
-    } catch {
-      // Audio failures leave the visual and haptic alert available.
-    }
+    audio.current?.playCall(matchId)
     try {
       navigator.vibrate?.([220, 100, 300, 100, 420])
     } catch {
@@ -149,5 +126,5 @@ export function usePlayerTurnAlert(
     }
   }, [displayState, matchId, matchTransitionSound])
 
-  return { primeAudio, alertedMatchId, audioStatus, notifyCall }
+  return { primeAudio, testAudio, alertedMatchId, ...audioFeedback, notifyCall }
 }
