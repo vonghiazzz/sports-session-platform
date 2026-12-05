@@ -532,7 +532,7 @@ it('collects the exact outstanding participant amount through the existing finan
   expect(screen.getByText('Thu một phần')).toBeVisible()
   expect(screen.getByLabelText('Đã thu An')).toHaveValue(20000)
 
-  await user.click(screen.getByRole('button', { name: 'Thu đủ' }))
+  await user.click(screen.getByRole('button', { name: 'Đã thu' }))
 
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3))
   expect(fetch.mock.calls[2][0]).toBe('/api/sessions/session-1/finance')
@@ -578,12 +578,12 @@ it('does not show collect-full success when the finance API save fails', async (
   renderPanel(participants)
 
   await screen.findByText('#1 An')
-  await user.click(screen.getByRole('button', { name: 'Thu đủ' }))
+  await user.click(screen.getByRole('button', { name: 'Đã thu' }))
 
   expect(await screen.findByRole('button', { name: 'Đối chiếu với máy chủ' })).toBeVisible()
   expect(screen.getByLabelText('Đã thu An')).toHaveValue(20000)
   expect(screen.getByText('Thu một phần')).toBeVisible()
-  expect(screen.getByRole('button', { name: 'Thu đủ' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Đã thu' })).toBeDisabled()
 })
 
 it('soft-deactivates a shuttle preset and removes it from default choices', async () => {
@@ -658,23 +658,23 @@ it('paginates settlement in groups of ten and preserves all drafts and totals wh
   await user.selectOptions(screen.getByLabelText('Mức phí Test 1'), 'male')
   await user.click(nav.getByRole('button', { name: 'Sau' }))
   expect(nav.getByText('Trang 2 / 3')).toBeVisible()
-  const feeNav = within(screen.getByRole('navigation', { name: 'Phân trang mức phí' }))
-  await user.click(feeNav.getByRole('button', { name: 'Sau' }))
+  expect(screen.queryByRole('navigation', { name: 'Phân trang mức phí' })).not.toBeInTheDocument()
+  expect(screen.getAllByRole('navigation', { name: 'Phân trang đối soát' })).toHaveLength(1)
   await user.selectOptions(screen.getByLabelText('Mức phí Test 11'), 'female')
   await user.click(nav.getByRole('button', { name: 'Sau' }))
   expect(screen.getAllByLabelText(/^Phải thu Test /)).toHaveLength(3)
   expect(nav.getByRole('button', { name: 'Sau' })).toBeDisabled()
-  await user.click(screen.getByRole('button', { name: 'Thu gọn Phải thu / đã thu' }))
-  expect(screen.getByRole('button', { name: 'Mở rộng Phải thu / đã thu' })).toHaveAttribute('aria-expanded', 'false')
+  await user.click(screen.getByRole('button', { name: 'Thu gọn Thu tiền người chơi' }))
+  expect(screen.getByRole('button', { name: 'Mở rộng Thu tiền người chơi' })).toHaveAttribute('aria-expanded', 'false')
   expect(screen.getByRole('button', { name: 'Lưu tài chính' })).toBeVisible()
   expect(screen.getByRole('button', { name: 'Chốt sổ' })).toBeDisabled()
-  await user.click(screen.getByRole('button', { name: 'Mở rộng Phải thu / đã thu' }))
-  expect(screen.getByRole('button', { name: 'Thu gọn Phải thu / đã thu' })).toHaveAttribute('aria-expanded', 'true')
+  await user.click(screen.getByRole('button', { name: 'Mở rộng Thu tiền người chơi' }))
+  expect(screen.getByRole('button', { name: 'Thu gọn Thu tiền người chơi' })).toHaveAttribute('aria-expanded', 'true')
   expect(nav.getByText('Trang 3 / 3')).toBeVisible()
   await user.click(nav.getByRole('button', { name: 'Trước' }))
-  expect(screen.getByLabelText('Phải thu Test 11')).toHaveTextContent('60.000')
+  expect(screen.getByLabelText('Phải thu Test 11')).toHaveValue(60000)
   await user.click(nav.getByRole('button', { name: 'Trước' }))
-  expect(screen.getByLabelText('Phải thu Test 1')).toHaveTextContent('80.000')
+  expect(screen.getByLabelText('Phải thu Test 1')).toHaveValue(80000)
   await user.click(screen.getByRole('button', { name: 'Lưu tài chính' }))
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3))
   const request = JSON.parse(fetch.mock.calls[2][1].body)
@@ -691,6 +691,8 @@ it('keeps closed ledger pagination and collapsible sections accessible without e
   const nav = within(screen.getByRole('navigation', { name: 'Phân trang đối soát' }))
   await user.click(nav.getByRole('button', { name: 'Sau' }))
   expect(screen.getByLabelText('Đã thu Read 11')).toBeDisabled()
+  expect(screen.getByLabelText('Phải thu Read 11')).toBeDisabled()
+  expect(screen.getByLabelText('Mức phí Read 11')).toBeDisabled()
   expect(nav.getByText('Trang 2 / 2')).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Thu gọn Nam / Nữ' }))
   expect(screen.getByRole('button', { name: 'Mở rộng Nam / Nữ' })).toHaveAttribute('aria-expanded', 'false')
@@ -698,7 +700,7 @@ it('keeps closed ledger pagination and collapsible sections accessible without e
   expect(screen.getByLabelText('Số người nam')).toBeDisabled()
 })
 
-it('uses selected fee rates, preserves paid amounts, and blocks invalid closeout without editable owed inputs', async () => {
+it('uses selected fee rates, preserves paid amounts, and blocks invalid closeout with editable owed inputs', async () => {
   const user = userEvent.setup()
   vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(new Response(JSON.stringify(emptyFinance), { status: 200 })))
   renderPanel([participant('p-1', 1, 'An'), participant('p-2', 2, 'Bình')])
@@ -710,14 +712,14 @@ it('uses selected fee rates, preserves paid amounts, and blocks invalid closeout
   expect(screen.getByRole('button', { name: 'Chốt sổ' })).toBeDisabled()
   await user.click(screen.getByRole('button', { name: 'Áp giá nam cho người chưa có mức phí' }))
   await user.selectOptions(screen.getByLabelText('Mức phí Bình'), 'female')
-  expect(screen.getByLabelText('Phải thu An')).toHaveTextContent('80.000')
-  expect(screen.getByLabelText('Phải thu Bình')).toHaveTextContent('60.000')
-  expect(screen.getByLabelText('Phải thu An').tagName).not.toBe('INPUT')
+  expect(screen.getByLabelText('Phải thu An')).toHaveValue(80000)
+  expect(screen.getByLabelText('Phải thu Bình')).toHaveValue(60000)
+  expect(screen.getByLabelText('Phải thu An').tagName).toBe('INPUT')
   await user.clear(screen.getByLabelText('Đã thu An'))
   await user.type(screen.getByLabelText('Đã thu An'), '80000')
   await user.clear(screen.getByLabelText('Giá / nam'))
   await user.type(screen.getByLabelText('Giá / nam'), '70000')
-  expect(screen.getByLabelText('Phải thu An')).toHaveTextContent('70.000')
+  expect(screen.getByLabelText('Phải thu An')).toHaveValue(70000)
   expect(screen.getByLabelText('Đã thu An')).toHaveValue(80000)
   expect(screen.getByRole('button', { name: 'Lưu tài chính' })).toBeDisabled()
   expect(screen.getByText(/đã thu nhiều hơn mức phải thu/)).toBeVisible()
@@ -837,7 +839,7 @@ it('E03 Thu đủ never sends unrelated dirty court or payment edits', async () 
   await user.clear(screen.getByLabelText('Đã thu Bình'))
   await user.type(screen.getByLabelText('Đã thu Bình'), '30000')
   const a = screen.getByText('#1 An').closest('.finance-payment-row') as HTMLElement
-  const collect = within(a).getByRole('button', { name: 'Thu đủ' })
+  const collect = within(a).getByRole('button', { name: 'Đã thu' })
   expect(collect).toBeDisabled()
   await user.click(collect)
   expect(fetch).toHaveBeenCalledTimes(1)
@@ -869,7 +871,7 @@ it('E03 lost PUT response blocks replay until authoritative GET and adopts recor
   renderPanel(safetyRoster)
   await screen.findByLabelText('Đã thu An')
   const a = screen.getByText('#1 An').closest('.finance-payment-row') as HTMLElement
-  await user.dblClick(within(a).getByRole('button', { name: 'Thu đủ' }))
+  await user.dblClick(within(a).getByRole('button', { name: 'Đã thu' }))
   const reconcile = await screen.findByRole('button', { name: 'Đối chiếu với máy chủ' })
   expect(screen.getByRole('button', { name: 'Lưu tài chính' })).toBeDisabled()
   await user.click(reconcile)
@@ -977,4 +979,90 @@ it('E03 a lost Save response reconciled as committed does not replay PUT on Save
   await user.click(screen.getByRole('button', { name: 'Lưu rồi đóng' }))
   await waitFor(() => expect(panel.onClose).toHaveBeenCalledTimes(1))
   expect(fetch.mock.calls.map(call => call[1].method)).toEqual(['GET', 'GET', 'PUT', 'GET', 'GET'])
+})
+
+it('UX01 one row holds fee, receipt and explicit collection; fee change alone never collects', async () => {
+  const user = userEvent.setup()
+  const fetch = vi.fn().mockResolvedValueOnce(financeResponse(safetyLedger()))
+  vi.stubGlobal('fetch', fetch)
+  renderPanel(safetyRoster)
+  await screen.findByLabelText('Đã thu Bình')
+  const list = screen.getByRole('region', { name: 'Danh sách đối soát người chơi' })
+  const row = within(list).getByText('#1 An').closest('.finance-payment-row') as HTMLElement
+  expect(within(row).getByLabelText('Mức phí An')).toBeEnabled()
+  const fee = within(row).getByLabelText('Phải thu An')
+  const paid = within(row).getByLabelText('Đã thu An')
+  const collect = within(row).getByRole('button', { name: 'Đã thu' })
+  expect(collect).toBeEnabled()
+  expect(fee).toHaveAttribute('inputmode', 'numeric')
+  expect(paid).toHaveAttribute('inputmode', 'numeric')
+  await user.clear(fee)
+  await user.type(fee, '70000')
+  expect(fee).toHaveValue(70000)
+  expect(paid).toHaveValue(0)
+  expect(collect).toBeDisabled()
+  await user.click(collect)
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(screen.getByLabelText('Tổng đối soát')).toHaveTextContent(/Phải thu:.*130\.000/)
+  expect(screen.getByLabelText('Tổng đối soát')).toHaveTextContent(/Đã thu:.*0/)
+})
+
+it('UX01 manual fee and partial receipt preserve duplicate-name UUIDs in explicit PUT', async () => {
+  const user = userEvent.setup()
+  const duplicate = [safetyRoster[0], participant('b', 2, 'An')]
+  const ledger = safetyLedger(20000, 0)
+  const initial = { ...ledger, participantPayments: ledger.participantPayments.map(p => ({ ...p, displayName: 'An' })) }
+  const committed = { ...initial, totalOwed: 135000, totalPaid: 45000, outstandingAmount: 90000,
+    participantPayments: initial.participantPayments.map(p => p.sessionParticipantId === 'a'
+      ? { ...p, amountOwed: 75000, amountPaid: 20000, status: 'PARTIAL' }
+      : { ...p, amountPaid: 25000, status: 'PARTIAL' }) }
+  const fetch = vi.fn().mockResolvedValueOnce(financeResponse(initial))
+    .mockResolvedValueOnce(financeResponse(initial)).mockResolvedValueOnce(financeResponse(committed))
+  vi.stubGlobal('fetch', fetch)
+  renderPanel(duplicate)
+  const list = await screen.findByRole('region', { name: 'Danh sách đối soát người chơi' })
+  await within(list).findByText('#2 An')
+  const a = within(list).getByText('#1 An').closest('.finance-payment-row') as HTMLElement
+  const b = within(list).getByText('#2 An').closest('.finance-payment-row') as HTMLElement
+  const fee = within(a).getByLabelText('Phải thu An')
+  await user.clear(fee)
+  await user.type(fee, '75000')
+  expect(within(a).getByLabelText('Đã thu An')).toHaveValue(20000)
+  expect(within(b).getByLabelText('Phải thu An')).toHaveValue(60000)
+  const paid = within(b).getByLabelText('Đã thu An')
+  await user.clear(paid)
+  await user.type(paid, '25000')
+  expect(within(b).getByText('Thu một phần')).toBeVisible()
+  expect(within(a).getByRole('button', { name: 'Đã thu' })).toBeDisabled()
+  expect(fetch).toHaveBeenCalledTimes(1)
+  await user.click(screen.getByRole('button', { name: 'Lưu tài chính' }))
+  await screen.findByText('Đã lưu tài chính buổi chơi.')
+  expect(fetch.mock.calls.map(call => call[1].method)).toEqual(['GET', 'GET', 'PUT'])
+  expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({
+    maleCount: 2, maleFeePerPerson: 60000, femaleCount: 0, femaleFeePerPerson: 0,
+    courtCount: 0, courtHours: 0, courtHourlyRate: 100000, shuttleItems: [],
+    participantPayments: [
+      { sessionParticipantId: 'a', amountOwed: 75000, amountPaid: 20000 },
+      { sessionParticipantId: 'b', amountOwed: 60000, amountPaid: 25000 },
+    ],
+  })
+  expect(within(a).getByLabelText('Đã thu An')).toHaveValue(20000)
+  expect(within(b).getByLabelText('Đã thu An')).toHaveValue(25000)
+})
+
+it('UX01 reducing individual fee below recorded receipt blocks writes without erasing receipt', async () => {
+  const user = userEvent.setup()
+  const fetch = vi.fn().mockResolvedValueOnce(financeResponse(safetyLedger(30000, 0)))
+  vi.stubGlobal('fetch', fetch)
+  renderPanel(safetyRoster)
+  const fee = await screen.findByLabelText('Phải thu An')
+  await user.clear(fee)
+  await user.type(fee, '20000')
+  expect(screen.getByLabelText('Đã thu An')).toHaveValue(30000)
+  expect(screen.getByText('Đã thu vượt mức phí')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Lưu tài chính' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Chốt sổ' })).toBeDisabled()
+  const b = screen.getByText('#2 Bình').closest('.finance-payment-row') as HTMLElement
+  expect(within(b).getByRole('button', { name: 'Đã thu' })).toBeDisabled()
+  expect(fetch).toHaveBeenCalledTimes(1)
 })

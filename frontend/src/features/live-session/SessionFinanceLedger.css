@@ -1,0 +1,42 @@
+/* FINANCE-UX-01: scoped unified ledger, independent of court CSS. */
+.session-finance-panel .finance-unified-row {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.5fr) minmax(0, 0.9fr) minmax(0, 0.7fr);
+  align-items: end;
+  gap: 0.65rem;
+}
+.session-finance-panel .finance-unified-fee {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.4rem;
+  min-width: 0;
+}
+.session-finance-panel .finance-unified-row input,
+.session-finance-panel .finance-unified-row select,
+.session-finance-panel .finance-unified-row > button {
+  min-width: 0;
+  min-height: 44px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.session-finance-panel .finance-unified-row > button {
+  grid-column: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@container finance (max-width: 38rem) {
+  .session-finance-panel .finance-unified-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .session-finance-panel .finance-unified-row .finance-payment-player,
+  .session-finance-panel .finance-unified-fee {
+    grid-column: 1 / -1;
+  }
+  .session-finance-panel .finance-unified-fee {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container finance (max-width: 24rem) {
+  .session-finance-panel .finance-unified-fee {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

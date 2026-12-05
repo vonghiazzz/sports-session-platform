@@ -19,6 +19,7 @@ import {
 } from '../../api/shuttleCatalogApi'
 import type { ParticipantView } from './liveSessionModel'
 import { buildSessionFinanceCsv } from './sessionFinanceExport'
+import './SessionFinanceLedger.css'
 
 type ShuttlePricingMode = 'TUBE' | 'PIECE'
 
@@ -273,22 +274,30 @@ export function SessionFinancePanel({
   const [shuttles, setShuttles] = useState<readonly ShuttleDraft[]>([])
   const [payments, setPayments] = useState<readonly PaymentDraft[]>([])
   const [feeGroups, setFeeGroups] = useState<Readonly<Record<string, FeeGroup>>>({})
-  const [feePage, setFeePage] = useState(1)
   const [paymentPage, setPaymentPage] = useState(1)
   const paymentListRef = useRef<HTMLDivElement>(null)
   const paymentPageCount = Math.max(1, Math.ceil(payments.length / PAYMENT_PAGE_SIZE))
   const currentPaymentPage = Math.min(paymentPage, paymentPageCount)
   const paymentStart = (currentPaymentPage - 1) * PAYMENT_PAGE_SIZE
   const visiblePayments = payments.slice(paymentStart, paymentStart + PAYMENT_PAGE_SIZE)
-  const currentFeePage = Math.min(feePage, paymentPageCount)
-  const feeStart = (currentFeePage - 1) * PAYMENT_PAGE_SIZE
-  const visibleFeePlayers = payments.slice(feeStart, feeStart + PAYMENT_PAGE_SIZE)
 
   function assignFee(ids: readonly string[], group: FeeGroup) {
     const selected = new Set(ids)
     const amount = group === 'male' ? maleFee : group === 'female' ? femaleFee : 0
     setFeeGroups(current => ({ ...current, ...Object.fromEntries(ids.map(id => [id, group])) }))
     setPayments(current => current.map(payment => selected.has(payment.sessionParticipantId)
+      ? { ...payment, amountOwed: amount } : payment))
+  }
+
+  function changeIndividualFee(id: string, amount: number) {
+    // Manual fee edits detach this row from preset rates, not from its receipt.
+    setFeeGroups(current => {
+      const next = { ...current }
+      if (amount === 0) next[id] = 'free'
+      else delete next[id]
+      return next
+    })
+    setPayments(current => current.map(payment => payment.sessionParticipantId === id
       ? { ...payment, amountOwed: amount } : payment))
   }
 
@@ -759,7 +768,7 @@ export function SessionFinancePanel({
               onClick={() => void runFinanceAction('save', undefined, true)}>Lưu rồi đóng</button>
           </div>
         )}
-        {dirty && <p role="status">Có thay đổi chưa lưu. Lưu tài chính trước khi dùng Thu đủ.</p>}
+        {dirty && <p role="status">Có thay đổi chưa lưu. Lưu tài chính trước khi dùng Đã thu.</p>}
         {conflicts.length > 0 && (
           <div role="alert" className="action-feedback">
             <p>Dữ liệu tài chính có xung đột. Bản nháp được giữ lại; chưa thể ghi.</p>
@@ -839,10 +848,16 @@ export function SessionFinancePanel({
                   </div>
                 </div>
                 </fieldset>
-                {settlementSupported && payments.length > 0 && (
-                  <div className="finance-fee-assignment">
-                    <h4>Áp mức phí cho người chơi</h4>
-                    <p className="action-note">Chọn mức giá nam/nữ hoặc miễn phí. Không suy đoán từ tên; số tiền đã lưu được giữ nguyên cho đến khi bạn chọn mức phí mới.</p>
+              </FinanceSection>
+
+              {settlementSupported && (
+                <FinanceSection eyebrow="Đối soát người chơi" title="Thu tiền người chơi">
+                  {payments.length === 0 ? (
+                    <p className="empty-panel">Phiên chưa có người chơi để đối soát.</p>
+                  ) : (
+                    <>
+                    <p className="finance-payment-range" role="status">Hiển thị {paymentStart + 1}–{Math.min(paymentStart + PAYMENT_PAGE_SIZE, payments.length)} / {payments.length} người chơi</p>
+                     <p className="action-note">Chọn mức phí hoặc nhập phí riêng và số tiền thực thu. Gán phí không tự thu tiền. Lưu thay đổi trước khi bấm Đã thu để xác nhận thu đủ.</p>
                     <fieldset className="finance-fields" disabled={closed || busy}>
                       <div className="finance-fee-actions">
                         <button type="button" className="secondary-action-button" disabled={!unassignedFees.length || maleFee <= 0}
@@ -850,59 +865,43 @@ export function SessionFinancePanel({
                         <button type="button" className="secondary-action-button" disabled={!unassignedFees.length || femaleFee <= 0}
                           onClick={() => assignFee(unassignedFees.map(payment => payment.sessionParticipantId), 'female')}>Áp giá nữ cho người chưa có mức phí</button>
                       </div>
-                      <div className="finance-fee-list">
-                        {visibleFeePlayers.map(payment => (
-                          <label className="finance-fee-row" key={payment.sessionParticipantId}>
-                            <span>#{payment.participantCode} {payment.displayName} · {money(payment.amountOwed)}</span>
-                            <select aria-label={`Mức phí ${payment.displayName}`} value={feeGroups[payment.sessionParticipantId] ?? ''}
-                              onChange={event => {
-                                const group = event.target.value
-                                if (group === 'male' || group === 'female' || group === 'free') assignFee([payment.sessionParticipantId], group)
-                              }}>
-                              <option value="" disabled>{payment.amountOwed > 0 ? 'Giữ mức đã lưu' : 'Chọn mức phí'}</option>
-                              <option value="male">Giá nam · {money(maleFee)}</option>
-                              <option value="female">Giá nữ · {money(femaleFee)}</option>
-                              <option value="free">Miễn phí</option>
-                            </select>
-                          </label>
-                        ))}
-                      </div>
-                    </fieldset>
-                    {paymentPageCount > 1 && (
-                      <nav className="finance-payment-pagination" aria-label="Phân trang mức phí">
-                        <button type="button" className="secondary-action-button" disabled={currentFeePage === 1} onClick={() => setFeePage(currentFeePage - 1)}>Trước</button>
-                        <span>Trang {currentFeePage} / {paymentPageCount}</span>
-                        <button type="button" className="secondary-action-button" disabled={currentFeePage === paymentPageCount} onClick={() => setFeePage(currentFeePage + 1)}>Sau</button>
-                      </nav>
-                    )}
-                  </div>
-                )}
-              </FinanceSection>
-
-              {settlementSupported && (
-                <FinanceSection eyebrow="Đối soát người chơi" title="Phải thu / đã thu">
-                  {payments.length === 0 ? (
-                    <p className="empty-panel">Phiên chưa có người chơi để đối soát.</p>
-                  ) : (
-                    <>
-                    <p className="finance-payment-range" role="status">Hiển thị {paymentStart + 1}–{Math.min(paymentStart + PAYMENT_PAGE_SIZE, payments.length)} / {payments.length} người chơi</p>
-                    <fieldset className="finance-fields" disabled={closed || busy}>
                     <div className="finance-payment-list" id="finance-payment-page"
                       ref={paymentListRef} role="region" aria-label="Danh sách đối soát người chơi" tabIndex={0}>
                     {visiblePayments.map((payment) => (
                       <div
-                        className="finance-payment-row"
+                        className="finance-payment-row finance-unified-row"
                         key={payment.sessionParticipantId}
                       >
                         <div className="finance-payment-player">
                           <strong>#{payment.participantCode} {payment.displayName}</strong>
-                          <span>{payment.amountOwed === 0 && feeGroups[payment.sessionParticipantId] === undefined && (maleFee > 0 || femaleFee > 0) ? 'Chưa chọn mức phí' : paymentStatus(payment)}</span>
-                          <span aria-label={`Phải thu ${payment.displayName}`}>Phải thu: <strong>{money(payment.amountOwed)}</strong></span>
-                        </div>
-                        <label>
-                          <span>Đã thu</span>
+                          <span>{payment.amountPaid > payment.amountOwed ? 'Đã thu vượt mức phí' : payment.amountOwed === 0 && feeGroups[payment.sessionParticipantId] === undefined && (maleFee > 0 || femaleFee > 0) ? 'Chưa chọn mức phí' : paymentStatus(payment)}</span>
+                         </div>
+                         <div className="finance-unified-fee">
+                           <label>
+                             <span>Mức phí</span>
+                             <select aria-label={`Mức phí ${payment.displayName}`} value={feeGroups[payment.sessionParticipantId] ?? ''}
+                               onChange={event => {
+                                 const group = event.target.value
+                                 if (group === 'male' || group === 'female' || group === 'free') assignFee([payment.sessionParticipantId], group)
+                               }}>
+                               <option value="" disabled>{payment.amountOwed > 0 ? 'Phí riêng / đã lưu' : 'Chọn mức phí'}</option>
+                               <option value="male">Giá nam · {money(maleFee)}</option>
+                               <option value="female">Giá nữ · {money(femaleFee)}</option>
+                               <option value="free">Miễn phí</option>
+                             </select>
+                           </label>
+                           <label>
+                             <span>Phải thu (đ)</span>
+                             <input aria-label={`Phải thu ${payment.displayName}`} type="number" inputMode="numeric"
+                               min="0" step="1" value={payment.amountOwed}
+                               onChange={event => changeIndividualFee(payment.sessionParticipantId, integer(event.target.value))} />
+                           </label>
+                         </div>
+                         <label className="finance-unified-paid">
+                           <span>Thực thu (đ)</span>
                           <input
                             aria-label={`Đã thu ${payment.displayName}`}
+                             inputMode="numeric"
                             type="number"
                             min="0"
                             step="1000"
@@ -928,7 +927,7 @@ export function SessionFinancePanel({
                             ? (feeGroups[payment.sessionParticipantId] === undefined && (maleFee > 0 || femaleFee > 0) ? 'Chưa chọn mức phí' : 'Không cần thu')
                             : payment.amountPaid === payment.amountOwed
                               ? '✓ Đã thu đủ'
-                              : operation === 'collect' ? 'Đang lưu…' : 'Thu đủ'}
+                              : operation === 'collect' ? 'Đang lưu…' : 'Đã thu'}
                         </button>
                         <div className="finance-payment-remaining">
                           Còn <strong>{money(
@@ -1438,7 +1437,7 @@ export function SessionFinancePanel({
               <p className="action-feedback" role="status">Có người chơi đã thu nhiều hơn mức phải thu. Kiểm tra lại tiền đã thu hoặc mức phí trước khi lưu.</p>
             )}
             {feesNeedReview && !closed && (
-              <p className="action-feedback" role="status">Còn {unassignedFees.length} người chưa chọn mức phí. Chọn giá nam/nữ hoặc miễn phí ở mục Nam / Nữ trước khi chốt sổ.</p>
+              <p className="action-feedback" role="status">Còn {unassignedFees.length} người chưa chọn mức phí. Chọn mức phí hoặc nhập phí riêng trong Thu tiền người chơi trước khi chốt sổ.</p>
             )}
             {inventoryInvalid && !closed && (
               <p className="action-feedback" role="status">
