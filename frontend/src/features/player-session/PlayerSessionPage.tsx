@@ -1,5 +1,5 @@
 import { CollapsibleSection } from '../../components/CollapsibleSection'
-import { useMemo, type ReactNode } from 'react'
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
 import { ConnectivityStatusBanner } from '../../components/ConnectivityStatusBanner'
 import { statusLabel } from '../../lib/presentation'
@@ -16,6 +16,7 @@ import {
 import { useNextMatchAlert } from './useNextMatchAlert'
 import { usePlayerTurnAlert } from './usePlayerTurnAlert'
 import { PlayerTurnCallCard } from './PlayerTurnCallCard'
+import { PlayerMatchHistoryPanel } from './PlayerMatchHistoryPanel'
 import {
   usePlayerSessionSnapshot,
   type PlayerSessionSnapshotState,
@@ -71,6 +72,16 @@ export function PlayerSessionScreen({
     queuedMatch,
     state.status === 'ready' ? state.queueSnapshotUpdatedAt : undefined,
   )
+
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const seenTurns = useRef(new Set<string>())
+  const canFocusTurn = observedModel !== null && !state.hasBackgroundError
+  const focusNewTurn = useCallback((id: string) => {
+    if (!canFocusTurn || seenTurns.current.has(id)) return
+    seenTurns.current.add(id)
+    setHistoryOpen(false)
+  }, [canFocusTurn])
+  const showHistory = Boolean(personalAccessToken) && historyOpen
 
   if (state.status === 'loading') {
     return (
@@ -194,9 +205,31 @@ export function PlayerSessionScreen({
         <PlayerTurnCallCard
           token={personalAccessToken}
           call={snapshotTurnCall}
+          onActiveTurn={focusNewTurn}
         />
       )}
 
+      {personalAccessToken && (
+        <div className="player-history-tabs" role="tablist" aria-label="Player View"
+          onKeyDown={(event) => {
+            if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+            event.preventDefault()
+            const next = event.key === 'Home' ? false : event.key === 'End' ? true : !showHistory
+            setHistoryOpen(next)
+            event.currentTarget.querySelector<HTMLButtonElement>(next ? '#player-history-tab' : '#player-notifications-tab')?.focus()
+          }}>
+          <button id="player-notifications-tab" role="tab" type="button" aria-selected={!showHistory}
+            aria-controls="player-notifications-panel" tabIndex={showHistory ? -1 : 0}
+            onClick={() => setHistoryOpen(false)}>Thông báo</button>
+          <button id="player-history-tab" role="tab" type="button" aria-selected={showHistory}
+            aria-controls="player-history-panel" tabIndex={showHistory ? 0 : -1}
+            onClick={() => setHistoryOpen(true)}>Lịch sử chơi</button>
+        </div>
+      )}
+      <div id={personalAccessToken ? 'player-notifications-panel' : undefined}
+        role={personalAccessToken ? 'tabpanel' : undefined}
+        aria-labelledby={personalAccessToken ? 'player-notifications-tab' : undefined}
+        hidden={showHistory}>
       {model.activity !== null && (
         <CollapsibleSection className="player-session-activity" labelledBy="activity-heading" label="Thông tin trận"
         heading={<div>
@@ -247,6 +280,12 @@ export function PlayerSessionScreen({
         <p className="player-session-warning" role="status">
           Một phần thông tin trận chưa đầy đủ. Dữ liệu sẽ được cập nhật lại tự động.
         </p>
+      )}
+      </div>
+      {personalAccessToken && (
+        <section id="player-history-panel" role="tabpanel" aria-labelledby="player-history-tab" hidden={!showHistory}>
+          {showHistory && <PlayerMatchHistoryPanel key={personalAccessToken} token={personalAccessToken} />}
+        </section>
       )}
       {personalAccessToken && <PlayerPwaInstallGuide />}
       {personalAccessToken && (

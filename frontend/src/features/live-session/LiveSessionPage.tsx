@@ -1,5 +1,5 @@
 import { CollapsibleSection } from '../../components/CollapsibleSection'
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
   composeLiveSessionModel,
@@ -37,7 +37,9 @@ import {
 import { LiveAddCourt, LiveAddPlayer } from './LiveSessionAdditions'
 import { filterParticipantsByName } from './peopleOperations'
 import { sortPlayersByName } from '../../lib/playerNameOrder'
+import { useCourtVisibility } from './useCourtVisibility'
 import type {
+  MatchResponse,
   MatchPlanResponse,
   PlayerResponse,
   SessionParticipantResponse,
@@ -371,6 +373,8 @@ function CourtCard({
   participants,
   courts,
   matchPlans,
+  hidden,
+  onHide,
 }: {
   readonly court: CourtView
   readonly sessionId: string
@@ -378,6 +382,8 @@ function CourtCard({
   readonly participants: readonly ParticipantView[]
   readonly courts: readonly CourtView[]
   readonly matchPlans: readonly MatchPlanResponse[]
+  readonly hidden: boolean
+  readonly onHide: () => void
 }) {
   const actionState = useSessionCourtAction(sessionId, court.sessionCourtId)
   const action: SessionCourtAction | null = isSessionMutable(sessionStatus)
@@ -389,10 +395,14 @@ function CourtCard({
     : null
 
   return (
-    <article className="court-card">
+    <article className="court-card" hidden={hidden}>
       <header>
         <h3>{court.name}</h3>
-        <StatusBadge status={court.status} />
+        <div className="court-visibility-card-actions">
+          <StatusBadge status={court.status} />
+          <button type="button" className="secondary-action-button court-visibility-hide"
+            aria-label={`Ẩn sân ${court.name}`} onClick={onHide}>Ẩn</button>
+        </div>
       </header>
 
       {court.status === 'AVAILABLE' && (
@@ -971,6 +981,77 @@ function SessionLifecycleControls({
   )
 }
 
+function CourtVisibilityBoard({
+  sessionId, sessionStatus, courts, participants, matchPlans, matches, authoritative,
+}: {
+  readonly sessionId: string
+  readonly sessionStatus: LiveSessionModel['header']['status']
+  readonly courts: readonly CourtView[]
+  readonly participants: readonly ParticipantView[]
+  readonly matchPlans: readonly MatchPlanResponse[]
+  readonly matches: readonly MatchResponse[]
+  readonly authoritative: boolean
+}) {
+  const visibility = useCourtVisibility(sessionId, courts.map(court => court.sessionCourtId), authoritative)
+  const [expanded, setExpanded] = useState(false)
+  const pickerId = useId()
+  const pickerButton = useRef<HTMLButtonElement>(null)
+  const boardRef = useRef<HTMLDivElement>(null)
+  const hidden = courts.filter(court => visibility.hiddenIds.includes(court.sessionCourtId))
+  const hiddenIds = new Set(hidden.map(court => court.sessionCourtId))
+  const playing = hidden.filter(court => court.status === 'PLAYING' ||
+    matches.some(match => match.sessionCourtId === court.sessionCourtId && match.status === 'PLAYING')).length
+  const created = hidden.filter(court => matches.some(match =>
+    match.sessionCourtId === court.sessionCourtId && match.status === 'CREATED')).length
+  const queued = matchPlans.filter(plan => plan.status === 'QUEUED' && hiddenIds.has(plan.sessionCourtId)).length
+
+  function setShown(id: string, shown: boolean, fromCard = false) {
+    // Do not hide a card while a native dialog is open, even via programmatic activation.
+    if (!shown && boardRef.current?.querySelector('dialog[open]')) return
+    visibility.setShown(id, shown)
+    if (fromCard) pickerButton.current?.focus()
+  }
+
+  return (
+    <div ref={boardRef} className="court-visibility-board">
+      <div className="court-visibility-toolbar">
+        <button ref={pickerButton} type="button" className="secondary-action-button"
+          aria-expanded={expanded} aria-controls={pickerId} onClick={() => setExpanded(value => !value)}>
+          Hiển thị sân
+        </button>
+        <button type="button" className="secondary-action-button" onClick={visibility.showAll}>Hiện tất cả</button>
+      </div>
+      <p className="court-visibility-summary" role="status">
+        Hiển thị {courts.length - hidden.length}/{courts.length} sân · Đang ẩn {hidden.length} sân
+        {' · '}{playing} sân đang chơi bị ẩn · {created} sân có trận đã tạo bị ẩn · {queued} trận chờ bị ẩn
+      </p>
+      <p className="court-visibility-note">Chỉ lọc hiển thị trên trình duyệt này; thao tác toàn phiên vẫn áp dụng mọi sân.</p>
+      {visibility.storageFailed && <p role="status" className="court-visibility-note">Không thể lưu tùy chọn; lựa chọn chỉ áp dụng đến khi tải lại.</p>}
+      <fieldset id={pickerId} hidden={!expanded} className="court-visibility-picker">
+        <legend>Chọn sân cần hiển thị</legend>
+        {courts.map(court => (
+          <label key={court.sessionCourtId}>
+            <input type="checkbox" checked={!hiddenIds.has(court.sessionCourtId)}
+              onChange={event => setShown(court.sessionCourtId, event.target.checked)} />
+            <span>{court.name}</span>
+          </label>
+        ))}
+      </fieldset>
+      {courts.length === 0 && <p className="empty-panel">Chưa có sân nào trong phiên này.</p>}
+      {courts.length > 0 && hidden.length === courts.length && (
+        <p className="empty-panel">Tất cả sân đang bị ẩn. Chọn sân cần hiển thị hoặc bấm Hiện tất cả.</p>
+      )}
+      <div className="court-grid">
+        {courts.map(court => (
+          <CourtCard key={court.sessionCourtId} court={court} sessionId={sessionId}
+            sessionStatus={sessionStatus} participants={participants} courts={courts} matchPlans={matchPlans}
+            hidden={hiddenIds.has(court.sessionCourtId)} onHide={() => setShown(court.sessionCourtId, false, true)} />
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export function LiveSessionScreen({
   state,
   now,
@@ -1145,23 +1226,10 @@ export function LiveSessionScreen({
           venueCourts={state.data.venueCourts}
           sessionCourts={state.data.sessionCourts}
         />
-        {model.courts.length === 0 ? (
-          <p className="empty-panel">Chưa có sân nào trong phiên này.</p>
-        ) : (
-          <div className="court-grid">
-            {model.courts.map((court) => (
-              <CourtCard
-                key={court.sessionCourtId}
-                court={court}
-                sessionId={state.data.session.id}
-                sessionStatus={model.header.status}
-                participants={allParticipants}
-                courts={model.courts}
-                matchPlans={state.data.matchPlans}
-              />
-            ))}
-          </div>
-        )}
+        <CourtVisibilityBoard key={state.data.session.id} sessionId={state.data.session.id}
+          sessionStatus={model.header.status} courts={model.courts} participants={allParticipants}
+          matchPlans={state.data.matchPlans} matches={state.data.matches}
+          authoritative={!state.isRefreshing && !state.hasBackgroundError && !state.isRuntimeHydrating} />
       </CollapsibleSection>
 
       {showSessionFinance && (

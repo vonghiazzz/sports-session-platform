@@ -2573,3 +2573,27 @@
 @container finance (max-width: 24rem) {
   .finance-fields .finance-fee-row { grid-template-columns: 1fr; }
 }
+
+/* COURT-VIEW-01: presentation only; retain mounted cards and forms. */
+.court-visibility-board { min-width: 0; }
+.court-visibility-toolbar, .court-visibility-card-actions {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem;
+}
+.court-visibility-card-actions { justify-content: flex-end; min-width: 0; }
+.court-visibility-toolbar button, .court-visibility-hide { min-height: 44px; }
+.court-visibility-summary, .court-visibility-note { overflow-wrap: anywhere; margin: 0.5rem 0; }
+.court-visibility-note { font-size: 0.875rem; }
+.court-visibility-picker {
+  min-width: 0; display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.25rem 0.75rem; margin: 0.5rem 0 0.75rem;
+  border: 1px solid var(--border); border-radius: 0.5rem;
+}
+.court-visibility-picker label { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; min-width: 0; overflow-wrap: anywhere; }
+.court-visibility-picker input { flex: none; }
+.court-visibility-toolbar button:focus-visible, .court-visibility-hide:focus-visible,
+.court-visibility-picker input:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
+.court-visibility-picker[hidden], .court-visibility-board .court-grid > .court-card[hidden] { display: none !important; }
+@media (max-width: 40rem) {
+  .court-visibility-toolbar > button { flex: 1 1 auto; }
+}

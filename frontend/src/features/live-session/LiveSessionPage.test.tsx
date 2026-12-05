@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createLiveSessionInput } from '../../test/liveSessionFixtures'
 import { LiveSessionScreen } from './LiveSessionPage'
+import { courtVisibilityKey } from './useCourtVisibility'
 import type { LiveSessionDataState } from './useLiveSessionData'
 import type { ParticipantStatus } from '../../api/contracts'
 
@@ -832,4 +833,48 @@ describe('LiveSessionScreen', () => {
     })
   })
 
+})
+
+describe('COURT-VIEW-01 display-only board', () => {
+  const key = courtVisibilityKey('session-1')
+  beforeEach(() => localStorage.removeItem(key))
+  afterEach(() => {
+    localStorage.removeItem(key)
+    queryClients.forEach(client => client.clear())
+    queryClients.length = 0
+  })
+
+  it('hides and restores mounted cards without losing the score draft', () => {
+    renderScreen(readyState())
+    const board = screen.getByRole('region', { name: 'Bảng sân' })
+    const card = within(board).getByRole('heading', { name: 'Court One' }).closest('article')!
+    const score = within(card).getByLabelText('Tỷ số Đội A (không bắt buộc)')
+    fireEvent.change(score, { target: { value: '21' } })
+    fireEvent.click(within(card).getByRole('button', { name: 'Ẩn sân Court One' }))
+    expect(card).not.toBeVisible()
+    expect(card).toBeInTheDocument()
+    expect(within(board).getByRole('button', { name: 'Hiển thị sân' })).toHaveFocus()
+    expect(within(board).getByText(/Hiển thị 2\/3 sân · Đang ẩn 1 sân/)).toBeVisible()
+    expect(within(board).getByText(/1 sân đang chơi bị ẩn/)).toBeVisible()
+    fireEvent.click(within(board).getByRole('button', { name: 'Hiển thị sân' }))
+    fireEvent.click(within(board).getByRole('checkbox', { name: 'Court Two' }))
+    fireEvent.click(within(board).getByRole('checkbox', { name: 'Court Three' }))
+    expect(within(board).getByText(/Tất cả sân đang bị ẩn/)).toBeVisible()
+    fireEvent.click(within(board).getByRole('button', { name: 'Hiện tất cả' }))
+    expect(card).toBeVisible()
+    expect(score).toHaveValue(21)
+    expect(within(board).getByText(/Hiển thị 3\/3 sân/)).toBeVisible()
+  })
+
+  it('restores stored IDs and preserves the CREATED count', () => {
+    localStorage.setItem(key, JSON.stringify({ version: 1, hiddenCourtIds: ['session-court-2'] }))
+    renderScreen(readyState())
+    const board = screen.getByRole('region', { name: 'Bảng sân' })
+    expect(within(board).queryByRole('heading', { name: 'Court Two' })).not.toBeInTheDocument()
+    expect(within(board).getByRole('heading', { name: 'Court One' })).toBeVisible()
+    expect(within(board).getByRole('heading', { name: 'Court Three' })).toBeVisible()
+    expect(within(board).getByText(/1 sân có trận đã tạo bị ẩn/)).toBeVisible()
+    fireEvent.click(within(board).getByRole('button', { name: 'Hiện tất cả' }))
+    expect(within(board).getByRole('heading', { name: 'Court Two' })).toBeVisible()
+  })
 })

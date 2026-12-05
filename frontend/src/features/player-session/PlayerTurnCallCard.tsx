@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import {
   acknowledgeTurnCall,
   getPlayerTurnCalls,
@@ -26,9 +26,11 @@ function stateLabel(call: TurnCallResponse): string {
 export function PlayerTurnCallCard({
   token,
   call: snapshotCall,
+  onActiveTurn,
 }: {
   readonly token: string
   readonly call?: TurnCallResponse | null
+  readonly onActiveTurn?: (id: string) => void
 }) {
   const queryClient = useQueryClient()
   const acknowledging = useRef(false)
@@ -62,6 +64,13 @@ export function PlayerTurnCallCard({
   const call = acknowledgement.data?.id === sourceCall?.id
     ? acknowledgement.data
     : sourceCall
+
+  const authoritative = snapshotCall !== undefined || (calls.isSuccess && !calls.isFetching && !calls.isError)
+  const activeId = authoritative && call && call.acknowledgedAt === null &&
+    (call.status === 'NOT_ACKNOWLEDGED' || call.status === 'OVERDUE') ? call.id : null
+  useEffect(() => {
+    if (activeId !== null) onActiveTurn?.(activeId)
+  }, [activeId, onActiveTurn])
 
   if (call == null || call.status === 'CANCELLED') {
     return null
