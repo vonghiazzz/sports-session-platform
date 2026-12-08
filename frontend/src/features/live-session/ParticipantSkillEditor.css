@@ -1,0 +1,8 @@
+.participant-skill-editor { min-width: 0; max-width: 100%; }
+.participant-skill-form { display: grid; gap: .45rem; min-width: 0; }
+.participant-skill-form select { width: 100%; min-width: 0; min-height: 44px; color: #172033; background: var(--surface); border: 1px solid var(--border); border-radius: .5rem; padding: .4rem; }
+.participant-skill-editor button { min-height: 44px; white-space: normal; }
+.participant-skill-buttons { display: flex; flex-wrap: wrap; gap: .4rem; }
+.participant-skill-editor p { margin: .3rem 0; overflow-wrap: anywhere; }
+.participant-skill-editor [role="alert"] { color: var(--danger-text); }
+.participant-skill-unknown-count { color: var(--muted-text); font-size: .875rem; }

@@ -261,8 +261,10 @@ describe('LiveAddPlayer', () => {
     expect(screen.getByText('Đã có trong phiên / đã chọn')).toBeVisible()
     expect(createAndAddPlayer).not.toHaveBeenCalled()
     await user.click(screen.getByLabelText('Đây là người khác, vẫn tạo hồ sơ mới'))
+    expect(screen.getByRole('button', { name: 'Tạo và thêm vào phiên' })).toBeEnabled()
+    expect(screen.getByLabelText('Trình độ')).toHaveValue('')
     await user.click(screen.getByRole('button', { name: 'Tạo và thêm vào phiên' }))
-    expect(createAndAddPlayer).toHaveBeenCalledOnce()
+    expect(createAndAddPlayer).toHaveBeenCalledExactlyOnceWith({ displayName: 'Người đã tham gia', sport: 'BADMINTON', skillLevel: null })
   })
 
   it('chooses an existing matching profile without creating a record', async () => {
@@ -459,4 +461,15 @@ describe('LiveAddCourt', () => {
       ).not.toBeInTheDocument()
     },
   )
+})
+
+it('adds existing unassessed player without creating a new one', async () => {
+  const user = userEvent.setup()
+  const unknown = { ...players[0], id: 'unassessed', displayName: 'Chưa có trình', sportProfiles: [] }
+  render(<LiveAddPlayer sessionId="session-1" sessionStatus="IN_PROGRESS" players={[unknown]} participants={[]} />)
+  await user.click(screen.getByRole('button', { name: '+ Thêm người chơi' }))
+  await user.click(screen.getByRole('radio', { name: /Chưa có trình.*Chưa xác định/ }))
+  await user.click(screen.getByRole('button', { name: 'Thêm vào phiên' }))
+  expect(addExistingPlayer).toHaveBeenCalledWith(unknown)
+  expect(createAndAddPlayer).not.toHaveBeenCalled()
 })

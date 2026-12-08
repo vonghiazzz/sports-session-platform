@@ -83,6 +83,14 @@ describe('PlayerListPage', () => {
     vi.mocked(getPlayers).mockResolvedValue([initialPlayer, persistedPlayer])
   })
 
+  it('does not render a numeric rating for a Player without a sport profile', async () => {
+    const unknown: PlayerResponse = { ...initialPlayer, sportProfiles: [] }
+    vi.mocked(getPlayers).mockResolvedValue([unknown])
+    renderPage()
+    expect(await screen.findByText('Trình: Chưa xác định')).toBeVisible()
+    expect(screen.getByText('Chưa có điểm xếp hạng')).toBeVisible()
+    expect(screen.queryByText('31,0')).not.toBeInTheDocument()
+  })
   it('paginates the full search response and preserves UUID detail links', async () => {
     const roster = Array.from({ length: 45 }, (_, index) => ({
       ...initialPlayer, id: `roster-${index + 1}`,

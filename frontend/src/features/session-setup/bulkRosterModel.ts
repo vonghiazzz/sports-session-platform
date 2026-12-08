@@ -2,6 +2,7 @@ import type { PlayerResponse, SkillLevel } from '../../api/contracts'
 import { BADMINTON_SKILL_LEVELS } from '../../lib/badmintonSkillLevels'
 import { normalizedIdentityName, possibleDuplicatePlayers } from '../../lib/playerIdentity'
 import { skillLevelLabel } from '../../lib/presentation'
+import { setupPlayerEligible } from './draftWorkspace'
 
 export const BULK_ROSTER_LIMIT = 100
 const aliases = new Map<string, SkillLevel>(BADMINTON_SKILL_LEVELS.map(level => [
@@ -49,7 +50,7 @@ export function parseBulkRoster(text: string, players: readonly PlayerResponse[]
         words.splice(-count)
         break
       }
-      if (count === 1 && /^(y|yeu|tby|tb|kha)[+-]{1,4}$/.test(key)) {
+      if (count === 1 && /^(y|yeu|tby|tb|tbk|kha|niubi|newbie)[+-]{1,4}$/.test(key)) {
         unknownSkill = token
         words.pop()
         break
@@ -65,10 +66,10 @@ export function parseBulkRoster(text: string, players: readonly PlayerResponse[]
   return raw.map(row => {
     const candidates = possibleDuplicatePlayers(players, row.name)
     const repeated = (counts.get(normalizedRosterName(row.name)) ?? 0) > 1
-    const eligible = candidates.filter(player => badmintonSkill(player) !== undefined)
+    const eligible = candidates.filter(setupPlayerEligible)
     const exactEligible = eligible.filter(player =>
       normalizedRosterName(player.displayName) === normalizedRosterName(row.name))
-    const decision = repeated || !row.name || row.name.length > 120
+    const decision = repeated || !row.name || row.name.length > 120 || (Boolean(row.unknownSkill) && candidates.length > 0)
       ? ''
       : exactEligible.length === 1
         ? 'id:' + exactEligible[0].id
@@ -80,9 +81,9 @@ export function parseBulkRoster(text: string, players: readonly PlayerResponse[]
 export function bulkRowError(row: BulkRow): string | null {
   if (row.done || row.decision === 'skip') return null
   if (!row.name || row.name.length > 120) return 'Tên không hợp lệ.'
-  if (row.decision === 'new') return row.skill ? null : 'Chọn trình độ cho người mới.'
+  if (row.decision === 'new') return row.unknownSkill && !row.skill ? 'Chọn trình hợp lệ cho hậu tố chưa hỗ trợ.' : null
   if (row.decision.startsWith('id:') && row.candidates.some(player =>
-    'id:' + player.id === row.decision && badmintonSkill(player) !== undefined)) return null
+    'id:' + player.id === row.decision && setupPlayerEligible(player))) return null
   return 'Chọn hồ sơ, tạo mới hoặc bỏ qua.'
 }
 
@@ -98,5 +99,5 @@ export function duplicateBulkDecision(rows: readonly BulkRow[]): boolean {
 }
 
 export function candidateKey(players: readonly PlayerResponse[]): string {
-  return JSON.stringify(players.map(player => [player.id, badmintonSkill(player) ?? null]).sort((a,b) => String(a[0]).localeCompare(String(b[0]))))
+  return JSON.stringify(players.map(player => [player.id, setupPlayerEligible(player), badmintonSkill(player) ?? null]).sort((a,b) => String(a[0]).localeCompare(String(b[0]))))
 }

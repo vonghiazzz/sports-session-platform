@@ -78,22 +78,23 @@ export function PlayerDetailPage() {
   const profile = playerQuery.data === undefined
     ? undefined
     : badmintonProfile(playerQuery.data.sportProfiles)
+  const assessed = profile !== undefined && PLAYER_SKILL_LEVELS.some(level => level === profile.skillLevel)
+  const rating = assessed ? profile?.rating : null
   const ratingHistoryQuery = usePlayerRatingHistory(
     playerId,
     'BADMINTON',
     'DOUBLES',
-    playerQuery.isSuccess && profile !== undefined,
+    playerQuery.isSuccess && rating != null,
   )
   const [skillEdit, setSkillEdit] = useState<{
-    readonly baseSkill: SkillLevel
+    readonly baseSkill: SkillLevel | null
     readonly selectedSkill: SkillLevel
   } | null>(null)
-  const [recalibrateRating, setRecalibrateRating] = useState(true)
-  const selectedSkill = profile === undefined
-    ? ''
-    : skillEdit?.baseSkill === profile.skillLevel
-      ? skillEdit.selectedSkill
-      : profile.skillLevel
+  const [recalibrateRating, setRecalibrateRating] = useState(false)
+  const currentSkill = profile?.skillLevel ?? null
+  const selectedSkill = skillEdit !== null && skillEdit.baseSkill === currentSkill
+    ? skillEdit.selectedSkill
+    : currentSkill ?? ''
 
   function submitIdentity(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -115,18 +116,18 @@ export function PlayerDetailPage() {
   function submitSkill(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (
-      profile === undefined ||
+      !playerQuery.isSuccess ||
       selectedSkill === '' ||
-      selectedSkill === profile.skillLevel ||
+      selectedSkill === currentSkill ||
       skillUpdate.isPending ||
       skillUpdate.outcomeUnknown
     ) {
       return
     }
     void skillUpdate.update(
-      profile.sport,
+      'BADMINTON',
       selectedSkill,
-      profile.rating.ratingBasis === 'PERSISTED' && recalibrateRating,
+      rating?.ratingBasis === 'PERSISTED' && recalibrateRating,
     )
   }
 
@@ -254,18 +255,13 @@ export function PlayerDetailPage() {
         )}
       </CollapsibleSection>
 
-      {profile === undefined ? (
-        <section className="player-panel">
-          <p className="player-state">Người chơi chưa có hồ sơ Cầu lông.</p>
-        </section>
-      ) : (
         <div className="player-detail-grid">
           <CollapsibleSection className="player-panel" labelledBy="profile-title" label="Trình độ do người tổ chức đánh giá"
         heading={<h2 id="profile-title">Trình độ do người tổ chức đánh giá</h2>}>
 
             <dl className="player-details">
-              <div><dt>Môn</dt><dd>{sportLabel(profile.sport)}</dd></div>
-              <div><dt>Trình hiện tại</dt><dd>{skillLevelLabel(profile.skillLevel)}</dd></div>
+              <div><dt>Môn</dt><dd>{sportLabel('BADMINTON')}</dd></div>
+              <div><dt>Trình hiện tại</dt><dd>{skillLevelLabel(currentSkill)}</dd></div>
             </dl>
 
             <form className="skill-form" onSubmit={submitSkill}>
@@ -276,17 +272,19 @@ export function PlayerDetailPage() {
                 disabled={skillUpdate.isPending || skillUpdate.outcomeUnknown}
                 onChange={(event) => {
                   setSkillEdit({
-                    baseSkill: profile.skillLevel,
+                    baseSkill: currentSkill,
                     selectedSkill: event.target.value as SkillLevel,
                   })
+                  setRecalibrateRating(false)
                   skillUpdate.clearFeedback()
                 }}
               >
+                {!assessed && <option value="" disabled>Chưa xác định</option>}
                 {PLAYER_SKILL_LEVELS.map((level) => (
                   <option key={level} value={level}>{skillLevelLabel(level)}</option>
                 ))}
               </select>
-              {profile.rating.ratingBasis === 'PERSISTED' ? (
+              {rating?.ratingBasis === 'PERSISTED' ? (
                 <label className="rating-note">
                   <input
                     type="checkbox"
@@ -297,21 +295,20 @@ export function PlayerDetailPage() {
                   />
                   {' '}Hiệu chỉnh điểm xếp hạng theo trình mới
                   {selectedSkill !== '' && (
-                    <> ({formatPlayerRating(profile.rating.ratingValue)}
+                    <> ({formatPlayerRating(rating.ratingValue)}
                     {' → '}
                     {formatPlayerRating(BADMINTON_INITIAL_RATING[selectedSkill])})</>
                   )}
                 </label>
               ) : (
                 <p className="rating-note">
-                  Người chơi chưa có điểm đã học từ trận đấu. Khi đổi trình,
-                  điểm khởi tạo sẽ tự đổi theo trình mới.
+                  {assessed ? 'Người chơi chưa có điểm đã học từ trận đấu. Khi đổi trình, điểm khởi tạo sẽ tự đổi theo trình mới.' : 'Chưa xác định trình. Chưa có điểm xếp hạng.'}
                 </p>
               )}
               <button
                 disabled={
                   selectedSkill === '' ||
-                  selectedSkill === profile.skillLevel ||
+                  selectedSkill === currentSkill ||
                   skillUpdate.isPending ||
                   skillUpdate.outcomeUnknown
                 }
@@ -344,26 +341,27 @@ export function PlayerDetailPage() {
           <CollapsibleSection className="player-panel" labelledBy="rating-title" label="Điểm xếp hạng hiện tại"
         heading={<h2 id="rating-title">Điểm xếp hạng hiện tại</h2>}>
 
+            {rating == null ? <p className="player-state">Chưa có điểm xếp hạng.</p> : <>
             <p className="rating-value">
-              {formatPlayerRating(profile.rating.ratingValue)}
+              {formatPlayerRating(rating.ratingValue)}
             </p>
             <dl className="player-details">
               <div>
                 <dt>Độ bất định</dt>
-                <dd>{formatPlayerRating(profile.rating.uncertainty)}</dd>
+                <dd>{formatPlayerRating(rating.uncertainty)}</dd>
               </div>
               <div>
                 <dt>Số trận</dt>
-                <dd>{ratedMatchesLabel(profile.rating.ratedMatches)}</dd>
+                <dd>{ratedMatchesLabel(rating.ratedMatches)}</dd>
               </div>
               <div>
                 <dt>Nguồn điểm xếp hạng</dt>
-                <dd>{ratingBasisLabel(profile.rating.ratingBasis)}</dd>
+                <dd>{ratingBasisLabel(rating.ratingBasis)}</dd>
               </div>
-              {profile.rating.ratingAlgorithmVersion !== null && (
+              {rating.ratingAlgorithmVersion !== null && (
                 <div>
                   <dt>Phiên bản thuật toán xếp hạng</dt>
-                  <dd>{profile.rating.ratingAlgorithmVersion}</dd>
+                  <dd>{rating.ratingAlgorithmVersion}</dd>
                 </div>
               )}
             </dl>
@@ -373,11 +371,11 @@ export function PlayerDetailPage() {
               độ bất định được mở lại để hệ thống học nhanh hơn; số trận và lịch
               sử kết quả không bị xóa.
             </p>
+            </>}
           </CollapsibleSection>
         </div>
-      )}
 
-      {profile !== undefined && (
+      {profile !== undefined && rating != null && (
         <CollapsibleSection className="player-panel player-rating-history" labelledBy="rating-history-title" label="Lịch sử điểm xếp hạng"
         heading={<h2 id="rating-history-title">Lịch sử điểm xếp hạng</h2>}>
 

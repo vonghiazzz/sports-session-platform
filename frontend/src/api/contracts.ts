@@ -499,7 +499,7 @@ export interface CreateCourtRequest {
 export interface CreatePlayerRequest {
   readonly displayName: string
   readonly sport: SportCode
-  readonly skillLevel: SkillLevel
+  readonly skillLevel?: SkillLevel | null
 }
 
 export interface UpdatePlayerIdentityRequest {

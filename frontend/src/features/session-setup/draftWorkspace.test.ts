@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { discardDraft, emptyDraft, listDrafts, readDraft, readJournal, saveDraft, saveJournal } from './draftWorkspace'
+import { discardDraft, emptyDraft, listDrafts, previewPlayer, readDraft, readJournal, saveDraft, saveJournal, setupPlayerEligible } from './draftWorkspace'
 
 describe('local draft workspace', () => {
   beforeEach(() => localStorage.clear())
@@ -47,4 +47,25 @@ it('fails closed on invalid stored request without changing the original data', 
   localStorage.setItem(key, corrupt)
   expect(() => readDraft('invalid')).toThrow(/không hợp lệ/)
   expect(localStorage.getItem(key)).toBe(corrupt)
+})
+
+it('restores unassessed local player IDs without a fake rating', () => {
+  localStorage.clear()
+  const player = { id: 'draft:unknown', request: { displayName: 'Test Unknown', sport: 'BADMINTON' as const, skillLevel: null }, knownMatches: [] }
+  const saved = saveDraft(emptyDraft('unknown'), { players: [player], playerIds: [player.id] })
+  const restored = readDraft(saved.id)!
+  expect(restored.players[0]).toEqual(player)
+  expect(restored.playerIds).toEqual([player.id])
+  const preview = previewPlayer(restored.players[0])
+  expect(preview.sportProfiles).toEqual([])
+  expect(setupPlayerEligible(preview)).toBe(true)
+  expect(setupPlayerEligible({ ...preview, id: 'real-unassessed' })).toBe(true)
+})
+
+it('restores a legacy omitted skill without inventing a profile', () => {
+  localStorage.clear()
+  const player = { id: 'draft:omitted', request: { displayName: 'Omitted', sport: 'BADMINTON' as const }, knownMatches: [] }
+  const saved = saveDraft(emptyDraft('omitted'), { players: [player], playerIds: [player.id] })
+  expect(readDraft(saved.id)?.players[0]).toEqual(player)
+  expect(previewPlayer(readDraft(saved.id)!.players[0]).sportProfiles).toEqual([])
 })

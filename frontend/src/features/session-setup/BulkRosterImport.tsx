@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import type { CreatePlayerRequest, PlayerResponse, SkillLevel } from '../../api/contracts'
+import type { PlayerResponse, SkillLevel } from '../../api/contracts'
+import { setupPlayerEligible, type DraftPlayerRequest } from './draftWorkspace'
 import { BADMINTON_SKILL_LEVELS } from '../../lib/badmintonSkillLevels'
 import { playerIdentityLabel, playerPhoneLabel, possibleDuplicatePlayers } from '../../lib/playerIdentity'
 import { skillLevelLabel } from '../../lib/presentation'
@@ -9,7 +10,7 @@ export function BulkRosterImport({ players, disabled, refreshPlayers, createPlay
   readonly players: readonly PlayerResponse[]
   readonly disabled: boolean
   readonly refreshPlayers: () => Promise<readonly PlayerResponse[] | null>
-  readonly createPlayer: (request: CreatePlayerRequest) => Promise<PlayerResponse | null>
+  readonly createPlayer: (request: DraftPlayerRequest) => Promise<PlayerResponse | null>
   readonly onSelect: (player: PlayerResponse) => boolean | void
   readonly onBusy: (busy: boolean) => void
   readonly onDirtyChange?: (dirty: boolean) => void
@@ -67,7 +68,7 @@ export function BulkRosterImport({ players, disabled, refreshPlayers, createPlay
       for (const row of pending) {
         setMessage(`Đang thêm ${completed + 1}/${pending.length} người chơi…`)
         const player = row.decision === 'new'
-          ? row.skill ? await createPlayer({ displayName: row.name, sport: 'BADMINTON', skillLevel: row.skill }) : null
+          ? await createPlayer({ displayName: row.name, sport: 'BADMINTON', skillLevel: row.skill || null })
           : fresh.find(item => 'id:' + item.id === row.decision) ?? null
         if (player === null) {
           setHalted(true)
@@ -130,14 +131,14 @@ export function BulkRosterImport({ players, disabled, refreshPlayers, createPlay
                     <div className="bulk-roster-row" key={row.line}>
                       <div className="bulk-roster-name">
                         <strong>{row.line}. {row.name || '(Thiếu tên)'}</strong>
-                        {row.done ? <small>Đã xử lý</small> : row.unknownSkill && !row.skill ? <small>Trình chưa hỗ trợ: {row.unknownSkill}</small> : <small>{row.skill ? skillLevelLabel(row.skill) : 'Chưa ghi trình'}</small>}
+                        {row.done ? <small>Đã xử lý</small> : row.unknownSkill && !row.skill ? <small>Trình chưa hỗ trợ: {row.unknownSkill}</small> : <small>{row.skill ? skillLevelLabel(row.skill) : 'Chưa xác định'}</small>}
                       </div>
                       <label className="setup-field">
                         <span>Hồ sơ dòng {row.line}</span>
                         <select value={row.decision} disabled={locked || row.done} onChange={event => patchRow(row.line, { decision: event.target.value })}>
                           <option value="">Chọn cách xử lý</option>
-                          {row.candidates.filter(player => badmintonSkill(player) !== undefined).map(player =>
-                            <option key={player.id} value={'id:' + player.id}>{playerIdentityLabel(player)} · {playerPhoneLabel(player)} · {skillLevelLabel(badmintonSkill(player)!)}</option>
+                          {row.candidates.filter(setupPlayerEligible).map(player =>
+                            <option key={player.id} value={'id:' + player.id}>{playerIdentityLabel(player)} · {playerPhoneLabel(player)} · {skillLevelLabel(badmintonSkill(player))}</option>
                           )}
                           <option value="new">{row.candidates.length ? 'Người khác — tạo hồ sơ mới' : 'Tạo hồ sơ mới'}</option>
                           <option value="skip">Bỏ qua</option>
@@ -147,11 +148,11 @@ export function BulkRosterImport({ players, disabled, refreshPlayers, createPlay
                         <label className="setup-field">
                           <span>Trình dòng {row.line}</span>
                           <select value={row.skill} disabled={locked || row.done} onChange={event => patchRow(row.line, { skill: event.target.value as SkillLevel | '' })}>
-                            <option value="">Chọn trình</option>
+                            <option value="">Chưa xác định</option>
                             {BADMINTON_SKILL_LEVELS.map(level => <option key={level} value={level}>{skillLevelLabel(level)}</option>)}
                           </select>
                         </label>
-                      ) : existing ? <small>Giữ trình hiện tại: {currentSkill ? skillLevelLabel(currentSkill) : '—'}{row.skill && row.skill !== currentSkill ? ' (khác trình nhập)' : ''}</small> : null}
+                      ) : existing ? <small>Giữ trình hiện tại: {skillLevelLabel(currentSkill)}{row.skill && row.skill !== currentSkill ? ' (khác trình nhập)' : ''}</small> : null}
                       {bulkRowError(row) && <small className="bulk-roster-warning">{bulkRowError(row)}</small>}
                     </div>
                   )

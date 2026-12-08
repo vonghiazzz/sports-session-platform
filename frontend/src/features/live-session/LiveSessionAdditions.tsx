@@ -8,6 +8,7 @@ import type {
   SkillLevel,
   SportCode,
 } from '../../api/contracts'
+import { BADMINTON_SKILL_LEVELS } from '../../lib/badmintonSkillLevels'
 import { skillLevelLabel } from '../../lib/presentation'
 import {
   matchesPlayerIdentitySearch,
@@ -21,15 +22,6 @@ import {
   useLiveAddCourt,
   useLiveAddPlayer,
 } from './useLiveSessionAdditions'
-
-const SKILL_LEVELS: readonly SkillLevel[] = [
-  'WEAK',
-  'WEAK_PLUS',
-  'INTERMEDIATE_MINUS',
-  'INTERMEDIATE',
-  'INTERMEDIATE_PLUS',
-  'GOOD',
-]
 
 export function LiveAddPlayer({
   sessionId,
@@ -52,7 +44,7 @@ export function LiveAddPlayer({
   const duplicateCandidates = possibleDuplicatePlayers(players, displayName)
   const duplicateKey = duplicateConfirmationKey(displayName, duplicateCandidates)
   const duplicateConfirmed = confirmedDuplicateKey === duplicateKey
-  const [skillLevel, setSkillLevel] = useState<SkillLevel>('INTERMEDIATE')
+  const [skillLevel, setSkillLevel] = useState<SkillLevel | ''>('')
 
   const participantPlayerIds = useMemo(
     () => new Set(participants.map((participant) => participant.playerId)),
@@ -61,7 +53,7 @@ export function LiveAddPlayer({
   const eligiblePlayers = players.filter(
     (player) =>
       !participantPlayerIds.has(player.id) &&
-      player.sportProfiles.some((profile) => profile.sport === 'BADMINTON') &&
+      Array.isArray(player.sportProfiles) &&
       matchesPlayerIdentitySearch(player, search),
   )
 
@@ -91,10 +83,11 @@ export function LiveAddPlayer({
       await action.createAndAddPlayer({
         displayName: name,
         sport: 'BADMINTON',
-        skillLevel,
+        skillLevel: skillLevel || null,
       })
     ) {
       setDisplayName('')
+      setSkillLevel('')
       setSearch('')
       setShowCreate(false)
       setOpen(false)
@@ -141,7 +134,7 @@ export function LiveAddPlayer({
                     onChange={() => setSelectedPlayerId(player.id)}
                   />
                   <span>{playerIdentityLabel(player)}<small className="player-phone-hint">{playerPhoneLabel(player)}</small></span>
-                  <small>{profile ? skillLevelLabel(profile.skillLevel) : '—'}</small>
+                  <small>{skillLevelLabel(profile?.skillLevel)}</small>
                 </label>
               )
             })}
@@ -196,10 +189,11 @@ export function LiveAddPlayer({
                   value={skillLevel}
                   disabled={action.isPending || action.createOutcomeUnknown}
                   onChange={(event) =>
-                    setSkillLevel(event.target.value as SkillLevel)
+                    setSkillLevel(event.target.value as SkillLevel | '')
                   }
                 >
-                  {SKILL_LEVELS.map((level) => (
+                  <option value="">Chưa xác định</option>
+                  {BADMINTON_SKILL_LEVELS.map((level) => (
                     <option key={level} value={level}>
                       {skillLevelLabel(level)}
                     </option>
@@ -209,7 +203,7 @@ export function LiveAddPlayer({
               <DuplicatePlayerNotice
                 candidates={duplicateCandidates}
                 selected={player => participantPlayerIds.has(player.id)}
-                canSelect={player => player.sportProfiles.some(profile => profile.sport === 'BADMINTON')}
+                canSelect={player => Array.isArray(player.sportProfiles)}
                 onSelect={player => {
                   setSelectedPlayerId(player.id)
                   setSearch('')

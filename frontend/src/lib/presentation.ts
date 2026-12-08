@@ -134,7 +134,8 @@ export function statusLabel(
   return mappedLabel(STATUS_LABELS, value)
 }
 
-export function skillLevelLabel(value: SkillLevel | string): string {
+export function skillLevelLabel(value: SkillLevel | string | null | undefined): string {
+  if (value == null || value === '') return 'Chưa xác định'
   return mappedLabel(SKILL_LEVEL_LABELS, value)
 }
 

@@ -1,3 +1,4 @@
+import { BADMINTON_SKILL_LEVELS } from '../../lib/badmintonSkillLevels'
 import type {
   CourtResponse,
   MatchPlanResponse,
@@ -237,9 +238,12 @@ export function composeLiveSessionModel({
       warnings.add('Không thể xác định dữ liệu của một số người chơi.')
     }
 
-    const profile = player?.sportProfiles.find(
-      (candidate) => candidate.sport === session.sport,
-    )
+    const profiles = player && Array.isArray(player.sportProfiles)
+      ? player.sportProfiles.filter(candidate => candidate.sport === session.sport) : []
+    const profile = profiles[0]
+    const invalidProfile = player !== undefined && (!Array.isArray(player.sportProfiles) || profiles.length > 1 ||
+      (profile !== undefined && !BADMINTON_SKILL_LEVELS.some(level => level === profile.skillLevel)))
+    if (invalidProfile) warnings.add('Không thể xác định dữ liệu trình độ của một số người chơi.')
     const waitingDuration =
       participant.status === 'WAITING'
         ? formatWaitingDuration(participant.waitingSince, now)
@@ -271,11 +275,11 @@ export function composeLiveSessionModel({
       buddyPairId: participant.buddyPairId,
       displayName: player?.displayName ?? 'Không có dữ liệu người chơi',
       status: participant.status,
-      skillLevel: profile?.skillLevel ?? null,
-      skillLabel: profile ? skillLevelLabel(profile.skillLevel) : null,
+      skillLevel: invalidProfile ? null : profile?.skillLevel ?? null,
+      skillLabel: invalidProfile ? null : profile ? skillLevelLabel(profile.skillLevel) : null,
       waitingSince: participant.waitingSince,
       waitingDuration,
-      dataUnavailable: player === undefined,
+      dataUnavailable: player === undefined || invalidProfile,
       completedMatchCount:
         completedMatchIdsByParticipantId.get(participant.id)?.size ?? 0,
       plannedMatchCount: plannedMatches.length,

@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import type { PlayerResponse, CreatePlayerRequest } from '../../api/contracts'
+import type { PlayerResponse } from '../../api/contracts'
 import { BulkRosterImport } from './BulkRosterImport'
 
 const existing: PlayerResponse = {
@@ -12,7 +12,7 @@ const existing: PlayerResponse = {
     createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' }],
 }
 function arrange(roster: readonly PlayerResponse[] = [existing]) {
-  const createPlayer = vi.fn(async (request: CreatePlayerRequest): Promise<PlayerResponse | null> => ({
+  const createPlayer = vi.fn(async (request: import('./draftWorkspace').DraftPlayerRequest): Promise<PlayerResponse | null> => ({
     ...existing, id: request.displayName, displayName: request.displayName,
   }))
   const refreshPlayers = vi.fn(async () => roster)
@@ -85,4 +85,22 @@ describe('BulkRosterImport', () => {
     expect(createPlayer).not.toHaveBeenCalled()
     expect(screen.getByLabelText('Hồ sơ dòng 1')).toHaveValue('id:existing')
   })
+})
+
+it('stages a name-only row without inventing skill', async () => {
+  const { user, createPlayer } = arrange([])
+  await analyze(user, 'Nguyen Van C')
+  await user.click(screen.getByRole('button', { name: 'Thêm danh sách vào phiên' }))
+  expect(await screen.findByText(/Đã chọn 1 người chơi từ danh sách/)).toBeVisible()
+  expect(createPlayer).toHaveBeenCalledExactlyOnceWith({ displayName: 'Nguyen Van C', sport: 'BADMINTON', skillLevel: null })
+})
+
+it('reuses an existing profileless Player with no create request', async () => {
+  const unknown = { ...existing, sportProfiles: [] }
+  const { user, createPlayer, onSelect } = arrange([unknown])
+  await analyze(user, 'Test An')
+  await user.click(screen.getByRole('button', { name: 'Thêm danh sách vào phiên' }))
+  expect(await screen.findByText(/Đã chọn 1 người chơi từ danh sách/)).toBeVisible()
+  expect(onSelect).toHaveBeenCalledWith(unknown)
+  expect(createPlayer).not.toHaveBeenCalled()
 })

@@ -73,6 +73,28 @@ describe('publish local draft', () => {
     expect(api.createPlayer).not.toHaveBeenCalled()
     expect(readJournal(draft.id)).toBeNull()
   })
+  it.each([null, undefined])('publishes an unassessed draft (%s) with explicit null and stable returned Player ID', async (skillLevel) => {
+    const draft = prepare()
+    const saved = saveDraft(draft, { players: draft.players.map(p => ({ ...p, request: { ...p.request, skillLevel } })) })
+    vi.mocked(api.createPlayer).mockResolvedValue({ ...realPlayer, sportProfiles: [] })
+    expect(await publishDraft(saved.id, saved.revision, true, vi.fn())).toBe('s1')
+    expect(api.createPlayer).toHaveBeenCalledExactlyOnceWith({ displayName: 'An', sport: 'BADMINTON', skillLevel: null })
+    expect(api.addSessionParticipant).toHaveBeenCalledExactlyOnceWith('s1', { playerId: 'p1' })
+    expect(api.startSetupSession).toHaveBeenCalledWith('s1')
+    expect(readDraft(saved.id)).toBeNull()
+  })
+  it('selects an existing unassessed Player by ID without creating another record', async () => {
+    const draft = saveDraft(emptyDraft('existing-unassessed'), {
+      title: 'Phiên thử', date: '2026-12-05', startTime: '18:00', endTime: '20:00',
+      venueId: 'v1', courtIds: ['c1'], playerIds: ['p1'],
+    })
+    vi.mocked(api.getVenues).mockResolvedValue([realVenue])
+    vi.mocked(api.getSetupVenueCourts).mockResolvedValue([realCourt])
+    vi.mocked(api.getSetupPlayers).mockResolvedValue([{ ...realPlayer, sportProfiles: [] }])
+    expect(await publishDraft(draft.id, draft.revision, true, vi.fn())).toBe('s1')
+    expect(api.createPlayer).not.toHaveBeenCalled()
+    expect(api.addSessionParticipant).toHaveBeenCalledExactlyOnceWith('s1', { playerId: 'p1' })
+  })
   it('retains a known session and skips all previously confirmed resources on resume', async () => {
     const draft = prepare()
     vi.mocked(api.addSessionParticipant).mockRejectedValueOnce(new Error('offline'))

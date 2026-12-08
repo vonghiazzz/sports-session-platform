@@ -60,6 +60,17 @@ describe('LiveSessionScreen', () => {
     queryClients.length = 0
   })
 
+  it('renders unassessed roster Player and inline assessment without confusing a missing Player', () => {
+    const state = readyState()
+    if (state.status !== 'ready') throw new Error('Expected ready fixture')
+    const participant = state.data.participants.find(p => p.status === 'WAITING')
+    if (!participant) throw new Error('Expected waiting participant')
+    const player = state.data.players.find(p => p.id === participant.playerId)
+    if (!player) throw new Error('Expected matching Player')
+    renderScreen({ ...state, data: { ...state.data, players: state.data.players.map(p => p.id === player.id ? { ...p, sportProfiles: [] } : p) } })
+    expect(screen.getByRole('button', { name: 'Chọn trình' })).toBeInTheDocument()
+    expect(screen.getByText(/1 chưa xác định trình/)).toBeInTheDocument()
+  })
   it('renders a distinct initial loading state', () => {
     renderScreen(state('loading'))
 

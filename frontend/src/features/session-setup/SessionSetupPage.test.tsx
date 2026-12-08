@@ -188,12 +188,12 @@ describe('SessionSetupPage', () => {
     await first.user.click(screen.getByRole('button', { name: 'Thêm sân vào nháp' }))
     await first.user.click(screen.getByRole('button', { name: '+ Tạo người chơi mới' }))
     await first.user.type(screen.getByLabelText('Tên hiển thị'), 'Người nháp')
-    await first.user.selectOptions(screen.getByLabelText('Trình độ'), 'WEAK')
     await first.user.click(screen.getByRole('button', { name: 'Thêm người chơi vào nháp' }))
     const saved = readDraft('restore-test')!
     expect(saved.venues).toHaveLength(1)
     expect(saved.courts).toHaveLength(1)
     expect(saved.players).toHaveLength(1)
+    expect(saved.players[0].request.skillLevel).toBeNull()
     expect(createVenueMock).not.toHaveBeenCalled()
     expect(createCourtMock).not.toHaveBeenCalled()
     expect(createPlayerMock).not.toHaveBeenCalled()
@@ -202,6 +202,8 @@ describe('SessionSetupPage', () => {
     expect(screen.getByLabelText('Tiêu đề phiên')).toHaveValue('Phiên nháp thứ Bảy')
     expect(screen.getByRole('checkbox', { name: 'Sân nháp (Nháp)' })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: /Nháp · Người nháp/ })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: /Nháp · Người nháp/ })).toHaveAccessibleName(/Chưa xác định/)
+    expect(readDraft('restore-test')?.playerIds).toEqual(saved.playerIds)
     expect(listDrafts()).toHaveLength(1)
   })
 
@@ -340,7 +342,7 @@ describe('SessionSetupPage', () => {
     expect(screen.getByRole('checkbox', { name: 'Sân mới (Nháp)' })).toBeChecked()
   })
 
-  it('requires an explicit Skill when creating a new Player', async () => {
+  it('allows an optional Skill when creating a new Player', async () => {
     const { user } = renderPage()
 
     await user.click(screen.getByRole('button', { name: '+ Tạo người chơi mới' }))
@@ -351,7 +353,7 @@ describe('SessionSetupPage', () => {
     expect(screen.getByRole('button', { name: 'Thêm người chơi vào nháp' })).toBeDisabled()
 
     await user.type(screen.getByLabelText('Tên hiển thị'), 'Người mới')
-    expect(screen.getByRole('button', { name: 'Thêm người chơi vào nháp' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Thêm người chơi vào nháp' })).toBeEnabled()
 
     await user.selectOptions(skill, 'NEWBIE')
     expect(screen.getByRole('button', { name: 'Thêm người chơi vào nháp' })).toBeEnabled()

@@ -9,7 +9,9 @@ export const temporaryId = () => 'draft:' + newDraftId()
 export const isTemporaryId = (id: string) => id.startsWith('draft:')
 export interface PendingVenue { readonly id: string; readonly request: CreateVenueRequest }
 export interface PendingCourt { readonly id: string; readonly venueId: string; readonly request: CreateCourtRequest }
-export interface PendingPlayer { readonly id: string; readonly request: CreatePlayerRequest; readonly knownMatches: readonly string[] }
+// Preserve old drafts with omitted skill and explicitly-null new drafts.
+export type DraftPlayerRequest = CreatePlayerRequest
+export interface PendingPlayer { readonly id: string; readonly request: DraftPlayerRequest; readonly knownMatches: readonly string[] }
 export interface DraftWorkspace extends SessionSetupDraft {
   readonly id: string
   readonly revision: number
@@ -46,7 +48,7 @@ export function readDraft(id: string): DraftWorkspace | null {
       c.request.sport === 'BADMINTON' && c.request.active === true) ||
     !d.players.every(p => p && typeof p.id === 'string' && isTemporaryId(p.id) && typeof p.request?.displayName === 'string' &&
       p.request.displayName.trim().length > 0 && p.request.displayName.length <= 120 && p.request.sport === 'BADMINTON' &&
-      BADMINTON_SKILL_LEVELS.some(level => level === p.request.skillLevel) && strings(p.knownMatches))) {
+      (p.request.skillLevel == null || BADMINTON_SKILL_LEVELS.some(level => level === p.request.skillLevel)) && strings(p.knownMatches))) {
     throw new Error('Bản nháp không hợp lệ; không ghi đè dữ liệu.')
   }
   return d
@@ -98,8 +100,12 @@ export function listDrafts(): DraftWorkspace[] {
 const stamp = '1970-01-01T00:00:00.000Z'
 export const previewVenue = (v: PendingVenue): VenueResponse => ({ id: v.id, ...v.request, createdAt: stamp, updatedAt: stamp })
 export const previewCourt = (c: PendingCourt): CourtResponse => ({ id: c.id, venueId: c.venueId, ...c.request, createdAt: stamp, updatedAt: stamp })
+// Profile absence is valid unassessed state, not a reason to exclude an existing Player.
+export function setupPlayerEligible(player: PlayerResponse): boolean {
+  return Array.isArray(player.sportProfiles)
+}
 export const previewPlayer = (p: PendingPlayer): PlayerResponse => ({
   id: p.id, playerCode: 'Nháp', displayName: p.request.displayName, phoneLast4: null, createdAt: stamp, updatedAt: stamp,
-  sportProfiles: [{ id: p.id, sport: p.request.sport, skillLevel: p.request.skillLevel, createdAt: stamp, updatedAt: stamp,
+  sportProfiles: p.request.skillLevel == null ? [] : [{ id: p.id, sport: p.request.sport, skillLevel: p.request.skillLevel, createdAt: stamp, updatedAt: stamp,
     rating: { ratingValue: BADMINTON_INITIAL_RATING[p.request.skillLevel], uncertainty: 8.333333333, ratedMatches: 0, ratingBasis: 'INITIAL_PRIOR', ratingAlgorithmVersion: null } }],
 })

@@ -2,6 +2,7 @@ package com.sportssession.platform.player.infrastructure;
 
 import com.sportssession.platform.matchmaking.application.MatchmakingSkillLevelReader;
 import com.sportssession.platform.player.domain.SkillLevel;
+import com.sportssession.platform.player.domain.PlayerSkillConflictException;
 import com.sportssession.platform.shared.domain.SportCode;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -54,11 +55,25 @@ public class MatchmakingSkillLevelReaderAdapter
         profileRepository.findAllByPlayerIdInAndSportCode(
                 requestedIds,
                 sportCode
-        ).forEach(profile -> result.put(
-                profile.getPlayerId(),
-                profile.getSkillLevel()
-        ));
+        ).forEach(profile -> {
+            UUID id = profile.getPlayerId();
+            if (!requestedIds.contains(id) || profile.getSportCode() != sportCode
+                    || profile.getSkillLevel() == null || result.containsKey(id)) {
+                throw new PlayerSkillConflictException("Invalid Player skill batch; review required");
+            }
+            result.put(id, profile.getSkillLevel());
+        });
 
-        return Map.copyOf(result);
+        Set<UUID> missing = new LinkedHashSet<>(requestedIds);
+        missing.removeAll(result.keySet());
+        if (!missing.isEmpty()) {
+            if (profileRepository.countVerifiedUnassessed(missing, sportCode.name()) != missing.size()) {
+                throw new PlayerSkillConflictException(
+                        "Player skill/profile or Rating state is inconsistent; review required");
+            }
+            // Internal batch marker only. No nullable profile or wire enum.
+            missing.forEach(id -> result.put(id, null));
+        }
+        return java.util.Collections.unmodifiableMap(result);
     }
 }

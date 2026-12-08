@@ -6,6 +6,7 @@ import {
   badmintonProfile,
   formatPlayerRating,
   normalizePlayerSearch,
+  PLAYER_SKILL_LEVELS,
   ratedMatchesLabel,
   ratingBasisLabel,
 } from './playerManagementModel'
@@ -124,7 +125,7 @@ export function PlayerListPage() {
                       </td>
                       <td>
                         {profile === undefined ? (
-                          'Chưa có hồ sơ Cầu lông'
+                          'Trình: Chưa xác định'
                         ) : (
                           <>
                             <span>{sportLabel(profile.sport)}</span>
@@ -134,7 +135,9 @@ export function PlayerListPage() {
                       </td>
                       <td>
                         {profile === undefined ? (
-                          '—'
+                          'Chưa có điểm xếp hạng'
+                        ) : !PLAYER_SKILL_LEVELS.some(level => level === profile.skillLevel) || profile.rating == null ? (
+                          'Chưa có điểm xếp hạng'
                         ) : (
                           <>
                             <strong>{formatPlayerRating(profile.rating.ratingValue)}</strong>

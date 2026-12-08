@@ -1,6 +1,7 @@
 package com.sportssession.platform.shared.api;
 
 import com.sportssession.platform.player.domain.DuplicatePlayerSportProfileException;
+import com.sportssession.platform.player.domain.PlayerSkillConflictException;
 import com.sportssession.platform.player.domain.InvalidPlayerPhoneNumberException;
 import com.sportssession.platform.player.domain.PlayerNotFoundException;
 import com.sportssession.platform.player.domain.PlayerPhoneAlreadySetException;
@@ -233,9 +234,9 @@ public class GlobalExceptionHandler {
                 Map.of());
     }
 
-    @ExceptionHandler(DuplicatePlayerSportProfileException.class)
+    @ExceptionHandler({DuplicatePlayerSportProfileException.class, PlayerSkillConflictException.class})
     ResponseEntity<ApiError> handleDuplicateProfile(
-            DuplicatePlayerSportProfileException exception,
+            RuntimeException exception,
             HttpServletRequest request
     ) {
         return error(HttpStatus.CONFLICT, exception.getMessage(), request, Map.of());

@@ -12,7 +12,7 @@ describe('bulk roster parser', () => {
       ['Sỹ', 'UPPER_INTERMEDIATE', ''],
     ])
     expect(bulkRowError(rows[4])).not.toBeNull()
-    expect(bulkRowError(rows[6])).not.toBeNull()
+    expect(bulkRowError(rows[6])).toBeNull()
   })
   it('does not collapse distinct Vietnamese names that differ by accents', () => {
     const rows = parseBulkRoster('Hưng TBY\nHùng Y', [])
@@ -27,4 +27,23 @@ describe('bulk roster parser', () => {
     expect(rows.map(row => row.decision)).toEqual(['', ''])
     expect(duplicateBulkDecision(rows.map(row => ({ ...row, decision: 'new' })))).toBe(true)
   })
+})
+
+it('distinguishes an absent skill from an unsupported suffix', () => {
+  const [missing, invalid] = parseBulkRoster('Nguyen Van A\nNguyen Van B niubi++', [])
+  expect(missing).toMatchObject({ name: 'Nguyen Van A', skill: '', unknownSkill: '', decision: 'new' })
+  expect(bulkRowError(missing)).toBeNull()
+  expect(invalid).toMatchObject({ name: 'Nguyen Van B', skill: '', unknownSkill: 'niubi++', decision: 'new' })
+  expect(bulkRowError(invalid)).not.toBeNull()
+  expect(bulkRowError({ ...invalid, skill: 'NEWBIE' })).toBeNull()
+})
+
+it('reuses an existing unassessed Player and still requires explicit choice for invalid suffix', () => {
+  const player = { id: 'existing-unassessed', displayName: 'Nguyen Van A', playerCode: 'P1', sportProfiles: [], createdAt: '', updatedAt: '' }
+  const [row] = parseBulkRoster('Nguyen Van A', [player])
+  expect(row.decision).toBe('id:existing-unassessed')
+  expect(bulkRowError(row)).toBeNull()
+  const [invalid] = parseBulkRoster('Nguyen Van A Y++', [player])
+  expect(invalid.decision).toBe('')
+  expect(bulkRowError(invalid)).not.toBeNull()
 })

@@ -131,6 +131,47 @@ class MatchmakingRecommendationServiceTest {
     }
 
     @Test
+    void excludesUnassessedAndKnownBuddyWithoutBlockingFourKnownPlayers() {
+        List<MatchmakingSessionParticipantSnapshot> known = waitingParticipants(4);
+        UUID pairId = uuid(900);
+        var unknown = buddyParticipant(5, ParticipantStatus.WAITING, secondsBefore(90),pairId);
+        var buddy = buddyParticipant(6, ParticipantStatus.WAITING, secondsBefore(90),pairId);
+        var all = new ArrayList<>(known);
+        all.add(unknown);
+        all.add(buddy);
+        stubSnapshot(validSnapshot(all));
+        Map<UUID,SkillLevel> skill = new LinkedHashMap<>();
+        known.forEach(p -> skill.put(p.playerId(),SkillLevel.INTERMEDIATE));
+        skill.put(unknown.playerId(),null);
+        skill.put(buddy.playerId(),SkillLevel.INTERMEDIATE);
+        when(skillLevelReader.readSkillLevels(anyCollection(),eq(SportCode.BADMINTON)))
+                .thenReturn(skill);
+        var knownIds = known.stream().map(MatchmakingSessionParticipantSnapshot::playerId).toList();
+        when(ratingReader.readEffectiveRatings(knownIds,SportCode.BADMINTON,MatchFormat.DOUBLES))
+                .thenReturn(ratingsFor(known));
+        MatchmakingResult result = service.recommend(SESSION_ID,SESSION_COURT_ID);
+        assertThat(result).isInstanceOf(MatchRecommendation.class);
+        assertThat(((MatchRecommendation) result).eligiblePlayerCount()).isEqualTo(4);
+        verify(ratingReader).readEffectiveRatings(knownIds,SportCode.BADMINTON,MatchFormat.DOUBLES);
+    }
+
+    @Test
+    void allUnassessedProducesUnavailableAndNoRatingCandidates() {
+        var all = waitingParticipants(4);
+        stubSnapshot(validSnapshot(all));
+        Map<UUID,SkillLevel> skill = new LinkedHashMap<>();
+        all.forEach(p -> skill.put(p.playerId(),null));
+        when(skillLevelReader.readSkillLevels(anyCollection(),eq(SportCode.BADMINTON)))
+                .thenReturn(skill);
+        when(ratingReader.readEffectiveRatings(List.of(),SportCode.BADMINTON,MatchFormat.DOUBLES))
+                .thenReturn(Map.of());
+        MatchmakingResult result = service.recommend(SESSION_ID,SESSION_COURT_ID);
+        assertThat(result).isInstanceOf(MatchmakingUnavailable.class);
+        assertThat(((MatchmakingUnavailable)result).eligiblePlayerCount()).isZero();
+        verify(ratingReader).readEffectiveRatings(List.of(),SportCode.BADMINTON,MatchFormat.DOUBLES);
+    }
+
+    @Test
     void fourWaitingParticipantsProduceRecommendation() {
         List<MatchmakingSessionParticipantSnapshot> participants =
                 waitingParticipants(4);

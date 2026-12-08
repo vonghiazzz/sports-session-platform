@@ -137,6 +137,9 @@ export function usePlayerSkillLevelUpdate(playerId: string) {
   const acceptAuthoritativePlayer = useCallback(
     (player: PlayerResponse) => {
       queryClient.setQueryData(playerQueryKeys.detail(playerId), player)
+      // Apply confirmed data to existing roster IDs only, then refetch.
+      queryClient.setQueryData<readonly PlayerResponse[]>(playerQueryKeys.all, current =>
+        current?.map(item => item.id === player.id ? player : item))
       void queryClient.invalidateQueries({ queryKey: playerQueryKeys.all })
     },
     [playerId, queryClient],
@@ -153,6 +156,7 @@ export function usePlayerSkillLevelUpdate(playerId: string) {
       setIsReconciling(true)
       try {
         const player = await getPlayer(playerId)
+        if (player.id !== playerId) throw new Error('Unexpected player identity')
         acceptAuthoritativePlayer(player)
         setOutcomeUnknown(false)
         unresolvedRequest.current = null
@@ -200,6 +204,10 @@ export function usePlayerSkillLevelUpdate(playerId: string) {
       const request = { sportCode, skillLevel, recalibrateRating }
       try {
         const player = await mutation.mutateAsync(request)
+        if (player.id !== playerId || badmintonProfile(player.sportProfiles)?.skillLevel !== request.skillLevel) {
+          await reconcile(request)
+          return
+        }
         acceptAuthoritativePlayer(player)
         setSuccessMessage(
           recalibrateRating
@@ -207,7 +215,7 @@ export function usePlayerSkillLevelUpdate(playerId: string) {
             : 'Đã cập nhật trình độ người chơi.',
         )
       } catch (error) {
-        if (error instanceof HttpError) {
+        if (error instanceof HttpError && [400, 401, 403, 404, 409, 422].includes(error.status)) {
           setErrorMessage(knownFailureMessage(error))
         } else {
           await reconcile(request)
@@ -216,7 +224,7 @@ export function usePlayerSkillLevelUpdate(playerId: string) {
         inFlight.current = false
       }
     },
-    [acceptAuthoritativePlayer, mutation, outcomeUnknown, reconcile],
+    [acceptAuthoritativePlayer, mutation, outcomeUnknown, playerId, reconcile],
   )
 
   const checkUnknownOutcome = useCallback(async () => {

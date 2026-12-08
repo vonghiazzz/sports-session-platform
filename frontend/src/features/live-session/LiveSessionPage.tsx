@@ -35,6 +35,7 @@ import {
   statusLabel,
 } from '../../lib/presentation'
 import { LiveAddCourt, LiveAddPlayer } from './LiveSessionAdditions'
+import { ParticipantSkillEditor } from './ParticipantSkillEditor'
 import { filterParticipantsByName } from './peopleOperations'
 import { sortPlayersByName } from '../../lib/playerNameOrder'
 import { useCourtVisibility } from './useCourtVisibility'
@@ -463,6 +464,7 @@ function CourtCard({
 
 function ParticipantRow({
   participant,
+  playerId,
   allParticipants,
   sessionId,
   sessionStatus,
@@ -470,6 +472,7 @@ function ParticipantRow({
   buddyPairActions,
 }: {
   readonly participant: ParticipantView
+  readonly playerId: string | undefined
   readonly allParticipants: readonly ParticipantView[]
   readonly sessionId: string
   readonly sessionStatus: LiveSessionModel['header']['status']
@@ -491,7 +494,11 @@ function ParticipantRow({
           <span>{`#${participant.participantCode}`}</span>{' '}
           <span>{participant.displayName}</span>
         </strong>
-        <span>{participant.skillLabel ?? '—'}</span>
+        <span>{participant.dataUnavailable ? 'Không có dữ liệu trình độ' : participant.skillLabel ?? 'Chưa xác định'}</span>
+        {playerId && !participant.dataUnavailable && isSessionMutable(sessionStatus) && participant.status !== 'LEFT' && (
+          <ParticipantSkillEditor key={playerId} playerId={playerId} currentSkill={participant.skillLevel}
+            disabled={participant.status === 'PLAYING'} />
+        )}
       </div>
       <div className="participant-operation">
         <span className="participant-completed-match-count">
@@ -562,6 +569,7 @@ function ParticipantRow({
 function ParticipantList({
   title,
   participants,
+  playerByParticipantId,
   allParticipants,
   sessionId,
   sessionStatus,
@@ -573,6 +581,7 @@ function ParticipantList({
 }: {
   readonly title: string
   readonly participants: readonly ParticipantView[]
+  readonly playerByParticipantId: ReadonlyMap<string, string>
   readonly allParticipants: readonly ParticipantView[]
   readonly sessionId: string
   readonly sessionStatus: LiveSessionModel['header']['status']
@@ -597,6 +606,7 @@ function ParticipantList({
             <ParticipantRow
               key={participant.sessionParticipantId}
               participant={participant}
+              playerId={playerByParticipantId.get(participant.sessionParticipantId)}
               allParticipants={allParticipants}
               sessionId={sessionId}
               sessionStatus={sessionStatus}
@@ -623,6 +633,10 @@ function PeoplePanel({
 }) {
   const [search, setSearch] = useState('')
   const buddyPairActions = useBuddyPairActions(sessionId)
+  const playerByParticipantId = useMemo(() => {
+    const available = new Set(players.filter(p => Array.isArray(p.sportProfiles)).map(p => p.id))
+    return new Map(participants.filter(p => available.has(p.playerId)).map(p => [p.id, p.playerId]))
+  }, [participants, players])
   const allParticipants = useMemo(
     () => [
       ...model.waitingParticipants,
@@ -689,6 +703,7 @@ function PeoplePanel({
             <h2 id="participants-heading">Người chơi</h2>
           </div>
           <span>{model.participantCount} người chơi</span>
+          <span className="participant-skill-unknown-count">{allParticipants.filter(p => !p.dataUnavailable && playerByParticipantId.has(p.sessionParticipantId) && p.skillLevel === null).length} chưa xác định trình</span>
         </div>}>
         <div className="people-heading">
           <LiveAddPlayer
@@ -722,6 +737,7 @@ function PeoplePanel({
                 key={group.title}
                 title={group.title}
                 participants={group.participants}
+                playerByParticipantId={playerByParticipantId}
                 allParticipants={allParticipants}
                 sessionId={sessionId}
                 sessionStatus={model.header.status}

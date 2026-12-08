@@ -281,7 +281,7 @@ describe('PlayerDetailPage', () => {
     })
     renderPage()
 
-    expect(await screen.findByText('Người chơi chưa có hồ sơ Cầu lông.'))
+    expect(await screen.findByText('Chưa xác định trình. Chưa có điểm xếp hạng.'))
       .toBeInTheDocument()
     expect(getPlayerRatingHistory).not.toHaveBeenCalled()
   })
@@ -384,6 +384,25 @@ describe('PlayerDetailPage', () => {
       ])
   })
 
+  it('shows an unassessed Player without numeric rating or history query', async () => {
+    const unknown: PlayerResponse = { ...initialPlayer, sportProfiles: [] }
+    vi.mocked(getPlayer).mockResolvedValue(unknown)
+    renderPage()
+    expect(await screen.findByText('Chưa có điểm xếp hạng.')).toBeVisible()
+    expect(screen.getByLabelText('Thay đổi trình độ')).toHaveValue('')
+    expect(getPlayerRatingHistory).not.toHaveBeenCalled()
+  })
+  it('first assessment on Player detail sends false and renders the returned canonical profile', async () => {
+    const unknown: PlayerResponse = { ...initialPlayer, sportProfiles: [] }
+    vi.mocked(getPlayer).mockResolvedValue(unknown)
+    vi.mocked(updatePlayerSkillLevel).mockResolvedValue(initialPlayer)
+    const { user } = renderPage()
+    await user.selectOptions(await screen.findByLabelText('Thay đổi trình độ'), 'INTERMEDIATE')
+    await user.click(screen.getByRole('button', { name: 'Lưu trình độ' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Đã cập nhật')
+    expect(updatePlayerSkillLevel).toHaveBeenCalledExactlyOnceWith('player-1', 'BADMINTON', { skillLevel: 'INTERMEDIATE', recalibrateRating: false })
+    expect(screen.getByText('27,0')).toBeInTheDocument()
+  })
   it('does not allow submitting an unchanged Skill', async () => {
     renderPage()
     expect(await screen.findByRole('button', { name: 'Lưu trình độ' })).toBeDisabled()
@@ -408,7 +427,7 @@ describe('PlayerDetailPage', () => {
       'BADMINTON',
       {
         skillLevel: 'INTERMEDIATE_PLUS',
-        recalibrateRating: true,
+        recalibrateRating: false,
       },
     )
     expect(screen.getByText('31,0')).toBeInTheDocument()

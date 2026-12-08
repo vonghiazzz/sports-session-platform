@@ -430,16 +430,22 @@ class PlayerApiIntegrationTest extends PostgreSqlIntegrationTest {
     }
 
     @Test
-    void skillUpdateForMissingProfileReturnsNotFound() throws Exception {
+    void skillUpdateForMissingProfileCreatesFirstAssessment() throws Exception {
         Player player = Player.create("Profileless Player", Instant.now());
         playerRepository.saveAndFlush(PlayerEntity.from(player));
 
+        updateSkillLevel(player.id(), "GOOD", true)
+                .andExpect(status().isConflict());
+        assertThat(profileRepository.findAllByPlayerIdOrderByCreatedAtAsc(player.id())).isEmpty();
         updateSkillLevel(player.id(), "GOOD")
-                .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").value(
-                        "Player sport profile not found: " + player.id()
-                                + " / BADMINTON"
-                ));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(player.id().toString()))
+                .andExpect(jsonPath("$.sportProfiles[0].skillLevel").value("GOOD"))
+                .andExpect(jsonPath("$.sportProfiles[0].rating.ratingBasis").value("INITIAL_PRIOR"));
+        assertThat(profileRepository.findAllByPlayerIdOrderByCreatedAtAsc(player.id())).hasSize(1);
+        assertThat(playerRatingRepository.count()).isZero();
+        assertThat(ratingEventRepository.count()).isZero();
+        assertThat(ratingAdjustmentRepository.count()).isZero();
     }
 
     @Test

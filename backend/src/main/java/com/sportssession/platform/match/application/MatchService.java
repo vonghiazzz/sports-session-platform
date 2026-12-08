@@ -13,7 +13,10 @@ import com.sportssession.platform.match.infrastructure.MatchEntity;
 import com.sportssession.platform.match.infrastructure.MatchParticipantEntity;
 import com.sportssession.platform.match.infrastructure.MatchParticipantRepository;
 import com.sportssession.platform.match.infrastructure.MatchRepository;
+import com.sportssession.platform.rating.application.MissingPlayerRatingPriorException;
+import com.sportssession.platform.rating.application.PlayerSkillLevelLookup;
 import com.sportssession.platform.session.application.SessionRuntimeLookup;
+import com.sportssession.platform.shared.domain.SportCode;
 import com.sportssession.platform.session.domain.ParticipantStatus;
 import com.sportssession.platform.session.domain.Session;
 import com.sportssession.platform.session.domain.SessionCourt;
@@ -51,19 +54,22 @@ public class MatchService {
     private final SessionRuntimeLookup sessionRuntimeLookup;
     private final Clock clock;
     private final ApplicationEventPublisher events;
+    private final PlayerSkillLevelLookup playerSkillLevelLookup;
 
     public MatchService(
             MatchRepository matchRepository,
             MatchParticipantRepository matchParticipantRepository,
             SessionRuntimeLookup sessionRuntimeLookup,
             Clock clock,
-            ApplicationEventPublisher events
+            ApplicationEventPublisher events,
+            PlayerSkillLevelLookup playerSkillLevelLookup
     ) {
         this.matchRepository = matchRepository;
         this.matchParticipantRepository = matchParticipantRepository;
         this.sessionRuntimeLookup = sessionRuntimeLookup;
         this.clock = clock;
         this.events = events;
+        this.playerSkillLevelLookup = playerSkillLevelLookup;
     }
 
     @Transactional(readOnly = true)
@@ -303,6 +309,7 @@ public class MatchService {
             }
         }
 
+        requireAssessedPlayers(participants, session.sportCode());
         Instant startTime = clock.instant();
         Match startedMatch = Match.create(
                 sessionId,
@@ -412,6 +419,7 @@ public class MatchService {
             }
         }
 
+        requireAssessedPlayers(participants, session.sportCode());
         Instant startTime = clock.instant();
         Match startedMatch = match.start(startTime);
         SessionCourt playingCourt = sessionCourt.startMatch(startTime);
@@ -427,6 +435,20 @@ public class MatchService {
         matchRepository.flush();
 
         return publishStarted(matchEntity.toDomain(), sessionCourt.courtId(), composition);
+    }
+
+    private void requireAssessedPlayers(
+            List<SessionParticipant> participants, SportCode sportCode
+    ) {
+        List<UUID> playerIds = participants.stream()
+                .map(SessionParticipant::playerId).distinct().toList();
+        try {
+            playerSkillLevelLookup.requireSkillLevels(playerIds, sportCode);
+        } catch (MissingPlayerRatingPriorException exception) {
+            throw new MatchResourceConflictException(
+                    "Skill level must be assigned before starting a rated Match: "
+                            + exception.missingPlayerIds());
+        }
     }
 
     private StartedMatch publishStarted(Match match, UUID courtId, List<MatchParticipant> composition) {
@@ -555,6 +577,8 @@ public class MatchService {
             }
         }
 
+        requireAssessedPlayers(List.of(replacement),
+                sessionRuntimeLookup.requireSession(match.sessionId()).sportCode());
         Instant replacementTime = clock.instant();
         SessionParticipant released = replaced.releaseFromMatch(replacementTime);
         SessionParticipant promoted = replacement.startMatch(replacementTime);

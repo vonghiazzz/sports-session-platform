@@ -7,6 +7,7 @@ import com.sportssession.platform.player.domain.PlayerPhoneAlreadySetException;
 import com.sportssession.platform.player.domain.PlayerPhoneNumber;
 import com.sportssession.platform.player.domain.PlayerSportProfile;
 import com.sportssession.platform.player.domain.PlayerSportProfileNotFoundException;
+import com.sportssession.platform.player.domain.PlayerSkillConflictException;
 import com.sportssession.platform.player.infrastructure.PlayerEntity;
 import com.sportssession.platform.player.infrastructure.PlayerRepository;
 import com.sportssession.platform.player.infrastructure.PlayerSportProfileEntity;
@@ -19,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -55,11 +57,14 @@ public class PlayerService {
     public PlayerResult createPlayer(CreatePlayerCommand command) {
         Instant now = Instant.now();
         Player newPlayer = Player.create(command.displayName(), now);
-        PlayerSportProfile profile = PlayerSportProfile.create(
-                newPlayer.id(), command.sport(), command.skillLevel(), now);
-
+        Objects.requireNonNull(command.sport(), "sport is required");
         Player player = playerRepository.saveAndFlush(PlayerEntity.from(newPlayer))
                 .toDomain();
+        if (command.skillLevel() == null) {
+            return result(player, List.of());
+        }
+        PlayerSportProfile profile = PlayerSportProfile.create(
+                player.id(), command.sport(), command.skillLevel(), now);
         try {
             profileRepository.saveAndFlush(PlayerSportProfileEntity.from(profile));
         } catch (DataIntegrityViolationException exception) {
@@ -122,6 +127,11 @@ public class PlayerService {
                         .getOrDefault(player.id(), List.of())
                         .stream())
                 .toList();
+        requireLegitimateUnassessed(players.stream()
+                .map(Player::id)
+                .filter(id -> profilesByPlayer.getOrDefault(id, List.of()).stream()
+                        .noneMatch(profile -> profile.sportCode() == SportCode.BADMINTON))
+                .toList(), SportCode.BADMINTON);
         Map<UUID, PlayerManagementRatingSnapshot> ratings =
                 readEffectiveRatings(profiles);
 
@@ -141,7 +151,7 @@ public class PlayerService {
         Objects.requireNonNull(command.sportCode(), "sportCode is required");
         Objects.requireNonNull(command.skillLevel(), "skillLevel is required");
 
-        Player player = playerRepository.findById(command.playerId())
+        Player player = playerRepository.findByIdForUpdate(command.playerId())
                 .map(PlayerEntity::toDomain)
                 .orElseThrow(() -> new PlayerNotFoundException(command.playerId()));
         PlayerSportProfileEntity profileEntity = profileRepository
@@ -149,10 +159,27 @@ public class PlayerService {
                         command.playerId(),
                         command.sportCode()
                 )
-                .orElseThrow(() -> new PlayerSportProfileNotFoundException(
-                        command.playerId(),
-                        command.sportCode()
-                ));
+                .orElse(null);
+
+        if (profileEntity == null) {
+            requireLegitimateUnassessed(List.of(command.playerId()), command.sportCode());
+            if (command.recalibrateRating()) {
+                throw new PlayerSkillConflictException(
+                        "First skill assessment cannot recalibrate Rating");
+            }
+            PlayerSportProfile first = PlayerSportProfile.create(
+                    player.id(), command.sportCode(), command.skillLevel(), Instant.now());
+            try {
+                profileRepository.saveAndFlush(PlayerSportProfileEntity.from(first));
+            } catch (DataIntegrityViolationException exception) {
+                if (violatesPlayerSportUniqueConstraint(exception)) {
+                    throw new DuplicatePlayerSportProfileException(exception);
+                }
+                throw exception;
+            }
+            return result(player, profileRepository.findAllByPlayerIdOrderByCreatedAtAsc(player.id())
+                    .stream().map(PlayerSportProfileEntity::toDomain).toList());
+        }
 
         PlayerSportProfile current = profileEntity.toDomain();
         Instant updatedAt = Instant.now();
@@ -260,6 +287,7 @@ public class PlayerService {
                 playerId,
                 sportCode
         )) {
+            requireLegitimateUnassessed(List.of(playerId), sportCode);
             throw new PlayerSportProfileNotFoundException(
                     playerId,
                     sportCode
@@ -281,6 +309,9 @@ public class PlayerService {
             Player player,
             List<PlayerSportProfile> profiles
     ) {
+        if (profiles.stream().noneMatch(profile -> profile.sportCode() == SportCode.BADMINTON)) {
+            requireLegitimateUnassessed(List.of(player.id()), SportCode.BADMINTON);
+        }
         return result(player, profiles, readEffectiveRatings(profiles));
     }
 
@@ -310,6 +341,14 @@ public class PlayerService {
                 profiles,
                 MatchFormat.DOUBLES
         );
+    }
+
+    private void requireLegitimateUnassessed(Collection<UUID> playerIds, SportCode sportCode) {
+        if (!playerIds.isEmpty() && profileRepository.countVerifiedUnassessed(
+                playerIds, sportCode.name()) != playerIds.size()) {
+            throw new PlayerSkillConflictException(
+                    "Player skill/profile or Rating state is inconsistent; review required");
+        }
     }
 
     private boolean violatesPlayerSportUniqueConstraint(Throwable exception) {

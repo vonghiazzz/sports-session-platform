@@ -1,5 +1,6 @@
 package com.sportssession.platform.player.api;
 
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.sportssession.platform.player.domain.SkillLevel;
 import com.sportssession.platform.shared.domain.SportCode;
 import jakarta.validation.constraints.NotBlank;
@@ -14,7 +15,7 @@ public record CreatePlayerRequest(
         @NotNull(message = "sport is required")
         SportCode sport,
 
-        @NotNull(message = "skillLevel is required")
+        @JsonDeserialize(using = StrictSkillLevelDeserializer.class)
         SkillLevel skillLevel
 ) {
 }

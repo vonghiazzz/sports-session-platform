@@ -2,8 +2,7 @@ import { CollapsibleSection } from '../../components/CollapsibleSection'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useDraftWorkspace } from './useDraftWorkspace'
-import { newDraftId, temporaryId, isTemporaryId, previewVenue, previewCourt, previewPlayer, readJournal, type PublishJournal } from './draftWorkspace'
-import type { CreatePlayerRequest } from '../../api/contracts'
+import { newDraftId, temporaryId, isTemporaryId, previewVenue, previewCourt, previewPlayer, readJournal, setupPlayerEligible, type DraftPlayerRequest, type PublishJournal } from './draftWorkspace'
 import {
   normalizedIdentityName,
   matchesPlayerIdentitySearch,
@@ -85,9 +84,7 @@ export function SessionSetupPage() {
     (court) => court.active && court.sport === 'BADMINTON',
   )
   const badmintonPlayers = useMemo(
-    () => allPlayers.filter((player) =>
-      player.sportProfiles.some((profile) => profile.sport === 'BADMINTON'),
-    ),
+    () => allPlayers.filter(setupPlayerEligible),
     [allPlayers],
   )
   const filteredPlayers = useMemo(
@@ -148,7 +145,7 @@ export function SessionSetupPage() {
     }
   }
 
-  async function stagePlayer(request: CreatePlayerRequest) {
+  async function stagePlayer(request: DraftPlayerRequest) {
     if (draftLocked || data.playersError || data.playersLoading) return null
     const created = { id: temporaryId(), request,
       knownMatches: possibleDuplicatePlayers(data.players, request.displayName).map(player => player.id) }
@@ -159,9 +156,9 @@ export function SessionSetupPage() {
   async function handleCreatePlayer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const displayName = playerName.trim()
-    if (!displayName || !skillLevel || draftLocked || bulkBusy || data.playersLoading || data.playersError ||
+    if (!displayName || draftLocked || bulkBusy || data.playersLoading || data.playersError ||
         (duplicateCandidates.length > 0 && !duplicateConfirmed)) return
-    const created = await stagePlayer({ displayName, sport: 'BADMINTON', skillLevel })
+    const created = await stagePlayer({ displayName, sport: 'BADMINTON', skillLevel: skillLevel || null })
     if (created) { setPlayerName(''); setSkillLevel(''); setShowPlayerForm(false) }
   }
 
@@ -543,7 +540,7 @@ export function SessionSetupPage() {
                     }
                   />
                   <span>{playerIdentityLabel(player)}<small className="player-phone-hint">{playerPhoneLabel(player)}</small></span>
-                  <small>{profile ? skillLevelLabel(profile.skillLevel) : '—'}</small>
+                  <small>{skillLevelLabel(profile?.skillLevel)}</small>
                 </label>
               )
             })}
@@ -606,11 +603,11 @@ export function SessionSetupPage() {
               <select
                 value={skillLevel}
                 onChange={(event) => {
-                  setSkillLevel(event.target.value as SkillLevel)
+                  setSkillLevel(event.target.value as SkillLevel | '')
                   data.clearIssue()
                 }}
               >
-                <option value="">Chọn trình độ</option>
+                <option value="">Chưa xác định</option>
                 {BADMINTON_SKILL_LEVELS.map((level) => (
                   <option key={level} value={level}>
                     {skillLevelLabel(level)}
@@ -621,7 +618,7 @@ export function SessionSetupPage() {
             <DuplicatePlayerNotice
               candidates={duplicateCandidates}
               selected={player => selectedPlayerIds.includes(player.id)}
-              canSelect={player => player.sportProfiles.some(profile => profile.sport === 'BADMINTON')}
+              canSelect={setupPlayerEligible}
               onSelect={player => {
                 if (setSelectedPlayerIds(current => current.includes(player.id) ? current : [...current, player.id])) {
                   setShowPlayerForm(false)
@@ -637,7 +634,7 @@ export function SessionSetupPage() {
               disabled={
                 bulkBusy || execution.isPending || data.playersLoading || data.playersError ||
                 (duplicateCandidates.length > 0 && !duplicateConfirmed) ||
-                !playerName.trim() || skillLevel === '' ||
+                !playerName.trim() ||
                 data.playerCreationPending ||
                 (data.issue?.kind === 'player' && data.issue.unknownOutcome)
               }

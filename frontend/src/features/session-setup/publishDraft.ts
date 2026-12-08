@@ -46,7 +46,7 @@ async function publishLocked(id: string, revision: number, startImmediately: boo
   if (!isTemporaryId(targetVenue) && !venues.some(v => v.id === targetVenue && v.active)) throw new Error('Địa điểm không còn hoạt động.')
   if (pendingVenue && isTemporaryId(targetVenue) && venues.some(v => normalizedIdentityName(v.name) === normalizedIdentityName(pendingVenue.request.name))) throw new Error('Địa điểm cùng tên đã tồn tại. Chọn địa điểm có sẵn.')
   for (const playerId of draft.playerIds.map(resolve).filter(value => !isTemporaryId(value))) {
-    if (!players.some(p => p.id === playerId && p.sportProfiles.some(profile => profile.sport === 'BADMINTON'))) throw new Error('Một người chơi đã chọn không còn khả dụng.')
+    if (!players.some(p => p.id === playerId && Array.isArray(p.sportProfiles))) throw new Error('Một người chơi đã chọn không còn khả dụng.')
   }
   const createdIds = new Set(Object.values(journal.mapped))
   for (const player of pendingPlayers.filter(item => isTemporaryId(resolve(item.id)))) {
@@ -80,7 +80,10 @@ async function publishLocked(id: string, revision: number, startImmediately: boo
   if (pendingVenue) { progress('Đang lưu địa điểm mới…', journal.sessionId); await createOnce(pendingVenue.id, () => createVenue(pendingVenue.request)) }
   const venueId = resolve(draft.venueId)
   for (const court of pendingCourts) { progress('Đang lưu sân mới…', journal.sessionId); await createOnce(court.id, () => createCourt(venueId, court.request)) }
-  for (const player of pendingPlayers) { progress('Đang lưu người chơi mới…', journal.sessionId); await createOnce(player.id, () => createPlayer(player.request)) }
+  for (const player of pendingPlayers) {
+    progress('Đang lưu người chơi mới…', journal.sessionId)
+    await createOnce(player.id, () => createPlayer({ ...player.request, skillLevel: player.request.skillLevel ?? null }))
+  }
   progress('Đang tạo phiên…', journal.sessionId)
   const request = validation.request
   await createOnce('session', () => createSession({ ...request, venueId }), true)

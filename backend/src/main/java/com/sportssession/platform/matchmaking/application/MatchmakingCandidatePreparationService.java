@@ -76,12 +76,20 @@ public class MatchmakingCandidatePreparationService {
                                 )
                         )
                         .toList();
-        List<MatchmakingSessionParticipantSnapshot> eligibleParticipants =
-                applyStrictBuddyEligibility(
-                        independentlyEligibleParticipants,
-                        buddyMembers
-                );
+        List<MatchmakingSessionParticipantSnapshot> queueEligible =
+                applyStrictBuddyEligibility(independentlyEligibleParticipants, buddyMembers);
+        List<UUID> requestedPlayerIds = queueEligible.stream()
+                .map(MatchmakingSessionParticipantSnapshot::playerId)
+                .toList();
+        Map<UUID, SkillLevel> skillLevels =
+                skillLevelReader.readSkillLevels(requestedPlayerIds, evidence.sportCode());
+        validateCompleteSkillLevelBatch(requestedPlayerIds, skillLevels);
 
+        // Verified absent profiles are not rated candidates; keep buddy pairs atomic.
+        List<MatchmakingSessionParticipantSnapshot> eligibleParticipants =
+                applyStrictBuddyEligibility(queueEligible.stream()
+                        .filter(p -> skillLevels.get(p.playerId()) != null)
+                        .toList(), buddyMembers);
         List<UUID> playerIds = eligibleParticipants.stream()
                 .map(MatchmakingSessionParticipantSnapshot::playerId)
                 .toList();
@@ -101,13 +109,6 @@ public class MatchmakingCandidatePreparationService {
                         participantIds
                 );
         validateCompleteSessionMatchCountBatch(participantIds, matchCounts);
-
-        Map<UUID, SkillLevel> skillLevels =
-                skillLevelReader.readSkillLevels(
-                        playerIds,
-                        evidence.sportCode()
-                );
-        validateCompleteSkillLevelBatch(playerIds, skillLevels);
 
         Map<UUID, MatchmakingRatingSnapshot> ratings =
                 ratingReader.readEffectiveRatings(
@@ -218,10 +219,7 @@ public class MatchmakingCandidatePreparationService {
     ) {
         Set<UUID> requestedIds = Set.copyOf(playerIds);
         boolean complete = skillLevels != null
-                && skillLevels.keySet().equals(requestedIds)
-                && requestedIds.stream().allMatch(playerId ->
-                        skillLevels.get(playerId) != null
-                );
+                && skillLevels.keySet().equals(requestedIds);
         if (!complete) {
             throw new InvalidMatchmakingInputException(
                     "Skill Level batch must exactly match eligible Players"

@@ -23,6 +23,9 @@ import com.sportssession.platform.matchplan.domain.MatchPlanStatus;
 import com.sportssession.platform.matchplan.infrastructure.MatchPlanParticipantRepository;
 import com.sportssession.platform.matchplan.infrastructure.MatchPlanRepository;
 import com.sportssession.platform.player.domain.Player;
+import com.sportssession.platform.player.domain.PlayerSportProfile;
+import com.sportssession.platform.player.domain.SkillLevel;
+import com.sportssession.platform.player.infrastructure.PlayerSportProfileEntity;
 import com.sportssession.platform.player.infrastructure.PlayerEntity;
 import com.sportssession.platform.player.infrastructure.PlayerRepository;
 import com.sportssession.platform.player.infrastructure.PlayerSportProfileRepository;
@@ -889,6 +892,9 @@ class MatchPlanApiIntegrationTest extends PostgreSqlIntegrationTest {
             UUID playerId = playerRepository.saveAndFlush(
                     PlayerEntity.from(player)
             ).getId();
+            profileRepository.saveAndFlush(PlayerSportProfileEntity.from(
+                    PlayerSportProfile.create(playerId, SportCode.BADMINTON,
+                            SkillLevel.INTERMEDIATE, now)));
             SessionParticipant participant = SessionParticipant.register(
                     sessionId, playerId, index + 1, UUID.randomUUID(), now
             );
