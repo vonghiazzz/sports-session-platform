@@ -1,0 +1,40 @@
+# SPORTS-AWS — Network module design / plan gate
+2026-12-09 ICT | PROPOSED | [Index](../09_AWS_MASTER_PLAN.md)
+
+Scope: AWS-03 / AWS-NETWORK-01, isolated Sydney DEV only. No Terraform code or resources created in this checkpoint; no apply/destroy authorization. Keep default VPC 172.31.0.0/16 and existing roles untouched. Proposed CIDR must be checked against Mac VPN/OrbStack and planned EOP networks before approval; no peering.
+
+## Proposed topology
+| Item | Name or CIDR | AZ |
+|---|---|---|
+| VPC | sports-dev-vpc / 10.20.0.0/16 | regional |
+| Public app subnet A | 10.20.1.0/24 | ap-southeast-2a |
+| Public reserved subnet B | 10.20.2.0/24 | ap-southeast-2b |
+| Private DB subnet A | 10.20.11.0/24 | ap-southeast-2a |
+| Private DB subnet B | 10.20.12.0/24 | ap-southeast-2b |
+
+DNS support/hostnames enabled; auto public IPv4 assignment disabled on all subnets, explicit future EC2 public IP only if approved. One IGW and public route 0.0.0.0/0; private route table local only. Explicit association for all four subnets. DB subnet group spans both private subnets (RDS requirement even for single AZ); no DB instance in network-only plan. AZ 2c available but reserved. One backend and one RDS Single-AZ later, preferably same AZ for lab; this is not HA. No NAT, ALB, endpoint, EIP, IPv6, peering, VPN, DNS domain or flow logs in this initial scope. AWS docs: https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_VPC.WorkingWithRDSInstanceinaVPC.html.
+
+## Security groups / network-only plan contract
+Use separate aws_vpc_security_group_ingress_rule/egress_rule resources, not mixed inline rules. App SG has zero inbound initially (SSM-only intent, subject to future instance role and internet reachability); outbound TCP443 to IPv4 internet for HTTPS dependencies and TCP5432 to DB SG. DB SG inbound TCP5432 only from app SG, no explicit outbound rule (stateful response allowed). No 0.0.0.0/0 inbound, SSH, 8080, 5432 or actuator public ingress. No default allow-all egress retained; VPC resolver behavior and eventual DNS/boot/SSM/HTTPS paths validated when compute is introduced. Future public app ingress is separate reviewed change; no application endpoints in this phase.
+
+| Managed resource type | Expected count |
+|---|---:|
+| aws_vpc | 1 |
+| aws_subnet | 4 |
+| aws_internet_gateway | 1 |
+| aws_route_table | 2 |
+| aws_route | 1 |
+| aws_route_table_association | 4 |
+| aws_security_group | 2 |
+| aws_vpc_security_group_ingress_rule | 1 |
+| aws_vpc_security_group_egress_rule | 2 |
+| aws_db_subnet_group | 1 |
+| Total | 19 |
+
+Count is design contract, not actual plan output. AWS creates implicit VPC resources separately. Tags Project=sports-session-platform, Environment=dev, Purpose=aws-lab, ManagedBy=terraform; no secrets/PII. Use provider region fixed Sydney, Terraform 1.17.3 / AWS provider 6.43.0 proposed initial plan (previous smoke proven), local isolated state, credential_process profile via sports-dev; never commit plan/state/credentials. Design outputs VPC id, public/private subnet ids, SG ids and DB subnet group name. No app IAM/CI roles in first module. Planned repository layout infra/aws/modules/network and infra/aws/environments/dev; implementation on separate reviewed branch, docs branch remains docs-only.
+
+## Acceptance / cost / rollback
+1. Owner confirms assigned region, Free Plan and current gross billing/credit; check EC2 free-tier-eligible catalog and console RDS PG17.12 quote. Published RDS Free Plan class db.t4g.micro; published EC2 list t3.small/micro but not t3.medium. Do not upgrade. Network-only core VPC configuration has no dedicated paid gateway/IP/instance; future IPv4 $0.005/h gross (https://aws.amazon.com/vpc/pricing/). Check actual pricing/quotas; no guarantee of zero total account cost.
+2. Confirm no CIDR conflicts with other planned networks; MFA recovery and operator scope reviewed. Separate later Terraform/CI/runtime roles, do not mutate AccountFullAccessRole. No creation permission proven by catalog or plan.
+3. Implement local plan-only module and validate fmt/init/validate; inspect saved plan locally and share only redacted summary: expected 19 adds, 0 changes, 0 destroys, exact addresses and rules, no default VPC target, no cost-bearing service, lock and candidate digest. Do not run apply or destroy. Provider read auth proven; actual create capability remains unverified.
+4. Explicit Owner/PM approval of exact plan, cost and cleanup is required before any apply. If approved later, record state/identity, verify actual resources and isolation, reconcile drift. On failure stop; no blind retry, no automatic destroy; targeted cleanup only approved DEV resources after dependencies checked. Never delete default/shared VPC. Network plan does not authorize EC2/RDS, runtime, data migration or production.
