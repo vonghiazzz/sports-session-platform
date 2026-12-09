@@ -1,5 +1,5 @@
 # SPORTS-AWS — Runtime batch plan
-2026-12-09 ICT | AWS_RUNTIME_BATCH_APPLY_AUTHORIZED (execution pending)
+2026-12-09 ICT | AWS_RUNTIME_INFRASTRUCTURE_VERIFIED (bounded)
 
 Owner requests larger execution batches. Preserve 19 network + 3 identity resources, QA 23/23 and both local state backups. Candidate 8669c34fec61f76ce6c1f9d108449023659f41fb (five new files under dev-runtime); separate local Terraform root/state. Owner approval received for exact four-resource saved plan; execution conditional on final safety and local account quote/Free Plan review.
 
@@ -15,3 +15,5 @@ Owner batch output B01–B15 completed; prior states unchanged; dependency bindi
 Later separately approved runtime apply then live read-only QA and drift. Actual SSM session, Docker setup, TLS verify-full, separate migration/app DB roles, Flyway 20 migrations and application smoke before any frontend exposure. No production secrets, transfer or production changes. No automatic retry/destroy.
 
 Indicative 24h compute + IPv4 USD1.35 before credits (EC2 ~0.0264/h, RDS ~0.025/h third-party Sydney list estimates, public IPv4 0.005/h official). Excludes storage, RDS surplus CPU, secrets, ECR, backup, transfer and tax. Owner approved gross USD5 planning envelope and 24h initial lab, not a cap. Account quote/eligibility remains a pre-execution check; record 24h review deadline from apply start including partial failure. Separately authorize cleanup/deletion protection changes. No automatic upgrade.
+
+Owner actual Apply 4/0/0, Q01–Q13 PASS, SSM Online, runtime state 4 and backup PASS, previous state hashes unchanged, drift NONE; 26 managed resources total. All apply authorizations consumed. Lab deadline 2026-12-10 08:51:13 UTC (15:51 ICT). Actual account cost confirmation absent from supplied tail. Parallel plan: [PARALLEL_EXECUTION.md](PARALLEL_EXECUTION.md). No reapply/destroy. Interactive SSM and workload tests remain pending.
