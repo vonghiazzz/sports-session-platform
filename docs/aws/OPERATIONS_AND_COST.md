@@ -55,3 +55,5 @@ Owner final cost/scope receipt #7546672824: USD3 projected gross to existing dea
 R4 security STOP after actual R2/R3 and image push: prior USD3 projection and actual PENDING_BILLING_LAG; A to recheck current gross/net/credit/remaining deadline and ECR successor storage estimate. No implicit lab extension, stop/cleanup separately approved. Do not keep EC2/RDS running solely awaiting remediation.
 
 A #7547952098: revised conditional projection USD3.00302 (USD3 prior plus 1GB incremental ECR reserve), illustrative USD4.12832 surplus/tax scenario; actual gross pending lag. Fresh Owner receipt required before one successor lease; >=USD5 STOP, deadline Dec10 15:51 ICT, decision buffer 14:51 ICT proposed. No automatic lifecycle or extension.
+
+R4 successor Owner receipt #7548751061 projection USD3.01, Free Plan/credits USD200 displayed and unfiltered CE USD0, actual gross lag; observed CPU surplus zero only in sampled period. APT preflight STOP #7549294408. Fresh cost/slot/deadline check before any conditional recovery, no automatic extension or lifecycle.

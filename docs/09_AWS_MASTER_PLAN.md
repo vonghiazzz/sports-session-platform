@@ -61,3 +61,6 @@ R2 and R3 actual PASS bounded, R4 push accepted, R4 security FAIL (18 HIGH, 11 M
 
 ### R4 successor review accepted
 All four remediation handovers accepted in preparation scope. Conditional one-attempt successor scope ready; fresh Owner cost/scope, signed source and executable integrity gates pending. R4 security remains FAIL until successor COMPLETE zero HIGH/CRITICAL. Continue R4 pull–R8 only after scan acceptance. See Issue #109.
+
+### R4 signed APT recovery
+Owner authorized successor, offline source review passed, four signatures validated, signed package index size mismatch stopped preflight (exit100). Build/push/scan and R5–R8 NOT_RUN. One conditional narrow recovery after no-effect proof and fresh Owner receipt; no security bypass. See Issue #109.
