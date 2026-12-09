@@ -1,5 +1,5 @@
 # SPORTS-AWS — Master Plan and status
-Updated 2026-12-09 (ICT) | Owner-approved architecture direction | DOCUMENTATION ONLY / CREDIT LAB CLEANUP ACCEPTED (BOUNDED) / FOUNDATION NEXT / PRODUCTION NO-GO
+Updated 2026-12-09 (ICT) | Owner-approved architecture direction | DOCUMENTATION ONLY / CREDIT LAB CLEANUP ACCEPTED (BOUNDED) / FOUNDATION IN PROGRESS / PRODUCTION NO-GO
 
 This is the authoritative AWS workstream index, not a replacement for [Sports Master Plan](01_MASTER_PLAN.md). No authority to change production, main application, migrations, EOP/E4A or performance implementation. Owner approved the design in chat on 2026-12-09. Provisioning, runtime work, spend above the stated lab envelope and production release require separate gates.
 
@@ -17,7 +17,7 @@ Target AWS V1: modular monolith, single EC2 Docker runtime, RDS PostgreSQL 17.x 
 ## Roadmap and exit gates
 | ID | Work | Owner/team | Exit evidence | Status |
 |---|---|---|---|---|
-| AWS-00 | Free Plan, identity/MFA, $10 alert budget | Owner/A | account UI, MFA enrollment, budget | OWNER_EVIDENCE_PARTIAL |
+| AWS-00 | Free Plan, identity/MFA, $10 alert budget, operator tooling | Owner/A | CLI 2.43.5, Terraform 1.17.3, STS auth PASS (Owner output); Docker server, identity scope, region/inventory, billing pending | FOUNDATION_PARTIAL_PASS |
 | AWS-01 | Credit labs DynamoDB/Lambda/EC2/RDS | Owner | Owner reports $200 credit; known Sydney lab cleanup accepted; read-only inventory and billing follow-up | PASS_BOUNDED |
 | AWS-02 | Exact stack and provider compatibility | B/F/D | PG17 minor, extensions/dependencies, roles, Flyway validate, exact SHA | SOURCE_REVIEW_PARTIAL |
 | AWS-03 | Network/identity/cost design + approved IaC plan | A | topology, terraform plan, cost estimate, no prod targets | PENDING |
@@ -35,7 +35,7 @@ No schedule commitment; sequence is gate-driven. G coordinates the single heavy 
 
 ## Immediate next action
 AWS-CLEANUP-01 accepted within identified lab scope on 2026-12-09 ICT, based on Owner screenshots and confirmations, not a live account-wide audit. Owner reports $200 credit; keep Free Plan and $10 budget. No need to repeat reward labs or create RDS now.
-Start AWS-FOUNDATION-01 under AWS-00: verify account identity/access model, MFA recovery, current plan and budget alert; install/check AWS CLI v2 on Mac, use supported short-lived interactive credentials, verify identity locally and perform read-only inventory across previously used regions. Do not share credentials or account identifiers. Check current billing after reporting delay and review any remaining resources; do not delete unknown/shared resources. Retain standard rds-monitoring-role; review scoped trust before reuse. No paid upgrade, long-lived root access keys, Terraform apply, EC2/RDS provisioning or production changes. Next AWS-02/03 compatibility, region/cost and IaC review remain gated. No AWS application deployment yet.
+Continue AWS-FOUNDATION-01 under AWS-00: Owner terminal confirms AWS CLI 2.43.5 x86_64, Terraform 1.17.3 darwin_amd64 and successful STS get-caller-identity for sports-dev after interactive login flow. Do not reinstall tools. Next verify profile region, principal type (redacted), Docker daemon/Compose and read-only inventory across previously used regions; compare Sydney/Singapore availability without provisioning. Confirm MFA recovery and budget alert/gross usage. Terraform provider authentication has not yet been tested. Do not share credentials or account identifiers. Check current billing after reporting delay and review any remaining resources; do not delete unknown/shared resources. Retain standard rds-monitoring-role; review scoped trust before reuse. No paid upgrade, long-lived root access keys, Terraform apply, EC2/RDS provisioning or production changes. Next AWS-02/03 compatibility, region/cost and IaC review remain gated. No AWS application deployment yet.
 
 ## Change control
 For every change record date, decision ID, exact before/after baseline, scope, rationale, dependencies, risk, cost delta, rollback, evidence link, owner, approval and status in [decision log](aws/DECISIONS_AND_EVIDENCE.md). Update this index and affected canonical doc in the same docs PR. Technical/runtime evidence outranks plans. No fabricated PASS; use PROPOSED, PENDING, BLOCKED, PASS_BOUNDED, FAIL, ACCEPTED, SUPERSEDED. Keep history append-only. No secrets or player PII in GitHub. Docs only: use [skip render] and affected-project skipping; do not manually deploy, and verify provider trigger results before merging.
