@@ -52,3 +52,6 @@ AWS_R1_SSM_HOST_VERIFIED (bounded actual Owner session and host inspection); onl
 
 ### Runtime batch conditional intake
 Owner scope intent received; exact quote/cost review and explicit final execution confirmation pending. G can assemble staged R2–R8 handoff now; no cloud mutation before Owner final local gate. See parallel plan and cost ledger.
+
+### R2 execution recovery
+Owner final R2–R8 scope accepted #7546672824. R2 first attempt stopped at interactive handoff, R3–R8 NOT_RUN; PM permits one conditional narrow resume after actual no-effect host verification and linked attempt receipt. See ledger and Issue #109.
