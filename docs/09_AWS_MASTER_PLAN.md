@@ -49,3 +49,6 @@ F and G handovers accepted in preparation scope; all nine team reports received.
 
 ### AWS R1 actual host gate accepted
 AWS_R1_SSM_HOST_VERIFIED (bounded actual Owner session and host inspection); only current account cost receipt remains before review of scoped runtime mutation authorization. No app runtime PASS, no further apply or destroy.
+
+### Runtime batch conditional intake
+Owner scope intent received; exact quote/cost review and explicit final execution confirmation pending. G can assemble staged R2–R8 handoff now; no cloud mutation before Owner final local gate. See parallel plan and cost ledger.
