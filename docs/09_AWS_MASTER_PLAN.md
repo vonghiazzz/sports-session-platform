@@ -40,3 +40,6 @@ AWS-FOUNDATION-01: CLI, Terraform executable, STS assumed AccountFullAccessRole,
 
 ## Change control
 For every change record date, decision ID, exact before/after baseline, scope, rationale, dependencies, risk, cost delta, rollback, evidence link, owner, approval and status in [decision log](aws/DECISIONS_AND_EVIDENCE.md). Update this index and affected canonical doc in the same docs PR. Technical/runtime evidence outranks plans. No fabricated PASS; use PROPOSED, PENDING, BLOCKED, PASS_BOUNDED, FAIL, ACCEPTED, SUPERSEDED. Keep history append-only. No secrets or player PII in GitHub. Docs only: use [skip render] and affected-project skipping; do not manually deploy, and verify provider trigger results before merging.
+
+### AWS parallel round 1
+Six preparation handovers accepted; G actual SSM pending, F official handover missing, no application runtime acceptance. See [parallel execution](aws/PARALLEL_EXECUTION.md) and Issue #109. C12–C14 NOTIFY-04 baseline contract gap confirmed; PR107/V19 HOLD. A current account cost receipt pending; G read-only SSM/host inspection and F handover recovery next. No shared mutation grant yet.
