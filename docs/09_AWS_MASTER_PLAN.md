@@ -43,3 +43,6 @@ For every change record date, decision ID, exact before/after baseline, scope, r
 
 ### AWS parallel round 1
 Six preparation handovers accepted; G actual SSM pending, F official handover missing, no application runtime acceptance. See [parallel execution](aws/PARALLEL_EXECUTION.md) and Issue #109. C12–C14 NOTIFY-04 baseline contract gap confirmed; PR107/V19 HOLD. A current account cost receipt pending; G read-only SSM/host inspection and F handover recovery next. No shared mutation grant yet.
+
+### AWS parallel F/G intake closed
+F and G handovers accepted in preparation scope; all nine team reports received. R1 actual interactive SSM/host and A cost receipt pending Owner. No runtime mutation grant yet. See Issue #109 and parallel plan.
