@@ -1,0 +1,39 @@
+# SPORTS-AWS — Decision and evidence ledger
+[Index](../09_AWS_MASTER_PLAN.md) | Append-only, 2026-12-09
+
+## Decisions (Owner-approved direction, not runtime authorization)
+| ID | Decision | Rationale / tradeoff | Status |
+|---|---|---|---|
+| AWS-ADR-001 | Modular monolith Java25/Spring Boot | maintain existing business transactions, avoid microservice overhead | ACCEPTED_DIRECTION |
+| AWS-ADR-002 | PG17.x supported patch first | Owner reports Supabase 17.6; avoid simultaneous provider/major change; PG18 separate lab | ACCEPTED_DIRECTION |
+| AWS-ADR-003 | EC2 Docker + RDS private Single-AZ + S3/CloudFront | predictable runtime, managed DB, CDN; single points of failure accepted for dev | ACCEPTED_DIRECTION |
+| AWS-ADR-004 | ECR + immutable digest + GitHub OIDC + Terraform | reproducibility and least privilege; Free Plan eligibility pending | ACCEPTED_DIRECTION |
+| AWS-ADR-005 | CloudWatch/Micrometer/OTel, SNS | correlate failures and performance; cost/availability gates | ACCEPTED_DIRECTION |
+| AWS-ADR-006 | cost-first on-demand, no upgrade | budget $10 alert, target $15–25 gross lab only; actual pricing pending | ACCEPTED_DIRECTION |
+| AWS-ADR-007 | isolated synthetic AWS-DEV, production unchanged | no risk to active users or existing releases | ACCEPTED_DIRECTION |
+| AWS-ADR-008 | ECS Fargate+ALB+RDS Multi-AZ later | scale only after distributed SSE/worker/finance/DR proof | HOLD |
+| AWS-ADR-009 | Sydney lab, compare Singapore only when permitted | region observed, actual RTT and service eligibility unmeasured | PROPOSED |
+
+All decisions: date 2026-12-09, Owner chat approval of architecture direction; PM authored details as proposed defaults. No production cutover, code/schema edits, provider upgrade, new paid services or ECS scaling authorized. Rollback of documentation by revert docs commit; runtime rollback gate required separately. Costs in operations doc. Current application baseline 24e8bfe17e93bd4d3028008fa8205afde3d39d7c; tree 553ce29f988b8dd552b80fc331fbfe36255f25e1.
+
+## Evidence checkpoint (Owner screenshots/Terminal; source review)
+| Item | Observed | Disposition |
+|---|---|---|
+| AWS Free Plan | $100 initial, expiry Jun 9 2027 | historical Owner UI; current balance pending |
+| MFA | WebAuthn enrolled | PASS_BOUNDED; recovery/login not independently tested |
+| Budget | sports-dev-monthly-budget $10, OK | PASS_BOUNDED; gross-credit alert check pending |
+| Bedrock | upgrade required prompt | BLOCKED on current Free Plan; no upgrade |
+| DynamoDB | sports-lab-player-events Active; P001 Query 1 item/0.5 RCU | PASS_BOUNDED; reward & cleanup pending |
+| Lambda | sports-lab-web-function created, console test succeeded | PASS_BOUNDED; HTTP invocation, reward, auth and cleanup pending |
+| EC2 | sports-credit-lab running 3/3; SSH/Linux 2 vCPU, 913 MiB usable, 8GiB; shutting-down screenshot then Owner reports terminated | PASS_BOUNDED; actual terminated/volume/IP cleanup and reward pending |
+| RDS | Easy create showed 18.3, db.t4g.micro 20GiB $0.029/h; encryption enabled, private, Single-AZ | creation NOT_VERIFIED; switch to PG17.x if not created |
+| Supabase | Owner reports server_version 17.6; screenshot 20 total, 20 success, 0 failed | PASS_BOUNDED row counts; exact head/checksum/dependencies pending |
+| Extension list | pg_stat_statements, pgcrypto, plpgsql, supabase_vault, uuid-ossp | inventory observed; dependency portability pending |
+| GitHub | exact main/tree + pom/Dockerfile/package-lock/application.yml/migrations/compose | SOURCE_REVIEW_PASS; no runtime tests |
+| Credit reward | actual total not provided | PENDING; do not count forecast as received |
+| AWS deployment | none verified | NOT_STARTED |
+
+Related PM evidence: [#108 performance authorization](https://github.com/vonghiazzz/sports-session-platform/issues/108#issuecomment-7512229257), [#102 priorities](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7512566785). Preserve all restrictions and accepted scope. No new competing runner or repeated audit.
+
+## Next entry template
+Date/time (ICT/UTC); AWS decision/work item ID; exact app SHA/tree and docs commit; before/after configuration; reason and alternatives; scope/exclusions; cost delta/quote and expiry; risk/dependency and rollback; evidence URLs/hashes, test counts/limitations; owner/team; PM/Owner approval reference; status; next action. Never include credentials, account identifiers, public IPs, real player data or raw tokens in this ledger. Update index and impacted document in same PR; preserve old decisions with explicit SUPERSEDED pointer.

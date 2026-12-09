@@ -9,6 +9,7 @@ Badminton doubles session management: Host controls courts, participants, match 
 - [03 Testing and Quality](docs/03_TESTING_AND_QUALITY.md) — test gates, evidence, UAT and load tests.
 - [04 Deployment and Operations](docs/04_DEPLOYMENT_AND_OPERATIONS.md) — environment, deployment, monitoring and rollback.
 - [05 Changelog and Decisions](docs/05_CHANGELOG_AND_DECISIONS.md) — historical releases, original decisions and provenance.
+- [09 AWS Master Plan](docs/09_AWS_MASTER_PLAN.md) — independent AWS DEV architecture, compatibility, operations/FinOps and decision ledger; production migration not authorized.
 
 ## Local development
 

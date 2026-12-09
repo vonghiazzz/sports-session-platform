@@ -1,5 +1,9 @@
 # Sports Session Platform — Master Plan
 
+## 2026-12-09 — independent SPORTS-AWS workstream (documentation)
+
+Owner-approved AWS architecture direction is tracked in [09 AWS Master Plan](09_AWS_MASTER_PLAN.md) with separate architecture, compatibility/QA, operations/cost and evidence ledger. This does not supersede the Sports Performance #108, E4A or EOP critical path, prior release restrictions or current application baseline. AWS DEV synthetic-only; production cutover NO_GO. No migration/source changes or production deployment authorized. See AWS index for next action and exact evidence status.
+
 ## 2026-12-05 - Round 2 frontend-only hotfix checkpoint
 
 Status: **ROUND2_LOCAL_CANDIDATE_PASS / PRODUCTION_HOLD**.
