@@ -46,3 +46,6 @@ Six preparation handovers accepted; G actual SSM pending, F official handover mi
 
 ### AWS parallel F/G intake closed
 F and G handovers accepted in preparation scope; all nine team reports received. R1 actual interactive SSM/host and A cost receipt pending Owner. No runtime mutation grant yet. See Issue #109 and parallel plan.
+
+### AWS R1 actual host gate accepted
+AWS_R1_SSM_HOST_VERIFIED (bounded actual Owner session and host inspection); only current account cost receipt remains before review of scoped runtime mutation authorization. No app runtime PASS, no further apply or destroy.
