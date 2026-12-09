@@ -67,3 +67,6 @@ Owner authorized successor, offline source review passed, four signatures valida
 
 ### R4 binary epoch remediation
 Signed APT index recovered, exact binary package version gate stopped on bsdutils epoch mismatch. Recovery consumed; all build/deploy stages still blocked. F/B/G targeted complete per-binary lock review only; new mutation scope HOLD and lifecycle decision required if not immediate. See Issue #109 and ledger.
+
+### R4 binary inventory actual gate
+G full 108-package inventory, 13 exact target candidates, signed metadata and simulation accepted bounded. F/B independent final lock review and G integration remain pending; no build or cloud mutation grant. See Issue #109 and ledger.
