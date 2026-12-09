@@ -57,3 +57,5 @@ R4 security STOP after actual R2/R3 and image push: prior USD3 projection and ac
 A #7547952098: revised conditional projection USD3.00302 (USD3 prior plus 1GB incremental ECR reserve), illustrative USD4.12832 surplus/tax scenario; actual gross pending lag. Fresh Owner receipt required before one successor lease; >=USD5 STOP, deadline Dec10 15:51 ICT, decision buffer 14:51 ICT proposed. No automatic lifecycle or extension.
 
 R4 successor Owner receipt #7548751061 projection USD3.01, Free Plan/credits USD200 displayed and unfiltered CE USD0, actual gross lag; observed CPU surplus zero only in sampled period. APT preflight STOP #7549294408. Fresh cost/slot/deadline check before any conditional recovery, no automatic extension or lifecycle.
+
+G #7550165766 fresh Owner projection USD3.01, gross lag, no surplus charged in 36 observed samples each; recovery #7550384307 STOP, no further image produced per stage evidence. Recommend explicit stop-both lifecycle decision if correction cannot proceed immediately; no automatic lifecycle change or extension.

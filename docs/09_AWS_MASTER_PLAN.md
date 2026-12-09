@@ -64,3 +64,6 @@ All four remediation handovers accepted in preparation scope. Conditional one-at
 
 ### R4 signed APT recovery
 Owner authorized successor, offline source review passed, four signatures validated, signed package index size mismatch stopped preflight (exit100). Build/push/scan and R5–R8 NOT_RUN. One conditional narrow recovery after no-effect proof and fresh Owner receipt; no security bypass. See Issue #109.
+
+### R4 binary epoch remediation
+Signed APT index recovered, exact binary package version gate stopped on bsdutils epoch mismatch. Recovery consumed; all build/deploy stages still blocked. F/B/G targeted complete per-binary lock review only; new mutation scope HOLD and lifecycle decision required if not immediate. See Issue #109 and ledger.
