@@ -1,0 +1,7 @@
+# DEV identity — plan only
+
+Separate local Terraform root/state from environments/dev (network already applied and accepted). Do not import, copy, modify, or move network state. Base network candidate 64164ddd8caddf4a2fbb1abf2971eabe9a641e03 preserved byte-for-byte. Expected 3 creates: EC2 runtime role, SSM managed policy attachment and instance profile. No IAM user, access key, admin policy, PassRole grant, ECR/CloudWatch permissions, operator role modification, compute, DB, or network changes.
+
+The AWS-managed AmazonSSMManagedInstanceCore policy is a bootstrap baseline, not a complete least-privilege certification; includes permissions beyond interactive sessions (including Parameter Store reads). No application secrets accessible under this role should be assumed isolated merely by name. Review policy document and application/container access to IMDS before deployment; narrow role and operator/session permissions with later evidence. EC2 service trust only. ECR pull and CloudWatch permissions deferred until resource names and scope approved. IAM is global; provider Sydney and account guard still enforced. Actual SCP/Free Plan create capability unknown.
+
+Use isolated checkout, Terraform 1.17.3/AWS 6.43.0, same temporary credential bridge. Account ID supplied locally. fmt/init/validate/plan only. Retain exact candidate, provider lockfile, saved plan hash privately; no apply or destroy without separate approval. No production change.
