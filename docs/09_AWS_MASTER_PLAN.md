@@ -1,5 +1,5 @@
 # SPORTS-AWS — Master Plan and status
-Updated 2026-12-09 (ICT) | Owner-approved architecture direction | DOCUMENTATION ONLY / AWS LAB IN PROGRESS / PRODUCTION NO-GO
+Updated 2026-12-09 (ICT) | Owner-approved architecture direction | DOCUMENTATION ONLY / CREDIT LAB CLEANUP ACCEPTED (BOUNDED) / FOUNDATION NEXT / PRODUCTION NO-GO
 
 This is the authoritative AWS workstream index, not a replacement for [Sports Master Plan](01_MASTER_PLAN.md). No authority to change production, main application, migrations, EOP/E4A or performance implementation. Owner approved the design in chat on 2026-12-09. Provisioning, runtime work, spend above the stated lab envelope and production release require separate gates.
 
@@ -18,7 +18,7 @@ Target AWS V1: modular monolith, single EC2 Docker runtime, RDS PostgreSQL 17.x 
 | ID | Work | Owner/team | Exit evidence | Status |
 |---|---|---|---|---|
 | AWS-00 | Free Plan, identity/MFA, $10 alert budget | Owner/A | account UI, MFA enrollment, budget | OWNER_EVIDENCE_PARTIAL |
-| AWS-01 | Credit labs DynamoDB/Lambda/EC2/RDS | Owner | actual rewards, inventory cleanup | IN_PROGRESS |
+| AWS-01 | Credit labs DynamoDB/Lambda/EC2/RDS | Owner | Owner reports $200 credit; known Sydney lab cleanup accepted; read-only inventory and billing follow-up | PASS_BOUNDED |
 | AWS-02 | Exact stack and provider compatibility | B/F/D | PG17 minor, extensions/dependencies, roles, Flyway validate, exact SHA | SOURCE_REVIEW_PARTIAL |
 | AWS-03 | Network/identity/cost design + approved IaC plan | A | topology, terraform plan, cost estimate, no prod targets | PENDING |
 | AWS-04 | Isolated EC2/RDS smoke, separate synthetic data | A/F/G | image digest, health, private TLS DB, 20 migrations, no production credentials | PENDING |
@@ -34,8 +34,8 @@ Target AWS V1: modular monolith, single EC2 Docker runtime, RDS PostgreSQL 17.x 
 No schedule commitment; sequence is gate-driven. G coordinates the single heavy Mac executor; EOP E2/E3 priority and existing E4A execution rules are unchanged. Use idle slots only when approved. Do not rerun accepted F02 or security/DR gates without cause. AWS labs cannot satisfy #108 baseline automatically or authorize Phase 1. See [#108 PM scope](https://github.com/vonghiazzz/sports-session-platform/issues/108#issuecomment-7512229257) and [#102 priorities](https://github.com/vonghiazzz/sports-session-platform/issues/102#issuecomment-7512566785).
 
 ## Immediate next action
-Owner is at RDS creation flow, previous Easy create selected PG18.3. If not yet created, Full configuration -> PostgreSQL 17.x offered in current region/account -> Free tier -> db.t4g.micro if available -> Single-AZ -> private -> encryption -> 20 GiB gp3 if offered -> review price/defaults; no upgrade/Advanced Features just to unlock lab. If PG17 unavailable, record blocker; PG18 lab is optional credit-only, not compatibility acceptance. If already created, do not downgrade; confirm status/reward then clean up or use only under PG18 test authorization. Inspect actual Explore AWS reward totals before counting any reward. Do not leave RDS running unattended.
-No AWS application deployment yet. See QA and operations for exact gates.
+AWS-CLEANUP-01 accepted within identified lab scope on 2026-12-09 ICT, based on Owner screenshots and confirmations, not a live account-wide audit. Owner reports $200 credit; keep Free Plan and $10 budget. No need to repeat reward labs or create RDS now.
+Start AWS-FOUNDATION-01 under AWS-00: verify account identity/access model, MFA recovery, current plan and budget alert; install/check AWS CLI v2 on Mac, use supported short-lived interactive credentials, verify identity locally and perform read-only inventory across previously used regions. Do not share credentials or account identifiers. Check current billing after reporting delay and review any remaining resources; do not delete unknown/shared resources. Retain standard rds-monitoring-role; review scoped trust before reuse. No paid upgrade, long-lived root access keys, Terraform apply, EC2/RDS provisioning or production changes. Next AWS-02/03 compatibility, region/cost and IaC review remain gated. No AWS application deployment yet.
 
 ## Change control
 For every change record date, decision ID, exact before/after baseline, scope, rationale, dependencies, risk, cost delta, rollback, evidence link, owner, approval and status in [decision log](aws/DECISIONS_AND_EVIDENCE.md). Update this index and affected canonical doc in the same docs PR. Technical/runtime evidence outranks plans. No fabricated PASS; use PROPOSED, PENDING, BLOCKED, PASS_BOUNDED, FAIL, ACCEPTED, SUPERSEDED. Keep history append-only. No secrets or player PII in GitHub. Docs only: use [skip render] and affected-project skipping; do not manually deploy, and verify provider trigger results before merging.
