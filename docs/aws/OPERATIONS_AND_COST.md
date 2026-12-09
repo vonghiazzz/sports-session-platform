@@ -59,3 +59,5 @@ A #7547952098: revised conditional projection USD3.00302 (USD3 prior plus 1GB in
 R4 successor Owner receipt #7548751061 projection USD3.01, Free Plan/credits USD200 displayed and unfiltered CE USD0, actual gross lag; observed CPU surplus zero only in sampled period. APT preflight STOP #7549294408. Fresh cost/slot/deadline check before any conditional recovery, no automatic extension or lifecycle.
 
 G #7550165766 fresh Owner projection USD3.01, gross lag, no surplus charged in 36 observed samples each; recovery #7550384307 STOP, no further image produced per stage evidence. Recommend explicit stop-both lifecycle decision if correction cannot proceed immediately; no automatic lifecycle change or extension.
+
+R4 binary-lock candidate review accepted. Prior USD3.01 forecast stale for new lease; obtain current cost/CPU/Free Plan receipt, preserve USD5 gross stop and original lab deadline Dec10 15:51 ICT. No automatic lifecycle extension or cleanup.

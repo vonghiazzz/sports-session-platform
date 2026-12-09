@@ -70,3 +70,6 @@ Signed APT index recovered, exact binary package version gate stopped on bsdutil
 
 ### R4 binary inventory actual gate
 G full 108-package inventory, 13 exact target candidates, signed metadata and simulation accepted bounded. F/B independent final lock review and G integration remain pending; no build or cloud mutation grant. See Issue #109 and ledger.
+
+### R4 binary lock final review accepted
+F/B/G review accepted. Exact 13-row lock and offline tests accepted bounded; conditional one-attempt execution scope, fresh Owner receipt and final executable integrity pending. No actual security PASS or deployment. See Issue #109.
