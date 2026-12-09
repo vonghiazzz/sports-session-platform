@@ -58,3 +58,6 @@ Owner final R2–R8 scope accepted #7546672824. R2 first attempt stopped at inte
 
 ### R4 security remediation
 R2 and R3 actual PASS bounded, R4 push accepted, R4 security FAIL (18 HIGH, 11 MEDIUM, 8 LOW, no CRITICAL reported), R4 pull/R5–R8 blocked/not run. F/B/A targeted parallel remediation preparation; G integrates; no further mutation until new exact successor and Owner grant. See Issue #109 and ledger.
+
+### R4 successor review accepted
+All four remediation handovers accepted in preparation scope. Conditional one-attempt successor scope ready; fresh Owner cost/scope, signed source and executable integrity gates pending. R4 security remains FAIL until successor COMPLETE zero HIGH/CRITICAL. Continue R4 pull–R8 only after scan acceptance. See Issue #109.
