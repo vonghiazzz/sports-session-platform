@@ -55,3 +55,6 @@ Owner scope intent received; exact quote/cost review and explicit final executio
 
 ### R2 execution recovery
 Owner final R2–R8 scope accepted #7546672824. R2 first attempt stopped at interactive handoff, R3–R8 NOT_RUN; PM permits one conditional narrow resume after actual no-effect host verification and linked attempt receipt. See ledger and Issue #109.
+
+### R4 security remediation
+R2 and R3 actual PASS bounded, R4 push accepted, R4 security FAIL (18 HIGH, 11 MEDIUM, 8 LOW, no CRITICAL reported), R4 pull/R5–R8 blocked/not run. F/B/A targeted parallel remediation preparation; G integrates; no further mutation until new exact successor and Owner grant. See Issue #109 and ledger.
