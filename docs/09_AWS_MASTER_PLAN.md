@@ -73,3 +73,6 @@ G full 108-package inventory, 13 exact target candidates, signed metadata and si
 
 ### R4 binary lock final review accepted
 F/B/G review accepted. Exact 13-row lock and offline tests accepted bounded; conditional one-attempt execution scope, fresh Owner receipt and final executable integrity pending. No actual security PASS or deployment. See Issue #109.
+
+### R4 final execution intake accepted
+G final binary-lock executable and actual read-only intake accepted bounded. Fresh Owner cost/scope receipt remains only outstanding intake item; intake freshness expires Dec10 09:58:49 ICT. Existing conditional PM authority unchanged, actual successor and R5–R8 NOT_RUN. See Issue #109.
