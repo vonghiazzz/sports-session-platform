@@ -82,3 +82,6 @@ Successor immutable image scan COMPLETE HIGH0/CRITICAL0 accepted; master authent
 
 ### R5 catalog gate accepted
 AWS_R5_READONLY_CATALOG_VERIFIED bounded actual Owner evidence. Fresh baseline for approved bootstrap; G exact continuation and fresh Owner R5–R8 grant pending. R1–R4 preserved, no database writes yet. See Issue #109.
+
+### R5 configuration query STOP
+Sixth attempt: master auth/TLS and inline catalog PASS, bootstrap line4 rds.force_ssl unrecognized; state and fifth evidence intact. D/B/G targeted equivalence review only; no mutation grant. R6–R8 NOT_RUN.

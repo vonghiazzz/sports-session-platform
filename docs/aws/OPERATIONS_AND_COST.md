@@ -65,3 +65,5 @@ R4 binary-lock candidate review accepted. Prior USD3.01 forecast stale for new l
 Dec10 09:29 ICT G final intake reports EC2 running/RDS available and 211 CPU samples each, zero charged surplus in observed window; fresh billing receipt pending. USD3.01 last projection not current certification. Decision buffer 14:51, lab deadline 15:51 ICT, no extension; seek explicit stop-both if no safe immediate execution.
 
 Dec10 R4 successor security scan PASS and R5 authentication STOP; last Owner projection USD3.01/gross lag, current cost not verified. One focused read-only R5 recovery only; fresh cost and scope before any write, deadline and decision buffer unchanged; no automatic lifecycle.
+
+Dec10 sixth attempt STOP, Owner unfiltered billing USD3.01 entry ambiguous vs prior display USD0; reconcile actual latest billing separately from projected gross before any fresh lease. No budget/deadline extension; decision buffer14:51, deadline15:51 ICT.
