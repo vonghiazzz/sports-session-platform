@@ -79,3 +79,6 @@ G final binary-lock executable and actual read-only intake accepted bounded. Fre
 
 ### R4 security scan PASS; R5 authentication STOP
 Successor immutable image scan COMPLETE HIGH0/CRITICAL0 accepted; master authentication failed before bootstrap SQL in that connection. State integrity PASS reported. Read-only R5 catalog/secret binding recovery authorized, no database writes yet; exact runner continuation and fresh Owner grant required. R6–R8 NOT_RUN. See Issue #109.
+
+### R5 catalog gate accepted
+AWS_R5_READONLY_CATALOG_VERIFIED bounded actual Owner evidence. Fresh baseline for approved bootstrap; G exact continuation and fresh Owner R5–R8 grant pending. R1–R4 preserved, no database writes yet. See Issue #109.
