@@ -76,3 +76,6 @@ F/B/G review accepted. Exact 13-row lock and offline tests accepted bounded; con
 
 ### R4 final execution intake accepted
 G final binary-lock executable and actual read-only intake accepted bounded. Fresh Owner cost/scope receipt remains only outstanding intake item; intake freshness expires Dec10 09:58:49 ICT. Existing conditional PM authority unchanged, actual successor and R5–R8 NOT_RUN. See Issue #109.
+
+### R4 security scan PASS; R5 authentication STOP
+Successor immutable image scan COMPLETE HIGH0/CRITICAL0 accepted; master authentication failed before bootstrap SQL in that connection. State integrity PASS reported. Read-only R5 catalog/secret binding recovery authorized, no database writes yet; exact runner continuation and fresh Owner grant required. R6–R8 NOT_RUN. See Issue #109.
