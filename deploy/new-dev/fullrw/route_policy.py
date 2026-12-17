@@ -136,7 +136,7 @@ def _pattern(template):
         escaped = escaped.replace(re.escape("{" + token + "}"), "(?:" + expression + ")")
     if re.search(r"\\\{[A-Za-z][A-Za-z0-9]*\\\}", escaped):
         raise ValueError("unknown route placeholder")
-    return re.compile(r"\\A" + escaped + r"\\Z")
+    return re.compile(r"\A" + escaped + r"\Z")
 
 COMPILED = tuple((label, method, _pattern(template)) for label, method, template in ROUTES)
 assert len(ROUTES) == len({(method, template) for _, method, template in ROUTES})
