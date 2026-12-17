@@ -1,0 +1,2 @@
+# ADR-001 HITL SDD governance
+Accepted by Owner for documentation-only implementation 2026-12-17. Use GitHub Markdown/JSON registry and human-mediated handoffs first; defer autonomous orchestration frameworks. One canonical candidate owner G; independent review; fail-closed evidence and approval. Alternatives: continued chat-only coordination (context drift), full autonomous framework (complexity). Consequences: manual synchronization initially, explicit provenance and task dependencies. No application changes or release authorization.

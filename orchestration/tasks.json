@@ -1,0 +1,135 @@
+{
+  "as_of": "2026-12-17",
+  "policy": "CODEX_CALL=NONE; FULL_BUSINESS_RW=HOLD",
+  "tasks": [
+    {
+      "id": "GEM-002",
+      "owner": "Gemini",
+      "state": "BLOCKED",
+      "dependencies": [],
+      "blocker": "Actual reviewed G/D patch bodies missing",
+      "acceptance": "Compare exact shared datasource implementation, isolation and guards; no third candidate",
+      "sdd": [
+        "SDD-04",
+        "SDD-09"
+      ]
+    },
+    {
+      "id": "G-RECONCILE",
+      "owner": "G",
+      "state": "READY",
+      "dependencies": [],
+      "acceptance": "Reconcile G/D overlap and H patch; independent review and fresh manifest admission before runtime",
+      "sdd": [
+        "SDD-04",
+        "SDD-07"
+      ]
+    },
+    {
+      "id": "B-HANDOFF",
+      "owner": "G",
+      "state": "BLOCKED",
+      "dependencies": [],
+      "blocker": "Manual secret/proxy review and authorized sharing",
+      "acceptance": "Reviewed gateway source delivered to B",
+      "sdd": [
+        "SDD-06"
+      ]
+    },
+    {
+      "id": "G-RUNTIME",
+      "owner": "G",
+      "state": "BLOCKED",
+      "dependencies": [
+        "G-RECONCILE"
+      ],
+      "blocker": "Fresh PM admission and bounded Mac execution",
+      "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts and cleanup",
+      "sdd": [
+        "SDD-04"
+      ]
+    },
+    {
+      "id": "AC-REGRESSION",
+      "owner": "G",
+      "state": "BLOCKED",
+      "dependencies": [
+        "G-RUNTIME"
+      ],
+      "acceptance": "A/C selectors actual tests, zero silent skips",
+      "sdd": [
+        "SDD-03",
+        "SDD-09"
+      ]
+    },
+    {
+      "id": "B-SECURITY",
+      "owner": "B",
+      "state": "BLOCKED",
+      "dependencies": [
+        "B-HANDOFF",
+        "G-RUNTIME"
+      ],
+      "acceptance": "Actual Host isolation and gateway negative tests",
+      "sdd": [
+        "SDD-06"
+      ]
+    },
+    {
+      "id": "H-BROWSER",
+      "owner": "H",
+      "state": "BLOCKED",
+      "dependencies": [
+        "G-RECONCILE",
+        "G-RUNTIME"
+      ],
+      "acceptance": "H01-H05 and browser adapters actual evidence",
+      "sdd": [
+        "SDD-07"
+      ]
+    },
+    {
+      "id": "E-FINANCE",
+      "owner": "E",
+      "state": "BLOCKED",
+      "dependencies": [
+        "G-RUNTIME",
+        "H-BROWSER"
+      ],
+      "acceptance": "FIN-R3-PG01..14 actual evidence",
+      "sdd": [
+        "SDD-08"
+      ]
+    },
+    {
+      "id": "F-PERF",
+      "owner": "F",
+      "state": "BLOCKED",
+      "dependencies": [
+        "AC-REGRESSION",
+        "B-SECURITY",
+        "E-FINANCE"
+      ],
+      "acceptance": "Actual 2H60/3H90 measurements",
+      "sdd": [
+        "SDD-09"
+      ]
+    },
+    {
+      "id": "OWNER-UAT",
+      "owner": "Owner",
+      "state": "BLOCKED",
+      "dependencies": [
+        "AC-REGRESSION",
+        "B-SECURITY",
+        "H-BROWSER",
+        "E-FINANCE",
+        "F-PERF"
+      ],
+      "acceptance": "Explicit UAT and separate release decision",
+      "sdd": [
+        "SDD-11"
+      ]
+    }
+  ]
+}

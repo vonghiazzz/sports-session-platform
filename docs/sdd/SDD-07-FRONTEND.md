@@ -1,0 +1,2 @@
+# SDD-07 Frontend
+H owns UI consumption; G owns shared realtime integration. H01 stale/failed ACK cache fail closed; H02 shared synchronous start lock; H03 prepared edit controls disabled; H04 explicit arrive readback without implied ACK; H05 distinct plan/manual routes and no auto-start. H incremental 10-file patch and executable tests delivered, not integrated or runtime verified. Finance browser PG04/06 adapters must use real disposable API. https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7808947983.

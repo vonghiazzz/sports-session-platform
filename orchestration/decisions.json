@@ -1,0 +1,17 @@
+{
+  "decisions": [
+    {
+      "id": "SPORTS-ARCH-001",
+      "status": "OWNER_APPROVED",
+      "date": "2026-12-17",
+      "scope": "documentation-only branch, AGENTS.md, SDD, task registry, Gemini Review Packet",
+      "exclusions": [
+        "application mutation",
+        "merge",
+        "deploy",
+        "live DB",
+        "Codex"
+      ]
+    }
+  ]
+}

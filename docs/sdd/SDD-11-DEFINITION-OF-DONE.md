@@ -1,0 +1,2 @@
+# SDD-11 Definition of Done
+Task DONE requires accepted requirement, exact baseline, scoped changes, independent review, applicable actual gates, evidence and PM acceptance. Release requires separate Owner GO. Governance acceptance requires complete registry, one canonical candidate, explicit blockers, source/evidence traceability and resumable agent handoff. Current docs are initial drafts; unresolved source contracts and runtime tests remain open. No automatic admission from document approval.

@@ -1,0 +1,2 @@
+# SDD-08 Finance
+Preserve Finance V2.3 unified collected row, draft safety, reconciliation and historical integrity. R04 duplicate physical payment/shuttle writes and audit on retry, stale snapshot and save/close race require actual reproduction; no unapproved API/schema fix. FIN-R3-PG01..14 actual 0/14 at checkpoint; PG03/04/06/09/10/11/12/13/14 blocked or partial. Require deterministic barriers, persisted snapshots, ACL and browser evidence. https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7806035950.

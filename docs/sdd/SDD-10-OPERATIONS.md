@@ -1,0 +1,2 @@
+# SDD-10 Operations
+NEW DEV only; preserve OLD DEV and existing sessions. Historical Render/Vercel/Supabase docs do not prove current topology. AWS/Lightsail runtime identity and active-session safety must be freshly verified before any release. No deploy, merge, live DB, cost increase or privilege change under governance approval. PR110 remains excluded. Rollback must be rehearsed on isolated fixture and tied to exact artifact; production rollback and release require separate Owner GO. Historical ../04_DEPLOYMENT_AND_OPERATIONS.md.

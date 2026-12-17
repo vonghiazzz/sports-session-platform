@@ -1,0 +1,36 @@
+{
+  "as_of": "2026-12-17",
+  "main": {
+    "commit": "24e8bfe17e93bd4d3028008fa8205afde3d39d7c",
+    "classification": "REFERENCE_ONLY"
+  },
+  "canonical": {
+    "files": 729,
+    "manifest": "89525ae2757d1685273ad513a7a4772e2279b8131465307ade51d7fb795d99dd",
+    "archive": "74cad3c1bfaea78e750147a92e1844bdab01b7a8c995ccadbdaee83edb08bc44",
+    "admission": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7805702261",
+    "scope": "DISPOSABLE_ONLY"
+  },
+  "alternatives": [
+    {
+      "owner": "G",
+      "files": 730,
+      "manifest": "9c0486c08a55c08d91686ab4421172168b5de2dfb95b25a13c3e19c1f02b4bc8",
+      "receipt": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7808877841",
+      "status": "UNADMITTED"
+    },
+    {
+      "owner": "D",
+      "files": 732,
+      "manifest": "8a9549a2a67a20759f1da001e543f5b7f97c87161a7983c6a3a23cb4424b1feb",
+      "receipt": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7808937105",
+      "status": "UNADMITTED"
+    },
+    {
+      "owner": "H",
+      "patch": "12ad3b3d0a56c9c9dcf968b8e308204712d76f7b19dec843e1edbef9bc3b325a",
+      "receipt": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7808947983",
+      "status": "UNADMITTED"
+    }
+  ]
+}
