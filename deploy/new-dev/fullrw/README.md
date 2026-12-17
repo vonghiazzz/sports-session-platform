@@ -2,7 +2,7 @@
 
 PM authorization: [Issue #109 / #7794763619](https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7794763619).
 
-This branch is a non-deployable implementation handoff. It does **not** authorize widening the accepted Lifecycle R3 gateway or existing database privileges. Owner-active session (26 participants, 4 courts) is preserved by leaving NEW DEV untouched.
+This branch contains `route_policy.py` and `test_route_policy.py`, a non-deployable fail-closed implementation candidate. It does **not** authorize widening the accepted Lifecycle R3 gateway or existing database privileges. Owner-active session (26 participants, 4 courts) is preserved by leaving NEW DEV untouched.
 
 ## Implemented offline candidate
 
@@ -10,7 +10,7 @@ A Python route-policy module with 24 exact method/path business mutation routes,
 
 Archive SHA256: `606a841d456595d9926ee786b5a6af9f5efc9b6f6e9b67bbfd44b68ebe179efd`.
 
-Actual local result: 4 unittest classes PASS; 24/24 exact route classification PASS, malformed/nonexistent methods and paths rejected, all routes continue to DENY even when an untrusted client claims attestation. `MANIFEST.sha256` 4/4 PASS. No backend build, database tests, remote activation, or production mutation was performed. This branch is an auditable coordination record, **not** a substitute for committing, reviewing and integrating the packaged Python source.
+Actual local result: 4 unittest classes PASS; 24/24 exact route classification PASS, malformed/nonexistent methods and paths rejected, all routes continue to DENY even when an untrusted client claims attestation. `MANIFEST.sha256` 4/4 PASS. No backend build, database tests, remote activation, or production mutation was performed. The companion ChatGPT archive contains a fuller offline policy/evidence model; the GitHub candidate is deliberately always-deny. GitHub branch tests have **not** run in an authenticated CI environment in this delivery; offline archive tests are separate evidence. Neither source is wired into the live gateway.
 
 ## Required integrations before admission
 
