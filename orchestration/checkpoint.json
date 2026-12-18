@@ -1,12 +1,12 @@
 {
-  "as_of": "2026-12-18T19:48:54+07:00",
+  "as_of": "2026-12-18T20:08:19+07:00",
   "pm_orchestrator": "Gemini (Terminal-first)",
   "workspace": "/Users/tannghiavo/sports-pm-workspace",
   "evidence_dir": "/Users/tannghiavo/sports-pm-evidence",
   "repo": "vonghiazzz/sports-session-platform",
   "issue": 109,
-  "issue_comments_total": 782,
-  "latest_comment_id": 7840790543,
+  "issue_comments_total": 784,
+  "latest_comment_id": 7841108340,
   "pm_takeover_receipt": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7829450057",
   "governance_commit_sha": "83aff6da79effbb0325cad1d84f5ad008102c344",
   "branch": "docs/sdd-agent-governance",
@@ -19,15 +19,15 @@
   },
   "p0": {
     "id": "R4Q",
-    "status": "READY_FOR_G_R4Q_SEED_FIX",
+    "status": "PENDING_ARCH_R4Q_REREVIEW",
     "finding": "DE_AUDIT_TWO_COL_DELTA_PARTICIPANT_CODE_AND_ACCESS_TOKEN",
     "legacy_freeze": "OWNER_CONFIRMED",
     "source_manifest_sha256": "73e0fb89d9c7d5f32de75fee01539e7b1fb50daf988d26bb60328bf993c2e464",
-    "execution_bundle_sha256": "8f2c6d6f3f263c54f0e30e519ade80892c6b097243d603d557003e5e5c7fa574",
-    "delivery_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7837072643",
-    "d_audit_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7834709132",
+    "execution_bundle_sha256": "2713d769ba1e30ae24f50c56b5cf0be288e4c7ecc0ea1c3490d10ff61c1e8f3d",
+    "delivery_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7841108340",
+    "d_audit_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7840790543",
     "arch_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7836733395",
-    "runtime": "R4P_MIGRATE_20_V18_PASS_HOLD_FINANCE_SEED"
+    "runtime": "NOT_RUN"
   },
   "p1": {
     "id": "SPORTS-ARCH-003",

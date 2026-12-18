@@ -441,7 +441,7 @@
     {
       "id": "G-R4Q-SEED-FIX",
       "owner": "G",
-      "state": "READY",
+      "state": "DONE",
       "dependencies": [
         "DE-R4Q-SEED-AUDIT"
       ],
@@ -452,21 +452,24 @@
       ],
       "evidence_refs": [
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7840781595",
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7840790543"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7840790543",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7841108340"
       ]
     },
     {
       "id": "ARCH-R4Q",
       "owner": "ChatGPT",
-      "state": "BLOCKED",
+      "state": "READY",
       "dependencies": [
         "G-R4Q-SEED-FIX"
       ],
-      "blocker": "Awaiting Team G R4Q bundle submission",
-      "acceptance": "Bounded static re-review of R4Q fixture-only seed-finance.sql delta and new bundle SHA256; do not repeat accepted R4K..R4P checks",
+      "acceptance": "Bounded static re-review of R4Q fixture-only seed-finance.sql delta (bundle 2713d769ba1e30ae24f50c56b5cf0be288e4c7ecc0ea1c3490d10ff61c1e8f3d, patch eb6952f0ae35cce5e2af3605467d3ab5d916943c7f83f0b9225dfc89ba467879); do not repeat accepted R4K..R4P checks",
       "sdd": [
         "SDD-04",
         "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7841108340"
       ]
     }
   ],
