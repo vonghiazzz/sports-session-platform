@@ -246,26 +246,31 @@
     {
       "id": "G-R4N-FIX",
       "owner": "G",
-      "state": "READY",
+      "state": "REVIEW",
       "dependencies": [],
       "acceptance": "Bounded execution-support correction (R4N): final-server TCP readiness (-h 127.0.0.1), authenticated bounded read-only version probe (server_version_num=170012), credential-safe diagnostics, no retry of mutating init SQL, targeted offline tests, preserve 738 files/manifest, publish new bundle SHA256",
       "sdd": [
         "SDD-04",
         "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7833122277"
       ]
     },
     {
       "id": "ARCH-R4N",
       "owner": "ChatGPT",
-      "state": "BLOCKED",
+      "state": "READY",
       "dependencies": [
         "G-R4N-FIX"
       ],
-      "blocker": "Awaiting Team G R4N submission and bundle SHA256",
-      "acceptance": "Bounded static re-review of R4N PG readiness/version-probe fix and new bundle SHA256; do not repeat accepted R4K/R4L/R4M checks",
+      "acceptance": "Bounded static re-review of R4N PG readiness/version-probe fix and new bundle SHA256 26e1c318f492e650689b861609b9d2cd2a93b10758e15e5c11e12afeffd5d24e; do not repeat accepted R4K/R4L/R4M checks",
       "sdd": [
         "SDD-04",
         "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7833122277"
       ]
     }
   ],
