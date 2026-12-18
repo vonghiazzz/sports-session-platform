@@ -213,26 +213,31 @@
     {
       "id": "G-R4M-FIX",
       "owner": "G",
-      "state": "READY",
+      "state": "REVIEW",
       "dependencies": [],
       "acceptance": "Minimal execution-support correction (R4M) for other_fixtures() full vs truncated Docker container ID comparison; preserve 738 candidate files/manifest, competing fixture rejection, owned-only cleanup, targeted regression tests; publish new bundle SHA256",
       "sdd": [
         "SDD-04",
         "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7832589961"
       ]
     },
     {
       "id": "ARCH-R4M",
       "owner": "ChatGPT",
-      "state": "BLOCKED",
+      "state": "READY",
       "dependencies": [
         "G-R4M-FIX"
       ],
-      "blocker": "Awaiting Team G R4M submission and bundle SHA256",
-      "acceptance": "Bounded static re-review of R4M container ID normalization fix and new bundle SHA256; do not repeat accepted R4K/R4L checks",
+      "acceptance": "Bounded static re-review of R4M container ID normalization fix and new bundle SHA256 70df21c36eb79357e18ab47e3e1fe8e0b738434995c46147e7cbd5a9c7d992e4; do not repeat accepted R4K/R4L checks",
       "sdd": [
         "SDD-04",
         "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7832589961"
       ]
     }
   ],

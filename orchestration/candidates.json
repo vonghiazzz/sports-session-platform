@@ -34,22 +34,22 @@
     }
   ],
   "current_review": {
-    "id": "R4M_PENDING",
+    "id": "R4M",
     "supersedes": "R4L",
     "source_files": 738,
     "source_manifest_sha256": "f24c607318167c28e454cae86c5d0fdb7ba7b33663a605a93051a324c74f1f10",
-    "execution_bundle_sha256": "9f5cb3e7488d7a6a9d8956345c1415f26289be8aaeb77e34da5509eff72037bc",
-    "incremental_patch_sha256": "ebbd2ff22e2126129ac2ecdc7f0cfb16da066a48469dc0f561f839bd918b70e1",
-    "review_packet_sha256": "856db3b75379e9333f5eecd51ba9c4af851a3a503a4614075db5f766a7972c92",
-    "delivery_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7829558173",
+    "execution_bundle_sha256": "70df21c36eb79357e18ab47e3e1fe8e0b738434995c46147e7cbd5a9c7d992e4",
+    "incremental_patch_sha256": "e86117960955e73d2b7ba690bbb42fa3230ed9608cc97eca029e5a4f3c1bb622",
+    "review_packet_sha256": "b04906c1446b348f26948368e72bf9b8acd06bda213141564344567a5ac3b8cc",
+    "delivery_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7832589961",
     "admission": "HOLD",
     "legacy_freeze": "OWNER_CONFIRMED",
-    "runtime": "R4L_HOLD_TWICE_OTHER_FIXTURES_ID_MISMATCH",
+    "runtime": "NOT_RUN",
     "d_review": "PASS_STATIC",
     "gemini_review": "STATIC_PASS",
     "gemini_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7828176196",
-    "arch_review": "PENDING_R4M_SUBMISSION",
-    "arch_review_blocker": "R4L other_fixtures() full vs truncated Docker container ID mismatch",
-    "arch_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7829673445"
+    "arch_review": "PENDING_R4M_REREVIEW",
+    "arch_review_blocker": "Awaiting ChatGPT ARCH-R4M bounded static re-review",
+    "arch_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7832589961"
   }
 }
