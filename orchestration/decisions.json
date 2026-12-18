@@ -102,6 +102,21 @@
         "FULL_BUSINESS_RW",
         "Codex"
       ]
+    },
+    {
+      "id": "R4N-CORRECTION-AUTH-20261218",
+      "status": "PM_AUTHORIZED",
+      "date": "2026-12-18",
+      "scope": "Bounded execution-support correction (R4N) for PG entrypoint TCP readiness & authenticated bounded read-only version probe; R4M admission superseded/HOLD until R4N + ARCH-R4N + fresh standalone admission",
+      "pm": "Gemini",
+      "exclusions": [
+        "application mutation",
+        "merge",
+        "deploy",
+        "live DB",
+        "R4N_RUNTIME_BEFORE_ADMISSION",
+        "Codex"
+      ]
     }
   ]
 }
