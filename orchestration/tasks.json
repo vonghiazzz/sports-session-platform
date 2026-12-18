@@ -279,38 +279,47 @@
     {
       "id": "A-R4O-TEST-FIX",
       "owner": "A",
-      "state": "READY",
+      "state": "DONE",
       "dependencies": [],
       "acceptance": "Inspect and fix MatchmakingRecommendationAcceptanceServiceTest.java:378 constructor call (8 MatchService args including MatchPlanRepository); preserve business assertions and production constructors",
       "sdd": [
         "SDD-03",
         "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7833672821"
       ]
     },
     {
       "id": "C-R4O-CONTRACT-CONFIRM",
       "owner": "C",
-      "state": "READY",
+      "state": "DONE",
       "dependencies": [],
       "acceptance": "Confirm current 8-dependency MatchService constructor contract and MatchPlanRepository behavior for R4O test fixture fix",
       "sdd": [
         "SDD-03",
         "SDD-05"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7833677090"
       ]
     },
     {
       "id": "G-R4O-INTEGRATE",
       "owner": "G",
-      "state": "BLOCKED",
+      "state": "READY",
       "dependencies": [
         "A-R4O-TEST-FIX",
         "C-R4O-CONTRACT-CONFIRM"
       ],
-      "blocker": "Awaiting Team A test-source fix and Team C MatchService contract confirmation",
       "acceptance": "Integrate approved A/C test-source delta only, add pre-fixture testCompile gate, verify full backend testCompile PASS, run targeted offline A/C tests where supported, publish new canonical source manifest and R4O execution bundle SHA256",
       "sdd": [
         "SDD-04",
         "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7833672821",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7833677090"
       ]
     },
     {
