@@ -424,7 +424,7 @@
     {
       "id": "DE-R4Q-SEED-AUDIT",
       "owner": "D",
-      "state": "READY",
+      "state": "DONE",
       "dependencies": [],
       "acceptance": "Team D and Team E inspect all INSERTs, required columns, and constraints in reference/d/sql/seed-finance.sql (and any downstream reference/d/sql/*.sql) against canonical V18 schema; confirm participant_code fix and check for any other missing columns/constraints",
       "sdd": [
@@ -433,21 +433,26 @@
       ],
       "evidence_refs": [
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7837109672",
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7837133664"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7837133664",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7840781595",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7840790543"
       ]
     },
     {
       "id": "G-R4Q-SEED-FIX",
       "owner": "G",
-      "state": "BLOCKED",
+      "state": "READY",
       "dependencies": [
         "DE-R4Q-SEED-AUDIT"
       ],
-      "blocker": "Awaiting Team D & Team E full schema/constraint review of reference/d/sql/seed-finance.sql",
-      "acceptance": "Apply narrow fixture-only reference/d/sql/seed-finance.sql correction approved by D/E; preserve 738 canonical manifest 73e0fb89d9c7d5f32de75fee01539e7b1fb50daf988d26bb60328bf993c2e464, no migration or ACL changes; publish incremental patch + R4Q bundle SHA256",
+      "acceptance": "Apply narrow fixture-only reference/d/sql/seed-finance.sql two-column delta (participant_code + personal_access_token) approved by D/E; preserve 738 canonical manifest 73e0fb89d9c7d5f32de75fee01539e7b1fb50daf988d26bb60328bf993c2e464, no migration or ACL changes; publish incremental patch + R4Q bundle SHA256",
       "sdd": [
         "SDD-04",
         "SDD-08"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7840781595",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7840790543"
       ]
     },
     {
