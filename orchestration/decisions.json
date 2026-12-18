@@ -203,6 +203,23 @@
         "FULL_BUSINESS_RW",
         "Codex"
       ]
+    },
+    {
+      "id": "R4Q-SEED-CORRECTION-AUTH-20261218",
+      "status": "PM_AUTHORIZED",
+      "date": "2026-12-18",
+      "scope": "Narrow fixture-only correction to reference/d/sql/seed-finance.sql (session_participants.participant_code and full D/E schema/constraint audit against canonical V18); R4P admission superseded/HOLD until R4Q + ARCH-R4Q + fresh standalone admission",
+      "pm": "Gemini",
+      "exclusions": [
+        "canonical manifest mutation",
+        "migration SQL mutation",
+        "ACL relaxation",
+        "merge",
+        "deploy",
+        "live DB",
+        "R4Q_RUNTIME_BEFORE_ADMISSION",
+        "Codex"
+      ]
     }
   ]
 }

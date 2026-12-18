@@ -34,22 +34,22 @@
     }
   ],
   "current_review": {
-    "id": "R4P",
-    "supersedes": "R4O",
+    "id": "R4Q_PENDING",
+    "supersedes": "R4P",
     "source_files": 738,
     "source_manifest_sha256": "73e0fb89d9c7d5f32de75fee01539e7b1fb50daf988d26bb60328bf993c2e464",
     "execution_bundle_sha256": "8f2c6d6f3f263c54f0e30e519ade80892c6b097243d603d557003e5e5c7fa574",
     "incremental_patch_sha256": "ec35897b0c0eedf02f1a6221bd2428fdbf39ddc5d4ad055db1f1b9ff26e4e469",
-    "delivery_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7836633107",
-    "admission": "ADMITTED_DISPOSABLE_ONLY",
+    "delivery_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7837072643",
+    "admission": "HOLD",
     "legacy_freeze": "OWNER_CONFIRMED",
-    "runtime": "READY_FOR_G_RUNTIME",
+    "runtime": "R4P_MIGRATE_20_V18_PASS_HOLD_FINANCE_SEED",
     "compile_gate": "PASS_25_OF_25_TARGETED_AC",
     "d_review": "PASS_STATIC",
     "gemini_review": "STATIC_PASS",
     "gemini_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7828176196",
-    "arch_review": "PASS_STATIC",
-    "arch_review_blocker": null,
+    "arch_review": "PENDING_R4Q_SUBMISSION",
+    "arch_review_blocker": "reference/d/sql/seed-finance.sql missing session_participants.participant_code (NOT NULL)",
     "arch_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7836733395"
   }
 }

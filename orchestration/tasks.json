@@ -46,7 +46,7 @@
     {
       "id": "G-RUNTIME",
       "owner": "G",
-      "state": "READY",
+      "state": "BLOCKED",
       "dependencies": [
         "G-RECONCILE",
         "GEM-002",
@@ -61,9 +61,13 @@
         "D-R4P-PREFLIGHT-AUDIT",
         "G-R4P-FIX",
         "ARCH-R4P",
-        "G-R4P-ARCH-FIX"
+        "G-R4P-ARCH-FIX",
+        "DE-R4Q-SEED-AUDIT",
+        "G-R4Q-SEED-FIX",
+        "ARCH-R4Q"
       ],
-      "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts and cleanup under R4P dual-hash admission",
+      "blocker": "R4P MIGRATE_20_V18_TWO_DATABASES PASS + 0 Docker events, but reference/d/sql/seed-finance.sql failed NOT NULL session_participants.participant_code; awaiting D/E seed audit, G R4Q bundle, ARCH-R4Q, and fresh standalone admission",
+      "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts and cleanup under R4Q dual-hash admission",
       "sdd": [
         "SDD-04"
       ],
@@ -415,6 +419,49 @@
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7835861943",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7836561830",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7836633107"
+      ]
+    },
+    {
+      "id": "DE-R4Q-SEED-AUDIT",
+      "owner": "D",
+      "state": "READY",
+      "dependencies": [],
+      "acceptance": "Team D and Team E inspect all INSERTs, required columns, and constraints in reference/d/sql/seed-finance.sql (and any downstream reference/d/sql/*.sql) against canonical V18 schema; confirm participant_code fix and check for any other missing columns/constraints",
+      "sdd": [
+        "SDD-04",
+        "SDD-08"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7837109672",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7837133664"
+      ]
+    },
+    {
+      "id": "G-R4Q-SEED-FIX",
+      "owner": "G",
+      "state": "BLOCKED",
+      "dependencies": [
+        "DE-R4Q-SEED-AUDIT"
+      ],
+      "blocker": "Awaiting Team D & Team E full schema/constraint review of reference/d/sql/seed-finance.sql",
+      "acceptance": "Apply narrow fixture-only reference/d/sql/seed-finance.sql correction approved by D/E; preserve 738 canonical manifest 73e0fb89d9c7d5f32de75fee01539e7b1fb50daf988d26bb60328bf993c2e464, no migration or ACL changes; publish incremental patch + R4Q bundle SHA256",
+      "sdd": [
+        "SDD-04",
+        "SDD-08"
+      ]
+    },
+    {
+      "id": "ARCH-R4Q",
+      "owner": "ChatGPT",
+      "state": "BLOCKED",
+      "dependencies": [
+        "G-R4Q-SEED-FIX"
+      ],
+      "blocker": "Awaiting Team G R4Q bundle submission",
+      "acceptance": "Bounded static re-review of R4Q fixture-only seed-finance.sql delta and new bundle SHA256; do not repeat accepted R4K..R4P checks",
+      "sdd": [
+        "SDD-04",
+        "SDD-09"
       ]
     }
   ],
