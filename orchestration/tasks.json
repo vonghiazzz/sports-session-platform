@@ -53,7 +53,7 @@
         "ARCH-R4K",
         "G-R4K-PROVENANCE"
       ],
-      "blocker": "ARCH-R4K-01 provenance fix, Owner legacy freeze, and explicit dual-hash admission pending",
+      "blocker": "Owner external legacy freeze and explicit dual-hash R4L admission pending (static reviews all PASS)",
       "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts and cleanup",
       "sdd": [
         "SDD-04"
@@ -144,11 +144,10 @@
     {
       "id": "ARCH-R4K",
       "owner": "ChatGPT",
-      "state": "READY",
+      "state": "DONE",
       "dependencies": [
         "G-R4K-PROVENANCE"
       ],
-      "blocker": "Pending bounded static re-review of Team G R4L bundle 9f5cb3e7488d7a6a9d8956345c1415f26289be8aaeb77e34da5509eff72037bc (#7829558173)",
       "acceptance": "Independent static re-review of R4L provenance fix (ARCH-R4K-01) and exact bundle, report to Gemini PM",
       "sdd": [
         "SDD-04",
@@ -157,13 +156,14 @@
       "evidence_refs": [
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7828081311",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7828518157",
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7829558173"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7829558173",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7829673445"
       ]
     },
     {
       "id": "G-R4K-PROVENANCE",
       "owner": "G",
-      "state": "REVIEW",
+      "state": "DONE",
       "dependencies": [],
       "acceptance": "Bind all consumed reference/d support files to approved archive or enforce verified fresh private extraction with full member parity (ARCH-R4K-01); no application source change",
       "sdd": [
