@@ -70,6 +70,21 @@
         "FULL_BUSINESS_RW",
         "Codex"
       ]
+    },
+    {
+      "id": "R4M-CORRECTION-AUTH-20261218",
+      "status": "PM_AUTHORIZED",
+      "date": "2026-12-18",
+      "scope": "Minimal execution-support correction (R4M) for other_fixtures() full vs truncated Docker container ID comparison; R4L admission superseded/HOLD until R4M + ChatGPT bounded re-review + fresh standalone admission",
+      "pm": "Gemini",
+      "exclusions": [
+        "application mutation",
+        "merge",
+        "deploy",
+        "live DB",
+        "R4M_RUNTIME_BEFORE_ADMISSION",
+        "Codex"
+      ]
     }
   ]
 }
