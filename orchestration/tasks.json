@@ -46,17 +46,19 @@
     {
       "id": "G-RUNTIME",
       "owner": "G",
-      "state": "BLOCKED",
+      "state": "READY",
       "dependencies": [
         "G-RECONCILE",
         "GEM-002",
         "ARCH-R4K",
         "G-R4K-PROVENANCE"
       ],
-      "blocker": "Owner external legacy freeze and explicit dual-hash R4L admission pending (static reviews all PASS)",
-      "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts and cleanup",
+      "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts and cleanup under R4L dual-hash admission",
       "sdd": [
         "SDD-04"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7829673445"
       ]
     },
     {
@@ -177,9 +179,9 @@
     {
       "id": "SPORTS-ARCH-003",
       "owner": "ChatGPT",
-      "state": "IN_PROGRESS",
+      "state": "VERIFIED",
       "dependencies": [],
-      "acceptance": "P1 branch consolidation (CONSOL-01..06): snapshot audit COMPLETE (31 assigned: DELETE_CANDIDATE=2, ARCHIVE=9, HOLD=20, artifact=consol-chatgpt-31.json); 3/20 HOLD semantic reviews done (CONSOL-ARCH-01..03, #7829567310), 17 HOLD remaining without delaying P0",
+      "acceptance": "P1 branch consolidation (CONSOL-01..06): 31 snapshot audit COMPLETE + 20/20 HOLD targeted semantic triage COMPLETE (CONSOL-ARCH-01..10); awaiting G final 116-branch lineage/conflict matrix",
       "sdd": [
         "SDD-00",
         "SDD-10"
@@ -187,6 +189,7 @@
       "evidence_refs": [
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7828015199",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7829567310",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7829782125",
         "consol-chatgpt-31.json"
       ]
     },
