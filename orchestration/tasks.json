@@ -307,7 +307,7 @@
     {
       "id": "G-R4O-INTEGRATE",
       "owner": "G",
-      "state": "READY",
+      "state": "DONE",
       "dependencies": [
         "A-R4O-TEST-FIX",
         "C-R4O-CONTRACT-CONFIRM"
@@ -319,21 +319,26 @@
       ],
       "evidence_refs": [
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7833672821",
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7833677090"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7833677090",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7833859491",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7834012126"
       ]
     },
     {
       "id": "ARCH-R4O",
       "owner": "ChatGPT",
-      "state": "BLOCKED",
+      "state": "READY",
       "dependencies": [
         "G-R4O-INTEGRATE"
       ],
-      "blocker": "Awaiting Team G R4O submission and new dual-hash manifest/bundle",
-      "acceptance": "Bounded static re-review of R4O test-source delta, pre-fixture testCompile gate, and new canonical manifest/bundle; do not repeat accepted R4K/L/M/N checks",
+      "acceptance": "Bounded static re-review of R4O test-source delta, pre-fixture testCompile gate, and new canonical manifest 73e0fb89d9c7d5f32de75fee01539e7b1fb50daf988d26bb60328bf993c2e464 / bundle 34498e7266cb055bfe79c7838f188d36ccc9f3606b86671cfd0017c3ca850ce7; do not repeat accepted R4K/L/M/N checks",
       "sdd": [
         "SDD-04",
         "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7833859491",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7834012126"
       ]
     }
   ],
