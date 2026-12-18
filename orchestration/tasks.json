@@ -60,9 +60,10 @@
         "ARCH-R4O",
         "D-R4P-PREFLIGHT-AUDIT",
         "G-R4P-FIX",
-        "ARCH-R4P"
+        "ARCH-R4P",
+        "G-R4P-ARCH-FIX"
       ],
-      "blocker": "R4O hit epoch-0 mtime Maven resource loss (0/20 migration SQLs copied); awaiting R4P consolidated fix, Team D downstream audit, ARCH-R4P, and fresh standalone admission",
+      "blocker": "ARCH-R4P CHANGES_REQUESTED (ARCH-R4P-01 clean execution/JDBC config, ARCH-R4P-02 continuous Docker lifecycle monitoring) + final Mac pre-fixture Maven evidence pending",
       "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts and cleanup under R4P dual-hash admission",
       "sdd": [
         "SDD-04"
@@ -380,18 +381,34 @@
     {
       "id": "ARCH-R4P",
       "owner": "ChatGPT",
-      "state": "READY",
+      "state": "CHANGES_REQUESTED",
       "dependencies": [
         "D-R4P-PREFLIGHT-AUDIT",
         "G-R4P-FIX"
       ],
+      "blocker": "ARCH-R4P-01 (clean Maven/Spring/TC config & JDBC provenance) and ARCH-R4P-02 (continuous Docker event monitoring for transient containers)",
       "acceptance": "Independent bounded review of consolidated R4P correction (bundle 4205f3ee24aec54ef62246a9844eeb7552fd9c7d67414ede8a14cbf5d4a6f924, patch 50f93df71b440677eb534ce6602c6fe9638bf3be5b254358bad9a7a10b8f7d5a, D-P01..D-P09 closure) before fresh standalone runtime admission",
       "sdd": [
         "SDD-04",
         "SDD-09"
       ],
       "evidence_refs": [
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7835315072"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7835315072",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7835449397"
+      ]
+    },
+    {
+      "id": "G-R4P-ARCH-FIX",
+      "owner": "G",
+      "state": "READY",
+      "dependencies": [],
+      "acceptance": "Resolve ARCH-R4P-01 (explicit trusted Maven settings/home isolation, effective Spring/TC config evidence, approved JDBC driver provenance) and ARCH-R4P-02 (continuous Docker lifecycle monitoring per Maven batch, fail closed on gap); preserve 738 canonical manifest 73e0fb89d9c7d5f32de75fee01539e7b1fb50daf988d26bb60328bf993c2e464; publish updated execution bundle SHA256",
+      "sdd": [
+        "SDD-04",
+        "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7835449397"
       ]
     }
   ],

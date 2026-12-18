@@ -48,8 +48,8 @@
     "d_review": "PASS_STATIC",
     "gemini_review": "STATIC_PASS",
     "gemini_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7828176196",
-    "arch_review": "PENDING_R4P_REREVIEW",
-    "arch_review_blocker": "Awaiting ChatGPT ARCH-R4P bounded independent review",
-    "arch_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7835315072"
+    "arch_review": "CHANGES_REQUESTED",
+    "arch_review_blocker": "ARCH-R4P-01 (clean execution/JDBC config) and ARCH-R4P-02 (continuous Docker lifecycle monitoring)",
+    "arch_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7835449397"
   }
 }
