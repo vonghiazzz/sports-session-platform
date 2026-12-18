@@ -34,22 +34,22 @@
     }
   ],
   "current_review": {
-    "id": "R4P_PENDING",
+    "id": "R4P",
     "supersedes": "R4O",
     "source_files": 738,
     "source_manifest_sha256": "73e0fb89d9c7d5f32de75fee01539e7b1fb50daf988d26bb60328bf993c2e464",
-    "execution_bundle_sha256": "34498e7266cb055bfe79c7838f188d36ccc9f3606b86671cfd0017c3ca850ce7",
-    "incremental_patch_sha256": "eaf09c37adc61ea9545c8beb0714c53f7e9398d50091c61afb1933eb95fb10d6",
-    "delivery_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7834440591",
+    "execution_bundle_sha256": "4205f3ee24aec54ef62246a9844eeb7552fd9c7d67414ede8a14cbf5d4a6f924",
+    "incremental_patch_sha256": "50f93df71b440677eb534ce6602c6fe9638bf3be5b254358bad9a7a10b8f7d5a",
+    "delivery_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7835315072",
     "admission": "HOLD",
     "legacy_freeze": "OWNER_CONFIRMED",
-    "runtime": "R4O_HOLD_EPOCH0_MTIME_RESOURCE_LOSS",
+    "runtime": "NOT_RUN",
     "compile_gate": "PASS_25_OF_25_TARGETED_AC",
     "d_review": "PASS_STATIC",
     "gemini_review": "STATIC_PASS",
     "gemini_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7828176196",
-    "arch_review": "PENDING_R4P_SUBMISSION",
-    "arch_review_blocker": "R4O epoch-0 mtime caused 0/20 migration SQLs copied; awaiting consolidated R4P + Team D audit",
-    "arch_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7834101331"
+    "arch_review": "PENDING_R4P_REREVIEW",
+    "arch_review_blocker": "Awaiting ChatGPT ARCH-R4P bounded independent review",
+    "arch_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7835315072"
   }
 }
