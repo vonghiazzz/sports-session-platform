@@ -348,12 +348,15 @@
     {
       "id": "D-R4P-PREFLIGHT-AUDIT",
       "owner": "D",
-      "state": "READY",
+      "state": "DONE",
       "dependencies": [],
       "acceptance": "Audit all downstream DB fixture prerequisites, migration discovery, JDBC/ACL sequencing, and unexpected Testcontainers/Ryuk initialization on 738-file manifest 73e0fb89d9c7d5f32de75fee01539e7b1fb50daf988d26bb60328bf993c2e464 before R4P bundle finalization",
       "sdd": [
         "SDD-04",
         "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7834709132"
       ]
     },
     {
