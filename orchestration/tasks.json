@@ -46,7 +46,7 @@
     {
       "id": "G-RUNTIME",
       "owner": "G",
-      "state": "READY",
+      "state": "BLOCKED",
       "dependencies": [
         "G-RECONCILE",
         "GEM-002",
@@ -55,9 +55,12 @@
         "G-R4M-FIX",
         "ARCH-R4M",
         "G-R4N-FIX",
-        "ARCH-R4N"
+        "ARCH-R4N",
+        "G-R4O-INTEGRATE",
+        "ARCH-R4O"
       ],
-      "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts and cleanup under R4N dual-hash admission",
+      "blocker": "R4N readiness ACTUAL_PASS, but Maven testCompile failed at MatchmakingRecommendationAcceptanceServiceTest.java:378 (7 vs 8 MatchService args); awaiting R4O test-source fix, pre-compile gate, ARCH-R4O, and fresh standalone admission",
+      "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts and cleanup under R4O dual-hash admission",
       "sdd": [
         "SDD-04"
       ],
@@ -271,6 +274,57 @@
       "evidence_refs": [
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7833122277",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7833390422"
+      ]
+    },
+    {
+      "id": "A-R4O-TEST-FIX",
+      "owner": "A",
+      "state": "READY",
+      "dependencies": [],
+      "acceptance": "Inspect and fix MatchmakingRecommendationAcceptanceServiceTest.java:378 constructor call (8 MatchService args including MatchPlanRepository); preserve business assertions and production constructors",
+      "sdd": [
+        "SDD-03",
+        "SDD-09"
+      ]
+    },
+    {
+      "id": "C-R4O-CONTRACT-CONFIRM",
+      "owner": "C",
+      "state": "READY",
+      "dependencies": [],
+      "acceptance": "Confirm current 8-dependency MatchService constructor contract and MatchPlanRepository behavior for R4O test fixture fix",
+      "sdd": [
+        "SDD-03",
+        "SDD-05"
+      ]
+    },
+    {
+      "id": "G-R4O-INTEGRATE",
+      "owner": "G",
+      "state": "BLOCKED",
+      "dependencies": [
+        "A-R4O-TEST-FIX",
+        "C-R4O-CONTRACT-CONFIRM"
+      ],
+      "blocker": "Awaiting Team A test-source fix and Team C MatchService contract confirmation",
+      "acceptance": "Integrate approved A/C test-source delta only, add pre-fixture testCompile gate, verify full backend testCompile PASS, run targeted offline A/C tests where supported, publish new canonical source manifest and R4O execution bundle SHA256",
+      "sdd": [
+        "SDD-04",
+        "SDD-09"
+      ]
+    },
+    {
+      "id": "ARCH-R4O",
+      "owner": "ChatGPT",
+      "state": "BLOCKED",
+      "dependencies": [
+        "G-R4O-INTEGRATE"
+      ],
+      "blocker": "Awaiting Team G R4O submission and new dual-hash manifest/bundle",
+      "acceptance": "Bounded static re-review of R4O test-source delta, pre-fixture testCompile gate, and new canonical manifest/bundle; do not repeat accepted R4K/L/M/N checks",
+      "sdd": [
+        "SDD-04",
+        "SDD-09"
       ]
     }
   ],

@@ -134,6 +134,23 @@
         "FULL_BUSINESS_RW",
         "Codex"
       ]
+    },
+    {
+      "id": "R4O-CORRECTION-AUTH-20261218",
+      "status": "PM_AUTHORIZED",
+      "date": "2026-12-18",
+      "scope": "Bounded test-source fix (MatchmakingRecommendationAcceptanceServiceTest.java:378) by Team A, MatchService 8-arg contract confirmation by Team C, canonical integration + pre-fixture testCompile gate by Team G; preserve production code/SQL/frontend/gateway",
+      "pm": "Gemini",
+      "exclusions": [
+        "production constructor mutation",
+        "migration SQL mutation",
+        "frontend/gateway mutation",
+        "merge",
+        "deploy",
+        "live DB",
+        "R4O_RUNTIME_BEFORE_ADMISSION",
+        "Codex"
+      ]
     }
   ]
 }
