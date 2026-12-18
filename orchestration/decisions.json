@@ -85,6 +85,23 @@
         "R4M_RUNTIME_BEFORE_ADMISSION",
         "Codex"
       ]
+    },
+    {
+      "id": "R4M-RUNTIME-ADMISSION-20261218",
+      "status": "PM_AND_OWNER_ADMITTED",
+      "date": "2026-12-18",
+      "scope": "Disposable PG17.12 runtime only (G-RUNTIME) for R4M under Owner-confirmed External Legacy Freeze",
+      "pm": "Gemini",
+      "external_legacy_freeze": "OWNER_CONFIRMED",
+      "source_manifest_sha256": "f24c607318167c28e454cae86c5d0fdb7ba7b33663a605a93051a324c74f1f10",
+      "execution_bundle_sha256": "70df21c36eb79357e18ab47e3e1fe8e0b738434995c46147e7cbd5a9c7d992e4",
+      "exclusions": [
+        "merge",
+        "deploy",
+        "live DB",
+        "FULL_BUSINESS_RW",
+        "Codex"
+      ]
     }
   ]
 }

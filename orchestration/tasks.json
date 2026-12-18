@@ -46,7 +46,7 @@
     {
       "id": "G-RUNTIME",
       "owner": "G",
-      "state": "BLOCKED",
+      "state": "READY",
       "dependencies": [
         "G-RECONCILE",
         "GEM-002",
@@ -55,13 +55,12 @@
         "G-R4M-FIX",
         "ARCH-R4M"
       ],
-      "blocker": "R4L reproduced HOLD twice (other_fixtures() full vs truncated Docker container ID); awaiting R4M fix, ChatGPT bounded re-review, and fresh standalone R4K_RUNTIME_ADMISSION_V1",
       "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts and cleanup under R4M dual-hash admission",
       "sdd": [
         "SDD-04"
       ],
       "evidence_refs": [
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7829673445"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7832745483"
       ]
     },
     {
@@ -213,7 +212,7 @@
     {
       "id": "G-R4M-FIX",
       "owner": "G",
-      "state": "REVIEW",
+      "state": "DONE",
       "dependencies": [],
       "acceptance": "Minimal execution-support correction (R4M) for other_fixtures() full vs truncated Docker container ID comparison; preserve 738 candidate files/manifest, competing fixture rejection, owned-only cleanup, targeted regression tests; publish new bundle SHA256",
       "sdd": [
@@ -227,7 +226,7 @@
     {
       "id": "ARCH-R4M",
       "owner": "ChatGPT",
-      "state": "READY",
+      "state": "DONE",
       "dependencies": [
         "G-R4M-FIX"
       ],
@@ -237,7 +236,8 @@
         "SDD-09"
       ],
       "evidence_refs": [
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7832589961"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7832589961",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7832745483"
       ]
     }
   ],
