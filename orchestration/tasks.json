@@ -144,28 +144,34 @@
     {
       "id": "ARCH-R4K",
       "owner": "ChatGPT",
-      "state": "CHANGES_REQUESTED",
-      "dependencies": [],
-      "blocker": "ARCH-R4K-01: r4h-run.py:209-219 and :53-74 do not bind extracted reference/d support scripts to approved archive",
-      "acceptance": "Independent review of actual R4K packet and exact bundle, report to Gemini PM",
+      "state": "READY",
+      "dependencies": [
+        "G-R4K-PROVENANCE"
+      ],
+      "blocker": "Pending bounded static re-review of Team G R4L bundle 9f5cb3e7488d7a6a9d8956345c1415f26289be8aaeb77e34da5509eff72037bc (#7829558173)",
+      "acceptance": "Independent static re-review of R4L provenance fix (ARCH-R4K-01) and exact bundle, report to Gemini PM",
       "sdd": [
         "SDD-04",
         "SDD-09"
       ],
       "evidence_refs": [
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7828081311",
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7828518157"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7828518157",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7829558173"
       ]
     },
     {
       "id": "G-R4K-PROVENANCE",
       "owner": "G",
-      "state": "READY",
+      "state": "REVIEW",
       "dependencies": [],
       "acceptance": "Bind all consumed reference/d support files to approved archive or enforce verified fresh private extraction with full member parity (ARCH-R4K-01); no application source change",
       "sdd": [
         "SDD-04",
         "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7829558173"
       ]
     },
     {
@@ -173,25 +179,29 @@
       "owner": "ChatGPT",
       "state": "IN_PROGRESS",
       "dependencies": [],
-      "acceptance": "P1 branch consolidation (CONSOL-01..06): snapshot audit COMPLETE (31 assigned: DELETE_CANDIDATE=2, ARCHIVE=9, HOLD=20, artifact=consol-chatgpt-31.json); remaining semantic and cross-domain architecture review without delaying P0 R4K",
+      "acceptance": "P1 branch consolidation (CONSOL-01..06): snapshot audit COMPLETE (31 assigned: DELETE_CANDIDATE=2, ARCHIVE=9, HOLD=20, artifact=consol-chatgpt-31.json); 3/20 HOLD semantic reviews done (CONSOL-ARCH-01..03, #7829567310), 17 HOLD remaining without delaying P0",
       "sdd": [
         "SDD-00",
         "SDD-10"
       ],
       "evidence_refs": [
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7828015199",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7829567310",
         "consol-chatgpt-31.json"
       ]
     },
     {
       "id": "G-CONSOL-AGGREGATE",
       "owner": "G",
-      "state": "READY",
+      "state": "IN_PROGRESS",
       "dependencies": [],
-      "acceptance": "P1 aggregate domain consolidation audits (including consol-chatgpt-31.json) without delaying P0 R4K; no branch deletion or merge without Owner approval",
+      "acceptance": "P1 aggregate domain consolidation audits (116 total: 31 audited, 3 KEEP, 82 pending domain receipts A:5 B:7 C:6 D:12 E:5 F:20 G:8 H:19) without delaying P0; no branch deletion or merge without Owner approval",
       "sdd": [
         "SDD-00",
         "SDD-10"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7829574792"
       ]
     }
   ],
