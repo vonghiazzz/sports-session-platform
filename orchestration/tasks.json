@@ -400,15 +400,17 @@
     {
       "id": "G-R4P-ARCH-FIX",
       "owner": "G",
-      "state": "READY",
+      "state": "IN_PROGRESS",
       "dependencies": [],
-      "acceptance": "Resolve ARCH-R4P-01 (explicit trusted Maven settings/home isolation, effective Spring/TC config evidence, approved JDBC driver provenance) and ARCH-R4P-02 (continuous Docker lifecycle monitoring per Maven batch, fail closed on gap); preserve 738 canonical manifest 73e0fb89d9c7d5f32de75fee01539e7b1fb50daf988d26bb60328bf993c2e464; publish updated execution bundle SHA256",
+      "acceptance": "Resolve ARCH-R4P-01 (explicit trusted Maven settings/home isolation, effective Spring/TC config evidence, approved JDBC driver provenance) and ARCH-R4P-02 (continuous Docker lifecycle monitoring per Maven batch, fail closed on gap); preserve 738 canonical manifest 73e0fb89d9c7d5f32de75fee01539e7b1fb50daf988d26bb60328bf993c2e464; publish updated official execution bundle SHA256",
       "sdd": [
         "SDD-04",
         "SDD-09"
       ],
       "evidence_refs": [
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7835449397"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7835449397",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7835861943",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7836561830"
       ]
     }
   ],
