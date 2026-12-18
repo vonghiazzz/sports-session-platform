@@ -46,7 +46,7 @@
     {
       "id": "G-RUNTIME",
       "owner": "G",
-      "state": "BLOCKED",
+      "state": "READY",
       "dependencies": [
         "G-RECONCILE",
         "GEM-002",
@@ -57,13 +57,12 @@
         "G-R4N-FIX",
         "ARCH-R4N"
       ],
-      "blocker": "R4M hit PG entrypoint readiness race at line 338 (SHOW server_version_num); awaiting R4N fix, ARCH-R4N bounded re-review, and fresh standalone R4K_RUNTIME_ADMISSION_V1",
       "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts and cleanup under R4N dual-hash admission",
       "sdd": [
         "SDD-04"
       ],
       "evidence_refs": [
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7832745483"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7833390422"
       ]
     },
     {
@@ -246,7 +245,7 @@
     {
       "id": "G-R4N-FIX",
       "owner": "G",
-      "state": "REVIEW",
+      "state": "DONE",
       "dependencies": [],
       "acceptance": "Bounded execution-support correction (R4N): final-server TCP readiness (-h 127.0.0.1), authenticated bounded read-only version probe (server_version_num=170012), credential-safe diagnostics, no retry of mutating init SQL, targeted offline tests, preserve 738 files/manifest, publish new bundle SHA256",
       "sdd": [
@@ -260,7 +259,7 @@
     {
       "id": "ARCH-R4N",
       "owner": "ChatGPT",
-      "state": "READY",
+      "state": "DONE",
       "dependencies": [
         "G-R4N-FIX"
       ],
@@ -270,7 +269,8 @@
         "SDD-09"
       ],
       "evidence_refs": [
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7833122277"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7833122277",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7833390422"
       ]
     }
   ],

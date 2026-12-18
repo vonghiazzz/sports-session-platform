@@ -42,14 +42,14 @@
     "incremental_patch_sha256": "e2076ae84dd863ead3495ee81c686a560b218e5ee19d113847167e9bb5743c17",
     "review_packet_sha256": "dcaa67c5bab8007c167f4e4b7d3b8f784c270207b7854c8aca95b3ef9f779033",
     "delivery_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7833122277",
-    "admission": "HOLD",
+    "admission": "ADMITTED_DISPOSABLE_ONLY",
     "legacy_freeze": "OWNER_CONFIRMED",
-    "runtime": "NOT_RUN",
+    "runtime": "READY_FOR_G_RUNTIME",
     "d_review": "PASS_STATIC",
     "gemini_review": "STATIC_PASS",
     "gemini_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7828176196",
-    "arch_review": "PENDING_R4N_REREVIEW",
-    "arch_review_blocker": "Awaiting ChatGPT ARCH-R4N bounded static re-review",
-    "arch_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7833122277"
+    "arch_review": "PASS_STATIC",
+    "arch_review_blocker": null,
+    "arch_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7833390422"
   }
 }
