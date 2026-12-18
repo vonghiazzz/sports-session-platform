@@ -1,0 +1,40 @@
+{
+  "as_of": "2026-12-18T10:37:20+07:00",
+  "pm_orchestrator": "Gemini (Terminal-first)",
+  "workspace": "/Users/tannghiavo/sports-pm-workspace",
+  "evidence_dir": "/Users/tannghiavo/sports-pm-evidence",
+  "repo": "vonghiazzz/sports-session-platform",
+  "issue": 109,
+  "issue_comments_total": 728,
+  "latest_comment_id": 7828518157,
+  "branch": "docs/sdd-agent-governance",
+  "safety": {
+    "CODEX_CALL": "NONE",
+    "FULL_BUSINESS_RW": "HOLD",
+    "BRANCH_MUTATIONS": 0,
+    "PRODUCTION_MUTATION": "NONE",
+    "R4K_TOUCHED": "NO"
+  },
+  "p0": {
+    "id": "ARCH-R4K",
+    "status": "CHANGES_REQUESTED",
+    "finding": "ARCH-R4K-01",
+    "source_manifest_sha256": "f24c607318167c28e454cae86c5d0fdb7ba7b33663a605a93051a324c74f1f10",
+    "execution_bundle_sha256": "aa2038181092bde1e9a6d1fb4ca1b9f089f07893bd0073b123d89399c697a19e",
+    "runtime": "NOT_RUN"
+  },
+  "p1": {
+    "id": "SPORTS-ARCH-003",
+    "scope": "CONSOL-01..06",
+    "status": "IN_PROGRESS_WITHOUT_DELAYING_P0",
+    "chatgpt_consol_audit": {
+      "assigned_branches": 31,
+      "snapshot_audit": "COMPLETE",
+      "delete_candidate": 2,
+      "archive": 9,
+      "hold": 20,
+      "semantic_review": "PENDING",
+      "artifact": "consol-chatgpt-31.json"
+    }
+  }
+}

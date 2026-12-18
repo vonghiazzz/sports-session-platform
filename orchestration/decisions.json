@@ -30,6 +30,28 @@
         "live DB",
         "Codex"
       ]
+    },
+    {
+      "id": "SPORTS-ARCH-003",
+      "status": "PM_ASSIGNED_P1",
+      "date": "2026-12-18",
+      "scope": "Branch consolidation (CONSOL-01..06) without delaying P0 R4K",
+      "owner": "ChatGPT",
+      "ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7828015199"
+    },
+    {
+      "id": "PM-TAKEOVER-TERMINAL-20261218",
+      "status": "OWNER_APPROVED",
+      "date": "2026-12-18",
+      "scope": "Terminal-first Gemini PM Orchestrator takeover and governance registry reconciliation",
+      "pm": "Gemini",
+      "exclusions": [
+        "application mutation",
+        "merge",
+        "deploy",
+        "live DB",
+        "Codex"
+      ]
     }
   ]
 }

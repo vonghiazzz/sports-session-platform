@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-17",
+  "as_of": "2026-12-18",
   "main": {
     "commit": "24e8bfe17e93bd4d3028008fa8205afde3d39d7c",
     "classification": "REFERENCE_ONLY"
@@ -41,6 +41,10 @@
     "admission": "HOLD",
     "runtime": "NOT_RUN",
     "d_review": "PASS_STATIC",
-    "gemini_review": "PASS_SCREENSHOT_FULL_HANDOFF_PENDING"
+    "gemini_review": "STATIC_PASS",
+    "gemini_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7828176196",
+    "arch_review": "CHANGES_REQUESTED",
+    "arch_review_blocker": "ARCH-R4K-01",
+    "arch_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7828518157"
   }
 }
