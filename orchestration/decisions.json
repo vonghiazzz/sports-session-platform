@@ -12,6 +12,24 @@
         "live DB",
         "Codex"
       ]
+    },
+    {
+      "id": "SPORTS-ARCH-002",
+      "status": "OWNER_APPROVED",
+      "date": "2026-12-18",
+      "scope": "Governance role reassignment only",
+      "pm": "Gemini",
+      "architect": "ChatGPT",
+      "github_delegate": "ChatGPT",
+      "canonical_owner": "G",
+      "runtime_admission": "HOLD",
+      "exclusions": [
+        "application mutation",
+        "merge",
+        "deploy",
+        "live DB",
+        "Codex"
+      ]
     }
   ]
 }

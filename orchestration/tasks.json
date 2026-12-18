@@ -1,28 +1,35 @@
 {
-  "as_of": "2026-12-17",
+  "as_of": "2026-12-18",
   "policy": "CODEX_CALL=NONE; FULL_BUSINESS_RW=HOLD",
   "tasks": [
     {
       "id": "GEM-002",
       "owner": "Gemini",
-      "state": "BLOCKED",
+      "state": "REVIEW",
       "dependencies": [],
-      "blocker": "Actual reviewed G/D patch bodies missing",
-      "acceptance": "Compare exact shared datasource implementation, isolation and guards; no third candidate",
+      "blocker": "Full Gemini R4K static PASS handoff not yet relayed; screenshot only",
+      "acceptance": "Historical Gemini architecture review and final R4K signoff evidence; no runtime claim",
       "sdd": [
         "SDD-04",
         "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7827473953"
       ]
     },
     {
       "id": "G-RECONCILE",
       "owner": "G",
-      "state": "READY",
+      "state": "REVIEW",
       "dependencies": [],
       "acceptance": "Reconcile G/D overlap and H patch; independent review and fresh manifest admission before runtime",
       "sdd": [
         "SDD-04",
         "SDD-07"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7827066029",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7827473953"
       ]
     },
     {
@@ -41,9 +48,11 @@
       "owner": "G",
       "state": "BLOCKED",
       "dependencies": [
-        "G-RECONCILE"
+        "G-RECONCILE",
+        "GEM-002",
+        "ARCH-R4K"
       ],
-      "blocker": "Fresh PM admission and bounded Mac execution",
+      "blocker": "Gemini PM decision, Owner freeze and explicit dual-hash admission pending",
       "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts and cleanup",
       "sdd": [
         "SDD-04"
@@ -130,6 +139,20 @@
       "sdd": [
         "SDD-11"
       ]
+    },
+    {
+      "id": "ARCH-R4K",
+      "owner": "ChatGPT",
+      "state": "READY",
+      "dependencies": [],
+      "acceptance": "Independent review of actual R4K packet and exact bundle, report to Gemini PM",
+      "sdd": [
+        "SDD-04",
+        "SDD-09"
+      ]
     }
-  ]
+  ],
+  "pm": "Gemini",
+  "architect": "ChatGPT",
+  "github_delegate": "ChatGPT"
 }

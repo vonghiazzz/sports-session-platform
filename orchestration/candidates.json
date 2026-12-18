@@ -32,5 +32,15 @@
       "receipt": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7808947983",
       "status": "UNADMITTED"
     }
-  ]
+  ],
+  "current_review": {
+    "id": "R4K",
+    "source_files": 738,
+    "source_manifest_sha256": "f24c607318167c28e454cae86c5d0fdb7ba7b33663a605a93051a324c74f1f10",
+    "execution_bundle_sha256": "aa2038181092bde1e9a6d1fb4ca1b9f089f07893bd0073b123d89399c697a19e",
+    "admission": "HOLD",
+    "runtime": "NOT_RUN",
+    "d_review": "PASS_STATIC",
+    "gemini_review": "PASS_SCREENSHOT_FULL_HANDOFF_PENDING"
+  }
 }
