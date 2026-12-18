@@ -46,7 +46,7 @@
     {
       "id": "G-RUNTIME",
       "owner": "G",
-      "state": "BLOCKED",
+      "state": "READY",
       "dependencies": [
         "G-RECONCILE",
         "GEM-002",
@@ -59,13 +59,12 @@
         "G-R4O-INTEGRATE",
         "ARCH-R4O"
       ],
-      "blocker": "R4N readiness ACTUAL_PASS, but Maven testCompile failed at MatchmakingRecommendationAcceptanceServiceTest.java:378 (7 vs 8 MatchService args); awaiting R4O test-source fix, pre-compile gate, ARCH-R4O, and fresh standalone admission",
       "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts and cleanup under R4O dual-hash admission",
       "sdd": [
         "SDD-04"
       ],
       "evidence_refs": [
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7833390422"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7834101331"
       ]
     },
     {
@@ -327,7 +326,7 @@
     {
       "id": "ARCH-R4O",
       "owner": "ChatGPT",
-      "state": "READY",
+      "state": "DONE",
       "dependencies": [
         "G-R4O-INTEGRATE"
       ],
@@ -338,7 +337,8 @@
       ],
       "evidence_refs": [
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7833859491",
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7834012126"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7834012126",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7834101331"
       ]
     }
   ],
