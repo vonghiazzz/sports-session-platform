@@ -46,7 +46,7 @@
     {
       "id": "G-RUNTIME",
       "owner": "G",
-      "state": "READY",
+      "state": "BLOCKED",
       "dependencies": [
         "G-RECONCILE",
         "GEM-002",
@@ -57,9 +57,13 @@
         "G-R4N-FIX",
         "ARCH-R4N",
         "G-R4O-INTEGRATE",
-        "ARCH-R4O"
+        "ARCH-R4O",
+        "D-R4P-PREFLIGHT-AUDIT",
+        "G-R4P-FIX",
+        "ARCH-R4P"
       ],
-      "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts and cleanup under R4O dual-hash admission",
+      "blocker": "R4O hit epoch-0 mtime Maven resource loss (0/20 migration SQLs copied); awaiting R4P consolidated fix, Team D downstream audit, ARCH-R4P, and fresh standalone admission",
+      "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts and cleanup under R4P dual-hash admission",
       "sdd": [
         "SDD-04"
       ],
@@ -339,6 +343,48 @@
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7833859491",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7834012126",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7834101331"
+      ]
+    },
+    {
+      "id": "D-R4P-PREFLIGHT-AUDIT",
+      "owner": "D",
+      "state": "READY",
+      "dependencies": [],
+      "acceptance": "Audit all downstream DB fixture prerequisites, migration discovery, JDBC/ACL sequencing, and unexpected Testcontainers/Ryuk initialization on 738-file manifest 73e0fb89d9c7d5f32de75fee01539e7b1fb50daf988d26bb60328bf993c2e464 before R4P bundle finalization",
+      "sdd": [
+        "SDD-04",
+        "SDD-09"
+      ]
+    },
+    {
+      "id": "G-R4P-FIX",
+      "owner": "G",
+      "state": "READY",
+      "dependencies": [
+        "D-R4P-PREFLIGHT-AUDIT"
+      ],
+      "acceptance": "Consolidated R4P execution-support correction: private copy timestamp normalization, 738-file source hash revalidation, mandatory pre-fixture Maven process-resources + 20/20 migration SHA256 parity gate before Docker, and any D-R4P-PREFLIGHT-AUDIT guards; preserve canonical manifest 73e0fb89d9c7d5f32de75fee01539e7b1fb50daf988d26bb60328bf993c2e464",
+      "sdd": [
+        "SDD-04",
+        "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7834440591"
+      ]
+    },
+    {
+      "id": "ARCH-R4P",
+      "owner": "ChatGPT",
+      "state": "BLOCKED",
+      "dependencies": [
+        "D-R4P-PREFLIGHT-AUDIT",
+        "G-R4P-FIX"
+      ],
+      "blocker": "Awaiting Team D downstream audit and Team G R4P consolidated bundle",
+      "acceptance": "Independent bounded review of consolidated R4P correction (timestamp normalization, 20/20 resource parity gate, D audit closure) before fresh standalone runtime admission",
+      "sdd": [
+        "SDD-04",
+        "SDD-09"
       ]
     }
   ],

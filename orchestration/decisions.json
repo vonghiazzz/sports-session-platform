@@ -168,6 +168,24 @@
         "FULL_BUSINESS_RW",
         "Codex"
       ]
+    },
+    {
+      "id": "R4P-CORRECTION-AUTH-20261218",
+      "status": "PM_AUTHORIZED",
+      "date": "2026-12-18",
+      "scope": "Consolidated R4P correction: Team G private execution timestamp normalization, 738 source hash revalidation, mandatory pre-fixture Maven resource + 20/20 migration parity gate; Team D downstream fixture/migration/JDBC-ACL/Testcontainers-Ryuk audit; ARCH-R4P independent review before fresh runtime admission",
+      "pm": "Gemini",
+      "exclusions": [
+        "canonical manifest mutation",
+        "production Java mutation",
+        "migration SQL mutation",
+        "frontend/gateway mutation",
+        "merge",
+        "deploy",
+        "live DB",
+        "R4P_RUNTIME_BEFORE_ADMISSION",
+        "Codex"
+      ]
     }
   ]
 }
