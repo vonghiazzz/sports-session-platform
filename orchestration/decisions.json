@@ -45,6 +45,7 @@
       "date": "2026-12-18",
       "scope": "Terminal-first Gemini PM Orchestrator takeover and governance registry reconciliation",
       "pm": "Gemini",
+      "ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7829450057",
       "exclusions": [
         "application mutation",
         "merge",

@@ -15,6 +15,8 @@
   - **Next P1 actions:** Team G aggregates domain audits (`G-CONSOL-AGGREGATE`); ChatGPT performs remaining semantic and cross-domain architecture review.
 
 ## Key Governance & Registry State
-- `SPORTS-ARCH-001` (2026-12-17) and `SPORTS-ARCH-002` (2026-12-18) are `OWNER_APPROVED`.
-- `GEM-002-R4K` static signoff (`STATIC_PASS`, `CONFIRMED_BLOCKERS=NONE`, `runtime=NOT_RUN`) is recorded in Issue `#109` comment `#7828176196`, but `orchestration/tasks.json` and `orchestration/candidates.json` still show stale `REVIEW` / `PASS_SCREENSHOT_FULL_HANDOFF_PENDING` and `ARCH-R4K` as `READY` instead of `CHANGES_REQUESTED`.
+- `SPORTS-ARCH-001` (2026-12-17), `SPORTS-ARCH-002` (2026-12-18), and `PM-TAKEOVER-TERMINAL-20261218` (`83aff6da79effbb0325cad1d84f5ad008102c344`) are `OWNER_APPROVED`.
+- Authoritative PM takeover receipt published at Issue `#109` comment `#7829450057` (`https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7829450057`) and independently verified by ChatGPT Principal Architect.
+- `GEM-002-R4K` (`DONE`, `STATIC_PASS`, `#7828176196`), `G-RECONCILE` (`VERIFIED`), and `ARCH-R4K` (`CHANGES_REQUESTED`, `ARCH-R4K-01`, `#7828518157`) are reconciled in `orchestration/tasks.json` and `orchestration/candidates.json`.
+- `G-R4K-PROVENANCE` (`READY`, Team G, P0), `G-CONSOL-AGGREGATE` (`READY`, Team G, P1), and `SPORTS-ARCH-003` (`IN_PROGRESS`, ChatGPT, P1) are dispatched; `G-RUNTIME` remains `BLOCKED`.
 - Local `/Users/tannghiavo/sports-pm-evidence` is currently empty.
