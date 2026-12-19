@@ -674,11 +674,11 @@
     {
       "id": "C-R4T-FIX",
       "owner": "C",
-      "state": "CHANGES_REQUESTED",
+      "state": "BLOCKED",
       "dependencies": [
         "ARCH-R4T-SCOPE"
       ],
-      "blocker": "ARCH-R4T #7863869280: tiny C08 amendment required — bind distinct foreign-owner identity from fixture and assert absence in both raw 404 responses (SQL_DML_CHECK=NOT_REQUIRED)",
+      "blocker": "Team C #7864009006 (BLOCKED_OWNER_BINDING): SessionEntity/Session have no Host/Owner identity; RuntimeFixture only exposes sessionId/sessionCourtId/participantIds. Awaiting Architect ruling on exact fixture-backed owner field or amending ADR01 to define owner as owning sessionId.",
       "acceptance": "Implement bounded test-only patches under Team C allowlist (35 cases) including C08 explicit foreign-owner identity non-disclosure per #7863869280; publish revised unified patch SHA256 and dry-run receipt",
       "sdd": [
         "SDD-03",
@@ -689,7 +689,9 @@
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860952289",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7861194159",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7863241894",
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7863869280"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7863869280",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7863985765",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7864009006"
       ]
     },
     {
