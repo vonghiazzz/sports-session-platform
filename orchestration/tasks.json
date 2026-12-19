@@ -674,12 +674,11 @@
     {
       "id": "C-R4T-FIX",
       "owner": "C",
-      "state": "BLOCKED",
+      "state": "DONE",
       "dependencies": [
         "ARCH-R4T-SCOPE"
       ],
-      "blocker": "Team C #7864009006 (BLOCKED_OWNER_BINDING): SessionEntity/Session have no Host/Owner identity; RuntimeFixture only exposes sessionId/sessionCourtId/participantIds. Awaiting Architect ruling on exact fixture-backed owner field or amending ADR01 to define owner as owning sessionId.",
-      "acceptance": "Implement bounded test-only patches under Team C allowlist (35 cases) including C08 explicit foreign-owner identity non-disclosure per #7863869280; publish revised unified patch SHA256 and dry-run receipt",
+      "acceptance": "Implement bounded test-only patches under Team C allowlist (35 cases); original patch cae56925171a35d7e8645fca64b0534693417efa0c5a497cbfdb2e2f5a6a18bc accepted as-is per ARCH-R4T OPTION 2(a) #7864075052 (C08_OWNER_BINDING=OWNING_SESSION_ID, C08_AMENDMENT=NOT_REQUIRED)",
       "sdd": [
         "SDD-03",
         "SDD-05",
@@ -691,7 +690,8 @@
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7863241894",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7863869280",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7863985765",
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7864009006"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7864009006",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7864075052"
       ]
     },
     {
@@ -715,12 +715,11 @@
     {
       "id": "B-R4T-VERIFY",
       "owner": "B",
-      "state": "BLOCKED",
+      "state": "READY",
       "dependencies": [
         "C-R4T-FIX"
       ],
-      "blocker": "Awaiting revised Team C C08 patch with explicit foreign-owner identity non-disclosure (#7863869280)",
-      "acceptance": "Verify revised C08 delta/hash and issue final static disposition (SQL_DML_CHECK=NOT_REQUIRED)",
+      "acceptance": "Issue final static disposition on original Team C patch cae56925171a35d7e8645fca64b0534693417efa0c5a497cbfdb2e2f5a6a18bc per ARCH-R4T OPTION 2(a) #7864075052 (C08_OWNER_BINDING=OWNING_SESSION_ID, SQL_DML_CHECK=NOT_REQUIRED); close CHANGES_REQUESTED if compliant, no runtime claim",
       "sdd": [
         "SDD-05",
         "SDD-06"
@@ -728,7 +727,8 @@
       "evidence_refs": [
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7861194159",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7863143243",
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7863869280"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7863869280",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7864075052"
       ]
     },
     {
