@@ -735,7 +735,7 @@
     {
       "id": "G-R4T-CONSOLIDATE",
       "owner": "G",
-      "state": "READY",
+      "state": "DONE",
       "dependencies": [
         "A-R4T-FIX",
         "C-R4T-FIX",
@@ -751,21 +751,26 @@
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7862896064",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7862990737",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7864075052",
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7864133169"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7864133169",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7864229537",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7864395270"
       ]
     },
     {
       "id": "ARCH-R4T",
       "owner": "ChatGPT",
-      "state": "BLOCKED",
+      "state": "READY",
       "dependencies": [
         "G-R4T-CONSOLIDATE"
       ],
-      "blocker": "Awaiting consolidated R4T candidate",
-      "acceptance": "Bounded independent review of consolidated R4T candidate before fresh standalone admission",
+      "acceptance": "Bounded independent review of consolidated R4T candidate (manifest e057a2332afc1d2b81a91c40006e64d7f3ee49aa934189c7c8d810cc6141bf76, bundle ae16f548a3daf7c719692daffa23905a9e618436f66e0b909da2cddaee39b231) before fresh standalone dual-hash runtime admission",
       "sdd": [
         "SDD-04",
         "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7864229537",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7864395270"
       ]
     }
   ],

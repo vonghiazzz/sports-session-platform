@@ -34,23 +34,23 @@
     }
   ],
   "current_review": {
-    "id": "R4T_PENDING",
+    "id": "R4T",
     "supersedes": "R4S",
     "source_files": 738,
-    "source_manifest_sha256": "45a4a85d50730dc1e521a359f49e865433c5f36278889294445b672248eb37c9",
-    "execution_bundle_sha256": "985f364291aeb6c3707a7eb18ea54b90b2e160ef4e73c1b49a6f4056ae635a06",
-    "incremental_patch_sha256": "96cdad0a3286b21df7a21fed07f3651c027d8204cb39040f6b3fa32c72d1b57a",
-    "delivery_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860836768",
+    "source_manifest_sha256": "e057a2332afc1d2b81a91c40006e64d7f3ee49aa934189c7c8d810cc6141bf76",
+    "execution_bundle_sha256": "ae16f548a3daf7c719692daffa23905a9e618436f66e0b909da2cddaee39b231",
+    "library_ref": "libfile_a290abf06e988191a4191a76ead674ff",
+    "delivery_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7864395270",
     "admission": "HOLD",
     "legacy_freeze": "OWNER_CONFIRMED",
-    "runtime": "FAILED_MAVEN_BATCH_A",
-    "batch_a_summary": "174 tests: 125 passed, 48 failures, 1 error, 0 skipped",
-    "compile_gate": "PASS_25_OF_25_TARGETED_AC",
+    "runtime": "NOT_RUN",
+    "compile_gate": "PASS_OWNER_MAC_379_MAIN_97_TEST",
     "d_review": "PASS_STATIC",
+    "b_verify": "PASS_STATIC",
     "gemini_review": "STATIC_PASS",
     "gemini_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7828176196",
-    "arch_review": "SCOPE_APPROVED_AWAITING_R4T_CANDIDATE",
-    "arch_review_blocker": "Awaiting Team A/C bounded test-only patches, B 404 parity verify, and Team G single R4T consolidation",
+    "arch_review": "PENDING",
+    "arch_review_blocker": "Awaiting bounded ARCH-R4T independent review of consolidated R4T candidate",
     "arch_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860952289"
   }
 }
