@@ -674,7 +674,7 @@
     {
       "id": "C-R4T-FIX",
       "owner": "C",
-      "state": "READY",
+      "state": "DONE",
       "dependencies": [
         "ARCH-R4T-SCOPE"
       ],
@@ -685,13 +685,14 @@
         "SDD-09"
       ],
       "evidence_refs": [
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860952289"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860952289",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7861194159"
       ]
     },
     {
       "id": "A-R4T-FIX",
       "owner": "A",
-      "state": "READY",
+      "state": "IN_PROGRESS",
       "dependencies": [
         "ARCH-R4T-SCOPE"
       ],
@@ -701,21 +702,24 @@
         "SDD-09"
       ],
       "evidence_refs": [
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860952289"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860952289",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7861231081"
       ]
     },
     {
       "id": "B-R4T-VERIFY",
       "owner": "B",
-      "state": "BLOCKED",
+      "state": "READY",
       "dependencies": [
         "C-R4T-FIX"
       ],
-      "blocker": "Awaiting Team C CreateManualMatchApiIntegrationTest 404 parity/security patch",
-      "acceptance": "Verify 404 missing-vs-foreign parity, no-write assertions, and legacy rejection in Team C patch",
+      "acceptance": "Verify 404 missing-vs-foreign parity, no-write assertions, and legacy rejection in Team C patch (team-c-r4t.patch #7861194159)",
       "sdd": [
         "SDD-05",
         "SDD-06"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7861194159"
       ]
     },
     {
