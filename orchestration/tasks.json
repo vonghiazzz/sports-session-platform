@@ -494,7 +494,7 @@
     {
       "id": "G-R4R-ACL-FIX",
       "owner": "G",
-      "state": "READY",
+      "state": "DONE",
       "dependencies": [
         "D-R4R-ACL-AUDIT"
       ],
@@ -504,21 +504,24 @@
         "SDD-06"
       ],
       "evidence_refs": [
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7859705078"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7859705078",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7859786751"
       ]
     },
     {
       "id": "ARCH-R4R",
       "owner": "ChatGPT",
-      "state": "BLOCKED",
+      "state": "READY",
       "dependencies": [
         "G-R4R-ACL-FIX"
       ],
-      "blocker": "Awaiting Team G R4R bundle and new 738-file manifest SHA256",
-      "acceptance": "Bounded static re-review of R4R r4i-synthetic-acl.sql delta, new 738-file manifest SHA256, and R4R bundle SHA256; do not repeat accepted R4K..R4Q checks",
+      "acceptance": "Bounded static re-review of R4R r4i-synthetic-acl.sql:12 delta, new 738-file manifest SHA256 45a4a85d50730dc1e521a359f49e865433c5f36278889294445b672248eb37c9, and R4R bundle SHA256 31d026adb40040d8c4a7e5e2285eb17413f7fd6a2732359c97d5f4b537ddebf4; do not repeat accepted R4K..R4Q checks",
       "sdd": [
         "SDD-04",
         "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7859786751"
       ]
     }
   ],
