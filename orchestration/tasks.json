@@ -674,11 +674,12 @@
     {
       "id": "C-R4T-FIX",
       "owner": "C",
-      "state": "DONE",
+      "state": "CHANGES_REQUESTED",
       "dependencies": [
         "ARCH-R4T-SCOPE"
       ],
-      "acceptance": "Implement bounded test-only patches under Team C allowlist (CreateManualMatchApiIntegrationTest, ResolveMatchApiIntegrationTest, MatchPlanApiIntegrationTest — 35 cases) per ADR01/ADR02; publish exact patches/hashes on Issue #109",
+      "blocker": "ARCH-R4T #7863869280: tiny C08 amendment required — bind distinct foreign-owner identity from fixture and assert absence in both raw 404 responses (SQL_DML_CHECK=NOT_REQUIRED)",
+      "acceptance": "Implement bounded test-only patches under Team C allowlist (35 cases) including C08 explicit foreign-owner identity non-disclosure per #7863869280; publish revised unified patch SHA256 and dry-run receipt",
       "sdd": [
         "SDD-03",
         "SDD-05",
@@ -686,7 +687,9 @@
       ],
       "evidence_refs": [
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860952289",
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7861194159"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7861194159",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7863241894",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7863869280"
       ]
     },
     {
@@ -710,19 +713,20 @@
     {
       "id": "B-R4T-VERIFY",
       "owner": "B",
-      "state": "REVIEW",
+      "state": "BLOCKED",
       "dependencies": [
         "C-R4T-FIX"
       ],
-      "blocker": "B-R4T-VERIFY=CHANGES_REQUESTED (#7863143243): requests C/Architect confirmation on foreign-owner identity check and persisted-state vs SQL-level non-write semantics",
-      "acceptance": "Verify 404 missing-vs-foreign parity, no-write assertions, and legacy rejection in Team C patch (team-c-r4t.patch #7861194159)",
+      "blocker": "Awaiting revised Team C C08 patch with explicit foreign-owner identity non-disclosure (#7863869280)",
+      "acceptance": "Verify revised C08 delta/hash and issue final static disposition (SQL_DML_CHECK=NOT_REQUIRED)",
       "sdd": [
         "SDD-05",
         "SDD-06"
       ],
       "evidence_refs": [
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7861194159",
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7863143243"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7863143243",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7863869280"
       ]
     },
     {
