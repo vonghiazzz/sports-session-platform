@@ -692,7 +692,7 @@
     {
       "id": "A-R4T-FIX",
       "owner": "A",
-      "state": "IN_PROGRESS",
+      "state": "DONE",
       "dependencies": [
         "ARCH-R4T-SCOPE"
       ],
@@ -703,7 +703,8 @@
       ],
       "evidence_refs": [
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860952289",
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7861231081"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7861231081",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7862896064"
       ]
     },
     {
