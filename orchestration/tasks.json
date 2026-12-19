@@ -530,7 +530,7 @@
     {
       "id": "G-R4S-MANIFEST-BINDING-FIX",
       "owner": "G",
-      "state": "READY",
+      "state": "DONE",
       "dependencies": [],
       "acceptance": "Update ONLY pinned manifest binding in runner (and check related manifest bindings across execution support) to 45a4a85d50730dc1e521a359f49e865433c5f36278889294445b672248eb37c9; preserve 738 canonical files and all security guards; targeted positive/negative binding verification; publish R4S bundle SHA256",
       "sdd": [
@@ -538,21 +538,24 @@
         "SDD-09"
       ],
       "evidence_refs": [
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860186247"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860186247",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860303736"
       ]
     },
     {
       "id": "ARCH-R4S",
       "owner": "ChatGPT",
-      "state": "BLOCKED",
+      "state": "READY",
       "dependencies": [
         "G-R4S-MANIFEST-BINDING-FIX"
       ],
-      "blocker": "Awaiting Team G R4S bundle submission",
-      "acceptance": "Bounded static re-review of R4S runner manifest binding delta and bundle SHA256; do not repeat accepted R4K..R4R checks",
+      "acceptance": "Bounded static re-review of R4S runner manifest binding delta (r4h-run.py:81), 5/5 targeted binding checks, and bundle SHA256 985f364291aeb6c3707a7eb18ea54b90b2e160ef4e73c1b49a6f4056ae635a06; do not repeat accepted R4K..R4R checks",
       "sdd": [
         "SDD-04",
         "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860303736"
       ]
     }
   ],
