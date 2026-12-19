@@ -759,7 +759,7 @@
     {
       "id": "ARCH-R4T",
       "owner": "ChatGPT",
-      "state": "READY",
+      "state": "DONE",
       "dependencies": [
         "G-R4T-CONSOLIDATE"
       ],
@@ -770,7 +770,8 @@
       ],
       "evidence_refs": [
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7864229537",
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7864395270"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7864395270",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7864461609"
       ]
     }
   ],
