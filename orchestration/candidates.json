@@ -34,22 +34,23 @@
     }
   ],
   "current_review": {
-    "id": "R4S",
-    "supersedes": "R4R",
+    "id": "R4T_PENDING",
+    "supersedes": "R4S",
     "source_files": 738,
     "source_manifest_sha256": "45a4a85d50730dc1e521a359f49e865433c5f36278889294445b672248eb37c9",
     "execution_bundle_sha256": "985f364291aeb6c3707a7eb18ea54b90b2e160ef4e73c1b49a6f4056ae635a06",
     "incremental_patch_sha256": "96cdad0a3286b21df7a21fed07f3651c027d8204cb39040f6b3fa32c72d1b57a",
-    "delivery_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860303736",
-    "admission": "ADMITTED_DISPOSABLE_ONLY",
+    "delivery_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860836768",
+    "admission": "HOLD",
     "legacy_freeze": "OWNER_CONFIRMED",
-    "runtime": "READY_FOR_G_RUNTIME",
+    "runtime": "FAILED_MAVEN_BATCH_A",
+    "batch_a_summary": "174 tests: 125 passed, 48 failures, 1 error, 0 skipped",
     "compile_gate": "PASS_25_OF_25_TARGETED_AC",
     "d_review": "PASS_STATIC",
     "gemini_review": "STATIC_PASS",
     "gemini_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7828176196",
-    "arch_review": "PASS_STATIC",
-    "arch_review_blocker": null,
+    "arch_review": "PENDING_R4T_PARALLEL_AUDITS_AND_SCOPE",
+    "arch_review_blocker": "49 unsuccessful Maven Batch A tests awaiting 4-category classification & Architect scope approval",
     "arch_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860425327"
   }
 }

@@ -304,6 +304,23 @@
         "FULL_BUSINESS_RW",
         "Codex"
       ]
+    },
+    {
+      "id": "R4T-PARALLEL-AUDIT-AUTH-20261219",
+      "status": "PM_AUTHORIZED",
+      "date": "2026-12-19",
+      "scope": "Record R4S_RUNTIME=FAILED_MAVEN_BATCH_A (174 tests: 125 pass, 48 failures, 1 error, 0 skipped); dispatch parallel bounded audits (Team A, Team C, Team B, Rating owner, Team D) to classify all 49 cases; require Architect scope approval before Team G consolidated R4T integration",
+      "pm": "Gemini",
+      "exclusions": [
+        "NOTIFY-04 weakening",
+        "test skipping",
+        "blanket test-only edits",
+        "full runtime rerun before R4T admission",
+        "merge",
+        "deploy",
+        "live DB",
+        "Codex"
+      ]
     }
   ]
 }
