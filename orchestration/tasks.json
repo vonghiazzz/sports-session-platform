@@ -710,17 +710,19 @@
     {
       "id": "B-R4T-VERIFY",
       "owner": "B",
-      "state": "READY",
+      "state": "REVIEW",
       "dependencies": [
         "C-R4T-FIX"
       ],
+      "blocker": "B-R4T-VERIFY=CHANGES_REQUESTED (#7863143243): requests C/Architect confirmation on foreign-owner identity check and persisted-state vs SQL-level non-write semantics",
       "acceptance": "Verify 404 missing-vs-foreign parity, no-write assertions, and legacy rejection in Team C patch (team-c-r4t.patch #7861194159)",
       "sdd": [
         "SDD-05",
         "SDD-06"
       ],
       "evidence_refs": [
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7861194159"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7861194159",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7863143243"
       ]
     },
     {
