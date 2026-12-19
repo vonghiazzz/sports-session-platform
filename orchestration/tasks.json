@@ -46,7 +46,7 @@
     {
       "id": "G-RUNTIME",
       "owner": "G",
-      "state": "BLOCKED",
+      "state": "READY",
       "dependencies": [
         "G-RECONCILE",
         "GEM-002",
@@ -66,15 +66,13 @@
         "G-R4Q-SEED-FIX",
         "ARCH-R4Q"
       ],
-      "blocker": "R4P MIGRATE_20_V18_TWO_DATABASES PASS + 0 Docker events, but reference/d/sql/seed-finance.sql failed NOT NULL session_participants.participant_code; awaiting D/E seed audit, G R4Q bundle, ARCH-R4Q, and fresh standalone admission",
       "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts and cleanup under R4Q dual-hash admission",
       "sdd": [
         "SDD-04"
       ],
       "evidence_refs": [
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7836561830",
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7836633107",
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7836733395"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7841108340",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7841756728"
       ]
     },
     {
@@ -459,7 +457,7 @@
     {
       "id": "ARCH-R4Q",
       "owner": "ChatGPT",
-      "state": "READY",
+      "state": "DONE",
       "dependencies": [
         "G-R4Q-SEED-FIX"
       ],
@@ -469,7 +467,8 @@
         "SDD-09"
       ],
       "evidence_refs": [
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7841108340"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7841108340",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7841756728"
       ]
     }
   ],
