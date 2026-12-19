@@ -570,7 +570,7 @@
     {
       "id": "A-R4T-AUDIT",
       "owner": "A",
-      "state": "READY",
+      "state": "DONE",
       "dependencies": [],
       "acceptance": "Audit MatchmakingRecommendationAcceptanceIntegrationTest (10) and PlayerSkillOptionalSessionIntegrationTest (1); classify all 11 cases as STALE_TEST_CONTRACT, STALE_TEST_FIXTURE, PRODUCTION_DEFECT, or API_CONTRACT_DECISION_REQUIRED; preserve NOTIFY-04 and optional skill coverage",
       "sdd": [
@@ -578,13 +578,14 @@
         "SDD-09"
       ],
       "evidence_refs": [
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860836768"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860836768",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860888606"
       ]
     },
     {
       "id": "C-R4T-AUDIT",
       "owner": "C",
-      "state": "READY",
+      "state": "DONE",
       "dependencies": [],
       "acceptance": "Audit CreateManualMatchApiIntegrationTest (8), ResolveMatchApiIntegrationTest (25), and MatchPlanApiIntegrationTest (2); classify all 35 cases as STALE_TEST_CONTRACT, STALE_TEST_FIXTURE, PRODUCTION_DEFECT, or API_CONTRACT_DECISION_REQUIRED; preserve NOTIFY-04 (Prepare -> 4 distinct persisted ACK -> explicit Host Start -> PLAYING)",
       "sdd": [
@@ -593,13 +594,14 @@
         "SDD-09"
       ],
       "evidence_refs": [
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860836768"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860836768",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860887633"
       ]
     },
     {
       "id": "B-R4T-SECURITY-AUDIT",
       "owner": "B",
-      "state": "READY",
+      "state": "DONE",
       "dependencies": [],
       "acceptance": "Audit cross-session court 404 vs 409 API/security contract in CreateManualMatchApiIntegrationTest; classify whether expected 409 vs actual 404 is STALE_TEST_CONTRACT, PRODUCTION_DEFECT, or API_CONTRACT_DECISION_REQUIRED",
       "sdd": [
@@ -607,13 +609,14 @@
         "SDD-06"
       ],
       "evidence_refs": [
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860836768"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860836768",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860889011"
       ]
     },
     {
       "id": "RATING-R4T-AUDIT",
       "owner": "A",
-      "state": "READY",
+      "state": "DONE",
       "dependencies": [],
       "acceptance": "Audit RatingProcessingServiceIntegrationTest (3); classify all 3 cases as STALE_TEST_CONTRACT, STALE_TEST_FIXTURE, PRODUCTION_DEFECT, or API_CONTRACT_DECISION_REQUIRED; preserve rating, atomicity, and rollback coverage",
       "sdd": [
@@ -621,13 +624,14 @@
         "SDD-09"
       ],
       "evidence_refs": [
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860836768"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860836768",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860888606"
       ]
     },
     {
       "id": "D-R4T-EVIDENCE-AUDIT",
       "owner": "D",
-      "state": "READY",
+      "state": "DONE",
       "dependencies": [],
       "acceptance": "Reconcile detailed R4S sourcebound ACL (both DBs), effective denial matrix, post-ACL JDBC, and Docker monitor JSON evidence",
       "sdd": [
@@ -636,13 +640,14 @@
       ],
       "evidence_refs": [
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860690373",
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860836768"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860836768",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860885665"
       ]
     },
     {
       "id": "ARCH-R4T-SCOPE",
       "owner": "ChatGPT",
-      "state": "BLOCKED",
+      "state": "READY",
       "dependencies": [
         "A-R4T-AUDIT",
         "C-R4T-AUDIT",
@@ -650,11 +655,16 @@
         "RATING-R4T-AUDIT",
         "D-R4T-EVIDENCE-AUDIT"
       ],
-      "blocker": "Awaiting all 49-case classifications and D evidence reconciliation",
-      "acceptance": "Approve exact R4T correction scope across all 49 classified cases before implementation",
+      "acceptance": "Approve exact R4T correction scope across all 49 classified cases (including cross-session court 404 vs 409, MatchmakingRecommendationAcceptanceIntegrationTest /accept vs queue, and Rating R02 missing-prior rollback fixture) before implementation",
       "sdd": [
         "SDD-02",
         "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860885665",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860887633",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860888606",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860889011"
       ]
     },
     {
