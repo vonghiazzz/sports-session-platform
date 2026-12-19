@@ -46,7 +46,7 @@
     {
       "id": "G-RUNTIME",
       "owner": "G",
-      "state": "BLOCKED",
+      "state": "READY",
       "dependencies": [
         "G-RECONCILE",
         "GEM-002",
@@ -69,14 +69,13 @@
         "G-R4R-ACL-FIX",
         "ARCH-R4R"
       ],
-      "blocker": "R4Q FAILED_ACL_QUERY at r4i-synthetic-acl.sql:12 (function acldefault(text, oid) does not exist); awaiting D-R4R-ACL-AUDIT, G-R4R-ACL-FIX (new 738-file manifest + R4R bundle), ARCH-R4R, and fresh dual-hash admission",
       "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts and cleanup under R4R dual-hash admission",
       "sdd": [
         "SDD-04"
       ],
       "evidence_refs": [
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7841108340",
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7841756728"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7859786751",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860038792"
       ]
     },
     {
@@ -511,7 +510,7 @@
     {
       "id": "ARCH-R4R",
       "owner": "ChatGPT",
-      "state": "READY",
+      "state": "DONE",
       "dependencies": [
         "G-R4R-ACL-FIX"
       ],
@@ -521,7 +520,8 @@
         "SDD-09"
       ],
       "evidence_refs": [
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7859786751"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7859786751",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860038792"
       ]
     }
   ],
