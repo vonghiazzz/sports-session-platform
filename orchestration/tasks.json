@@ -46,7 +46,7 @@
     {
       "id": "G-RUNTIME",
       "owner": "G",
-      "state": "BLOCKED",
+      "state": "READY",
       "dependencies": [
         "G-RECONCILE",
         "GEM-002",
@@ -71,14 +71,13 @@
         "G-R4S-MANIFEST-BINDING-FIX",
         "ARCH-R4S"
       ],
-      "blocker": "R4R FAILED_MANIFEST_GUARD (r4h-run.py:81,95 hardcoded R4P_MANIFEST 73e0fb89... instead of 45a4a85d...); awaiting G-R4S-MANIFEST-BINDING-FIX, ARCH-R4S, and fresh standalone admission",
       "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts and cleanup under R4S dual-hash admission",
       "sdd": [
         "SDD-04"
       ],
       "evidence_refs": [
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7859786751",
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860038792"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860303736",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860425327"
       ]
     },
     {
@@ -545,7 +544,7 @@
     {
       "id": "ARCH-R4S",
       "owner": "ChatGPT",
-      "state": "READY",
+      "state": "DONE",
       "dependencies": [
         "G-R4S-MANIFEST-BINDING-FIX"
       ],
@@ -555,7 +554,8 @@
         "SDD-09"
       ],
       "evidence_refs": [
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860303736"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860303736",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860425327"
       ]
     }
   ],
