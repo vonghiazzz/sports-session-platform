@@ -46,7 +46,7 @@
     {
       "id": "G-RUNTIME",
       "owner": "G",
-      "state": "READY",
+      "state": "BLOCKED",
       "dependencies": [
         "G-RECONCILE",
         "GEM-002",
@@ -67,9 +67,12 @@
         "ARCH-R4Q",
         "D-R4R-ACL-AUDIT",
         "G-R4R-ACL-FIX",
-        "ARCH-R4R"
+        "ARCH-R4R",
+        "G-R4S-MANIFEST-BINDING-FIX",
+        "ARCH-R4S"
       ],
-      "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts and cleanup under R4R dual-hash admission",
+      "blocker": "R4R FAILED_MANIFEST_GUARD (r4h-run.py:81,95 hardcoded R4P_MANIFEST 73e0fb89... instead of 45a4a85d...); awaiting G-R4S-MANIFEST-BINDING-FIX, ARCH-R4S, and fresh standalone admission",
+      "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts and cleanup under R4S dual-hash admission",
       "sdd": [
         "SDD-04"
       ],
@@ -522,6 +525,34 @@
       "evidence_refs": [
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7859786751",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860038792"
+      ]
+    },
+    {
+      "id": "G-R4S-MANIFEST-BINDING-FIX",
+      "owner": "G",
+      "state": "READY",
+      "dependencies": [],
+      "acceptance": "Update ONLY pinned manifest binding in runner (and check related manifest bindings across execution support) to 45a4a85d50730dc1e521a359f49e865433c5f36278889294445b672248eb37c9; preserve 738 canonical files and all security guards; targeted positive/negative binding verification; publish R4S bundle SHA256",
+      "sdd": [
+        "SDD-04",
+        "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860186247"
+      ]
+    },
+    {
+      "id": "ARCH-R4S",
+      "owner": "ChatGPT",
+      "state": "BLOCKED",
+      "dependencies": [
+        "G-R4S-MANIFEST-BINDING-FIX"
+      ],
+      "blocker": "Awaiting Team G R4S bundle submission",
+      "acceptance": "Bounded static re-review of R4S runner manifest binding delta and bundle SHA256; do not repeat accepted R4K..R4R checks",
+      "sdd": [
+        "SDD-04",
+        "SDD-09"
       ]
     }
   ],

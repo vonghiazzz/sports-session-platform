@@ -271,6 +271,22 @@
         "FULL_BUSINESS_RW",
         "Codex"
       ]
+    },
+    {
+      "id": "R4S-MANIFEST-BINDING-AUTH-20261219",
+      "status": "PM_AUTHORIZED",
+      "date": "2026-12-19",
+      "scope": "Bounded R4S correction: update only pinned manifest binding in runner (and check related manifest bindings) to 45a4a85d50730dc1e521a359f49e865433c5f36278889294445b672248eb37c9; preserve 738 canonical files and all security guards; requires ARCH-R4S review and fresh dual-hash admission",
+      "pm": "Gemini",
+      "exclusions": [
+        "canonical 738-file mutation",
+        "security guard relaxation",
+        "merge",
+        "deploy",
+        "live DB",
+        "R4S_RUNTIME_BEFORE_ADMISSION",
+        "Codex"
+      ]
     }
   ]
 }
