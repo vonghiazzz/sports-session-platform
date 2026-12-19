@@ -237,6 +237,23 @@
         "FULL_BUSINESS_RW",
         "Codex"
       ]
+    },
+    {
+      "id": "R4R-ACL-CORRECTION-AUTH-20261219",
+      "status": "PM_AUTHORIZED",
+      "date": "2026-12-19",
+      "scope": "Bounded R4R ACL query correction (r4i-synthetic-acl.sql:12 explicit internal \"char\" cast and lowercase 's') after D-R4R-ACL-AUDIT of remaining downstream SQL; requires new 738-file manifest SHA256, R4R bundle SHA256, ARCH-R4R review, and fresh dual-hash admission",
+      "pm": "Gemini",
+      "exclusions": [
+        "production source mutation",
+        "migration SQL mutation",
+        "privilege/ACL relaxation",
+        "merge",
+        "deploy",
+        "live DB",
+        "R4R_RUNTIME_BEFORE_ADMISSION",
+        "Codex"
+      ]
     }
   ]
 }

@@ -46,7 +46,7 @@
     {
       "id": "G-RUNTIME",
       "owner": "G",
-      "state": "READY",
+      "state": "BLOCKED",
       "dependencies": [
         "G-RECONCILE",
         "GEM-002",
@@ -64,9 +64,13 @@
         "G-R4P-ARCH-FIX",
         "DE-R4Q-SEED-AUDIT",
         "G-R4Q-SEED-FIX",
-        "ARCH-R4Q"
+        "ARCH-R4Q",
+        "D-R4R-ACL-AUDIT",
+        "G-R4R-ACL-FIX",
+        "ARCH-R4R"
       ],
-      "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts and cleanup under R4Q dual-hash admission",
+      "blocker": "R4Q FAILED_ACL_QUERY at r4i-synthetic-acl.sql:12 (function acldefault(text, oid) does not exist); awaiting D-R4R-ACL-AUDIT, G-R4R-ACL-FIX (new 738-file manifest + R4R bundle), ARCH-R4R, and fresh dual-hash admission",
+      "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts and cleanup under R4R dual-hash admission",
       "sdd": [
         "SDD-04"
       ],
@@ -469,6 +473,49 @@
       "evidence_refs": [
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7841108340",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7841756728"
+      ]
+    },
+    {
+      "id": "D-R4R-ACL-AUDIT",
+      "owner": "D",
+      "state": "READY",
+      "dependencies": [],
+      "acceptance": "Review explicit internal \"char\" cast and lowercase sequence object code in r4i-synthetic-acl.sql:12 (acldefault((CASE WHEN c.relkind='S' THEN 's' ELSE 'r' END)::\"char\", c.relowner)) and audit remaining downstream SQL for deterministic compatibility defects",
+      "sdd": [
+        "SDD-04",
+        "SDD-06"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7859537399",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7859635818"
+      ]
+    },
+    {
+      "id": "G-R4R-ACL-FIX",
+      "owner": "G",
+      "state": "BLOCKED",
+      "dependencies": [
+        "D-R4R-ACL-AUDIT"
+      ],
+      "blocker": "Awaiting Team D D-R4R-ACL-AUDIT review and downstream SQL compatibility check",
+      "acceptance": "Apply ONLY D-approved r4i-synthetic-acl.sql fix (and any D-identified deterministic SQL defect); preserve production code/migrations/privileges/guards; publish new 738-file manifest SHA256 and R4R execution bundle SHA256",
+      "sdd": [
+        "SDD-04",
+        "SDD-06"
+      ]
+    },
+    {
+      "id": "ARCH-R4R",
+      "owner": "ChatGPT",
+      "state": "BLOCKED",
+      "dependencies": [
+        "G-R4R-ACL-FIX"
+      ],
+      "blocker": "Awaiting Team G R4R bundle and new 738-file manifest SHA256",
+      "acceptance": "Bounded static re-review of R4R r4i-synthetic-acl.sql delta, new 738-file manifest SHA256, and R4R bundle SHA256; do not repeat accepted R4K..R4Q checks",
+      "sdd": [
+        "SDD-04",
+        "SDD-09"
       ]
     }
   ],
