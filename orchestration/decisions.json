@@ -321,6 +321,22 @@
         "live DB",
         "Codex"
       ]
+    },
+    {
+      "id": "ARCH-R4T-SCOPE-20261219",
+      "status": "ARCHITECT_APPROVED_BOUNDED",
+      "date": "2026-12-19",
+      "scope": "Test-only correction scope (no production edits): ADR01 cross-session court 404; ADR02 queue->prepare->4 distinct persisted ACK->explicit Host start; ADR03 Rating R02 synthetic missing-prior rollback boundary; disjoint A/C allowlists; Team G single R4T consolidation",
+      "architect": "ChatGPT",
+      "ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860952289",
+      "exclusions": [
+        "production source mutation",
+        "migration SQL mutation",
+        "NOTIFY-04 weakening",
+        "test skipping",
+        "live DB",
+        "Codex"
+      ]
     }
   ]
 }

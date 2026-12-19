@@ -49,8 +49,8 @@
     "d_review": "PASS_STATIC",
     "gemini_review": "STATIC_PASS",
     "gemini_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7828176196",
-    "arch_review": "PENDING_R4T_PARALLEL_AUDITS_AND_SCOPE",
-    "arch_review_blocker": "49 unsuccessful Maven Batch A tests awaiting 4-category classification & Architect scope approval",
-    "arch_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860425327"
+    "arch_review": "SCOPE_APPROVED_AWAITING_R4T_CANDIDATE",
+    "arch_review_blocker": "Awaiting Team A/C bounded test-only patches, B 404 parity verify, and Team G single R4T consolidation",
+    "arch_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860952289"
   }
 }

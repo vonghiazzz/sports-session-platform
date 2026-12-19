@@ -76,10 +76,13 @@
         "RATING-R4T-AUDIT",
         "D-R4T-EVIDENCE-AUDIT",
         "ARCH-R4T-SCOPE",
+        "A-R4T-FIX",
+        "C-R4T-FIX",
+        "B-R4T-VERIFY",
         "G-R4T-CONSOLIDATE",
         "ARCH-R4T"
       ],
-      "blocker": "R4S_RUNTIME=FAILED_MAVEN_BATCH_A (174 tests: 125 pass, 48 failures, 1 error, 0 skipped); awaiting parallel R4T audits (A, C, B, Rating, D), Architect scope approval, consolidated R4T bundle, ARCH-R4T, and fresh admission",
+      "blocker": "Awaiting A-R4T-FIX, C-R4T-FIX, B-R4T-VERIFY, G-R4T-CONSOLIDATE (ONE R4T candidate), ARCH-R4T, and fresh standalone admission",
       "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts, Batch A+ PASS, and cleanup under R4T dual-hash admission",
       "sdd": [
         "SDD-04"
@@ -647,7 +650,7 @@
     {
       "id": "ARCH-R4T-SCOPE",
       "owner": "ChatGPT",
-      "state": "READY",
+      "state": "DONE",
       "dependencies": [
         "A-R4T-AUDIT",
         "C-R4T-AUDIT",
@@ -664,21 +667,71 @@
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860885665",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860887633",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860888606",
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860889011"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860889011",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860952289"
+      ]
+    },
+    {
+      "id": "C-R4T-FIX",
+      "owner": "C",
+      "state": "READY",
+      "dependencies": [
+        "ARCH-R4T-SCOPE"
+      ],
+      "acceptance": "Implement bounded test-only patches under Team C allowlist (CreateManualMatchApiIntegrationTest, ResolveMatchApiIntegrationTest, MatchPlanApiIntegrationTest — 35 cases) per ADR01/ADR02; publish exact patches/hashes on Issue #109",
+      "sdd": [
+        "SDD-03",
+        "SDD-05",
+        "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860952289"
+      ]
+    },
+    {
+      "id": "A-R4T-FIX",
+      "owner": "A",
+      "state": "READY",
+      "dependencies": [
+        "ARCH-R4T-SCOPE"
+      ],
+      "acceptance": "Implement bounded test-only patches under Team A allowlist (MatchmakingRecommendationAcceptanceIntegrationTest, optional-skill test class, Rating test class — 14 cases) per ADR02/ADR03; reconcile raw a.log/XML exact 14 methods before final consolidation",
+      "sdd": [
+        "SDD-03",
+        "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860952289"
+      ]
+    },
+    {
+      "id": "B-R4T-VERIFY",
+      "owner": "B",
+      "state": "BLOCKED",
+      "dependencies": [
+        "C-R4T-FIX"
+      ],
+      "blocker": "Awaiting Team C CreateManualMatchApiIntegrationTest 404 parity/security patch",
+      "acceptance": "Verify 404 missing-vs-foreign parity, no-write assertions, and legacy rejection in Team C patch",
+      "sdd": [
+        "SDD-05",
+        "SDD-06"
       ]
     },
     {
       "id": "G-R4T-CONSOLIDATE",
       "owner": "G",
-      "state": "BLOCKED",
+      "state": "READY",
       "dependencies": [
         "ARCH-R4T-SCOPE"
       ],
-      "blocker": "Awaiting Architect approval of exact R4T correction scope",
-      "acceptance": "Consolidate all Architect-approved corrections into one R4T candidate, run targeted verification, publish new 738-file manifest SHA256 and R4T bundle SHA256",
+      "acceptance": "Obtain raw a.log/XML & D raw receipts, resolve exact A/C test paths, integrate disjoint A/C/B-verified patches into ONE R4T candidate, update ONLY authorized manifest entries + r4h-run.py:81 + packaging metadata, testCompile, publish new 738-file manifest SHA256 and R4T bundle SHA256",
       "sdd": [
         "SDD-04",
         "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860952289"
       ]
     },
     {
