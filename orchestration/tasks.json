@@ -715,7 +715,7 @@
     {
       "id": "B-R4T-VERIFY",
       "owner": "B",
-      "state": "READY",
+      "state": "DONE",
       "dependencies": [
         "C-R4T-FIX"
       ],
@@ -728,7 +728,8 @@
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7861194159",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7863143243",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7863869280",
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7864075052"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7864075052",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7864133169"
       ]
     },
     {
@@ -736,15 +737,21 @@
       "owner": "G",
       "state": "READY",
       "dependencies": [
-        "ARCH-R4T-SCOPE"
+        "A-R4T-FIX",
+        "C-R4T-FIX",
+        "B-R4T-VERIFY"
       ],
-      "acceptance": "Obtain raw a.log/XML & D raw receipts, resolve exact A/C test paths, integrate disjoint A/C/B-verified patches into ONE R4T candidate, update ONLY authorized manifest entries + r4h-run.py:81 + packaging metadata, testCompile, publish new 738-file manifest SHA256 and R4T bundle SHA256",
+      "acceptance": "Consolidate Team A final patch (26b5b36c975fb8735ff4dca3e06a34f7fbdc6df31cbc3e9068a5057eea759f73) and Team C original patch (cae56925171a35d7e8645fca64b0534693417efa0c5a497cbfdb2e2f5a6a18bc) into ONE R4T candidate; satisfy all method-binding, Mac testCompile preflight, 738-file manifest SHA256 and R4T bundle SHA256 packaging gates",
       "sdd": [
         "SDD-04",
         "SDD-09"
       ],
       "evidence_refs": [
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860952289"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7860952289",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7862896064",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7862990737",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7864075052",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7864133169"
       ]
     },
     {
