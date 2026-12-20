@@ -805,13 +805,15 @@
       "dependencies": [
         "ARCH-R4U-SCOPE"
       ],
-      "acceptance": "Fix ONLY ResolveMatchApiIntegrationTest setup to perform prepare + 4 distinct persisted ACKs before start; preserve all terminal, concurrency, rollback and result assertions; publish unified patch SHA256 and dry-run receipt",
+      "acceptance": "Fix ONLY ResolveMatchApiIntegrationTest.createFixture() to seed PlayerSportProfileEntity (SportCode.BADMINTON, SkillLevel.INTERMEDIATE) per ARCH-R4U-SCOPE amendment #7884053278; preserve all terminal, concurrency, rollback and result assertions; publish unified patch SHA256 and dry-run receipt",
       "sdd": [
         "SDD-03",
         "SDD-09"
       ],
       "evidence_refs": [
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7880672337"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7880672337",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7884038320",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7884053278"
       ]
     },
     {
