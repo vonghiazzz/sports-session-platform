@@ -80,9 +80,13 @@
         "C-R4T-FIX",
         "B-R4T-VERIFY",
         "G-R4T-CONSOLIDATE",
-        "ARCH-R4T"
+        "ARCH-R4T",
+        "C-R4U-FIX",
+        "A-R4U-FIX",
+        "G-R4U-CONSOLIDATE",
+        "ARCH-R4U"
       ],
-      "blocker": "R4T Batch A failed 26/177 (#7865643544): 25 ResolveMatchApiIntegrationTest + 1 PlayerSkillOptionalSessionIntegrationTest (all Status expected:<200> but was:<409> due to missing prepare+4 ACK before start). Awaiting R4U bounded test fix & admission.",
+      "blocker": "Awaiting C-R4U-FIX, A-R4U-FIX, G-R4U-CONSOLIDATE, ARCH-R4U, and fresh standalone R4U dual-hash admission (#7880672337)",
       "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts, Batch A+ PASS, and cleanup under R4T dual-hash admission (#7864879819)",
       "sdd": [
         "SDD-04"
@@ -774,6 +778,87 @@
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7864229537",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7864395270",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7864461609"
+      ]
+    },
+    {
+      "id": "ARCH-R4U-SCOPE",
+      "owner": "ChatGPT",
+      "state": "DONE",
+      "dependencies": [
+        "G-RUNTIME"
+      ],
+      "acceptance": "Approve exact bounded R4U test-only scope for remaining 26/177 Batch A failures (25 ResolveMatchApiIntegrationTest + 1 PlayerSkillOptionalSessionIntegrationTest#unknownCanJoinStartCheckInPayButNotStartRatedMatchOrReplaceUntilAssessed)",
+      "sdd": [
+        "SDD-03",
+        "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7865643544",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7880653829",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7880672337"
+      ]
+    },
+    {
+      "id": "C-R4U-FIX",
+      "owner": "C",
+      "state": "READY",
+      "dependencies": [
+        "ARCH-R4U-SCOPE"
+      ],
+      "acceptance": "Fix ONLY ResolveMatchApiIntegrationTest setup to perform prepare + 4 distinct persisted ACKs before start; preserve all terminal, concurrency, rollback and result assertions; publish unified patch SHA256 and dry-run receipt",
+      "sdd": [
+        "SDD-03",
+        "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7880672337"
+      ]
+    },
+    {
+      "id": "A-R4U-FIX",
+      "owner": "A",
+      "state": "READY",
+      "dependencies": [
+        "ARCH-R4U-SCOPE"
+      ],
+      "acceptance": "Fix ONLY PlayerSkillOptionalSessionIntegrationTest direct-start setup (line 379-380) to perform prepare + 4 distinct persisted ACKs before start; preserve all skill, rating, history and finance assertions; publish unified patch SHA256 and dry-run receipt",
+      "sdd": [
+        "SDD-03",
+        "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7880672337"
+      ]
+    },
+    {
+      "id": "G-R4U-CONSOLIDATE",
+      "owner": "G",
+      "state": "READY",
+      "dependencies": [
+        "C-R4U-FIX",
+        "A-R4U-FIX"
+      ],
+      "acceptance": "Prepare on exact R4T baseline (ae16f548a3daf7c719692daffa23905a9e618436f66e0b909da2cddaee39b231); after A/C deliver, consolidate into ONE R4U candidate, run Mac testCompile preflight, and publish manifest/bundle hashes and exact delta",
+      "sdd": [
+        "SDD-04",
+        "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7880672337"
+      ]
+    },
+    {
+      "id": "ARCH-R4U",
+      "owner": "ChatGPT",
+      "state": "BLOCKED",
+      "dependencies": [
+        "G-R4U-CONSOLIDATE"
+      ],
+      "blocker": "Awaiting consolidated R4U candidate and Mac testCompile preflight",
+      "acceptance": "Bounded independent review of consolidated R4U candidate before fresh standalone dual-hash runtime admission",
+      "sdd": [
+        "SDD-04",
+        "SDD-09"
       ]
     }
   ],
