@@ -801,7 +801,7 @@
     {
       "id": "C-R4U-FIX",
       "owner": "C",
-      "state": "READY",
+      "state": "DONE",
       "dependencies": [
         "ARCH-R4U-SCOPE"
       ],
@@ -813,7 +813,8 @@
       "evidence_refs": [
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7880672337",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7884038320",
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7884053278"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7884053278",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7884305652"
       ]
     },
     {
@@ -847,7 +848,9 @@
         "SDD-09"
       ],
       "evidence_refs": [
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7880672337"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7880672337",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7882088547",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7884305652"
       ]
     },
     {
