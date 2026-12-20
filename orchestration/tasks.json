@@ -817,7 +817,7 @@
     {
       "id": "A-R4U-FIX",
       "owner": "A",
-      "state": "READY",
+      "state": "DONE",
       "dependencies": [
         "ARCH-R4U-SCOPE"
       ],
@@ -827,7 +827,8 @@
         "SDD-09"
       ],
       "evidence_refs": [
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7880672337"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7880672337",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7882088547"
       ]
     },
     {
