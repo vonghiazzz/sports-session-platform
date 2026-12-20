@@ -46,7 +46,7 @@
     {
       "id": "G-RUNTIME",
       "owner": "G",
-      "state": "READY",
+      "state": "BLOCKED",
       "dependencies": [
         "G-RECONCILE",
         "GEM-002",
@@ -82,6 +82,7 @@
         "G-R4T-CONSOLIDATE",
         "ARCH-R4T"
       ],
+      "blocker": "R4T Batch A failed 26/177 (#7865643544): 25 ResolveMatchApiIntegrationTest + 1 PlayerSkillOptionalSessionIntegrationTest (all Status expected:<200> but was:<409> due to missing prepare+4 ACK before start). Awaiting R4U bounded test fix & admission.",
       "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts, Batch A+ PASS, and cleanup under R4T dual-hash admission (#7864879819)",
       "sdd": [
         "SDD-04"
