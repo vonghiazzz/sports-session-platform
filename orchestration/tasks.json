@@ -930,7 +930,7 @@
     {
       "id": "G-R4W-CONSOLIDATE",
       "owner": "G",
-      "state": "READY",
+      "state": "IN_PROGRESS",
       "dependencies": [
         "C-R4W-FIX",
         "A-R4W-FIX"
@@ -943,7 +943,8 @@
       "evidence_refs": [
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7903271889",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7903348806",
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7903658906"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7903658906",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7903918513"
       ]
     },
     {
