@@ -91,9 +91,12 @@
         "ARCH-R4W",
         "C-R4X-FIX",
         "G-R4X-CONSOLIDATE",
-        "ARCH-R4X"
+        "ARCH-R4X",
+        "C-R4Y-FIX",
+        "G-R4Y-CONSOLIDATE",
+        "ARCH-R4Y"
       ],
-      "blocker": "R4X Batch A 175/175 PASS + Batch C 0 errors (13/16 PASS)! Remaining 3 failures in StartMatchApiIntegrationTest (lines 342, 416, 446) call start(matchId) before ACK to trigger turn_calls, which are now created by createMatchFor(). Awaiting ARCH-R4Y-SCOPE.",
+      "blocker": "Awaiting C-R4Y-FIX, G-R4Y-CONSOLIDATE, ARCH-R4Y, and fresh standalone R4Y dual-hash admission (#7905537342)",
       "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts, Batch A (175) + Batch C (16) + remaining regression PASS, and cleanup under R4X dual-hash admission (#7905276465)",
       "sdd": [
         "SDD-04"
@@ -1036,6 +1039,69 @@
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7905068073",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7905163790",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7905191357"
+      ]
+    },
+    {
+      "id": "ARCH-R4Y-SCOPE",
+      "owner": "ChatGPT",
+      "state": "DONE",
+      "dependencies": [
+        "G-RUNTIME"
+      ],
+      "acceptance": "Approve bounded +0/-3 deletion of stale pre-ACK start(matchId) calls in StartMatchApiIntegrationTest lines 342, 416, 446 (#7905537342)",
+      "sdd": [
+        "SDD-03",
+        "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7905416201",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7905537342"
+      ]
+    },
+    {
+      "id": "C-R4Y-FIX",
+      "owner": "C",
+      "state": "READY",
+      "dependencies": [
+        "ARCH-R4Y-SCOPE"
+      ],
+      "acceptance": "Delete ONLY the 3 stale pre-ACK start(matchId).andExpect(status().isOk()); lines (342, 416, 446) in StartMatchApiIntegrationTest.java (+0/-3), preserving all notification/negative-start/cleanup assertions; deliver team-c-r4y.patch with SHA256, pre/postimage, apply/reverse and 738-manifest receipts on Issue #109",
+      "sdd": [
+        "SDD-03",
+        "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7905537342"
+      ]
+    },
+    {
+      "id": "G-R4Y-CONSOLIDATE",
+      "owner": "G",
+      "state": "READY",
+      "dependencies": [
+        "C-R4Y-FIX"
+      ],
+      "acceptance": "Consolidate Team C R4Y patch (+0/-3) on exact R4X baseline (08bc703c98ba502bd0380e809bf63b6d8d455ef898d3c877f94c0829e9548f1d), generate 738-entry manifest and 773/773 regular-file-only tar archive, run Mac testCompile preflight, upload to Library, and publish on Issue #109",
+      "sdd": [
+        "SDD-04",
+        "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7905537342"
+      ]
+    },
+    {
+      "id": "ARCH-R4Y",
+      "owner": "ChatGPT",
+      "state": "BLOCKED",
+      "dependencies": [
+        "G-R4Y-CONSOLIDATE"
+      ],
+      "blocker": "Awaiting consolidated R4Y candidate and Mac testCompile preflight",
+      "acceptance": "Bounded independent review of consolidated R4Y candidate before fresh standalone dual-hash runtime admission",
+      "sdd": [
+        "SDD-04",
+        "SDD-09"
       ]
     }
   ],
