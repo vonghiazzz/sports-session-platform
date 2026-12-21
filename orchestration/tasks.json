@@ -86,7 +86,7 @@
         "G-R4U-CONSOLIDATE",
         "ARCH-R4U"
       ],
-      "blocker": "R4U runtime failed-closed at r4h-run.py:301-302 (R4I_HOLD=nonregular or duplicate support archive member reference/g): sports-r4u-execution.tar.gz has 916 tar entries including directory entries instead of 773 regular-file-only entries. Awaiting Team G R4V repackage (regular files only) + ARCH-R4V + fresh admission.",
+      "blocker": "Awaiting fresh standalone Owner R4K_RUNTIME_ADMISSION_V1 for R4V (#7902055111)",
       "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts, Batch A+ PASS, and cleanup under R4U dual-hash admission (#7901867666)",
       "sdd": [
         "SDD-04"

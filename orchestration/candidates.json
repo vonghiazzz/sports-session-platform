@@ -50,8 +50,8 @@
     "b_verify": "PASS_STATIC",
     "gemini_review": "STATIC_PASS",
     "gemini_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7828176196",
-    "arch_review": "PENDING",
-    "arch_review_blocker": "Awaiting bounded ARCH-R4V repackaging review (773 regular-file-only tar)",
-    "arch_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7901307297"
+    "arch_review": "PASS",
+    "arch_review_blocker": "NONE",
+    "arch_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7902055111"
   }
 }
