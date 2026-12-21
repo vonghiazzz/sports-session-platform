@@ -1005,7 +1005,7 @@
     {
       "id": "G-R4X-CONSOLIDATE",
       "owner": "G",
-      "state": "IN_PROGRESS",
+      "state": "DONE",
       "dependencies": [
         "C-R4X-FIX"
       ],
@@ -1023,15 +1023,17 @@
     {
       "id": "ARCH-R4X",
       "owner": "ChatGPT",
-      "state": "BLOCKED",
+      "state": "READY",
       "dependencies": [
         "G-R4X-CONSOLIDATE"
       ],
-      "blocker": "Awaiting consolidated R4X candidate and Mac testCompile preflight",
-      "acceptance": "Bounded independent review of consolidated R4X candidate before fresh standalone dual-hash runtime admission",
+      "acceptance": "Bounded independent review of consolidated R4X candidate (manifest fe9f94a9c60c8dc095339ed98a38a75f963c015a22e231f84e1411cf4740e35b, bundle 08bc703c98ba502bd0380e809bf63b6d8d455ef898d3c877f94c0829e9548f1d) before fresh standalone dual-hash runtime admission",
       "sdd": [
         "SDD-04",
         "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7905068073"
       ]
     }
   ],

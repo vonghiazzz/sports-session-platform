@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-21T14:35:04+07:00",
+  "as_of": "2026-12-21T14:38:05+07:00",
   "pm_orchestrator": "Gemini (Terminal-first)",
   "workspace": "/Users/tannghiavo/sports-pm-workspace",
   "evidence_dir": "/Users/tannghiavo/sports-pm-evidence",
@@ -19,7 +19,7 @@
   },
   "p0": {
     "id": "R4X",
-    "status": "G_R4X_STATIC_PASS_AWAITING_MAC_TEST_COMPILE",
+    "status": "PENDING_ARCH_R4X_REVIEW",
     "finding": "FK_RATING_EVENTS_MATCH_IN_START_MATCH_AND_MATCH_PLAN_CLEAN_DB",
     "legacy_freeze": "OWNER_CONFIRMED",
     "source_manifest_sha256": "fe9f94a9c60c8dc095339ed98a38a75f963c015a22e231f84e1411cf4740e35b",
