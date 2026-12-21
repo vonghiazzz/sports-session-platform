@@ -46,7 +46,7 @@
     {
       "id": "G-RUNTIME",
       "owner": "G",
-      "state": "READY",
+      "state": "BLOCKED",
       "dependencies": [
         "G-RECONCILE",
         "GEM-002",
@@ -90,6 +90,7 @@
         "G-R4W-CONSOLIDATE",
         "ARCH-R4W"
       ],
+      "blocker": "R4W Batch A 175/175 PASS + RatingProcessingServiceIntegrationTest 2/2 PASS! Remaining 9/16 errors in Batch C (4 StartMatchApiIntegrationTest.cleanDatabase:139 + 5 MatchPlanApiIntegrationTest.cleanDatabase:117) are FK fk_rating_events_match from leftover Batch A rating_events/rating_adjustments/player_ratings rows. Awaiting ARCH-R4X-SCOPE.",
       "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts, Batch A (175) + Batch C (16) + remaining regression PASS, and cleanup under R4W dual-hash admission (#7904242505)",
       "sdd": [
         "SDD-04"
