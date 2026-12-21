@@ -46,7 +46,7 @@
     {
       "id": "G-RUNTIME",
       "owner": "G",
-      "state": "READY",
+      "state": "BLOCKED",
       "dependencies": [
         "G-RECONCILE",
         "GEM-002",
@@ -86,6 +86,7 @@
         "G-R4U-CONSOLIDATE",
         "ARCH-R4U"
       ],
+      "blocker": "R4V Batch A 175/175 PASS! Batch C failed 6/16 errors (0 failures) at StartMatchApiIntegrationTest.cleanDatabase:137 (4) & RatingProcessingServiceIntegrationTest.cleanDatabase:162 (2): FK fk_match_plans_started_match from leftover match_plans row created in PlayerSkillOptionalSessionIntegrationTest. Awaiting ARCH-R4W-SCOPE test-cleanup fix.",
       "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts, Batch A+ PASS, and cleanup under R4V dual-hash admission (#7902207112)",
       "sdd": [
         "SDD-04"
