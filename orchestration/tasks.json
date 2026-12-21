@@ -1005,7 +1005,7 @@
     {
       "id": "G-R4X-CONSOLIDATE",
       "owner": "G",
-      "state": "READY",
+      "state": "IN_PROGRESS",
       "dependencies": [
         "C-R4X-FIX"
       ],
@@ -1016,7 +1016,8 @@
       ],
       "evidence_refs": [
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7904435158",
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7904977045"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7904977045",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7905068073"
       ]
     },
     {
