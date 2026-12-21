@@ -34,8 +34,8 @@
     }
   ],
   "current_review": {
-    "id": "R4V",
-    "supersedes": "R4U",
+    "id": "R4W_PENDING",
+    "supersedes": "R4V",
     "source_files": 738,
     "source_manifest_sha256": "f6ed30e97b18395975873e32e99ffde2d1a278b9f858f91e78673f1b359ed5df",
     "execution_bundle_sha256": "667458f93a954d2399242da0070b7b9c5db745cc494b4ed262ab6213c34bfe11",
@@ -51,8 +51,8 @@
     "b_verify": "PASS_STATIC",
     "gemini_review": "STATIC_PASS",
     "gemini_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7828176196",
-    "arch_review": "PASS",
-    "arch_review_blocker": "NONE",
-    "arch_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7902055111"
+    "arch_review": "SCOPE_APPROVED_AWAITING_R4W_CANDIDATE",
+    "arch_review_blocker": "Awaiting C-R4W-FIX (StartMatchApiIntegrationTest.cleanDatabase), A-R4W-FIX (RatingProcessingServiceIntegrationTest.cleanDatabase), and G-R4W-CONSOLIDATE",
+    "arch_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7903271889"
   }
 }

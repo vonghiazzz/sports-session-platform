@@ -84,9 +84,13 @@
         "C-R4U-FIX",
         "A-R4U-FIX",
         "G-R4U-CONSOLIDATE",
-        "ARCH-R4U"
+        "ARCH-R4U",
+        "C-R4W-FIX",
+        "A-R4W-FIX",
+        "G-R4W-CONSOLIDATE",
+        "ARCH-R4W"
       ],
-      "blocker": "R4V Batch A 175/175 PASS! Batch C failed 6/16 errors (0 failures) at StartMatchApiIntegrationTest.cleanDatabase:137 (4) & RatingProcessingServiceIntegrationTest.cleanDatabase:162 (2): FK fk_match_plans_started_match from leftover match_plans row created in PlayerSkillOptionalSessionIntegrationTest. Awaiting ARCH-R4W-SCOPE test-cleanup fix.",
+      "blocker": "Awaiting C-R4W-FIX, A-R4W-FIX, G-R4W-CONSOLIDATE, ARCH-R4W, and fresh standalone R4W dual-hash admission (#7903271889)",
       "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts, Batch A+ PASS, and cleanup under R4V dual-hash admission (#7902207112)",
       "sdd": [
         "SDD-04"
@@ -870,6 +874,86 @@
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7900021145",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7900472647",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7901307297"
+      ]
+    },
+    {
+      "id": "ARCH-R4W-SCOPE",
+      "owner": "ChatGPT",
+      "state": "DONE",
+      "dependencies": [
+        "G-RUNTIME"
+      ],
+      "acceptance": "Approve bounded test-only cleanup order fix in StartMatchApiIntegrationTest.cleanDatabase() and RatingProcessingServiceIntegrationTest.cleanDatabase() (#7903271889)",
+      "sdd": [
+        "SDD-03",
+        "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7902339194",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7903271889"
+      ]
+    },
+    {
+      "id": "C-R4W-FIX",
+      "owner": "C",
+      "state": "READY",
+      "dependencies": [
+        "ARCH-R4W-SCOPE"
+      ],
+      "acceptance": "Modify ONLY StartMatchApiIntegrationTest.cleanDatabase() to delete dependent match_plans rows before matchRepository.deleteAll() in FK-safe order; publish unified patch SHA256, pre/postimage hashes, and git apply --check receipt on Issue #109",
+      "sdd": [
+        "SDD-03",
+        "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7903271889"
+      ]
+    },
+    {
+      "id": "A-R4W-FIX",
+      "owner": "A",
+      "state": "READY",
+      "dependencies": [
+        "ARCH-R4W-SCOPE"
+      ],
+      "acceptance": "Modify ONLY RatingProcessingServiceIntegrationTest.cleanDatabase() to delete dependent match_plans rows before matchRepository.deleteAll() in FK-safe order; publish unified patch SHA256, pre/postimage hashes, and git apply --check receipt on Issue #109",
+      "sdd": [
+        "SDD-03",
+        "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7903271889"
+      ]
+    },
+    {
+      "id": "G-R4W-CONSOLIDATE",
+      "owner": "G",
+      "state": "READY",
+      "dependencies": [
+        "C-R4W-FIX",
+        "A-R4W-FIX"
+      ],
+      "acceptance": "Consolidate approved A/C cleanup patches on exact R4V baseline (667458f93a954d2399242da0070b7b9c5db745cc494b4ed262ab6213c34bfe11), produce R4W with 738-entry manifest and 773 regular-file-only tar members, run Mac testCompile preflight, upload to Library, and publish on Issue #109",
+      "sdd": [
+        "SDD-04",
+        "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7903271889"
+      ]
+    },
+    {
+      "id": "ARCH-R4W",
+      "owner": "ChatGPT",
+      "state": "BLOCKED",
+      "dependencies": [
+        "G-R4W-CONSOLIDATE"
+      ],
+      "blocker": "Awaiting consolidated R4W candidate and Mac testCompile preflight",
+      "acceptance": "Bounded independent review of consolidated R4W candidate before fresh standalone dual-hash runtime admission",
+      "sdd": [
+        "SDD-04",
+        "SDD-09"
       ]
     }
   ],
