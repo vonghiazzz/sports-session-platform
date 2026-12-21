@@ -19,8 +19,8 @@
   },
   "p0": {
     "id": "R4U",
-    "status": "ADMITTED_FOR_R4U_RUNTIME",
-    "finding": "NOTIFY04_PREPARE_ACK_IN_RESOLVE_MATCH_AND_PLAYER_SKILL",
+    "status": "HOLD_NONREGULAR_ARCHIVE_MEMBER_REPACKAGE_REQUIRED",
+    "finding": "R4H_RUN_LINE_301_DIRECTORY_ENTRIES_IN_TARBALL",
     "legacy_freeze": "OWNER_CONFIRMED",
     "source_manifest_sha256": "f6ed30e97b18395975873e32e99ffde2d1a278b9f858f91e78673f1b359ed5df",
     "execution_bundle_sha256": "0a258d50b2732a1f02776a142f822e262e78a983c454722d5ee914a6573901ed",
@@ -30,7 +30,7 @@
     "admission_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7901867666",
     "runtime_receipt_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7865643544",
     "runtime_evidence_tar_sha256": "3933cd7cffa8e887ef7bd9da3c6339a3d3d2f2cc49aa35bec2a25b12bfb78994",
-    "runtime": "ADMITTED"
+    "runtime": "HOLD_PACKAGING_GUARD"
   },
   "p1": {
     "id": "SPORTS-ARCH-003",

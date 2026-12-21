@@ -44,7 +44,7 @@
     "admission": "APPROVED_R4K_RUNTIME_ADMISSION_V1",
     "admission_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7901867666",
     "legacy_freeze": "OWNER_CONFIRMED",
-    "runtime": "ADMITTED",
+    "runtime": "HOLD_NONREGULAR_ARCHIVE_MEMBER",
     "compile_gate": "PASS_OWNER_MAC_379_MAIN_97_TEST",
     "compile_log_sha256": "701b922bb00a055826ff3589090245f1242be8468be02c44b19c27e636ba208b",
     "d_review": "PASS_STATIC",
