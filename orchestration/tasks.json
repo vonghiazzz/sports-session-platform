@@ -88,9 +88,12 @@
         "C-R4W-FIX",
         "A-R4W-FIX",
         "G-R4W-CONSOLIDATE",
-        "ARCH-R4W"
+        "ARCH-R4W",
+        "C-R4X-FIX",
+        "G-R4X-CONSOLIDATE",
+        "ARCH-R4X"
       ],
-      "blocker": "R4W Batch A 175/175 PASS + RatingProcessingServiceIntegrationTest 2/2 PASS! Remaining 9/16 errors in Batch C (4 StartMatchApiIntegrationTest.cleanDatabase:139 + 5 MatchPlanApiIntegrationTest.cleanDatabase:117) are FK fk_rating_events_match from leftover Batch A rating_events/rating_adjustments/player_ratings rows. Awaiting ARCH-R4X-SCOPE.",
+      "blocker": "Awaiting C-R4X-FIX, G-R4X-CONSOLIDATE, ARCH-R4X, and fresh standalone R4X dual-hash admission (#7904435158)",
       "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts, Batch A (175) + Batch C (16) + remaining regression PASS, and cleanup under R4W dual-hash admission (#7904242505)",
       "sdd": [
         "SDD-04"
@@ -963,6 +966,69 @@
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7903918513",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7904136149",
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7904164854"
+      ]
+    },
+    {
+      "id": "ARCH-R4X-SCOPE",
+      "owner": "ChatGPT",
+      "state": "DONE",
+      "dependencies": [
+        "G-RUNTIME"
+      ],
+      "acceptance": "Approve comprehensive bounded test-cleanup scope for StartMatchApiIntegrationTest.cleanDatabase() and MatchPlanApiIntegrationTest.cleanDatabase() (#7904435158)",
+      "sdd": [
+        "SDD-03",
+        "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7904377184",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7904435158"
+      ]
+    },
+    {
+      "id": "C-R4X-FIX",
+      "owner": "C",
+      "state": "READY",
+      "dependencies": [
+        "ARCH-R4X-SCOPE"
+      ],
+      "acceptance": "Modify ONLY StartMatchApiIntegrationTest.cleanDatabase() and MatchPlanApiIntegrationTest.cleanDatabase() to delete dependent rating/push/finance/notification/match-plan rows in strict V1..V18 child-before-parent order without duplicate deletes; publish patch SHA256, pre/postimage hashes, apply/reverse and 738-manifest receipts on Issue #109",
+      "sdd": [
+        "SDD-03",
+        "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7904435158"
+      ]
+    },
+    {
+      "id": "G-R4X-CONSOLIDATE",
+      "owner": "G",
+      "state": "READY",
+      "dependencies": [
+        "C-R4X-FIX"
+      ],
+      "acceptance": "Consolidate Team C R4X patch on exact R4W baseline (3aeb5d34683789e1cd84a57931427ef84b1b66ef72ffbaefac7ccb90f8dc752c), generate 738-entry manifest and 773/773 regular-file-only tar archive, run Mac testCompile preflight, upload to Library, and publish on Issue #109",
+      "sdd": [
+        "SDD-04",
+        "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7904435158"
+      ]
+    },
+    {
+      "id": "ARCH-R4X",
+      "owner": "ChatGPT",
+      "state": "BLOCKED",
+      "dependencies": [
+        "G-R4X-CONSOLIDATE"
+      ],
+      "blocker": "Awaiting consolidated R4X candidate and Mac testCompile preflight",
+      "acceptance": "Bounded independent review of consolidated R4X candidate before fresh standalone dual-hash runtime admission",
+      "sdd": [
+        "SDD-04",
+        "SDD-09"
       ]
     }
   ],
