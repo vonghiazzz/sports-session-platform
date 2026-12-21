@@ -1,5 +1,5 @@
 {
-  "as_of": "2026-12-21T14:43:48+07:00",
+  "as_of": "2026-12-21T14:51:00+07:00",
   "pm_orchestrator": "Gemini (Terminal-first)",
   "workspace": "/Users/tannghiavo/sports-pm-workspace",
   "evidence_dir": "/Users/tannghiavo/sports-pm-evidence",
@@ -19,8 +19,8 @@
   },
   "p0": {
     "id": "R4X",
-    "status": "ADMITTED_FOR_R4X_RUNTIME",
-    "finding": "FK_RATING_EVENTS_MATCH_IN_START_MATCH_AND_MATCH_PLAN_CLEAN_DB",
+    "status": "BATCH_A_175_PASS_BATCH_C_13_OF_16_PASS_0_ERRORS",
+    "finding": "NOTIFY04_STALE_START_BEFORE_ACK_IN_3_START_MATCH_TURN_CALL_TESTS",
     "legacy_freeze": "OWNER_CONFIRMED",
     "source_manifest_sha256": "fe9f94a9c60c8dc095339ed98a38a75f963c015a22e231f84e1411cf4740e35b",
     "execution_bundle_sha256": "08bc703c98ba502bd0380e809bf63b6d8d455ef898d3c877f94c0829e9548f1d",
@@ -30,7 +30,7 @@
     "admission_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7905276465",
     "runtime_receipt_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7904377184",
     "runtime_evidence_tar_sha256": "3933cd7cffa8e887ef7bd9da3c6339a3d3d2f2cc49aa35bec2a25b12bfb78994",
-    "runtime": "ADMITTED"
+    "runtime": "FAILED_BATCH_C_3_STALE_START"
   },
   "p1": {
     "id": "SPORTS-ARCH-003",

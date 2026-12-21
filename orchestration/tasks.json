@@ -46,7 +46,7 @@
     {
       "id": "G-RUNTIME",
       "owner": "G",
-      "state": "READY",
+      "state": "BLOCKED",
       "dependencies": [
         "G-RECONCILE",
         "GEM-002",
@@ -93,6 +93,7 @@
         "G-R4X-CONSOLIDATE",
         "ARCH-R4X"
       ],
+      "blocker": "R4X Batch A 175/175 PASS + Batch C 0 errors (13/16 PASS)! Remaining 3 failures in StartMatchApiIntegrationTest (lines 342, 416, 446) call start(matchId) before ACK to trigger turn_calls, which are now created by createMatchFor(). Awaiting ARCH-R4Y-SCOPE.",
       "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts, Batch A (175) + Batch C (16) + remaining regression PASS, and cleanup under R4X dual-hash admission (#7905276465)",
       "sdd": [
         "SDD-04"
