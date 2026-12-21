@@ -46,7 +46,7 @@
     {
       "id": "G-RUNTIME",
       "owner": "G",
-      "state": "BLOCKED",
+      "state": "READY",
       "dependencies": [
         "G-RECONCILE",
         "GEM-002",
@@ -93,16 +93,15 @@
         "G-R4X-CONSOLIDATE",
         "ARCH-R4X"
       ],
-      "blocker": "Awaiting fresh standalone Owner R4K_RUNTIME_ADMISSION_V1 for R4X (#7905191357)",
-      "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts, Batch A (175) + Batch C (16) + remaining regression PASS, and cleanup under R4W dual-hash admission (#7904242505)",
+      "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts, Batch A (175) + Batch C (16) + remaining regression PASS, and cleanup under R4X dual-hash admission (#7905276465)",
       "sdd": [
         "SDD-04"
       ],
       "evidence_refs": [
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7903918513",
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7904136149",
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7904164854",
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7904242505"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7905068073",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7905163790",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7905191357",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7905276465"
       ]
     },
     {
