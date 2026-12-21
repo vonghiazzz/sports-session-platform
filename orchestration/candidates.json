@@ -41,7 +41,7 @@
     "execution_bundle_sha256": "3aeb5d34683789e1cd84a57931427ef84b1b66ef72ffbaefac7ccb90f8dc752c",
     "library_ref": "libfile_4bef049606388191bf948fffbf524865",
     "delivery_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7903918513",
-    "admission": "HOLD",
+    "admission": "HOLD_PENDING_OWNER_ADMISSION",
     "legacy_freeze": "OWNER_CONFIRMED",
     "runtime": "NOT_RUN",
     "compile_gate": "PASS_OWNER_MAC_379_MAIN_97_TEST",
@@ -50,8 +50,8 @@
     "b_verify": "PASS_STATIC",
     "gemini_review": "STATIC_PASS",
     "gemini_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7828176196",
-    "arch_review": "PENDING",
-    "arch_review_blocker": "Awaiting bounded ARCH-R4W independent review of consolidated R4W candidate",
-    "arch_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7903271889"
+    "arch_review": "PASS",
+    "arch_review_blocker": "NONE",
+    "arch_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7904164854"
   }
 }
