@@ -337,6 +337,13 @@
         "live DB",
         "Codex"
       ]
+    },
+    {
+      "id": "OWNER-GITHUB-SYNC-20261221",
+      "status": "ACTIVE_STANDING_RULE",
+      "date": "2026-12-21",
+      "scope": "Every team response (progress, blocker, verification, or delivery) MUST be published to GitHub Issue #109 so all teams and PM/Architect can track authoritative state in one place.",
+      "owner": "Owner"
     }
   ]
 }
