@@ -1078,7 +1078,7 @@
     {
       "id": "G-R4Y-CONSOLIDATE",
       "owner": "G",
-      "state": "READY",
+      "state": "DONE",
       "dependencies": [
         "C-R4Y-FIX"
       ],
@@ -1089,21 +1089,26 @@
       ],
       "evidence_refs": [
         "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7905537342",
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7906128049"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7906128049",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7906235513",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7906310008"
       ]
     },
     {
       "id": "ARCH-R4Y",
       "owner": "ChatGPT",
-      "state": "BLOCKED",
+      "state": "READY",
       "dependencies": [
         "G-R4Y-CONSOLIDATE"
       ],
-      "blocker": "Awaiting consolidated R4Y candidate and Mac testCompile preflight",
-      "acceptance": "Bounded independent review of consolidated R4Y candidate before fresh standalone dual-hash runtime admission",
+      "acceptance": "Bounded independent review of consolidated R4Y candidate (manifest 4d928699c04b0b8b5ee985c5289884516fdab1d70985494de76cf87fd82431d7, bundle 761436e8aeaf449bdcb7c88d6f6f524b739c0d14e96cefb82a9acb11f605e4ca) before fresh standalone dual-hash runtime admission",
       "sdd": [
         "SDD-04",
         "SDD-09"
+      ],
+      "evidence_refs": [
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7906235513",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7906310008"
       ]
     }
   ],
