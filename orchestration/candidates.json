@@ -44,13 +44,14 @@
     "admission": "HOLD",
     "legacy_freeze": "OWNER_CONFIRMED",
     "runtime": "NOT_RUN",
-    "compile_gate": "OWNER_PREFLIGHT_REQUIRED",
+    "compile_gate": "PASS_OWNER_MAC_379_MAIN_97_TEST",
+    "compile_log_sha256": "22834ad2ca0f9edab702b42b1b1b4ebce182dc9bdbb04d6c6fe77a70ce17003b",
     "d_review": "PASS_STATIC",
     "b_verify": "PASS_STATIC",
     "gemini_review": "STATIC_PASS",
     "gemini_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7828176196",
-    "arch_review": "SCOPE_APPROVED_AWAITING_R4W_CANDIDATE",
-    "arch_review_blocker": "Awaiting C-R4W-FIX (StartMatchApiIntegrationTest.cleanDatabase), A-R4W-FIX (RatingProcessingServiceIntegrationTest.cleanDatabase), and G-R4W-CONSOLIDATE",
+    "arch_review": "PENDING",
+    "arch_review_blocker": "Awaiting bounded ARCH-R4W independent review of consolidated R4W candidate",
     "arch_review_ref": "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7903271889"
   }
 }
