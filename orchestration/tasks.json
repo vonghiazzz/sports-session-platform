@@ -93,7 +93,7 @@
         "G-R4X-CONSOLIDATE",
         "ARCH-R4X"
       ],
-      "blocker": "Awaiting C-R4X-FIX, G-R4X-CONSOLIDATE, ARCH-R4X, and fresh standalone R4X dual-hash admission (#7904435158)",
+      "blocker": "Awaiting fresh standalone Owner R4K_RUNTIME_ADMISSION_V1 for R4X (#7905191357)",
       "acceptance": "One PG17.12 fixture, 20/V18, JDBC/ACL receipts, Batch A (175) + Batch C (16) + remaining regression PASS, and cleanup under R4W dual-hash admission (#7904242505)",
       "sdd": [
         "SDD-04"
@@ -1023,7 +1023,7 @@
     {
       "id": "ARCH-R4X",
       "owner": "ChatGPT",
-      "state": "READY",
+      "state": "DONE",
       "dependencies": [
         "G-R4X-CONSOLIDATE"
       ],
@@ -1033,7 +1033,9 @@
         "SDD-09"
       ],
       "evidence_refs": [
-        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7905068073"
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7905068073",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7905163790",
+        "https://github.com/vonghiazzz/sports-session-platform/issues/109#issuecomment-7905191357"
       ]
     }
   ],
